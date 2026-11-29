@@ -1,0 +1,18 @@
+{
+  "name": "livedeck",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "dev": "pnpm --filter @livedeck/web dev",
+    "build": "pnpm -r --if-present build",
+    "test": "pnpm -r --if-present test",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "db:generate": "pnpm --filter @livedeck/web prisma:generate",
+    "db:migrate": "pnpm --filter @livedeck/web prisma:migrate",
+    "db:studio": "pnpm --filter @livedeck/web prisma:studio"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3"
+  }
+}

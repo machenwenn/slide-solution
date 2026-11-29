@@ -1,0 +1,13 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Native build scripts allowed (pnpm 12 blocks postinstall scripts by default).
+# All are offline-capable, no telemetry: argon2 (prebuilt binaries), prisma
+# engines, esbuild (ships its binary as an optional dependency).
+allowBuilds:
+  '@prisma/client': true
+  '@prisma/engines': true
+  argon2: true
+  esbuild: true
+  prisma: true
