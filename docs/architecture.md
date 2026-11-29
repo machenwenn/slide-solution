@@ -1,4 +1,4 @@
-# Architecture — LiveDeck (working name)
+# Architecture — MainlandPortal Slide solution (working name)
 
 Technical architecture for the MVP. Read together with `AGENTS.md` (constraints) and `docs/PRD.md` (scope).
 

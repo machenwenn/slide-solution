@@ -59,7 +59,6 @@ Timer per slide optional (5–300 s), set by host; host can always advance manua
 ## 8. Out of scope for MVP (phase 2+)
 
 - Payments, plans, multi-tenant organizations, team features
-- WeChat OAuth login, WeChat mini-program
 - Slide templates/themes marketplace, custom branding
 - SSO (OIDC), SAML
 - Moderate content / profanity filtering beyond length caps
