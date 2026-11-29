@@ -68,6 +68,10 @@ model GameSession {
   deck         Deck          @relation(fields: [deckId], references: [id])
   pin          String        @unique
   status       SessionStatus @default(lobby)
+  // Live state mirror, persisted at every transition so a process restart
+  // can rebuild the room from Postgres (full live state is in memory/Redis).
+  phase        String        @default("lobby")
+  currentSlideIndex Int?
   startedAt    DateTime?
   endedAt      DateTime?
   participants Participant[]

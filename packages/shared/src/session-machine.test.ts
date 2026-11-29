@@ -1,0 +1,156 @@
+import { describe, expect, it } from "vitest";
+import {
+  applyHostIntent,
+  canAcceptAnswer,
+  currentSlide,
+  type RoomState,
+} from "./session-machine";
+
+const NOW = 1_000_000;
+
+function room(overrides: Partial<RoomState> = {}): RoomState {
+  return {
+    pin: "123456",
+    sessionId: "sess1",
+    deckId: "deck1",
+    status: "lobby",
+    phase: "lobby",
+    slideIndex: null,
+    slides: [
+      { id: "s0", position: 0, type: "quiz", timerSeconds: 30 },
+      { id: "s1", position: 1, type: "content", timerSeconds: null },
+    ],
+    serverNow: NOW,
+    phaseEndsAt: null,
+    ...overrides,
+  };
+}
+
+describe("applyHostIntent", () => {
+  it("start: lobby -> show first slide with timer", () => {
+    const r = applyHostIntent(room(), "start", NOW);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.phase).toBe("show");
+    expect(r.state.status).toBe("running");
+    expect(r.state.slideIndex).toBe(0);
+    expect(r.state.phaseEndsAt).toBe(NOW + 30_000);
+    expect(r.effects).toContainEqual({ type: "timer", endsAt: NOW + 30_000 });
+  });
+
+  it("start is rejected when already running or deck empty", () => {
+    expect(applyHostIntent(room({ status: "running", phase: "show" }), "start", NOW).ok).toBe(false);
+    expect(applyHostIntent(room({ slides: [] }), "start", NOW).ok).toBe(false);
+  });
+
+  it("lock: show -> locked and clears timer", () => {
+    const started = applyHostIntent(room(), "start", NOW);
+    if (!started.ok) throw new Error("start failed");
+    const r = applyHostIntent(started.state, "lock", NOW + 5000);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.phase).toBe("locked");
+    expect(r.state.phaseEndsAt).toBeNull();
+    expect(r.effects).toContainEqual({ type: "timer_clear" });
+  });
+
+  it("tick auto-locks only after the deadline", () => {
+    const started = applyHostIntent(room(), "start", NOW);
+    if (!started.ok) throw new Error("start failed");
+    expect(applyHostIntent(started.state, "tick", NOW + 29_999).ok).toBe(false);
+    const r = applyHostIntent(started.state, "tick", NOW + 30_000);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.state.phase).toBe("locked");
+  });
+
+  it("reveal: show|locked -> reveal with results effect", () => {
+    const started = applyHostIntent(room(), "start", NOW);
+    if (!started.ok) throw new Error("start failed");
+    const r = applyHostIntent(started.state, "reveal", NOW + 1000);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.phase).toBe("reveal");
+    expect(r.effects).toContainEqual({ type: "results", slideIndex: 0 });
+  });
+
+  it("reveal is rejected from lobby", () => {
+    expect(applyHostIntent(room(), "reveal", NOW).ok).toBe(false);
+  });
+
+  it("next: reveal -> results (leaderboard), results -> next slide show", () => {
+    let s = applyHostIntent(room(), "start", NOW);
+    if (!s.ok) throw new Error("start failed");
+    s = applyHostIntent(s.state, "reveal", NOW + 1000);
+    if (!s.ok) throw new Error("reveal failed");
+    const toResults = applyHostIntent(s.state, "next", NOW + 2000);
+    expect(toResults.ok).toBe(true);
+    if (!toResults.ok) return;
+    expect(toResults.state.phase).toBe("results");
+    expect(toResults.effects).toContainEqual({ type: "leaderboard" });
+    const toNext = applyHostIntent(toResults.state, "next", NOW + 3000);
+    expect(toNext.ok).toBe(true);
+    if (!toNext.ok) return;
+    expect(toNext.state.phase).toBe("show");
+    expect(toNext.state.slideIndex).toBe(1);
+    // content slide has no timer
+    expect(toNext.state.phaseEndsAt).toBeNull();
+  });
+
+  it("next on the last slide goes to podium", () => {
+    let s = applyHostIntent(room({ phase: "results", status: "running", slideIndex: 1 }), "next", NOW);
+    expect(s.ok).toBe(true);
+    if (!s.ok) return;
+    expect(s.state.phase).toBe("podium");
+    expect(s.effects).toContainEqual({ type: "podium" });
+  });
+
+  it("next from show on a quiz slide scores it (results effect) then advances", () => {
+    const started = applyHostIntent(room(), "start", NOW);
+    if (!started.ok) throw new Error("start failed");
+    const r = applyHostIntent(started.state, "next", NOW + 1000);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.effects).toContainEqual({ type: "results", slideIndex: 0 });
+    expect(r.state.slideIndex).toBe(1);
+  });
+
+  it("next from show on a content slide does not emit results", () => {
+    const s0 = applyHostIntent(room({ status: "running", phase: "show", slideIndex: 1, phaseEndsAt: null }), "next", NOW);
+    expect(s0.ok).toBe(true);
+    if (!s0.ok) return;
+    expect(s0.state.phase).toBe("podium");
+    expect(s0.effects.find((e) => e.type === "results")).toBeUndefined();
+  });
+
+  it("end: any phase -> ended with session_ended effect", () => {
+    const r = applyHostIntent(room(), "end", NOW);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.phase).toBe("ended");
+    expect(r.state.status).toBe("ended");
+    expect(r.effects).toContainEqual({ type: "session_ended" });
+    expect(applyHostIntent(r.state, "end", NOW).ok).toBe(false);
+  });
+});
+
+describe("canAcceptAnswer", () => {
+  it("accepts only on the current slide during show", () => {
+    const started = applyHostIntent(room(), "start", NOW);
+    if (!started.ok) throw new Error("start failed");
+    const s = started.state;
+    expect(canAcceptAnswer(s, "s0")).toBe(true);
+    expect(canAcceptAnswer(s, "s1")).toBe(false);
+    const locked = applyHostIntent(s, "lock", NOW + 1);
+    if (!locked.ok) throw new Error("lock failed");
+    expect(canAcceptAnswer(locked.state, "s0")).toBe(false);
+    expect(canAcceptAnswer(room(), "s0")).toBe(false);
+  });
+});
+
+describe("currentSlide", () => {
+  it("returns the slide at slideIndex or null", () => {
+    expect(currentSlide(room())).toBeNull();
+    expect(currentSlide(room({ slideIndex: 1 }))?.id).toBe("s1");
+    expect(currentSlide(room({ slideIndex: 99 }))).toBeNull();
+  });
+});

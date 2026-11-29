@@ -22,6 +22,7 @@ export const SOCKET_EVENTS = {
   LEADERBOARD: "leaderboard",
   PODIUM: "podium",
   // host -> server (intents)
+  HOST_HELLO: "host:hello",
   HOST_START: "host:start",
   HOST_NEXT: "host:next",
   HOST_REVEAL: "host:reveal",
@@ -30,8 +31,11 @@ export const SOCKET_EVENTS = {
   HOST_END: "host:end",
   // player -> server
   PLAYER_JOIN: "player:join",
+  PLAYER_REJOIN: "player:rejoin",
   PLAYER_ANSWER: "player:answer",
   PLAYER_LEAVE: "player:leave",
+  // spectator (projector) -> server
+  VIEWER_HELLO: "viewer:hello",
 } as const;
 
 export type SocketEventName = (typeof SOCKET_EVENTS)[keyof typeof SOCKET_EVENTS];
@@ -60,6 +64,21 @@ export const highlightPayloadSchema = z.object({
   answerId: z.string().min(1),
 });
 export type HighlightPayload = z.infer<typeof highlightPayloadSchema>;
+
+export const pinPayloadSchema = z.object({
+  pin: z.string().regex(/^\d{6}$/, "PIN must be exactly 6 digits"),
+});
+export type PinPayload = z.infer<typeof pinPayloadSchema>;
+
+// Host hello additionally relies on the session cookie (handshake headers),
+// verified server-side; ownership of the session's deck is checked.
+export type HostHelloAck =
+  | { ok: true; state: SessionState }
+  | { ok: false; reason: "unauthorized" | "session_not_found" | "not_owner" };
+
+export type ViewerHelloAck =
+  | { ok: true; state: SessionState }
+  | { ok: false; reason: "session_not_found" | "session_ended" };
 
 // ---- server acks / broadcasts ----
 
