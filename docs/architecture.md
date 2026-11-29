@@ -10,8 +10,8 @@ Technical architecture for the MVP. Read together with `AGENTS.md` (constraints)
 | Web app | Next.js (App Router), monorepo via pnpm workspaces | host console + player + API in one deployable; SSR not critical, simplicity is |
 | Realtime | Socket.IO with Redis adapter | rooms by PIN, broadcast diffs, reconnect recovery; adapter enables multi-instance later |
 | API | tRPC colocated in the Next.js app | types end-to-end without codegen |
-| Database | PostgreSQL 16 + Prisma | relational fit for decks/slides/sessions; migrations as reviewable files |
-| Cache & recovery | Redis 7 | live room state (so a process restart recovers sessions), rate limiting, pub/sub adapter |
+| Database | PostgreSQL 19 + Prisma | relational fit for decks/slides/sessions; migrations as reviewable files |
+| Cache & recovery | Redis 8 | live room state (so a process restart recovers sessions), rate limiting, pub/sub adapter |
 | Media | local disk served behind nginx; object storage (Alibaba OSS) later | no S3/blocked providers |
 
 ## 2. Monorepo layout
