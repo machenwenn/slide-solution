@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { trpc } from "@/lib/trpc";
 
+import { APP_NAME } from "@slide-solution/shared";
+
 export default function LoginPage() {
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -28,7 +30,7 @@ export default function LoginPage() {
 
   return (
     <main className="mx-auto max-w-sm p-8">
-      <h1 className="text-2xl font-bold">Livedeck</h1>
+      <h1 className="text-2xl font-bold">{APP_NAME}</h1>
       <div className="mt-4 flex gap-2">
         {(["login", "register"] as const).map((m) => (
           <button

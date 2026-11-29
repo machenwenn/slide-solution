@@ -2,13 +2,15 @@ import Link from "next/link";
 import { LogoutButton } from "@/components/logout-button";
 import { getSessionUser } from "@/server/session";
 
+import { APP_NAME } from "@slide-solution/shared";
+
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const user = await getSessionUser();
   return (
     <main className="mx-auto max-w-2xl p-8">
-      <h1 className="text-2xl font-bold">Livedeck</h1>
+      <h1 className="text-2xl font-bold">{APP_NAME}</h1>
       {user ? (
         <div className="mt-4">
           <p className="text-gray-700">Signed in as {user.email}</p>

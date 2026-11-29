@@ -197,10 +197,10 @@ importers:
 
   apps/web:
     dependencies:
-      '@livedeck/shared':
+      '@slide-solution/shared':
         specifier: workspace:*
         version: link:../../packages/shared
-      '@livedeck/ui':
+      '@slide-solution/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@prisma/client':

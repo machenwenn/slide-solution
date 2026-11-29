@@ -6,7 +6,7 @@ import {
   slideDataSchema,
   type SlideData,
   type SlideTypeName,
-} from "@livedeck/shared";
+} from "@slide-solution/shared";
 import { prisma } from "../db";
 import { protectedProcedure, router } from "../trpc";
 

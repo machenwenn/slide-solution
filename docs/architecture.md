@@ -66,9 +66,8 @@ Adding a slide type = implementing this interface + a Zod schema for authoring d
 
 ## 6. Deployment
 
-- Node 24 LTS via nvm or NodeSource; processes managed by **systemd** units: `livedeck-web.service` (Next.js on localhost:3001), plus Redis and PostgreSQL installed natively (apt) or managed (Alibaba RDS/Tair later).
+- Node 24 LTS via nvm or NodeSource; processes managed by **systemd** units (Next.js on localhost:3001), plus Redis and PostgreSQL installed natively (apt) or managed (Alibaba RDS/Tair later).
 - **nginx**: TLS (Let's Encrypt or provider cert), reverse proxy to Next.js, `upgrade` headers for WebSocket, gzip/brotli, static media serving with cache headers, rate limit on join and answer endpoints.
-- Env via `/etc/livedeck.env` (systemd `EnvironmentFile`), secrets never in repo.
 - One-command deploy: `scripts/deploy.sh` = pull, `pnpm install --frozen-lockfile`, `prisma migrate deploy`, `pnpm build`, `systemctl restart`, health check.
 - Backups: `pg_dump` nightly cron to local disk + (later) OSS.
 - Node installed and dependencies downloaded from npmmirror registry in China builds (`pnpm config set registry https://registry.npmmirror.com`) or built outside and shipped as artifacts.

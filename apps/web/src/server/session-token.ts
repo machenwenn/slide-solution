@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 // Pure session-token helpers (no Next.js imports) so they stay unit-testable.
 // The token is an HMAC-SHA256-signed payload: base64url(json).base64url(sig).
 
-export const SESSION_COOKIE = "livedeck_session";
+export const SESSION_COOKIE = "slide_solution_session";
 export const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
 
 export function signSessionToken(

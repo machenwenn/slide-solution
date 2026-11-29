@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  transpilePackages: ["@livedeck/shared", "@livedeck/ui"],
+  transpilePackages: ["@slide-solution/shared", "@slide-solution/ui"],
 };
 
 export default nextConfig;

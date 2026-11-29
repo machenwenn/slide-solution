@@ -1,5 +1,5 @@
 {
-  "name": "@livedeck/web",
+  "name": "@slide-solution/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -10,8 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@livedeck/shared": "workspace:*",
-    "@livedeck/ui": "workspace:*",
+    "@slide-solution/shared": "workspace:*",
+    "@slide-solution/ui": "workspace:*",
     "@prisma/client": "^6.6.0",
     "@tanstack/react-query": "^5.62.0",
     "@trpc/client": "11.32.2",

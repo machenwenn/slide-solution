@@ -20,4 +20,4 @@ docs/decisions/            Architecture Decision Records (ADRs)
 
 ## Status
 
-Pre-development. This repository currently contains the product and architecture brief that all development (human or AI-assisted) must follow.
+MVP in-development. This repository currently contains the product and architecture brief that all development (human or AI-assisted) must follow.

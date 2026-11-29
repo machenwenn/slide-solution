@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { TRPCProvider } from "@/lib/trpc";
+
+import { APP_NAME } from "@slide-solution/shared";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Livedeck",
+  title: APP_NAME,
   description:
     "Live presentation and interaction platform, self-hosted to run inside mainland China.",
 };

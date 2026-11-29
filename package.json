@@ -1,10 +1,10 @@
 {
-  "name": "livedeck",
+  "name": "slide-solution",
   "version": "0.1.0",
   "private": true,
   "packageManager": "pnpm@12.23.0",
   "scripts": {
-    "dev": "pnpm --filter @livedeck/web dev",
+    "dev": "pnpm --filter @slide-solution/web dev",
     "build": "pnpm -r --if-present build",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",

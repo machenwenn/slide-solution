@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useState } from "react";
-import { SLIDE_TYPES, type SlideData } from "@livedeck/shared";
+import { SLIDE_TYPES, type SlideData } from "@slide-solution/shared";
 import { trpc } from "@/lib/trpc";
 
 type DeckSlide = {
