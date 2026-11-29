@@ -1,0 +1,24 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { trpc } from "@/lib/trpc";
+
+export function LogoutButton() {
+  const router = useRouter();
+  const logout = trpc.auth.logout.useMutation({
+    onSuccess: () => {
+      router.push("/login");
+      router.refresh();
+    },
+  });
+  return (
+    <button
+      type="button"
+      onClick={() => logout.mutate()}
+      disabled={logout.isPending}
+      className="rounded border px-3 py-1 text-sm disabled:opacity-50"
+    >
+      Sign out
+    </button>
+  );
+}
