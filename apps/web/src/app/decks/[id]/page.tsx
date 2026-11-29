@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { use, useState } from "react";
 import { SLIDE_TYPES, type SlideData } from "@slide-solution/shared";
+import { StartLiveButton } from "@/components/start-live-button";
 import { trpc } from "@/lib/trpc";
 
 type DeckSlide = {
@@ -62,7 +63,10 @@ export default function DeckEditorPage({
           My decks
         </Link>
       </p>
-      <h1 className="mt-1 text-2xl font-bold">{deck.title}</h1>
+      <div className="mt-1 flex items-center gap-3">
+        <h1 className="text-2xl font-bold">{deck.title}</h1>
+        <StartLiveButton deckId={id} />
+      </div>
 
       <div className="mt-2 flex gap-2">
         {SLIDE_TYPES.map((t) => (

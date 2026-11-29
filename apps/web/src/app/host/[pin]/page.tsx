@@ -1,0 +1,136 @@
+"use client";
+
+import Link from "next/link";
+import { use, useEffect, useState } from "react";
+import {
+  SOCKET_EVENTS,
+  type HostHelloAck,
+  type SessionState,
+  type SlideData,
+} from "@slide-solution/shared";
+import { disconnectSocket, getSocket } from "@/lib/socket";
+
+// Host console: controls the session over the socket (intents only, ADR 0004).
+export default function HostPage({
+  params,
+}: {
+  params: Promise<{ pin: string }>;
+}) {
+  const { pin } = use(params);
+  const [state, setState] = useState<SessionState | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const socket = getSocket();
+    socket.emit(SOCKET_EVENTS.HOST_HELLO, { pin }, (ack: HostHelloAck) => {
+      if (ack.ok) setState(ack.state);
+      else setError(ack.reason);
+    });
+    const onState = (s: SessionState) => setState(s);
+    socket.on(SOCKET_EVENTS.STATE, onState);
+    return () => {
+      socket.off(SOCKET_EVENTS.STATE, onState);
+      disconnectSocket();
+    };
+  }, [pin]);
+
+  const intent = (event: string) => {
+    setBusy(true);
+    getSocket().emit(event, (ack: { ok: boolean; reason?: string }) => {
+      setBusy(false);
+      if (!ack?.ok) setError(ack?.reason ?? "rejected");
+    });
+  };
+
+  if (error && !state) {
+    return (
+      <main className="mx-auto max-w-lg p-8">
+        <p className="text-red-600">Cannot host session {pin}: {error}</p>
+        <p className="mt-2">
+          <Link href="/decks" className="underline">
+            Back to my decks
+          </Link>
+        </p>
+      </main>
+    );
+  }
+  if (!state) {
+    return <main className="p-8">Connecting as host…</main>;
+  }
+
+  const slide = state.slide;
+  const slideData = slide?.data as SlideData | undefined;
+  const joinUrl =
+    typeof window !== "undefined"
+      ? `${window.location.origin}/play?pin=${state.pin}`
+      : `/play?pin=${state.pin}`;
+
+  return (
+    <main className="mx-auto max-w-2xl p-8">
+      <h1 className="text-2xl font-bold">Host console — PIN {state.pin}</h1>
+      <p className="mt-1 text-sm text-gray-600">
+        Phase: <span className="font-mono">{state.phase}</span> — slide{" "}
+        {state.slideIndex === null ? "-" : state.slideIndex + 1}/{state.slidesCount} —{" "}
+        {state.participants.length} player(s)
+      </p>
+      <p className="mt-1 text-sm">
+        Join URL: <span className="font-mono">{joinUrl}</span> —{" "}
+        <Link href={`/s/${state.pin}`} className="underline" target="_blank">
+          Open projector
+        </Link>
+      </p>
+
+      {slide && (
+        <div className="mt-4 rounded border p-4">
+          <p className="text-sm text-gray-500 capitalize">{slide.type} slide</p>
+          <p className="text-lg font-semibold">{slideData?.title || "(untitled)"}</p>
+          {slide.type === "quiz" && (
+            <p className="mt-1">{(slideData as { question?: string })?.question}</p>
+          )}
+        </div>
+      )}
+
+      <div className="mt-4 flex flex-wrap gap-2">
+        {state.phase === "lobby" && (
+          <button onClick={() => intent(SOCKET_EVENTS.HOST_START)} disabled={busy} className="rounded bg-green-700 px-4 py-2 text-white disabled:opacity-50">
+            Start
+          </button>
+        )}
+        {(state.phase === "show" || state.phase === "locked") && (
+          <>
+            {state.phase === "show" && (
+              <button onClick={() => intent(SOCKET_EVENTS.HOST_LOCK)} disabled={busy} className="rounded bg-gray-700 px-4 py-2 text-white disabled:opacity-50">
+                Lock answers
+              </button>
+            )}
+            <button onClick={() => intent(SOCKET_EVENTS.HOST_REVEAL)} disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50">
+              Reveal
+            </button>
+            <button onClick={() => intent(SOCKET_EVENTS.HOST_NEXT)} disabled={busy} className="rounded bg-gray-900 px-4 py-2 text-white disabled:opacity-50">
+              Next
+            </button>
+          </>
+        )}
+        {(state.phase === "reveal" || state.phase === "results") && (
+          <button onClick={() => intent(SOCKET_EVENTS.HOST_NEXT)} disabled={busy} className="rounded bg-gray-900 px-4 py-2 text-white disabled:opacity-50">
+            Next
+          </button>
+        )}
+        {state.phase === "podium" && (
+          <button onClick={() => intent(SOCKET_EVENTS.HOST_END)} disabled={busy} className="rounded bg-red-700 px-4 py-2 text-white disabled:opacity-50">
+            End session
+          </button>
+        )}
+        {state.phase !== "ended" && state.phase !== "podium" && (
+          <button onClick={() => intent(SOCKET_EVENTS.HOST_END)} disabled={busy} className="rounded border border-red-700 px-4 py-2 text-red-700 disabled:opacity-50">
+            End now
+          </button>
+        )}
+      </div>
+
+      {state.phase === "ended" && <p className="mt-6 text-lg">Session ended.</p>}
+      {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+    </main>
+  );
+}

@@ -1,0 +1,21 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { trpc } from "@/lib/trpc";
+
+export function StartLiveButton({ deckId }: { deckId: string }) {
+  const router = useRouter();
+  const create = trpc.sessions.create.useMutation({
+    onSuccess: (s) => router.push(`/host/${s.pin}`),
+  });
+  return (
+    <button
+      type="button"
+      onClick={() => create.mutate({ deckId })}
+      disabled={create.isPending}
+      className="rounded bg-green-700 px-3 py-1 text-white disabled:opacity-50"
+    >
+      {create.isPending ? "Starting…" : "Start live session"}
+    </button>
+  );
+}
