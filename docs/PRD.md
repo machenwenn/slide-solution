@@ -1,0 +1,75 @@
+# PRD — MainlandPortal Slide solution (working name)
+
+Product requirements for the MVP. This document is the source of truth for scope. Anything not listed here is out of scope.
+
+## 1. Positioning
+
+AhaSlides-category product, positioned for the China market gap: existing Chinese tools (考考, 剥豆豆) are quiz-only; Western tools (AhaSlides, Kahoot, Mentimeter, Slido) are unreliable or blocked in mainland China. Our differentiator is the **presentation model** (a deck of mixed interactive slides), not quiz mechanics. Long-term intent: sell as a SaaS (freemium: public events free, paid plans for branding, exports, larger audiences).
+
+## 2. Personas
+
+- **Host / presenter:** corporate trainer, event MC, teacher. Prepares a deck in advance, presents on a projector, controls pacing from a laptop or phone. May be non-technical.
+- **Participant:** answers from a phone browser. No account, no app install, joins in under 10 seconds via PIN or QR. Mixed Chinese/international audiences.
+- **Organizer (later phase):** manages a team, branding, exports.
+
+## 3. Core flows
+
+1. Host signs in, creates a deck, adds slides (any order), optionally rehearses alone.
+2. Host starts a live session: the system generates a PIN and a join URL; the projector view shows a QR code.
+3. Participants join with PIN (or QR), pick a display name; host sees the lobby fill up in realtime.
+4. Host advances slides; participants interact; results aggregate live on the projector.
+5. Session ends: podium / summary for quiz slides; results exportable. Participants see a thank-you screen.
+
+## 4. Slide types (MVP)
+
+All slides share: title, optional image (self-hosted upload), position in deck, per-slide settings.
+
+| Type | Participant interaction | Live aggregate on projector | Notes |
+|---|---|---|---|
+| **Quiz (MCQ)** | pick one of 2–4 answers, timed | answer distribution, correct answer reveal, leaderboard | score = correctness + speed bonus; server-computed |
+| **Poll (single choice)** | pick one option | bar chart, vote count | no scoring, no timer required |
+| **Word cloud** | submit 1–3 words | word cloud, live growing | client-side render; profanity-agnostic for MVP, length limit only |
+| **Open text** | free text answer | wall of answers (newest first, capped display) | host can highlight an answer |
+| **Content** | none | static text + image | used for titles, instructions, section breaks |
+| **Spinner wheel** | none (spectators) | wheel of participant names; host presses "spin", an animation ends on one randomly chosen participant | names appear live as participants join; the winner is selected server-side (random draw) and only the animation runs client-side; host can remove the winner from future spins on this slide (e.g. to draw several distinct people) |
+
+Timer per slide optional (5–300 s), set by host; host can always advance manually.
+
+## 5. Scoring (quiz slides only)
+
+- Correct answer: base 500 points + speed bonus up to 500, linear on remaining time.
+- Wrong or no answer: 0.
+- Computed by the server at answer-reveal time; identical formula lives in `packages/shared` as a pure function with unit tests.
+- Leaderboard shown after each quiz slide (top 10, with the current player's own rank always visible on the player device) and a final podium.
+
+## 6. Accounts and access (MVP)
+
+- Host account: email + password (argon2), session cookies. Password reset by email later; magic link acceptable.
+- Participants: no account. Display name only. A session PIN is 6 digits, expires when the session ends.
+- One session = one room; sessions are not persisted as playable after the fact in MVP (results exports are).
+
+## 7. Session state machine (server-authoritative)
+
+`lobby → question(show) → question(locked/reveal) → results → [next slide | podium]`
+
+- Host emits intents (`next_slide`, `reveal`, `end`, `lock`); server validates, transitions, broadcasts state diffs.
+- Participants emit `answer` / `vote` / `submit`; server validates against current state (late answers rejected, one answer per slide per player, duplicates replaced only before reveal for poll/text types).
+- Reconnect: a rejoining player receives full current state (slide, their score, their submitted answer) via a `snapshot` event.
+
+## 8. Out of scope for MVP (phase 2+)
+
+- Payments, plans, multi-tenant organizations, team features
+- WeChat OAuth login, WeChat mini-program
+- Slide templates/themes marketplace, custom branding
+- SSO (OIDC), SAML
+- Moderate content / profanity filtering beyond length caps
+- Native apps; PWA installability is enough for MVP
+- Scheduling, asynchronous (self-paced) modes
+
+## 9. Success criteria for MVP
+
+- A host with no training runs a 10-slide session for 50 participants without assistance.
+- Player join-to-interaction under 10 s on a Chinese 4G connection.
+- 200 concurrent participants on one VM without errors (load test).
+- Zero runtime requests to any domain outside our origin (audited via network log).
+- Session survives: host refresh mid-session, player airplane-mode toggles, server process restart (in-memory state recovered from Redis/Postgres).

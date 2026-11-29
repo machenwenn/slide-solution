@@ -1,0 +1,50 @@
+# AGENTS.md
+
+Context and rules for AI coding agents working on MainlandPortal slide solution. Read this file fully before making any change. When a task touches product scope, read `docs/PRD.md` first; when it touches data, realtime or deployment, read `docs/architecture.md` first. Decisions marked in `docs/decisions/` are settled: do not relitigate them in code.
+
+## Mission (3 lines)
+
+A live interaction platform (AhaSlides category): a host presents mixed interactive slides, participants answer from their phones. Must be operated and implemented to work inside mainland China. Intended to become a commercial SaaS; code quality and multi-tenant readiness matter from day one.
+
+## Non-negotiable constraints
+
+1. **China-ready (Great Firewall compliance).** No dependency on any service blocked or unreliable in mainland China. Explicitly banned anywhere in the stack, including transitive runtime calls: Google Fonts / fonts.googleapis.com / gstatic, Firebase, reCAPTCHA, Supabase/AWS/Firebase hosted services, Vercel/Cloudflare CDNs, cdnjs/jsdelivr/unpkg at *runtime*, Sentry, Google Analytics, any external SaaS SDK. All fonts, scripts, images and media must be served from our own origin.
+2. **Server-authoritative game state.** The server is the only oracle: it advances slides, collects answers, computes scores, and broadcasts state. Clients (host screen, projector, player phones) render state and emit intents only. Never implement scoring, timing or state transitions client-side.
+3. **English only.** All code, comments, commits, docs and UI copy are in English. (Chinese UI localization may come later as data, not as hardcoded strings; use an i18n-ready string layer from the start.)
+
+## Stack (settled)
+
+- **Language:** TypeScript everywhere, `strict` mode, no `any` unless justified in a comment.
+- **Frontend:** Next.js (App Router) or Vite + React for the player/host apps (see architecture doc); Tailwind CSS; self-hosted fonts (woff2 files in `public/fonts/`, loaded via CSS, never a remote stylesheet).
+- **Realtime:** Socket.IO (server + clients), rooms keyed by game PIN. Redis adapter for horizontal scale later.
+- **API:** tRPC or NestJS (see architecture doc) — one choice, used consistently.
+- **Database:** PostgreSQL via Prisma. Migrations are files, reviewed like code.
+- **Cache / rooms / rate limits:** Redis.
+- **Media:** stored on local disk (or Alibaba Cloud OSS later), served by our own origin behind nginx.
+
+## Conventions
+
+- Monorepo with pnpm workspaces: `apps/host` (presenter console), `apps/player` (mobile web), `packages/shared` (types, Socket.IO event contracts, scoring utils — shared between client and server, no server-only logic here).
+- Socket.IO event names and payloads are typed once in `packages/shared` and imported by both sides. Changing an event = updating the shared contract first.
+- Commits: Conventional Commits (`feat:`, `fix:`, `chore:`...). Keep them small.
+- Tests: Vitest. Every scoring rule and state transition must have unit tests. E2E happy path with Playwright later.
+- Do not add a dependency without checking: (a) it works fully offline/self-hosted, (b) it does not phone home (telemetry off or removed), (c) its license is MIT/Apache-2.0/BSD-compatible.
+
+## Patterns to respect
+
+- **Game loop:** see `docs/architecture.md` §Realtime protocol before touching anything in the game engine.
+- **Reconnection:** players reconnecting mid-question must recover their score and current slide from the server on `reconnect`. Test this path.
+- **Scoring:** quiz score = correctness + speed bonus, computed server-side only; algorithm in `packages/shared` as a pure function, so it is testable and identical everywhere.
+- **Slide model:** slides are polymorphic (quiz / poll / word cloud / free text / static content). New slide types implement a shared `SlideType` interface with `validate`, `render` (host + player variants) and `aggregate` (server-side result reducer).
+
+## Do / Don't
+
+- DO keep the player app under ~200 KB of critical-path JS and mobile-first responsive.
+- DO use QR codes generated client-side with a bundled library (e.g. `qrcode.react`), never an external API.
+- DON'T store secrets in code; use environment variables with a `.env.example`.
+- DON'T introduce any "quick" external service (auth, maps, fonts, analytics) without flagging it first: in this project, external = broken in China.
+- DON'T implement payments or multi-tenant billing yet (PRD later phase), but DON'T design schemas that make them impossible.
+
+## When a task seems to conflict with this file
+
+Stop, explain the conflict, propose options. Never silently break a constraint.
