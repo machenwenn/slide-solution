@@ -1,0 +1,174 @@
+import {
+  parseSlideData,
+  type RoomSlideMeta,
+  type RoomState,
+  type SessionPhase,
+  type SlideData,
+} from "@slide-solution/shared";
+import { prisma } from "../db";
+
+// In-memory room store. Live state is authoritative here while the process
+// runs; every transition is mirrored to Postgres (GameSession.phase /
+// currentSlideIndex) so a restart can rebuild rooms via recoverRooms().
+// A Redis-backed store can replace this map later without engine changes.
+
+export interface RuntimeSlide extends RoomSlideMeta {
+  data: SlideData;
+  imageUrl: string | null;
+}
+
+export interface RoomParticipant {
+  id: string;
+  displayName: string;
+  score: number;
+  reconnectToken: string;
+  socketId: string | null;
+}
+
+export interface CachedAnswer {
+  payload: unknown;
+  receivedAt: number;
+}
+
+export interface RoomRuntime extends RoomState {
+  ownerId: string;
+  slides: RuntimeSlide[];
+  hostSocketId: string | null;
+  startedAt: number | null;
+  participants: Map<string, RoomParticipant>;
+  /** slideId -> participantId -> answer */
+  answers: Map<string, Map<string, CachedAnswer>>;
+  slideShownAt: number | null;
+  timerHandle: ReturnType<typeof setTimeout> | null;
+}
+
+const PHASES: readonly SessionPhase[] = [
+  "lobby",
+  "show",
+  "locked",
+  "reveal",
+  "results",
+  "podium",
+  "ended",
+];
+
+// Backed on globalThis so that, whatever module graph loads this file
+// (custom server via tsx vs Next's own bundle), the room map is shared.
+const globalForRooms = globalThis as unknown as { __rooms?: Map<string, RoomRuntime> };
+const rooms = globalForRooms.__rooms ?? new Map<string, RoomRuntime>();
+globalForRooms.__rooms = rooms;
+
+export function roomName(pin: string): string {
+  return `session:${pin}`;
+}
+
+export function getRoom(pin: string): RoomRuntime | undefined {
+  return rooms.get(pin);
+}
+
+/** Returns the in-memory room, loading it from Postgres on first access. */
+export async function getOrLoadRoom(pin: string): Promise<RoomRuntime | undefined> {
+  const existing = rooms.get(pin);
+  if (existing) return existing;
+  const session = await prisma.gameSession.findUnique({
+    where: { pin },
+    select: { id: true },
+  });
+  if (!session) return undefined;
+  try {
+    return await createRoomFromSession(session.id);
+  } catch (err) {
+    console.error(`[realtime] failed to load room for pin ${pin}:`, err);
+    return undefined;
+  }
+}
+
+export function removeRoom(pin: string): void {
+  const room = rooms.get(pin);
+  if (room?.timerHandle) clearTimeout(room.timerHandle);
+  rooms.delete(pin);
+}
+
+export async function createRoomFromSession(sessionId: string): Promise<RoomRuntime> {
+  const session = await prisma.gameSession.findUnique({
+    where: { id: sessionId },
+    include: { deck: { include: { slides: { orderBy: { position: "asc" } } } } },
+  });
+  if (!session) throw new Error(`session not found: ${sessionId}`);
+  const existing = rooms.get(session.pin);
+  if (existing) return existing;
+
+  const slides: RuntimeSlide[] = session.deck.slides.map((s) => ({
+    id: s.id,
+    position: s.position,
+    type: s.type,
+    timerSeconds: s.timerSeconds,
+    data: parseSlideData(s.data),
+    imageUrl: null,
+  }));
+  const phase = PHASES.includes(session.phase as SessionPhase)
+    ? (session.phase as SessionPhase)
+    : "lobby";
+  const room: RoomRuntime = {
+    pin: session.pin,
+    sessionId: session.id,
+    deckId: session.deckId,
+    ownerId: session.deck.ownerId,
+    status: session.status,
+    phase,
+    slideIndex: session.currentSlideIndex,
+    slides,
+    serverNow: Date.now(),
+    phaseEndsAt: null,
+    hostSocketId: null,
+    startedAt: session.startedAt ? session.startedAt.getTime() : null,
+    participants: new Map(),
+    answers: new Map(),
+    slideShownAt: null,
+    timerHandle: null,
+  };
+  rooms.set(session.pin, room);
+  return room;
+}
+
+/** Rebuilds all non-ended sessions from Postgres. Called once at boot. */
+export async function recoverRooms(): Promise<number> {
+  const sessions = await prisma.gameSession.findMany({
+    where: { status: { not: "ended" } },
+    select: { id: true },
+  });
+  for (const s of sessions) {
+    try {
+      const room = await createRoomFromSession(s.id);
+      const parts = await prisma.participant.findMany({
+        where: { sessionId: s.id },
+      });
+      for (const p of parts) {
+        room.participants.set(p.id, {
+          id: p.id,
+          displayName: p.displayName,
+          score: p.score,
+          reconnectToken: p.reconnectToken,
+          socketId: null,
+        });
+      }
+      const answers = await prisma.answer.findMany({
+        where: { participant: { sessionId: s.id } },
+      });
+      for (const a of answers) {
+        let m = room.answers.get(a.slideId);
+        if (!m) {
+          m = new Map();
+          room.answers.set(a.slideId, m);
+        }
+        m.set(a.participantId, {
+          payload: a.payload,
+          receivedAt: a.receivedAt.getTime(),
+        });
+      }
+    } catch (err) {
+      console.error(`[realtime] failed to recover session ${s.id}:`, err);
+    }
+  }
+  return sessions.length;
+}

@@ -1,0 +1,45 @@
+import type { Server as HttpServer } from "node:http";
+import { Server, type Socket } from "socket.io";
+import { SOCKET_EVENTS } from "@slide-solution/shared";
+import * as engine from "./engine";
+
+// Attaches Socket.IO to the Next.js HTTP server. Single namespace; roles are
+// established by hello/join events and room membership is `session:{pin}`.
+export function attachRealtime(httpServer: HttpServer): Server {
+  const io = new Server(httpServer, {
+    // Same-origin only: the player/host apps are served by this app itself.
+    cors: { origin: false },
+  });
+
+  // The ack callback is always the last argument if it is a function.
+  const ackOf = (args: unknown[]) =>
+    args.find((a) => typeof a === "function") as ((...a: unknown[]) => void) | undefined;
+
+  io.on("connection", (socket: Socket) => {
+    socket.on(SOCKET_EVENTS.HOST_HELLO, (...args) =>
+      void engine.handleHostHello(io, socket, args[0], ackOf(args)));
+    socket.on(SOCKET_EVENTS.VIEWER_HELLO, (...args) =>
+      void engine.handleViewerHello(io, socket, args[0], ackOf(args)));
+    socket.on(SOCKET_EVENTS.PLAYER_JOIN, (...args) =>
+      void engine.handlePlayerJoin(io, socket, args[0], ackOf(args)));
+    socket.on(SOCKET_EVENTS.PLAYER_REJOIN, (...args) =>
+      void engine.handlePlayerRejoin(io, socket, args[0], ackOf(args)));
+    socket.on(SOCKET_EVENTS.PLAYER_ANSWER, (...args) =>
+      void engine.handleAnswer(io, socket, args[0], ackOf(args)));
+    socket.on(SOCKET_EVENTS.PLAYER_LEAVE, (...args) =>
+      void engine.handleLeave(io, socket, ackOf(args)));
+    socket.on(SOCKET_EVENTS.HOST_START, (...args) =>
+      void engine.handleHostIntent(io, socket, "start", ackOf(args)));
+    socket.on(SOCKET_EVENTS.HOST_NEXT, (...args) =>
+      void engine.handleHostIntent(io, socket, "next", ackOf(args)));
+    socket.on(SOCKET_EVENTS.HOST_LOCK, (...args) =>
+      void engine.handleHostIntent(io, socket, "lock", ackOf(args)));
+    socket.on(SOCKET_EVENTS.HOST_REVEAL, (...args) =>
+      void engine.handleHostIntent(io, socket, "reveal", ackOf(args)));
+    socket.on(SOCKET_EVENTS.HOST_END, (...args) =>
+      void engine.handleHostIntent(io, socket, "end", ackOf(args)));
+    socket.on("disconnect", () => engine.handleDisconnect(io, socket));
+  });
+
+  return io;
+}
