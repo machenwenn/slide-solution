@@ -185,6 +185,12 @@ importers:
 
   .:
     devDependencies:
+      '@prisma/client':
+        specifier: ^6.6.0
+        version: 6.19.3(prisma@6.19.3(typescript@5.9.3))(typescript@5.9.3)
+      prisma:
+        specifier: ^6.6.0
+        version: 6.19.3(typescript@5.9.3)
       typescript:
         specifier: ^5.8.3
         version: 5.9.3
@@ -204,13 +210,13 @@ importers:
         specifier: ^5.62.0
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
       '@trpc/client':
-        specifier: ^11.0.0
+        specifier: 11.32.2
         version: 11.32.2(@trpc/server@11.32.2(@types/ws@8.18.2)(next@15.5.29(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3)
       '@trpc/react-query':
-        specifier: ^11.0.0
-        version: 11.28.5(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@trpc/client@11.32.2(@trpc/server@11.32.2(@types/ws@8.18.2)(next@15.5.29(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3))(@trpc/server@11.32.2(@types/ws@8.18.2)(next@15.5.29(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(react@19.3.1)(typescript@5.9.3)
+        specifier: 11.32.2
+        version: 11.32.2(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@trpc/client@11.32.2(@trpc/server@11.32.2(@types/ws@8.18.2)(next@15.5.29(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3))(@trpc/server@11.32.2(@types/ws@8.18.2)(next@15.5.29(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(react@19.3.1)(typescript@5.9.3)
       '@trpc/server':
-        specifier: ^11.0.0
+        specifier: 11.32.2
         version: 11.32.2(@types/ws@8.18.2)(next@15.5.29(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
       argon2:
         specifier: ^0.43.0
@@ -901,12 +907,13 @@ packages:
       '@trpc/server': 11.32.2
       typescript: '>=5.7.2'
 
-  '@trpc/react-query@11.28.5':
-    resolution: {integrity: sha512-ddf/Pu+TQU+CbTUaNr3aK1fCx8bcfWGw0TW9M36mni1fHWDQlrdaScMYzSbw/jBqMutOm0kzMsqvChTvILjKdg==}
+  '@trpc/react-query@11.32.2':
+    resolution: {integrity: sha512-pJ6INQKL8Wh4FiM4f17sJzsr/r967GZMh0LrtObRQhLx5us/hjkcm3rbvp+9GW7/eQzs6MxfLKLqbnrPYRO0ew==}
+    deprecated: '@trpc/react-query only gets bug fixes and will be removed in the next major version of tRPC. Use @trpc/tanstack-react-query instead: https://trpc.io/docs/client/tanstack-react-query/migrating'
     peerDependencies:
       '@tanstack/react-query': ^5.80.3
-      '@trpc/client': 11.28.5
-      '@trpc/server': 11.28.5
+      '@trpc/client': 11.32.2
+      '@trpc/server': 11.32.2
       react: '>=18.2.0'
       typescript: '>=5.7.2'
 
@@ -2145,7 +2152,7 @@ snapshots:
       '@trpc/server': 11.32.2(@types/ws@8.18.2)(next@15.5.29(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3)
       typescript: 5.9.3
 
-  '@trpc/react-query@11.28.5(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@trpc/client@11.32.2(@trpc/server@11.32.2(@types/ws@8.18.2)(next@15.5.29(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3))(@trpc/server@11.32.2(@types/ws@8.18.2)(next@15.5.29(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(react@19.3.1)(typescript@5.9.3)':
+  '@trpc/react-query@11.32.2(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@trpc/client@11.32.2(@trpc/server@11.32.2(@types/ws@8.18.2)(next@15.5.29(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3))(@trpc/server@11.32.2(@types/ws@8.18.2)(next@15.5.29(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(react@19.3.1)(typescript@5.9.3)':
     dependencies:
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.3.1)
       '@trpc/client': 11.32.2(@trpc/server@11.32.2(@types/ws@8.18.2)(next@15.5.29(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@5.9.3))(typescript@5.9.3)

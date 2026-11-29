@@ -1,0 +1,99 @@
+// Data model for the MVP. See docs/architecture.md §3.
+// Slide.data and Answer.payload are Json, validated per slide type with Zod
+// schemas living in packages/shared (single source of truth for both sides).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum SessionStatus {
+  lobby
+  running
+  ended
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  decks        Deck[]
+}
+
+model Deck {
+  id        String        @id @default(cuid())
+  title     String
+  createdAt DateTime      @default(now())
+  ownerId   String
+  owner     User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  slides    Slide[]
+  media     Media[]
+  sessions  GameSession[]
+}
+
+model Slide {
+  id           String   @id @default(cuid())
+  deckId       String
+  deck         Deck     @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  position     Int
+  type         String
+  data         Json
+  timerSeconds Int?
+  imageId      String?
+  image        Media?   @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  answers      Answer[]
+
+  @@unique([deckId, position])
+}
+
+model Media {
+  id          String   @id @default(cuid())
+  path        String
+  mime        String
+  size        Int
+  createdAt   DateTime @default(now())
+  ownerDeckId String
+  ownerDeck   Deck     @relation(fields: [ownerDeckId], references: [id], onDelete: Cascade)
+  slides      Slide[]
+}
+
+model GameSession {
+  id           String        @id @default(cuid())
+  deckId       String
+  deck         Deck          @relation(fields: [deckId], references: [id])
+  pin          String        @unique
+  status       SessionStatus @default(lobby)
+  startedAt    DateTime?
+  endedAt      DateTime?
+  participants Participant[]
+}
+
+model Participant {
+  id             String      @id @default(cuid())
+  sessionId      String
+  session        GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  displayName    String
+  joinedAt       DateTime    @default(now())
+  lastSeenAt     DateTime    @default(now())
+  score          Int         @default(0)
+  reconnectToken String      @unique
+  answers        Answer[]
+}
+
+model Answer {
+  id            String      @id @default(cuid())
+  participantId String
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  slideId       String
+  slide         Slide       @relation(fields: [slideId], references: [id], onDelete: Cascade)
+  payload       Json
+  receivedAt    DateTime    @default(now())
+  points        Int         @default(0)
+
+  @@unique([participantId, slideId])
+}

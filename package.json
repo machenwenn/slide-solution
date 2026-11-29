@@ -8,11 +8,13 @@
     "build": "pnpm -r --if-present build",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
-    "db:generate": "pnpm --filter @livedeck/web prisma:generate",
-    "db:migrate": "pnpm --filter @livedeck/web prisma:migrate",
-    "db:studio": "pnpm --filter @livedeck/web prisma:studio"
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:studio": "prisma studio"
   },
   "devDependencies": {
+    "@prisma/client": "^6.6.0",
+    "prisma": "^6.6.0",
     "typescript": "^5.8.3"
   }
 }
