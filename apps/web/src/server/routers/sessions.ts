@@ -1,7 +1,7 @@
 import { randomInt } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { parseSlideData, pinPayloadSchema } from "@slide-solution/shared";
+import { buildSessionCsv, parseSlideData, pinPayloadSchema } from "@slide-solution/shared";
 import { prisma } from "../db";
 import { protectedProcedure, router } from "../trpc";
 
@@ -76,5 +76,47 @@ export const sessionsRouter = router({
           })),
         },
       };
+    }),
+
+  /** CSV export of a session (participants + answers). Owner only. */
+  exportCsv: protectedProcedure
+    .input(pinPayloadSchema)
+    .query(async ({ ctx, input }) => {
+      const session = await prisma.gameSession.findUnique({
+        where: { pin: input.pin },
+        include: {
+          deck: { include: { slides: { orderBy: { position: "asc" } } } },
+          participants: { include: { answers: true } },
+        },
+      });
+      if (!session || session.deck.ownerId !== ctx.user.id) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Session not found" });
+      }
+      const csv = buildSessionCsv({
+        pin: session.pin,
+        deckTitle: session.deck.title,
+        exportedAt: new Date().toISOString(),
+        slides: session.deck.slides.map((s) => ({
+          id: s.id,
+          position: s.position,
+          title: parseSlideData(s.data).title,
+          type: s.type,
+        })),
+        participants: session.participants.map((p) => ({
+          displayName: p.displayName,
+          score: p.score,
+          joinedAt: p.joinedAt.toISOString(),
+        })),
+        answers: session.participants.flatMap((p) =>
+          p.answers.map((a) => ({
+            slideId: a.slideId,
+            participantName: p.displayName,
+            payloadJson: JSON.stringify(a.payload),
+            points: a.points,
+            receivedAt: a.receivedAt.toISOString(),
+          })),
+        ),
+      });
+      return { pin: session.pin, csv };
     }),
 });

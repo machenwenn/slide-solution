@@ -38,6 +38,20 @@ async function trpc(path, input, cookie) {
   };
 }
 
+async function trpcQuery(path, input, cookie) {
+  const inputParam = encodeURIComponent(JSON.stringify({ "0": { json: input } }));
+  const res = await fetch(`${BASE}/api/trpc/${path}?batch=1&input=${inputParam}`, {
+    headers: cookie ? { cookie } : {},
+  });
+  const body = await res.json();
+  const entry = body?.[0];
+  return {
+    data: entry?.result?.data?.json ?? null,
+    error: entry?.error?.json ?? null,
+    status: res.status,
+  };
+}
+
 const emitAck = (socket, event, payload) =>
   new Promise((resolve) => {
     if (payload === undefined) socket.emit(event, resolve);
@@ -402,6 +416,38 @@ async function main() {
   await emitAck(host, "host:end");
   await endP;
   check("host:end broadcasts ended", true);
+
+  // --- CSV export (owner only) ---
+  r = await trpcQuery("sessions.exportCsv", { pin }, cookie);
+  const csv = r.data?.csv ?? "";
+  check(
+    "sessions.exportCsv returns session metadata",
+    r.status === 200 && !r.error && csv.includes(`session,pin,${pin}`),
+    r.error ?? csv.slice(0, 120),
+  );
+  const aliceLine = csv.split("\r\n").find((l) => l.startsWith("participants,Alice,"));
+  const aliceScore = Number(aliceLine?.split(",")[2] ?? "0");
+  const bobLine = csv.split("\r\n").find((l) => l.startsWith("participants,Bob,"));
+  check(
+    "csv participants sorted by score, Alice > 500 (two correct quizzes)",
+    !!aliceLine && !!bobLine && aliceScore > 500 && csv.indexOf(aliceLine) < csv.indexOf(bobLine),
+    { aliceLine, bobLine },
+  );
+  const answerRows = csv.split("\r\n").filter((l) => l.startsWith("answers,"));
+  check(
+    "csv answers section covers quiz, poll, wordcloud and opentext",
+    ["quiz", "poll", "wordcloud", "opentext"].every((t) => answerRows.some((l) => l.includes(`,${t},`))) &&
+      answerRows.length >= 5,
+    answerRows,
+  );
+  const email2 = `smoke-${Date.now()}b@example.com`;
+  const r2 = await trpc("auth.register", { email: email2, password: "password123" });
+  const r3 = await trpcQuery("sessions.exportCsv", { pin }, r2.cookie);
+  check(
+    "exportCsv rejected for non-owner",
+    r3.status >= 400 || r3.error !== null,
+    { status: r3.status, error: r3.error },
+  );
 
   host.disconnect();
   p2s.disconnect();

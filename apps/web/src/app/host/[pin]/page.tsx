@@ -11,6 +11,7 @@ import {
   type SlideData,
 } from "@slide-solution/shared";
 import { disconnectSocket, getSocket } from "@/lib/socket";
+import { trpc } from "@/lib/trpc";
 import { useServerCountdown } from "@/lib/use-server-countdown";
 
 // Host console: controls the session over the socket (intents only, ADR 0004).
@@ -24,6 +25,23 @@ export default function HostPage({
   const [results, setResults] = useState<ResultsPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const utils = trpc.useUtils();
+
+  const exportCsv = async () => {
+    setError(null);
+    try {
+      const data = await utils.sessions.exportCsv.fetch({ pin });
+      const blob = new Blob([data.csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `session-${data.pin}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "CSV export failed");
+    }
+  };
 
   useEffect(() => {
     const socket = getSocket();
@@ -98,7 +116,11 @@ export default function HostPage({
         Join URL: <span className="font-mono">{joinUrl}</span> —{" "}
         <Link href={`/s/${state.pin}`} className="underline" target="_blank">
           Open projector
-        </Link>
+        </Link>{" "}
+        —{" "}
+        <button type="button" onClick={exportCsv} className="underline">
+          Export CSV
+        </button>
       </p>
 
       {slide && (

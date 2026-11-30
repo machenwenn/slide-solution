@@ -1,5 +1,6 @@
 "use client";
 
+import { QRCodeSVG } from "qrcode.react";
 import { use, useEffect, useState } from "react";
 import {
   SOCKET_EVENTS,
@@ -31,6 +32,12 @@ export default function ProjectorPage({
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
   const [podium, setPodium] = useState<PodiumPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Join URL for the QR code, built client-side from our own origin only.
+  const [joinUrl, setJoinUrl] = useState("");
+
+  useEffect(() => {
+    setJoinUrl(`${window.location.origin}/play?pin=${pin}`);
+  }, [pin]);
 
   useEffect(() => {
     const socket = getSocket();
@@ -89,6 +96,14 @@ export default function ProjectorPage({
         <>
           <p className="text-2xl text-gray-600">Join at</p>
           <p className="mt-2 text-7xl font-mono font-bold tracking-widest">{state.pin}</p>
+          {joinUrl && (
+            <>
+              <div className="mt-6 rounded bg-white p-3">
+                <QRCodeSVG value={joinUrl} size={192} level="M" />
+              </div>
+              <p className="mt-2 break-all text-sm text-gray-500">{joinUrl}</p>
+            </>
+          )}
           <p className="mt-6 text-xl">
             {state.participants.length} player(s) in the lobby
           </p>
