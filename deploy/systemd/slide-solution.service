@@ -1,0 +1,32 @@
+# systemd unit for the app — install to /etc/systemd/system/slide-solution.service
+# Adjust ExecStart paths to your Node/pnpm installation (architecture §6: Node 24 LTS,
+# plain processes, no Docker). Run as a dedicated user, e.g. `slide`.
+#
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now slide-solution
+[Unit]
+Description=Slide Solution (Next.js + Socket.IO, port 3001)
+After=network-online.target postgresql.service redis-server.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=slide
+Group=slide
+WorkingDirectory=/srv/slide-solution/apps/web
+EnvironmentFile=/srv/slide-solution/.env
+Environment=NODE_ENV=production
+Environment=PORT=3001
+# tsx runs the custom server (server.mts) which embeds Next.js + Socket.IO.
+# Replace with the absolute path of pnpm on your VM.
+ExecStart=/usr/local/bin/pnpm exec tsx server.mts
+Restart=always
+RestartSec=2
+# Hardening (MVP level)
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/srv/slide-solution
+
+[Install]
+WantedBy=multi-user.target
