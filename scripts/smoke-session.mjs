@@ -532,6 +532,34 @@ async function main() {
     { status: r3.status, error: r3.error },
   );
 
+  // --- rate limiting (fixed window, per IP; Redis down -> memory fallback) ---
+  const joinHammer = [];
+  for (let i = 0; i < 14; i++) {
+    const s = await connectSocket();
+    joinHammer.push(await emitAck(s, "player:join", { pin: "000000", displayName: `Hammer${i}` }));
+    s.disconnect();
+  }
+  check(
+    "player:join rate limited after 10/60s per IP",
+    joinHammer.some((a) => a?.ok === false && a?.reason === "rate_limited"),
+    joinHammer.map((a) => a?.reason),
+  );
+
+  const authHammer = [];
+  for (let i = 0; i < 12; i++) {
+    authHammer.push(
+      await trpc("auth.register", {
+        email: `smoke-hammer-${Date.now()}-${i}@example.com`,
+        password: "password123",
+      }),
+    );
+  }
+  check(
+    "auth.register rate limited (HTTP 429) after 10/60s per IP",
+    authHammer.some((a) => a.status === 429 || a.error?.data?.code === "TOO_MANY_REQUESTS"),
+    authHammer.map((a) => a.status),
+  );
+
   host.disconnect();
   p2s.disconnect();
   p1b.disconnect();

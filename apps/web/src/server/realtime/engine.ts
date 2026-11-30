@@ -40,6 +40,7 @@ import {
   type SpinResultPayload,
 } from "@slide-solution/shared";
 import { prisma } from "../db";
+import { getRateLimiter, RATE_LIMITS } from "../rate-limit";
 import { getSessionSecret } from "../session";
 import { SESSION_COOKIE, verifySessionToken } from "../session-token";
 import { getOrLoadRoom, getRoom, removeRoom, roomName, type RoomParticipant, type RoomRuntime } from "./store";
@@ -83,6 +84,21 @@ async function hostUserIdFromSocket(socket: Socket): Promise<string | null> {
     select: { id: true },
   });
   return user?.id ?? null;
+}
+
+function socketIp(socket: Socket): string {
+  const xff = socket.handshake.headers["x-forwarded-for"];
+  const raw = Array.isArray(xff) ? xff[0] : xff;
+  if (raw) return raw.split(",")[0]?.trim() ?? "unknown";
+  return socket.handshake.address ?? "unknown";
+}
+
+/** Fixed-window rate limit; returns true when the hit is allowed. */
+async function allow(scope: keyof typeof RATE_LIMITS, key: string): Promise<boolean> {
+  const limiter = await getRateLimiter();
+  const budget = RATE_LIMITS[scope];
+  const rl = await limiter.check(scope, key, budget.limit, budget.windowMs);
+  return rl.allowed;
 }
 
 function listParticipants(room: RoomRuntime) {
@@ -377,6 +393,10 @@ export async function handleHostHello(
   cb?: Ack<HostHelloAck>,
 ): Promise<void> {
   const parsed = pinPayloadSchema.safeParse(raw);
+  if (!(await allow("hostHello", socketIp(socket)))) {
+    cb?.({ ok: false, reason: "rate_limited" });
+    return;
+  }
   const room = parsed.success ? await getOrLoadRoom(parsed.data.pin) : undefined;
   if (!parsed.success || !room) {
     cb?.({ ok: false, reason: "session_not_found" });
@@ -425,6 +445,10 @@ export async function handlePlayerJoin(
     cb?.({ ok: false, reason: "invalid" });
     return;
   }
+  if (!(await allow("join", socketIp(socket)))) {
+    cb?.({ ok: false, reason: "rate_limited" });
+    return;
+  }
   const room = getRoom(parsed.data.pin);
   if (!room || room.status === "ended") {
     cb?.({ ok: false, reason: "session_not_found" });
@@ -465,6 +489,10 @@ export async function handlePlayerRejoin(
   const parsed = reconnectPayloadSchema.safeParse(raw);
   if (!parsed.success) {
     cb?.({ ok: false, reason: "invalid" });
+    return;
+  }
+  if (!(await allow("rejoin", socketIp(socket)))) {
+    cb?.({ ok: false, reason: "rate_limited" });
     return;
   }
   const participant = await prisma.participant.findUnique({
@@ -526,6 +554,10 @@ export async function handleAnswer(
   const room = d.pin ? getRoom(d.pin) : undefined;
   if (!room || d.role !== "player" || !d.participantId) {
     cb?.({ ok: false, reason: "not_joined" });
+    return;
+  }
+  if (!(await allow("answer", `${d.pin}:${d.participantId}`))) {
+    cb?.({ ok: false, reason: "rate_limited" });
     return;
   }
   if (!canAcceptAnswer(room, parsed.data.slideId)) {

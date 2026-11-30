@@ -4,6 +4,8 @@ export * from "./constants";
 export * from "./csv";
 
 export * from "./i18n";
+
+export * from "./rate-limit";
 export * from "./reveal";
 export * from "./scoring";
 export * from "./session";

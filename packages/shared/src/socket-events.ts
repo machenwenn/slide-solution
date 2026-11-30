@@ -83,7 +83,7 @@ export type PinPayload = z.infer<typeof pinPayloadSchema>;
 // verified server-side; ownership of the session's deck is checked.
 export type HostHelloAck =
   | { ok: true; state: SessionState }
-  | { ok: false; reason: "unauthorized" | "session_not_found" | "not_owner" };
+  | { ok: false; reason: "unauthorized" | "session_not_found" | "not_owner" | "rate_limited" };
 
 export type ViewerHelloAck =
   | { ok: true; state: SessionState }
@@ -93,13 +93,13 @@ export type ViewerHelloAck =
 
 export type JoinAck =
   | { ok: true; participantId: string; reconnectToken: string; state: PlayerSnapshot }
-  | { ok: false; reason: "session_not_found" | "session_ended" | "invalid" };
+  | { ok: false; reason: "session_not_found" | "session_ended" | "invalid" | "rate_limited" };
 
 export type AnswerAck =
   | { ok: true }
   | {
       ok: false;
-      reason: "invalid" | "wrong_slide" | "locked" | "duplicate" | "not_joined";
+      reason: "invalid" | "wrong_slide" | "locked" | "duplicate" | "not_joined" | "rate_limited";
     };
 
 export type StatePayload = SessionState;

@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import argon2 from "argon2";
 import { z } from "zod";
 import { prisma } from "../db";
+import { getRateLimiter, RATE_LIMITS } from "../rate-limit";
 import { clearSessionCookie, setSessionCookie } from "../session";
 import { protectedProcedure, publicProcedure, router } from "../trpc";
 
@@ -10,8 +11,21 @@ const credentialsSchema = z.object({
   password: z.string().min(8).max(128),
 });
 
+/** Rate limit for credential attempts (per IP); shared by login and register. */
+async function checkAuthRateLimit(ip: string): Promise<void> {
+  const limiter = await getRateLimiter();
+  const rl = await limiter.check("auth", ip, RATE_LIMITS.auth.limit, RATE_LIMITS.auth.windowMs);
+  if (!rl.allowed) {
+    throw new TRPCError({
+      code: "TOO_MANY_REQUESTS",
+      message: "Too many attempts, try again later",
+    });
+  }
+}
+
 export const authRouter = router({
-  register: publicProcedure.input(credentialsSchema).mutation(async ({ input }) => {
+  register: publicProcedure.input(credentialsSchema).mutation(async ({ ctx, input }) => {
+    await checkAuthRateLimit(ctx.ip);
     const existing = await prisma.user.findUnique({
       where: { email: input.email },
     });
@@ -27,7 +41,8 @@ export const authRouter = router({
     return { user };
   }),
 
-  login: publicProcedure.input(credentialsSchema).mutation(async ({ input }) => {
+  login: publicProcedure.input(credentialsSchema).mutation(async ({ ctx, input }) => {
+    await checkAuthRateLimit(ctx.ip);
     const user = await prisma.user.findUnique({
       where: { email: input.email },
     });
