@@ -3,10 +3,14 @@ import type { Server, Socket } from "socket.io";
 import { Prisma } from "@prisma/client";
 import {
   SOCKET_EVENTS,
+  aggregateOpenText,
+  aggregatePoll,
+  aggregateWordCloud,
   answerPayloadSchema,
   applyHostIntent,
   canAcceptAnswer,
   computeQuizReveal,
+  highlightPayloadSchema,
   joinPayloadSchema,
   maskSlideData,
   pinPayloadSchema,
@@ -20,10 +24,15 @@ import {
   type ViewerHelloAck,
   type PlayerSnapshot,
   type PublicSlide,
+  type OpenTextAnswerView,
+  type OpenTextPlayerPayload,
+  type PollPlayerPayload,
+  type PollSlideData,
   type QuizPlayerPayload,
   type QuizSlideData,
   type SessionState,
   type SlideTypeName,
+  type WordCloudPlayerPayload,
 } from "@slide-solution/shared";
 import { prisma } from "../db";
 import { getSessionSecret } from "../session";
@@ -78,9 +87,22 @@ function listParticipants(room: RoomRuntime) {
   }));
 }
 
-/** Broadcasts the full current state to everyone in the room. */
+/**
+ * Broadcasts the full current state to the room. Player sockets receive a
+ * personalized snapshot (with their own `self`: score, answeredSlideId);
+ * host/projector sockets receive the generic state.
+ */
 function broadcastState(io: Server, room: RoomRuntime): void {
-  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE, buildState(room));
+  const base = buildState(room);
+  const playerSocketIds = [...room.participants.values()]
+    .map((p) => p.socketId)
+    .filter((id): id is string => id !== null);
+  io.to(roomName(room.pin)).except(playerSocketIds).emit(SOCKET_EVENTS.STATE, base);
+  for (const p of room.participants.values()) {
+    if (p.socketId) {
+      io.to(p.socketId).emit(SOCKET_EVENTS.STATE, buildPlayerSnapshot(room, p.id));
+    }
+  }
 }
 
 /** Membership change: lobby_update + full state so every screen stays live. */
@@ -124,15 +146,11 @@ export function buildPlayerSnapshot(
   participantId: string,
 ): PlayerSnapshot {
   const p = room.participants.get(participantId);
-  let answeredSlideId: string | null = null;
-  if (p) {
-    for (const [slideId, m] of room.answers) {
-      if (m.has(p.id)) {
-        answeredSlideId = slideId;
-        break;
-      }
-    }
-  }
+  // answeredSlideId refers to the *current* slide only: it tells the player
+  // UI whether they already answered the slide on screen (fresh per slide).
+  const current = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
+  const answeredSlideId =
+    current && p && room.answers.get(current.id)?.has(p.id) ? current.id : null;
   return {
     ...buildState(room),
     self: {
@@ -194,47 +212,93 @@ async function emitResults(io: Server, room: RoomRuntime, slideIndex: number): P
   const roomId = roomName(room.pin);
   const slide = room.slides[slideIndex];
   if (!slide) return;
-  if (slide.type !== "quiz") {
-    io.to(roomId).emit(SOCKET_EVENTS.RESULTS, {
-      slideId: slide.id,
-      aggregate: { type: "content" },
-    });
-    return;
-  }
-  const quizData = slide.data as QuizSlideData;
   const answerMap = room.answers.get(slide.id) ?? new Map();
   const records = [...answerMap.entries()].map(([participantId, a]) => ({
     participantId,
-    optionIndex: (a.payload as QuizPlayerPayload).optionIndex,
+    payload: a.payload,
     receivedAt: a.receivedAt,
   }));
-  const reveal = computeQuizReveal({
-    answers: records,
-    data: quizData,
-    slideShownAt: room.slideShownAt ?? Date.now(),
-    timerSeconds: slide.timerSeconds,
-  });
-  await prisma.$transaction([
-    ...records.map((r) =>
-      prisma.answer.update({
-        where: { participantId_slideId: { participantId: r.participantId, slideId: slide.id } },
-        data: { points: reveal.points[r.participantId] ?? 0 },
-      }),
-    ),
-    ...Object.entries(reveal.points).map(([participantId, pts]) =>
-      prisma.participant.update({
-        where: { id: participantId },
-        data: { score: { increment: pts } },
-      }),
-    ),
-  ]);
-  for (const [participantId, pts] of Object.entries(reveal.points)) {
-    const p = room.participants.get(participantId);
-    if (p) p.score += pts;
+
+  if (slide.type === "quiz") {
+    const quizData = slide.data as QuizSlideData;
+    const quizRecords = records.map((r) => ({
+      participantId: r.participantId,
+      optionIndex: (r.payload as QuizPlayerPayload).optionIndex,
+      receivedAt: r.receivedAt,
+    }));
+    const reveal = computeQuizReveal({
+      answers: quizRecords,
+      data: quizData,
+      slideShownAt: room.slideShownAt ?? Date.now(),
+      timerSeconds: slide.timerSeconds,
+    });
+    await prisma.$transaction([
+      ...quizRecords.map((r) =>
+        prisma.answer.update({
+          where: { participantId_slideId: { participantId: r.participantId, slideId: slide.id } },
+          data: { points: reveal.points[r.participantId] ?? 0 },
+        }),
+      ),
+      ...Object.entries(reveal.points).map(([participantId, pts]) =>
+        prisma.participant.update({
+          where: { id: participantId },
+          data: { score: { increment: pts } },
+        }),
+      ),
+    ]);
+    for (const [participantId, pts] of Object.entries(reveal.points)) {
+      const p = room.participants.get(participantId);
+      if (p) p.score += pts;
+    }
+    io.to(roomId).emit(SOCKET_EVENTS.RESULTS, {
+      slideId: slide.id,
+      aggregate: reveal.aggregate,
+    });
+    return;
   }
+
+  if (slide.type === "poll") {
+    const data = slide.data as PollSlideData;
+    const aggregate = aggregatePoll(
+      records.map((r) => r.payload as PollPlayerPayload),
+      data,
+    );
+    io.to(roomId).emit(SOCKET_EVENTS.RESULTS, { slideId: slide.id, aggregate });
+    return;
+  }
+
+  if (slide.type === "wordcloud") {
+    const aggregate = aggregateWordCloud(
+      records.map((r) => r.payload as WordCloudPlayerPayload),
+    );
+    io.to(roomId).emit(SOCKET_EVENTS.RESULTS, { slideId: slide.id, aggregate });
+    return;
+  }
+
+  if (slide.type === "opentext") {
+    const rows = await prisma.answer.findMany({
+      where: { slideId: slide.id },
+      include: { participant: { select: { displayName: true } } },
+      orderBy: { receivedAt: "desc" },
+      take: 100,
+    });
+    const answers: OpenTextAnswerView[] = rows.map((row) => ({
+      id: row.id,
+      displayName: row.participant.displayName,
+      text: (row.payload as OpenTextPlayerPayload).text,
+      receivedAt: row.receivedAt.getTime(),
+      highlighted: room.highlightedAnswerId === row.id,
+    }));
+    const aggregate = aggregateOpenText(
+      records.map((r) => r.payload as OpenTextPlayerPayload),
+    );
+    io.to(roomId).emit(SOCKET_EVENTS.RESULTS, { slideId: slide.id, aggregate, answers });
+    return;
+  }
+
   io.to(roomId).emit(SOCKET_EVENTS.RESULTS, {
     slideId: slide.id,
-    aggregate: reveal.aggregate,
+    aggregate: { type: "content" },
   });
 }
 
@@ -467,21 +531,32 @@ export async function handleAnswer(
     return;
   }
   const existing = room.answers.get(slide.id)?.get(d.participantId);
-  // Quiz: one answer per slide per player, no replace. Poll/text slides will
-  // allow replace-before-reveal in sprint 3.
-  if (existing) {
+  // Quiz: one answer per slide per player, no replace. Poll / wordcloud /
+  // opentext: the answer may be replaced while the slide is in "show".
+  const replaceable = slide.type !== "quiz" && slide.type !== "content";
+  if (existing && !replaceable) {
     cb?.({ ok: false, reason: "duplicate" });
     return;
   }
   const receivedAt = Date.now();
-  await prisma.answer.create({
-    data: {
-      participantId: d.participantId,
-      slideId: slide.id,
-      payload: payloadParsed.data as Prisma.InputJsonValue,
-      receivedAt: new Date(receivedAt),
-    },
-  });
+  if (existing) {
+    await prisma.answer.update({
+      where: { participantId_slideId: { participantId: d.participantId, slideId: slide.id } },
+      data: {
+        payload: payloadParsed.data as Prisma.InputJsonValue,
+        receivedAt: new Date(receivedAt),
+      },
+    });
+  } else {
+    await prisma.answer.create({
+      data: {
+        participantId: d.participantId,
+        slideId: slide.id,
+        payload: payloadParsed.data as Prisma.InputJsonValue,
+        receivedAt: new Date(receivedAt),
+      },
+    });
+  }
   let m = room.answers.get(slide.id);
   if (!m) {
     m = new Map();
@@ -492,6 +567,35 @@ export async function handleAnswer(
     where: { id: d.participantId },
     data: { lastSeenAt: new Date() },
   });
+  // Poll / wordcloud / opentext aggregates grow live: broadcast on each answer.
+  if (slide.type !== "quiz" && slide.type !== "content" && room.slideIndex !== null) {
+    await emitResults(io, room, room.slideIndex);
+  }
+  cb?.({ ok: true });
+}
+
+export async function handleHighlight(
+  io: Server,
+  socket: Socket,
+  raw: unknown,
+  cb?: Ack<{ ok: boolean; reason?: string }>,
+): Promise<void> {
+  const parsed = highlightPayloadSchema.safeParse(raw);
+  const d = data(socket);
+  const room = d.pin ? getRoom(d.pin) : undefined;
+  if (!parsed.success || !room || d.role !== "host" || room.hostSocketId !== socket.id) {
+    cb?.({ ok: false, reason: "forbidden" });
+    return;
+  }
+  room.highlightedAnswerId = parsed.data.answerId;
+  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
+    highlightedAnswerId: parsed.data.answerId,
+    serverNow: Date.now(),
+  });
+  // Re-emit results so the open-text wall shows the highlight immediately.
+  if (room.slideIndex !== null) {
+    await emitResults(io, room, room.slideIndex);
+  }
   cb?.({ ok: true });
 }
 

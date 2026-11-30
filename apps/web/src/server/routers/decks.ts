@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
+  DEFAULT_SLIDE_TIMER_SECONDS,
   SLIDE_TYPES,
   parseSlideData,
   slideDataSchema,
@@ -15,16 +16,29 @@ const titleSchema = z.string().trim().min(1).max(200);
 const timerSchema = z.number().int().min(5).max(300).nullish();
 
 function defaultSlideData(type: SlideTypeName): SlideData {
-  if (type === "quiz") {
-    return {
-      type,
-      title: "",
-      question: "New question",
-      options: ["Option 1", "Option 2"],
-      correctIndex: 0,
-    };
+  switch (type) {
+    case "quiz":
+      return {
+        type,
+        title: "",
+        question: "New question",
+        options: ["Option 1", "Option 2"],
+        correctIndex: 0,
+      };
+    case "content":
+      return { type, title: "", body: "" };
+    case "poll":
+      return {
+        type,
+        title: "",
+        question: "New poll question",
+        options: ["Option 1", "Option 2"],
+      };
+    case "wordcloud":
+      return { type, title: "", prompt: "One word that comes to mind" };
+    case "opentext":
+      return { type, title: "", prompt: "Your answer" };
   }
-  return { type, title: "", body: "" };
 }
 
 async function ownedDeck(userId: string, deckId: string) {
@@ -98,6 +112,7 @@ export const decksRouter = router({
           position: count,
           type: input.type,
           data: defaultSlideData(input.type),
+          timerSeconds: DEFAULT_SLIDE_TIMER_SECONDS,
         },
       });
     }),

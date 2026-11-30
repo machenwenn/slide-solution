@@ -7,10 +7,15 @@ import {
   type JoinAck,
   type LeaderboardPayload,
   type LobbyUpdatePayload,
+  type OpenTextAnswerView,
+  type OpenTextSlideData,
   type PlayerSnapshot,
+  type PollSlideData,
   type QuizSlideData,
   type ResultsPayload,
   type SessionState,
+  type WordCloudSlideData,
+  type WordCloudEntry,
 } from "@slide-solution/shared";
 import { disconnectSocket, getSocket, rejoinTokenKey } from "@/lib/socket";
 import { useServerCountdown } from "@/lib/use-server-countdown";
@@ -25,6 +30,8 @@ function PlayPage() {
   const [results, setResults] = useState<ResultsPayload | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
   const [answered, setAnswered] = useState(false);
+  const [word, setWord] = useState("");
+  const [text, setText] = useState("");
 
   useEffect(() => {
     const socket = getSocket();
@@ -60,6 +67,15 @@ function PlayPage() {
 
   const countdown = useServerCountdown(state);
 
+  // Reset the local "answered" flag whenever the slide on screen changes,
+  // so a new question is answerable (the bug: flag stayed true across slides).
+  const slideId = state?.slide?.id;
+  useEffect(() => {
+    setAnswered(false);
+    setWord("");
+    setText("");
+  }, [slideId]);
+
   const join = () => {
     setError(null);
     const socket = getSocket();
@@ -77,12 +93,12 @@ function PlayPage() {
     );
   };
 
-  const answer = (optionIndex: number) => {
+  const answer = (payload: unknown) => {
     if (!state?.slide) return;
     const socket = getSocket();
     socket.emit(
       SOCKET_EVENTS.PLAYER_ANSWER,
-      { slideId: state.slide.id, payload: { optionIndex } },
+      { slideId: state.slide.id, payload },
       (ack: { ok: boolean; reason?: string }) => {
         if (ack.ok) setAnswered(true);
         else setError(ack.reason ?? "error");
@@ -126,7 +142,13 @@ function PlayPage() {
 
   const slide = state.slide;
   const quiz = slide?.type === "quiz" ? (slide.data as QuizSlideData) : null;
+  const poll = slide?.type === "poll" ? (slide.data as PollSlideData) : null;
+  const wc = slide?.type === "wordcloud" ? (slide.data as WordCloudSlideData) : null;
+  const ot = slide?.type === "opentext" ? (slide.data as OpenTextSlideData) : null;
   const quizResults = results?.aggregate?.type === "quiz" ? results.aggregate : null;
+  const pollResults = results?.aggregate?.type === "poll" ? results.aggregate : null;
+  const wcResults = results?.aggregate?.type === "wordcloud" ? results.aggregate : null;
+  const wall = results?.answers ?? null;
 
   return (
     <main className="mx-auto max-w-lg p-8">
@@ -151,8 +173,10 @@ function PlayPage() {
                   <button
                     key={i}
                     type="button"
-                    disabled={answered || state.self?.answeredSlideId === slide.id}
-                    onClick={() => answer(i)}
+                    disabled={
+                      answered || state.self?.answeredSlideId === slide.id
+                    }
+                    onClick={() => answer({ optionIndex: i })}
                     className="rounded border px-4 py-3 text-left disabled:opacity-50"
                   >
                     {opt}
@@ -163,6 +187,90 @@ function PlayPage() {
                 <p className="mt-3 text-green-700">Answer submitted.</p>
               )}
             </>
+          )}
+          {poll && (
+            <>
+              <p className="mt-2 text-lg">{poll.question}</p>
+              <div className="mt-4 flex flex-col gap-2">
+                {poll.options.map((opt, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => answer({ optionIndex: i })}
+                    className="rounded border px-4 py-3 text-left"
+                  >
+                    {opt}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-3 text-sm text-gray-500">
+                You can change your vote until answers close.
+              </p>
+            </>
+          )}
+          {wc && (
+            <div className="mt-4">
+              <p className="text-lg">{wc.prompt}</p>
+              <form
+                className="mt-2 flex gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const w = word.trim();
+                  if (w) {
+                    answer({ words: [w] });
+                    setWord("");
+                  }
+                }}
+              >
+                <input
+                  value={word}
+                  onChange={(e) => setWord(e.target.value)}
+                  maxLength={30}
+                  placeholder="One word…"
+                  className="flex-1 rounded border px-3 py-2"
+                />
+                <button
+                  type="submit"
+                  className="rounded bg-gray-900 px-3 py-2 text-white"
+                >
+                  Add
+                </button>
+              </form>
+              {wcResults && wcResults.entries.length > 0 && (
+                <WordCloud entries={wcResults.entries} />
+              )}
+            </div>
+          )}
+          {ot && (
+            <div className="mt-4">
+              <p className="text-lg">{ot.prompt}</p>
+              <form
+                className="mt-2 flex flex-col gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const t = text.trim();
+                  if (t) {
+                    answer({ text: t });
+                    setText("");
+                  }
+                }}
+              >
+                <textarea
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  maxLength={280}
+                  rows={3}
+                  className="rounded border px-3 py-2"
+                />
+                <button
+                  type="submit"
+                  className="self-start rounded bg-gray-900 px-3 py-2 text-white"
+                >
+                  Submit
+                </button>
+              </form>
+              {wall && wall.length > 0 && <AnswerWall answers={wall} />}
+            </div>
           )}
           {slide.type === "content" && (
             <p className="mt-2 whitespace-pre-wrap">{(slide.data as { body?: string }).body}</p>
@@ -198,6 +306,45 @@ function PlayPage() {
         </div>
       )}
 
+      {state.phase === "reveal" && poll && pollResults && (
+        <div className="mt-6">
+          <h1 className="text-xl font-bold">{poll.question}</h1>
+          <div className="mt-4 flex flex-col gap-2">
+            {poll.options.map((opt, i) => {
+              const count = pollResults.counts[i] ?? 0;
+              return (
+                <div key={i} className="rounded border p-3">
+                  <div className="flex justify-between">
+                    <span>{opt}</span>
+                    <span className="text-sm text-gray-600">{count} vote(s)</span>
+                  </div>
+                  <div className="mt-1 h-2 rounded bg-gray-200">
+                    <div
+                      className="h-2 rounded bg-blue-500"
+                      style={{ width: `${pollResults.total > 0 ? (count / pollResults.total) * 100 : 0}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {state.phase === "reveal" && wc && wcResults && (
+        <div className="mt-6">
+          <h1 className="text-xl font-bold">{wc.prompt}</h1>
+          <WordCloud entries={wcResults.entries} />
+        </div>
+      )}
+
+      {state.phase === "reveal" && wall && wall.length > 0 && (
+        <div className="mt-6">
+          <h1 className="text-xl font-bold">Answers</h1>
+          <AnswerWall answers={wall} />
+        </div>
+      )}
+
       {(state.phase === "results" || state.phase === "podium") && leaderboard && (
         <div className="mt-6">
           <h1 className="text-xl font-bold">Leaderboard</h1>
@@ -222,6 +369,39 @@ function PlayPage() {
         </button>
       </p>
     </main>
+  );
+}
+
+function WordCloud({ entries }: { entries: WordCloudEntry[] }) {
+  const max = Math.max(1, ...entries.map((e) => e.count));
+  return (
+    <div className="mt-4 flex flex-wrap items-baseline gap-2">
+      {entries.map((e) => (
+        <span
+          key={e.word.toLowerCase()}
+          className="rounded border px-2 py-1"
+          style={{ fontSize: `${0.9 + (e.count / max) * 1.1}rem` }}
+        >
+          {e.word}×{e.count}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function AnswerWall({ answers }: { answers: OpenTextAnswerView[] }) {
+  return (
+    <ul className="mt-3 flex flex-col gap-2">
+      {answers.map((a) => (
+        <li
+          key={a.id}
+          className={`rounded border p-3 ${a.highlighted ? "border-yellow-500 bg-yellow-50" : ""}`}
+        >
+          <p>{a.text}</p>
+          <p className="mt-1 text-xs text-gray-500">— {a.displayName}</p>
+        </li>
+      ))}
+    </ul>
   );
 }
 

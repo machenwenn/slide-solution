@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useState } from "react";
-import { SLIDE_TYPES, type SlideData } from "@slide-solution/shared";
+import { DEFAULT_SLIDE_TIMER_SECONDS, SLIDE_TYPES, type SlideData } from "@slide-solution/shared";
 import { StartLiveButton } from "@/components/start-live-button";
 import { trpc } from "@/lib/trpc";
 
@@ -159,28 +159,49 @@ function SlideForm({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
   const data = slide.data;
   const [title, setTitle] = useState(data.title);
   const [timer, setTimer] = useState(
-    slide.timerSeconds === null ? "" : String(slide.timerSeconds),
+    slide.timerSeconds === null
+      ? String(DEFAULT_SLIDE_TIMER_SECONDS)
+      : String(slide.timerSeconds),
   );
   const [question, setQuestion] = useState(
-    data.type === "quiz" ? data.question : "",
+    data.type === "quiz" || data.type === "poll" ? data.question : "",
   );
   const [options, setOptions] = useState<string[]>(
-    data.type === "quiz" ? [...data.options] : ["", ""],
+    data.type === "quiz" || data.type === "poll" ? [...data.options] : ["", ""],
   );
   const [correctIndex, setCorrectIndex] = useState(
     data.type === "quiz" ? data.correctIndex : 0,
   );
   const [body, setBody] = useState(data.type === "content" ? data.body : "");
+  const [prompt, setPrompt] = useState(
+    data.type === "wordcloud" || data.type === "opentext" ? data.prompt : "",
+  );
 
   const update = trpc.decks.updateSlide.useMutation({
     onSuccess: () => utils.decks.get.invalidate({ id: deckId }),
   });
 
+  const maxOptions = data.type === "poll" ? 8 : 4;
+
   const save = () => {
-    const next: SlideData =
-      data.type === "quiz"
-        ? { type: "quiz", title, question, options, correctIndex }
-        : { type: "content", title, body };
+    let next: SlideData;
+    switch (data.type) {
+      case "quiz":
+        next = { type: "quiz", title, question, options, correctIndex };
+        break;
+      case "poll":
+        next = { type: "poll", title, question, options };
+        break;
+      case "content":
+        next = { type: "content", title, body };
+        break;
+      case "wordcloud":
+        next = { type: "wordcloud", title, prompt };
+        break;
+      case "opentext":
+        next = { type: "opentext", title, prompt };
+        break;
+    }
     update.mutate({
       deckId,
       slideId: slide.id,
@@ -211,10 +232,10 @@ function SlideForm({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
         />
       </label>
 
-      {data.type === "quiz" && (
+      {(data.type === "quiz" || data.type === "poll") && (
         <>
           <label className="flex flex-col gap-1 text-sm">
-            Question
+            {data.type === "quiz" ? "Question" : "Poll question"}
             <textarea
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
@@ -223,15 +244,19 @@ function SlideForm({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
             />
           </label>
           <div className="flex flex-col gap-1 text-sm">
-            Options (2–4, radio = correct answer)
+            {data.type === "quiz"
+              ? "Options (2–4, radio = correct answer)"
+              : "Options (2–8)"}
             {options.map((opt, i) => (
               <div key={i} className="flex items-center gap-2">
-                <input
-                  type="radio"
-                  name="correct"
-                  checked={correctIndex === i}
-                  onChange={() => setCorrectIndex(i)}
-                />
+                {data.type === "quiz" && (
+                  <input
+                    type="radio"
+                    name="correct"
+                    checked={correctIndex === i}
+                    onChange={() => setCorrectIndex(i)}
+                  />
+                )}
                 <input
                   value={opt}
                   onChange={(e) => {
@@ -257,7 +282,7 @@ function SlideForm({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
             ))}
             <button
               type="button"
-              disabled={options.length >= 4}
+              disabled={options.length >= maxOptions}
               onClick={() => setOptions([...options, ""])}
               className="self-start rounded border px-2 py-1 text-xs disabled:opacity-30"
             >
@@ -275,6 +300,18 @@ function SlideForm({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
             onChange={(e) => setBody(e.target.value)}
             className="rounded border px-2 py-1"
             rows={6}
+          />
+        </label>
+      )}
+
+      {(data.type === "wordcloud" || data.type === "opentext") && (
+        <label className="flex flex-col gap-1 text-sm">
+          Prompt
+          <textarea
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            className="rounded border px-2 py-1"
+            rows={2}
           />
         </label>
       )}
