@@ -85,9 +85,6 @@ Adding a slide type = implementing this interface + a Zod schema for authoring d
 - No secrets in client bundles (Next.js server-only env access).
 - Pin entropy: 6 digits is fine for 90-second-lived sessions; invalidate pins on session end.
 
-## 9. Development plan (4 sprints)
+## 9. Development plan
 
-1. **Sprint 0–1:** monorepo scaffold, auth (host accounts), deck editor with quiz + content slides, DB schema, `packages/shared` contracts. Wireframe-quality UI.
-2. **Sprint 2:** session engine: rooms, lobby, host control loop, quiz slide live with scoring and leaderboard, player join by PIN, reconnect recovery.
-3. **Sprint 3:** remaining slide types (poll, word cloud, open text), podium, CSV export, QR join, mobile polish, i18n-ready string layer.
-4. **Sprint 4:** hardening: load test (200 players), rate limiting, backups, deploy scripts, external-network audit (zero calls outside origin), first deployment on a China VM.
+The sprint plan and execution order live in `docs/roadmap.md` (living document, re-estimated each sprint). This file stays focused on technical design.

@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Context and rules for AI coding agents working on MainlandPortal slide solution. Read this file fully before making any change. When a task touches product scope, read `docs/PRD.md` first; when it touches data, realtime or deployment, read `docs/architecture.md` first. Decisions marked in `docs/decisions/` are settled: do not relitigate them in code. The repo is pre-development (documentation only so far); these rules apply from the first line of code.
+Context and rules for AI coding agents working on MainlandPortal slide solution. Read this file fully before making any change. When a task touches product scope, read `docs/PRD.md` first; when it touches data, realtime or deployment, read `docs/architecture.md` first; the execution order (sprint plan) lives in `docs/roadmap.md` — follow it unless the task says otherwise. Decisions marked in `docs/decisions/` are settled: do not relitigate them in code. These rules apply to all code, human or AI-written.
 
 ## Mission (3 lines)
 
