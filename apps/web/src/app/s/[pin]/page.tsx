@@ -1,7 +1,8 @@
 "use client";
 
 import { QRCodeSVG } from "qrcode.react";
-import { use, useEffect, useRef, useState } from "react";
+import { SpinnerWheel } from "@slide-solution/ui";
+import { use, useEffect, useMemo, useState } from "react";
 import {
   SOCKET_EVENTS,
   type LeaderboardPayload,
@@ -12,6 +13,7 @@ import {
   type QuizSlideData,
   type ResultsPayload,
   type SessionState,
+  buildWheelSegments,
   type SpinResultPayload,
   type ViewerHelloAck,
   type WordCloudEntry,
@@ -37,8 +39,6 @@ export default function ProjectorPage({
   const [joinUrl, setJoinUrl] = useState("");
   // Spinner wheel: the server picks the winner, we only animate the wheel.
   const [spinResult, setSpinResult] = useState<SpinResultPayload | null>(null);
-  const [rotation, setRotation] = useState(0);
-  const rotRef = useRef(0);
 
   useEffect(() => {
     setJoinUrl(`${window.location.origin}/play?pin=${pin}`);
@@ -72,30 +72,22 @@ export default function ProjectorPage({
 
   const countdown = useServerCountdown(state);
 
-  // Reset the wheel when the slide on screen changes.
+  // Reset the wheel result when the slide on screen changes.
   const slideId = state?.slide?.id;
   useEffect(() => {
-    rotRef.current = 0;
-    setRotation(0);
     setSpinResult(null);
   }, [slideId]);
 
-  // Animate to the server-drawn winner: pointer fixed at the top, so rotate
-  // the wheel so the winner's segment center lands under it (plus full turns).
-  useEffect(() => {
-    if (!spinResult || !state?.slide || spinResult.slideId !== state.slide.id) return;
-    const names = state.participants;
-    if (names.length === 0) return;
-    const idx = names.findIndex((p) => p.id === spinResult.winnerId);
-    if (idx < 0) return;
-    const seg = 360 / names.length;
-    const targetMod = (((-(idx * seg + seg / 2)) % 360) + 360) % 360;
-    const currentMod = ((rotRef.current % 360) + 360) % 360;
-    let delta = targetMod - currentMod;
-    if (delta <= 0) delta += 360;
-    rotRef.current += 5 * 360 + delta;
-    setRotation(rotRef.current);
-  }, [spinResult, state]);
+  // Same segments (and colors) on every screen: built from the shared
+  // participant list. The server draws the winner; we only map it to an index.
+  const wheelSegments = useMemo(
+    () => buildWheelSegments(state?.participants ?? []),
+    [state?.participants],
+  );
+  const wheelTarget =
+    spinResult && state?.slide && spinResult.slideId === state.slide.id
+      ? wheelSegments.findIndex((seg) => seg.id === spinResult.winnerId)
+      : null;
 
   if (error) {
     return (
@@ -194,13 +186,21 @@ export default function ProjectorPage({
             </p>
           )}
           {slide.type === "spinner" && (
-            <SpinnerWheel
-              names={state.participants.map((p) => ({ id: p.id, name: p.displayName }))}
-              rotation={rotation}
-              winnerName={
-                spinResult && spinResult.slideId === slide.id ? spinResult.winnerName : null
-              }
-            />
+            <div className="mt-8 flex flex-col items-center">
+              {wheelSegments.length > 0 && (
+                <SpinnerWheel
+                  segments={wheelSegments}
+                  targetIndex={wheelTarget === -1 ? null : wheelTarget}
+                  spinKey={spinResult && spinResult.slideId === slide.id ? spinResult.spunAt : null}
+                  size={340}
+                />
+              )}
+              {spinResult && spinResult.slideId === slide.id && (
+                <p className="mt-6 text-3xl font-bold text-green-700">
+                  Winner: {spinResult.winnerName}
+                </p>
+              )}
+            </div>
           )}
           {state.phase === "locked" && (
             <p className="mt-8 text-xl text-gray-600">Answers closed…</p>
@@ -344,65 +344,5 @@ function AnswerWall({ answers }: { answers: OpenTextAnswerView[] }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-const WHEEL_COLORS = [
-  "#f87171",
-  "#fbbf24",
-  "#34d399",
-  "#60a5fa",
-  "#a78bfa",
-  "#f472b6",
-  "#fb923c",
-  "#22d3ee",
-];
-
-// Purely presentational: the winner was already drawn server-side, this only
-// spins the wheel so the winning segment ends under the fixed top pointer.
-function SpinnerWheel({
-  names,
-  rotation,
-  winnerName,
-}: {
-  names: { id: string; name: string }[];
-  rotation: number;
-  winnerName: string | null;
-}) {
-  const seg = names.length > 0 ? 360 / names.length : 360;
-  const background =
-    names.length > 0
-      ? `conic-gradient(${names
-          .map((_, i) => `${WHEEL_COLORS[i % WHEEL_COLORS.length]} ${i * seg}deg ${(i + 1) * seg}deg`)
-          .join(", ")})`
-      : "#e5e7eb";
-  return (
-    <div className="mt-8 flex flex-col items-center">
-      <div className="relative" style={{ width: 320, height: 320 }}>
-        <div className="absolute -top-3 left-1/2 z-10 -translate-x-1/2 text-3xl text-gray-900">
-          ▼
-        </div>
-        <div
-          className="h-full w-full rounded-full border-4 border-gray-900 transition-transform duration-[4000ms] ease-out"
-          style={{ transform: `rotate(${rotation}deg)`, background }}
-        >
-          {names.map((p, i) => (
-            <span
-              key={p.id}
-              className="absolute left-1/2 top-1/2 origin-center text-sm font-semibold text-gray-900"
-              style={{
-                transform: `rotate(${i * seg + seg / 2}deg) translate(105px, -50%)`,
-              }}
-            >
-              {p.name}
-            </span>
-          ))}
-        </div>
-        <div className="absolute left-1/2 top-1/2 h-10 w-10 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-gray-900 bg-white" />
-      </div>
-      {winnerName && (
-        <p className="mt-6 text-3xl font-bold text-green-700">Winner: {winnerName}</p>
-      )}
-    </div>
   );
 }

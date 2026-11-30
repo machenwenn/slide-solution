@@ -1,17 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useMemo, useState } from "react";
 import {
   SOCKET_EVENTS,
   type HostHelloAck,
   type LobbyUpdatePayload,
   type ResultsPayload,
+  buildWheelSegments,
   type SessionState,
   type SlideData,
   type SpinAck,
   type SpinResultPayload,
 } from "@slide-solution/shared";
+import { SpinnerWheel } from "@slide-solution/ui";
 import { disconnectSocket, getSocket } from "@/lib/socket";
 import { trpc } from "@/lib/trpc";
 import { useServerCountdown } from "@/lib/use-server-countdown";
@@ -80,6 +82,15 @@ export default function HostPage({
     setSpinResult(null);
     setExcludedIds([]);
   }, [slideId]);
+
+  const wheelSegments = useMemo(
+    () => buildWheelSegments(state?.participants ?? []),
+    [state?.participants],
+  );
+  const wheelTarget =
+    spinResult && state?.slide && spinResult.slideId === state.slide.id
+      ? wheelSegments.findIndex((seg) => seg.id === spinResult.winnerId)
+      : null;
 
   const spin = () => {
     setBusy(true);
@@ -160,6 +171,17 @@ export default function HostPage({
           )}
           {slide.type === "spinner" && (
             <div className="mt-3">
+              {wheelSegments.length > 0 && (
+                <div className="mb-3">
+                  <SpinnerWheel
+                    segments={wheelSegments}
+                    targetIndex={wheelTarget === -1 ? null : wheelTarget}
+                    spinKey={spinResult && spinResult.slideId === slide.id ? spinResult.spunAt : null}
+                    size={200}
+                    spinDurationMs={4500}
+                  />
+                </div>
+              )}
               <button
                 type="button"
                 onClick={spin}

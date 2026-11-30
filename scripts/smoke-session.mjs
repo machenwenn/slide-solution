@@ -468,7 +468,8 @@ async function main() {
     "players receive spin_result broadcast (winner + 2 eligible)",
     spinEv?.slideId === spinId &&
       spinEv?.winnerId === spin1?.result?.winnerId &&
-      spinEv?.eligibleIds?.length === 2,
+      spinEv?.eligibleIds?.length === 2 &&
+      typeof spinEv?.spunAt === "number",
     spinEv,
   );
 

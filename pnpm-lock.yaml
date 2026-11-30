@@ -294,7 +294,14 @@ importers:
         version: 3.2.7(@types/node@22.20.7)(jiti@2.7.0)
 
   packages/ui:
+    dependencies:
+      '@slide-solution/shared':
+        specifier: workspace:*
+        version: link:../shared
     devDependencies:
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
       '@types/react':
         specifier: ^19.0.0
         version: 19.3.3

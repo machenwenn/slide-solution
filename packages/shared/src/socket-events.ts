@@ -150,6 +150,8 @@ export interface SpinResultPayload {
   winnerName: string;
   eligibleIds: string[];
   excludedIds: string[];
+  /** Server clock ms of the draw; used by clients as the spin animation key. */
+  spunAt: number;
 }
 
 export type SpinAck =

@@ -627,6 +627,7 @@ function buildSpinResult(room: RoomRuntime, winnerId: string): SpinResultPayload
       .filter((p) => !room.spinnerExcluded.has(p.id))
       .map((p) => p.id),
     excludedIds: [...room.spinnerExcluded],
+    spunAt: Date.now(),
   };
 }
 
