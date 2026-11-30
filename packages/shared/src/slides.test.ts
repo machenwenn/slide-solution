@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  aggregateOpenText,
+  aggregatePoll,
   aggregateQuiz,
+  aggregateWordCloud,
   parseSlideData,
+  pollPlayerPayloadSchema,
+  wordCloudPlayerPayloadSchema,
+  openTextPlayerPayloadSchema,
   quizPlayerPayloadSchema,
   slideDefinitions,
 } from "./slides";
@@ -42,7 +48,38 @@ describe("slideDataSchema", () => {
     expect(parseSlideData({ type: "content", title: "Intro", body: "hi" }).type).toBe(
       "content",
     );
-    expect(() => parseSlideData({ type: "poll", title: "x" })).toThrow();
+    expect(() => parseSlideData({ type: "spinner", title: "x" })).toThrow();
+  });
+
+  it("accepts poll slides (2-8 options, no correct answer)", () => {
+    expect(
+      parseSlideData({
+        type: "poll",
+        title: "P",
+        question: "Favorite?",
+        options: ["a", "b", "c"],
+      }).type,
+    ).toBe("poll");
+    expect(() =>
+      parseSlideData({ type: "poll", title: "", question: "q", options: ["a"] }),
+    ).toThrow();
+    expect(() =>
+      parseSlideData({
+        type: "poll",
+        title: "",
+        question: "q",
+        options: ["1", "2", "3", "4", "5", "6", "7", "8", "9"],
+      }),
+    ).toThrow();
+  });
+
+  it("accepts wordcloud and opentext slides", () => {
+    expect(
+      parseSlideData({ type: "wordcloud", title: "", prompt: "One word?" }).type,
+    ).toBe("wordcloud");
+    expect(
+      parseSlideData({ type: "opentext", title: "", prompt: "Why?" }).type,
+    ).toBe("opentext");
   });
 });
 
@@ -81,11 +118,79 @@ describe("aggregateQuiz", () => {
   });
 });
 
+describe("aggregatePoll", () => {
+  const data = {
+    type: "poll" as const,
+    title: "",
+    question: "Favorite?",
+    options: ["a", "b", "c"],
+  };
+
+  it("counts votes without any correct answer", () => {
+    const agg = aggregatePoll(
+      [{ optionIndex: 2 }, { optionIndex: 2 }, { optionIndex: 0 }],
+      data,
+    );
+    expect(agg).toEqual({ type: "poll", counts: [1, 0, 2], total: 3 });
+  });
+});
+
+describe("aggregateWordCloud", () => {
+  it("groups words case-insensitively and sorts by count desc", () => {
+    const agg = aggregateWordCloud([
+      { words: ["China", "fast"] },
+      { words: ["china"] },
+      { words: ["Fast", "fun"] },
+    ]);
+    expect(agg.type).toBe("wordcloud");
+    expect(agg.entries).toEqual([
+      { word: "China", count: 2 },
+      { word: "fast", count: 2 },
+      { word: "fun", count: 1 },
+    ]);
+  });
+
+  it("handles empty input", () => {
+    expect(aggregateWordCloud([]).entries).toEqual([]);
+  });
+});
+
+describe("aggregateOpenText", () => {
+  it("counts submissions", () => {
+    expect(aggregateOpenText([{ text: "a" }, { text: "b" }])).toEqual({
+      type: "opentext",
+      total: 2,
+    });
+  });
+});
+
 describe("player payload schemas", () => {
   it("validates quiz payloads", () => {
     expect(quizPlayerPayloadSchema.parse({ optionIndex: 2 })).toEqual({ optionIndex: 2 });
     expect(() => quizPlayerPayloadSchema.parse({ optionIndex: -1 })).toThrow();
     expect(() => quizPlayerPayloadSchema.parse({ optionIndex: 1.5 })).toThrow();
+  });
+
+  it("validates poll payloads", () => {
+    expect(pollPlayerPayloadSchema.parse({ optionIndex: 0 })).toEqual({ optionIndex: 0 });
+    expect(() => pollPlayerPayloadSchema.parse({})).toThrow();
+  });
+
+  it("validates wordcloud payloads (1-3 words, each <= 30 chars)", () => {
+    expect(wordCloudPlayerPayloadSchema.parse({ words: ["a", "b"] }).words).toHaveLength(2);
+    expect(() => wordCloudPlayerPayloadSchema.parse({ words: [] })).toThrow();
+    expect(() =>
+      wordCloudPlayerPayloadSchema.parse({ words: ["a", "b", "c", "d"] }),
+    ).toThrow();
+    expect(() =>
+      wordCloudPlayerPayloadSchema.parse({ words: ["x".repeat(31)] }),
+    ).toThrow();
+  });
+
+  it("validates opentext payloads (1-280 chars)", () => {
+    expect(openTextPlayerPayloadSchema.parse({ text: "hello" }).text).toBe("hello");
+    expect(() => openTextPlayerPayloadSchema.parse({ text: "" })).toThrow();
+    expect(() => openTextPlayerPayloadSchema.parse({ text: "x".repeat(281) })).toThrow();
   });
 
   it("content slides accept no player payload", () => {

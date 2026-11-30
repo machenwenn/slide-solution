@@ -100,9 +100,19 @@ export interface LobbyUpdatePayload {
   participants: LobbyParticipant[];
 }
 
+export interface OpenTextAnswerView {
+  id: string;
+  displayName: string;
+  text: string;
+  receivedAt: number;
+  highlighted: boolean;
+}
+
 export interface ResultsPayload {
   slideId: string;
   aggregate: SlideAggregate;
+  /** Open-text slides only: the wall of answers (newest first, capped). */
+  answers?: OpenTextAnswerView[];
 }
 
 export interface LeaderboardEntry {

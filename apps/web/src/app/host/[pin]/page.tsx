@@ -6,6 +6,7 @@ import {
   SOCKET_EVENTS,
   type HostHelloAck,
   type LobbyUpdatePayload,
+  type ResultsPayload,
   type SessionState,
   type SlideData,
 } from "@slide-solution/shared";
@@ -20,6 +21,7 @@ export default function HostPage({
 }) {
   const { pin } = use(params);
   const [state, setState] = useState<SessionState | null>(null);
+  const [results, setResults] = useState<ResultsPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -34,18 +36,20 @@ export default function HostPage({
       setState((prev) => (prev ? { ...prev, participants: l.participants } : prev));
     socket.on(SOCKET_EVENTS.STATE, onState);
     socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
+    socket.on(SOCKET_EVENTS.RESULTS, setResults);
     return () => {
       socket.off(SOCKET_EVENTS.STATE, onState);
       socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
+      socket.off(SOCKET_EVENTS.RESULTS, setResults);
       disconnectSocket();
     };
   }, [pin]);
 
   const countdown = useServerCountdown(state);
 
-  const intent = (event: string) => {
+  const intent = (event: string, payload?: unknown) => {
     setBusy(true);
-    getSocket().emit(event, (ack: { ok: boolean; reason?: string }) => {
+    getSocket().emit(event, payload, (ack: { ok: boolean; reason?: string }) => {
       setBusy(false);
       if (!ack?.ok) setError(ack?.reason ?? "rejected");
     });
@@ -144,6 +148,29 @@ export default function HostPage({
           </button>
         )}
       </div>
+
+      {results?.answers && results.answers.length > 0 && (
+        <div className="mt-4 rounded border p-4">
+          <p className="text-sm font-semibold">Answers ({results.answers.length}) — click to highlight</p>
+          <ul className="mt-2 flex flex-col gap-1">
+            {results.answers.map((a) => (
+              <li key={a.id} className="flex items-center justify-between gap-2 rounded border px-2 py-1 text-sm">
+                <span>
+                  {a.text} <span className="text-gray-500">— {a.displayName}</span>
+                  {a.highlighted && <span className="ml-1 text-yellow-600">highlighted</span>}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => intent(SOCKET_EVENTS.HOST_HIGHLIGHT, { answerId: a.id })}
+                  className="rounded border px-2 py-0.5 text-xs"
+                >
+                  Highlight
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {state.phase === "ended" && <p className="mt-6 text-lg">Session ended.</p>}
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}

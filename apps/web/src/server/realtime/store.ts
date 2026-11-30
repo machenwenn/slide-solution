@@ -40,6 +40,7 @@ export interface RoomRuntime extends RoomState {
   answers: Map<string, Map<string, CachedAnswer>>;
   slideShownAt: number | null;
   timerHandle: ReturnType<typeof setTimeout> | null;
+  highlightedAnswerId: string | null;
 }
 
 const PHASES: readonly SessionPhase[] = [
@@ -126,6 +127,7 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     answers: new Map(),
     slideShownAt: null,
     timerHandle: null,
+    highlightedAnswerId: null,
   };
   rooms.set(session.pin, room);
   return room;

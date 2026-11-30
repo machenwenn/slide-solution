@@ -5,11 +5,16 @@ import {
   SOCKET_EVENTS,
   type LeaderboardPayload,
   type LobbyUpdatePayload,
+  type OpenTextAnswerView,
   type PodiumPayload,
+  type PollSlideData,
   type QuizSlideData,
   type ResultsPayload,
   type SessionState,
   type ViewerHelloAck,
+  type WordCloudEntry,
+  type WordCloudSlideData,
+  type OpenTextSlideData,
 } from "@slide-solution/shared";
 import { disconnectSocket, getSocket } from "@/lib/socket";
 import { useServerCountdown } from "@/lib/use-server-countdown";
@@ -70,7 +75,13 @@ export default function ProjectorPage({
 
   const slide = state.slide;
   const quiz = slide?.type === "quiz" ? (slide.data as QuizSlideData) : null;
+  const poll = slide?.type === "poll" ? (slide.data as PollSlideData) : null;
+  const wc = slide?.type === "wordcloud" ? (slide.data as WordCloudSlideData) : null;
+  const ot = slide?.type === "opentext" ? (slide.data as OpenTextSlideData) : null;
   const quizResults = results?.aggregate?.type === "quiz" ? results.aggregate : null;
+  const pollResults = results?.aggregate?.type === "poll" ? results.aggregate : null;
+  const wcResults = results?.aggregate?.type === "wordcloud" ? results.aggregate : null;
+  const wall = results?.answers ?? null;
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center p-8 text-center">
@@ -105,6 +116,30 @@ export default function ProjectorPage({
                 </div>
               ))}
             </div>
+          )}
+          {poll && (
+            <>
+              <p className="mt-6 text-2xl">{poll.question}</p>
+              <div className="mt-8 grid w-full max-w-2xl grid-cols-2 gap-4">
+                {poll.options.map((opt, i) => (
+                  <div key={i} className="rounded border px-6 py-8 text-2xl">
+                    {opt}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+          {wc && (
+            <>
+              <p className="mt-6 text-2xl">{wc.prompt}</p>
+              {wcResults && <WordCloud entries={wcResults.entries} />}
+            </>
+          )}
+          {ot && (
+            <>
+              <p className="mt-6 text-2xl">{ot.prompt}</p>
+              {wall && wall.length > 0 && <AnswerWall answers={wall} />}
+            </>
           )}
           {slide.type === "content" && (
             <p className="mt-6 whitespace-pre-wrap text-2xl">
@@ -145,6 +180,45 @@ export default function ProjectorPage({
         </>
       )}
 
+      {state.phase === "reveal" && poll && pollResults && (
+        <>
+          <h1 className="text-4xl font-bold">{poll.question}</h1>
+          <div className="mt-8 flex w-full max-w-2xl flex-col gap-3">
+            {poll.options.map((opt, i) => {
+              const count = pollResults.counts[i] ?? 0;
+              return (
+                <div key={i} className="text-left">
+                  <div className="flex justify-between text-xl">
+                    <span>{opt}</span>
+                    <span>{count}</span>
+                  </div>
+                  <div className="mt-1 h-4 rounded bg-gray-200">
+                    <div
+                      className="h-4 rounded bg-blue-500"
+                      style={{ width: `${pollResults.total > 0 ? (count / pollResults.total) * 100 : 0}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {state.phase === "reveal" && wc && wcResults && (
+        <>
+          <h1 className="text-4xl font-bold">{wc.prompt}</h1>
+          <WordCloud entries={wcResults.entries} />
+        </>
+      )}
+
+      {state.phase === "reveal" && wall && wall.length > 0 && (
+        <>
+          <h1 className="text-4xl font-bold">Answers</h1>
+          <AnswerWall answers={wall} />
+        </>
+      )}
+
       {state.phase === "results" && leaderboard && (
         <>
           <h1 className="text-4xl font-bold">Leaderboard</h1>
@@ -179,5 +253,40 @@ export default function ProjectorPage({
 
       {state.phase === "ended" && <p className="text-4xl font-bold">Thank you!</p>}
     </main>
+  );
+}
+
+function WordCloud({ entries }: { entries: WordCloudEntry[] }) {
+  const max = Math.max(1, ...entries.map((e) => e.count));
+  return (
+    <div className="mt-8 flex flex-wrap items-baseline justify-center gap-3">
+      {entries.map((e) => (
+        <span
+          key={e.word.toLowerCase()}
+          className="rounded border px-3 py-1"
+          style={{ fontSize: `${1 + (e.count / max) * 2}rem` }}
+        >
+          {e.word}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function AnswerWall({ answers }: { answers: OpenTextAnswerView[] }) {
+  return (
+    <ul className="mt-6 flex w-full max-w-2xl flex-col gap-2">
+      {answers.map((a) => (
+        <li
+          key={a.id}
+          className={`rounded border p-3 text-left text-xl ${
+            a.highlighted ? "border-yellow-500 bg-yellow-50" : ""
+          }`}
+        >
+          {a.text}
+          <span className="mt-1 block text-sm text-gray-500">— {a.displayName}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
