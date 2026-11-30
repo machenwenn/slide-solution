@@ -6,7 +6,7 @@ https://mainlandportal.com
 
 - Host presents a deck of interactive slides on the big screen; participants join instantly from their phone: PIN or QR code, no account, no app install
 - Implemented today: host auth, deck editor (quiz + content slides), live sessions over Socket.IO with PIN join, host control loop, server-authoritative quiz scoring and reconnect recovery
-- Roadmap per `docs/PRD.md`: poll, word cloud, open text, spinner wheel slides, podium, CSV export
+- Roadmap: see `docs/roadmap.md` — sprint 3 next (poll, word cloud, open text, spinner wheel slides, podium, CSV export)
 - Everything (app, database, realtime, media, fonts) is self-hosted on a single server: no external CDN, no blocked third-party service
 
 ## Repository layout
@@ -38,7 +38,8 @@ Root config: `package.json` (workspace scripts: `dev`, `build`, `test`, `typeche
 | `AGENTS.md` | Context, non-negotiable constraints and conventions for AI agents — read this first |
 | `CLAUDE.md` | Pointer to `AGENTS.md` for Claude Code |
 | `docs/PRD.md` | Product requirements: scope, slide types, scoring, roles — source of truth for scope |
-| `docs/architecture.md` | Stack, monorepo layout, data model, Socket.IO protocol, deployment, sprint plan |
+| `docs/architecture.md` | Stack, monorepo layout, data model, Socket.IO protocol, deployment |
+| `docs/roadmap.md` | Sprint plan / execution order — living document, re-estimated each sprint |
 | `docs/decisions/` | Architecture Decision Records (ADRs) — settled decisions, do not relitigate |
 
 ## Stack (summary)
@@ -69,4 +70,4 @@ pnpm db:studio                # web UI to inspect the database
 
 ## Status
 
-MVP in development. `docs/` holds the product and architecture brief that all development (human or AI-assisted) must follow; see `docs/architecture.md` §9 for the sprint plan.
+MVP in development. `docs/` holds the product and architecture brief that all development (human or AI-assisted) must follow; sprint plan in `docs/roadmap.md` (sprints 0–2 done, sprint 3 next).
