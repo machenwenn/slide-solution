@@ -184,6 +184,22 @@ async function main() {
   );
   check("decks.updateSlide opentext", r.status === 200 && !r.error, r.error);
 
+  r = await trpc(
+    "decks.updateSlide",
+    {
+      deckId,
+      slideId: textId,
+      data: { type: "opentext", title: "Feedback", prompt: "Any feedback?" },
+      timerSeconds: null,
+    },
+    cookie,
+  );
+  check(
+    "decks.updateSlide with empty timer stores null (no timer), not the 10s default",
+    r.status === 200 && !r.error && r.data?.timerSeconds === null,
+    r.data,
+  );
+
   r = await trpc("sessions.create", { deckId }, cookie);
   const pin = r.data?.pin;
   check("sessions.create returns 6-digit pin", typeof pin === "string" && /^\d{6}$/.test(pin));

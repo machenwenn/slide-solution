@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useState } from "react";
-import { DEFAULT_SLIDE_TIMER_SECONDS, SLIDE_TYPES, type SlideData } from "@slide-solution/shared";
+import { SLIDE_TYPES, type SlideData } from "@slide-solution/shared";
 import { StartLiveButton } from "@/components/start-live-button";
 import { trpc } from "@/lib/trpc";
 
@@ -158,10 +158,10 @@ function SlideForm({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
   const utils = trpc.useUtils();
   const data = slide.data;
   const [title, setTitle] = useState(data.title);
+  // Empty field means "no timer" (null in DB); the 10s default only applies
+  // when a slide is created, never when an existing null timer is reopened.
   const [timer, setTimer] = useState(
-    slide.timerSeconds === null
-      ? String(DEFAULT_SLIDE_TIMER_SECONDS)
-      : String(slide.timerSeconds),
+    slide.timerSeconds === null ? "" : String(slide.timerSeconds),
   );
   const [question, setQuestion] = useState(
     data.type === "quiz" || data.type === "poll" ? data.question : "",
