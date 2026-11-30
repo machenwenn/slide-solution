@@ -2,6 +2,8 @@ export * from "./brand";
 export * from "./constants";
 
 export * from "./csv";
+
+export * from "./i18n";
 export * from "./reveal";
 export * from "./scoring";
 export * from "./session";

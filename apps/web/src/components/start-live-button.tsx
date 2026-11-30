@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@slide-solution/shared";
+
 import { useRouter } from "next/navigation";
 import { trpc } from "@/lib/trpc";
 
@@ -15,7 +17,7 @@ export function StartLiveButton({ deckId }: { deckId: string }) {
       disabled={create.isPending}
       className="rounded bg-green-700 px-3 py-1 text-white disabled:opacity-50"
     >
-      {create.isPending ? "Starting…" : "Start live session"}
+      {create.isPending ? t("editor.starting") : t("editor.start_live")}
     </button>
   );
 }

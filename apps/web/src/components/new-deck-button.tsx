@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@slide-solution/shared";
+
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { trpc } from "@/lib/trpc";
@@ -22,7 +24,7 @@ export function NewDeckButton() {
       <input
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder="New deck title"
+        placeholder={t("decks.new_placeholder")}
         className="rounded border px-3 py-1"
       />
       <button
@@ -30,7 +32,7 @@ export function NewDeckButton() {
         disabled={create.isPending || !title.trim()}
         className="rounded bg-gray-900 px-3 py-1 text-white disabled:opacity-50"
       >
-        Create deck
+        {t("decks.create")}
       </button>
     </form>
   );

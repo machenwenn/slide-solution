@@ -1,3 +1,4 @@
+import { t } from "@slide-solution/shared";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { NewDeckButton } from "@/components/new-deck-button";
@@ -15,14 +16,14 @@ export default async function DecksPage() {
     include: { _count: { select: { slides: true } } },
   });
   return (
-    <main className="mx-auto max-w-2xl p-8">
-      <h1 className="text-2xl font-bold">My decks</h1>
+    <main className="mx-auto max-w-2xl p-4 sm:p-8">
+      <h1 className="text-2xl font-bold">{t("decks.title")}</h1>
       <div className="mt-4">
         <NewDeckButton />
       </div>
       <ul className="mt-4 flex flex-col gap-2">
         {decks.length === 0 && (
-          <li className="text-gray-500">No decks yet — create one above.</li>
+          <li className="text-gray-500">{t("decks.empty")}</li>
         )}
         {decks.map((deck) => (
           <li
@@ -33,7 +34,7 @@ export default async function DecksPage() {
               {deck.title}
             </Link>
             <span className="text-sm text-gray-500">
-              {deck._count.slides} slides
+              {t("decks.slides_count", { count: deck._count.slides })}
             </span>
           </li>
         ))}

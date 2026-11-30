@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { use, useEffect, useMemo, useState } from "react";
 import {
-  SOCKET_EVENTS,
+  t,  SOCKET_EVENTS,
   type HostHelloAck,
   type LobbyUpdatePayload,
   type ResultsPayload,
@@ -12,6 +12,7 @@ import {
   type SlideData,
   type SpinAck,
   type SpinResultPayload,
+
 } from "@slide-solution/shared";
 import { SpinnerWheel } from "@slide-solution/ui";
 import { disconnectSocket, getSocket } from "@/lib/socket";
@@ -115,7 +116,7 @@ export default function HostPage({
   if (error && !state) {
     return (
       <main className="mx-auto max-w-lg p-8">
-        <p className="text-red-600">Cannot host session {pin}: {error}</p>
+        <p className="text-red-600">{t("host.cannot_host", { pin, reason: error })}</p>
         <p className="mt-2">
           <Link href="/decks" className="underline">
             Back to my decks
@@ -125,7 +126,7 @@ export default function HostPage({
     );
   }
   if (!state) {
-    return <main className="p-8">Connecting as host…</main>;
+    return <main className="p-8">{t("host.connecting")}</main>;
   }
 
   const slide = state.slide;
@@ -136,14 +137,12 @@ export default function HostPage({
       : `/play?pin=${state.pin}`;
 
   return (
-    <main className="mx-auto max-w-2xl p-8">
-      <h1 className="text-2xl font-bold">Host console — PIN {state.pin}</h1>
+    <main className="mx-auto max-w-2xl p-4 sm:p-8">
+      <h1 className="text-2xl font-bold">{t("host.title", { pin: state.pin })}</h1>
       <p className="mt-1 text-sm text-gray-600">
-        Phase: <span className="font-mono">{state.phase}</span> — slide{" "}
-        {state.slideIndex === null ? "-" : state.slideIndex + 1}/{state.slidesCount} —{" "}
-        {state.participants.length} player(s)
+        {t("host.status_line", { phase: state.phase, current: state.slideIndex === null ? "-" : state.slideIndex + 1, total: state.slidesCount, count: state.participants.length })}
         {countdown !== null && (
-          <span className="ml-2 font-mono">— {countdown}s left</span>
+          <span className="ml-2 font-mono">{t("host.time_left", { count: countdown })}</span>
         )}
       </p>
       {state.participants.length > 0 && (
@@ -152,20 +151,20 @@ export default function HostPage({
         </p>
       )}
       <p className="mt-1 text-sm">
-        Join URL: <span className="font-mono">{joinUrl}</span> —{" "}
+        {t("host.join_url")} <span className="font-mono">{joinUrl}</span> —{" "}
         <Link href={`/s/${state.pin}`} className="underline" target="_blank">
-          Open projector
+          {t("host.open_projector")}
         </Link>{" "}
         —{" "}
         <button type="button" onClick={exportCsv} className="underline">
-          Export CSV
+          {t("host.export_csv")}
         </button>
       </p>
 
       {slide && (
         <div className="mt-4 rounded border p-4">
-          <p className="text-sm text-gray-500 capitalize">{slide.type} slide</p>
-          <p className="text-lg font-semibold">{slideData?.title || "(untitled)"}</p>
+          <p className="text-sm text-gray-500 capitalize">{t("host.slide_type", { type: slide.type })}</p>
+          <p className="text-lg font-semibold">{slideData?.title || t("host.untitled")}</p>
           {slide.type === "quiz" && (
             <p className="mt-1">{(slideData as { question?: string })?.question}</p>
           )}
@@ -188,11 +187,11 @@ export default function HostPage({
                 disabled={busy}
                 className="rounded bg-purple-700 px-4 py-2 text-white disabled:opacity-50"
               >
-                Spin the wheel
+                {t("host.spin")}
               </button>
               {spinResult && spinResult.slideId === slide.id && (
                 <p className="mt-2 text-lg font-semibold text-green-700">
-                  Winner: {spinResult.winnerName}
+                  {t("host.winner", { name: spinResult.winnerName })}
                 </p>
               )}
               <ul className="mt-3 flex flex-col gap-1">
@@ -211,7 +210,7 @@ export default function HostPage({
                         }
                         className="rounded border px-2 py-0.5 text-xs disabled:opacity-50"
                       >
-                        Exclude from future spins
+                        {t("host.exclude")}
                       </button>
                     </li>
                   );
@@ -225,57 +224,57 @@ export default function HostPage({
       <div className="mt-4 flex flex-wrap gap-2">
         {state.phase === "lobby" && (
           <button onClick={() => intent(SOCKET_EVENTS.HOST_START)} disabled={busy} className="rounded bg-green-700 px-4 py-2 text-white disabled:opacity-50">
-            Start
+            {t("host.start")}
           </button>
         )}
         {(state.phase === "show" || state.phase === "locked") && (
           <>
             {state.phase === "show" && (
               <button onClick={() => intent(SOCKET_EVENTS.HOST_LOCK)} disabled={busy} className="rounded bg-gray-700 px-4 py-2 text-white disabled:opacity-50">
-                Lock answers
+                {t("host.lock")}
               </button>
             )}
             <button onClick={() => intent(SOCKET_EVENTS.HOST_REVEAL)} disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50">
-              Reveal
+              {t("host.reveal")}
             </button>
             <button onClick={() => intent(SOCKET_EVENTS.HOST_NEXT)} disabled={busy} className="rounded bg-gray-900 px-4 py-2 text-white disabled:opacity-50">
-              Next
+              {t("host.next")}
             </button>
           </>
         )}
         {(state.phase === "reveal" || state.phase === "results") && (
           <button onClick={() => intent(SOCKET_EVENTS.HOST_NEXT)} disabled={busy} className="rounded bg-gray-900 px-4 py-2 text-white disabled:opacity-50">
-            Next
+            {t("host.next")}
           </button>
         )}
         {state.phase === "podium" && (
           <button onClick={() => intent(SOCKET_EVENTS.HOST_END)} disabled={busy} className="rounded bg-red-700 px-4 py-2 text-white disabled:opacity-50">
-            End session
+            {t("host.end_session")}
           </button>
         )}
         {state.phase !== "ended" && state.phase !== "podium" && (
           <button onClick={() => intent(SOCKET_EVENTS.HOST_END)} disabled={busy} className="rounded border border-red-700 px-4 py-2 text-red-700 disabled:opacity-50">
-            End now
+            {t("host.end_now")}
           </button>
         )}
       </div>
 
       {results?.answers && results.answers.length > 0 && (
         <div className="mt-4 rounded border p-4">
-          <p className="text-sm font-semibold">Answers ({results.answers.length}) — click to highlight</p>
+          <p className="text-sm font-semibold">{t("host.answers_header", { count: results.answers.length })}</p>
           <ul className="mt-2 flex flex-col gap-1">
             {results.answers.map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-2 rounded border px-2 py-1 text-sm">
                 <span>
                   {a.text} <span className="text-gray-500">— {a.displayName}</span>
-                  {a.highlighted && <span className="ml-1 text-yellow-600">highlighted</span>}
+                  {a.highlighted && <span className="ml-1 text-yellow-600">{t("host.highlighted")}</span>}
                 </span>
                 <button
                   type="button"
                   onClick={() => intent(SOCKET_EVENTS.HOST_HIGHLIGHT, { answerId: a.id })}
                   className="rounded border px-2 py-0.5 text-xs"
                 >
-                  Highlight
+                  {t("host.highlight")}
                 </button>
               </li>
             ))}
@@ -283,7 +282,7 @@ export default function HostPage({
         </div>
       )}
 
-      {state.phase === "ended" && <p className="mt-6 text-lg">Session ended.</p>}
+      {state.phase === "ended" && <p className="mt-6 text-lg">{t("host.ended")}</p>}
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
     </main>
   );

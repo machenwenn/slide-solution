@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { use, useState } from "react";
-import { SLIDE_TYPES, type SlideData } from "@slide-solution/shared";
+import { t, SLIDE_TYPES, type SlideData } from "@slide-solution/shared";
 import { StartLiveButton } from "@/components/start-live-button";
 import { trpc } from "@/lib/trpc";
 
@@ -41,11 +41,11 @@ export default function DeckEditorPage({
     return (
       <main className="p-8">
         <p className="text-red-600">
-          {deckQuery.error?.message ?? "Deck not found"}
+          {deckQuery.error?.message ?? t("decks.not_found")}
         </p>
         <p className="mt-2">
           <Link href="/decks" className="underline">
-            Back to my decks
+            {t("decks.back")}
           </Link>
         </p>
       </main>
@@ -57,10 +57,10 @@ export default function DeckEditorPage({
   const selected = slides.find((s) => s.id === selectedId) ?? slides[0] ?? null;
 
   return (
-    <main className="mx-auto max-w-4xl p-8">
+    <main className="mx-auto max-w-4xl p-4 sm:p-8">
       <p className="text-sm text-gray-600">
         <Link href="/decks" className="underline">
-          My decks
+          {t("editor.my_decks")}
         </Link>
       </p>
       <div className="mt-1 flex items-center gap-3">
@@ -69,20 +69,20 @@ export default function DeckEditorPage({
       </div>
 
       <div className="mt-2 flex gap-2">
-        {SLIDE_TYPES.map((t) => (
+        {SLIDE_TYPES.map((st) => (
           <button
-            key={t}
+            key={st}
             type="button"
-            onClick={() => addSlide.mutate({ id, type: t })}
+            onClick={() => addSlide.mutate({ id, type: st })}
             disabled={addSlide.isPending}
             className="rounded border px-3 py-1 capitalize disabled:opacity-50"
           >
-            Add {t} slide
+            {t("editor.add_slide", { type: st })}
           </button>
         ))}
       </div>
 
-      <div className="mt-4 grid grid-cols-[16rem_1fr] gap-4">
+      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-[16rem_1fr]">
         <ul className="flex flex-col gap-1">
           {slides.map((slide, index) => (
             <li
@@ -96,7 +96,7 @@ export default function DeckEditorPage({
                 onClick={() => setSelectedId(slide.id)}
                 className="block w-full text-left"
               >
-                {index + 1}. {slide.data.title || slide.type}
+                {t("editor.slide_item", { position: index + 1, title: slide.data.title || slide.type })}
               </button>
               <div className="mt-1 flex gap-1 text-xs">
                 <button
@@ -111,7 +111,7 @@ export default function DeckEditorPage({
                   }
                   className="rounded border px-1 disabled:opacity-30"
                 >
-                  Up
+                  {t("editor.up")}
                 </button>
                 <button
                   type="button"
@@ -125,7 +125,7 @@ export default function DeckEditorPage({
                   }
                   className="rounded border px-1 disabled:opacity-30"
                 >
-                  Down
+                  {t("editor.down")}
                 </button>
                 <button
                   type="button"
@@ -134,20 +134,20 @@ export default function DeckEditorPage({
                   }
                   className="rounded border px-1 text-red-600"
                 >
-                  Delete
+                  {t("editor.delete")}
                 </button>
               </div>
             </li>
           ))}
           {slides.length === 0 && (
-            <li className="text-sm text-gray-500">No slides yet.</li>
+            <li className="text-sm text-gray-500">{t("editor.no_slides")}</li>
           )}
         </ul>
 
         {selected ? (
           <SlideForm key={selected.id} deckId={id} slide={selected} />
         ) : (
-          <p className="text-gray-500">Select a slide or add one.</p>
+          <p className="text-gray-500">{t("editor.select_slide")}</p>
         )}
       </div>
     </main>
@@ -215,9 +215,9 @@ function SlideForm({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
 
   return (
     <div className="flex flex-col gap-3 rounded border p-4">
-      <div className="text-sm font-semibold capitalize">{slide.type} slide</div>
+      <div className="text-sm font-semibold capitalize">{t("editor.slide_type", { type: slide.type })}</div>
       <label className="flex flex-col gap-1 text-sm">
-        Title
+        {t("editor.title")}
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -225,12 +225,12 @@ function SlideForm({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
         />
       </label>
       <label className="flex flex-col gap-1 text-sm">
-        Timer (seconds, 5–300, empty = none)
+        {t("editor.timer")}
         <input
           value={timer}
           onChange={(e) => setTimer(e.target.value)}
           inputMode="numeric"
-          placeholder="none"
+          placeholder={t("editor.timer_placeholder")}
           className="w-32 rounded border px-2 py-1"
         />
       </label>
@@ -238,7 +238,7 @@ function SlideForm({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
       {(data.type === "quiz" || data.type === "poll") && (
         <>
           <label className="flex flex-col gap-1 text-sm">
-            {data.type === "quiz" ? "Question" : "Poll question"}
+            {data.type === "quiz" ? t("editor.question") : t("editor.poll_question")}
             <textarea
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
@@ -248,8 +248,8 @@ function SlideForm({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
           </label>
           <div className="flex flex-col gap-1 text-sm">
             {data.type === "quiz"
-              ? "Options (2–4, radio = correct answer)"
-              : "Options (2–8)"}
+              ? t("editor.options_quiz")
+              : t("editor.options_poll")}
             {options.map((opt, i) => (
               <div key={i} className="flex items-center gap-2">
                 {data.type === "quiz" && (
@@ -289,7 +289,7 @@ function SlideForm({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
               onClick={() => setOptions([...options, ""])}
               className="self-start rounded border px-2 py-1 text-xs disabled:opacity-30"
             >
-              Add option
+              {t("editor.add_option")}
             </button>
           </div>
         </>
@@ -297,7 +297,7 @@ function SlideForm({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
 
       {data.type === "content" && (
         <label className="flex flex-col gap-1 text-sm">
-          Body
+          {t("editor.body")}
           <textarea
             value={body}
             onChange={(e) => setBody(e.target.value)}
@@ -309,7 +309,7 @@ function SlideForm({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
 
       {(data.type === "wordcloud" || data.type === "opentext") && (
         <label className="flex flex-col gap-1 text-sm">
-          Prompt
+          {t("editor.prompt")}
           <textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
@@ -326,7 +326,7 @@ function SlideForm({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
           disabled={update.isPending}
           className="rounded bg-gray-900 px-3 py-1 text-white disabled:opacity-50"
         >
-          Save slide
+          {t("editor.save")}
         </button>
         {update.error && (
           <span className="text-sm text-red-600">{update.error.message}</span>

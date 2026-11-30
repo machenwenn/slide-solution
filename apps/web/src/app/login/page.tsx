@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { trpc } from "@/lib/trpc";
 
-import { APP_NAME } from "@slide-solution/shared";
+import { t, APP_NAME } from "@slide-solution/shared";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -29,7 +29,7 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="mx-auto max-w-sm p-8">
+    <main className="mx-auto max-w-sm p-4 sm:p-8">
       <h1 className="text-2xl font-bold">{APP_NAME}</h1>
       <div className="mt-4 flex gap-2">
         {(["login", "register"] as const).map((m) => (
@@ -37,11 +37,11 @@ export default function LoginPage() {
             key={m}
             type="button"
             onClick={() => setMode(m)}
-            className={`rounded border px-3 py-1 capitalize ${
+            className={`rounded border px-3 py-2 capitalize ${
               mode === m ? "bg-gray-900 text-white" : ""
             }`}
           >
-            {m}
+            {m === "login" ? t("login.tab_login") : t("login.tab_register")}
           </button>
         ))}
       </div>
@@ -49,32 +49,32 @@ export default function LoginPage() {
         <input
           type="email"
           required
-          placeholder="Email"
+          placeholder={t("login.email")}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          className="rounded border px-3 py-2"
+          className="rounded border px-3 py-3"
         />
         <input
           type="password"
           required
           minLength={8}
-          placeholder="Password (min 8 chars)"
+          placeholder={t("login.password")}
           value={password}
           onChange={(e) => setPassword(e.target.value)}
-          className="rounded border px-3 py-2"
+          className="rounded border px-3 py-3"
         />
         {error && <p className="text-sm text-red-600">{error}</p>}
         <button
           type="submit"
           disabled={mutation.isPending}
-          className="rounded bg-gray-900 px-3 py-2 text-white disabled:opacity-50"
+          className="rounded bg-gray-900 px-3 py-3 text-white disabled:opacity-50"
         >
-          {mode === "login" ? "Sign in" : "Create account"}
+          {mode === "login" ? t("login.submit_login") : t("login.submit_register")}
         </button>
       </form>
       <p className="mt-4 text-sm text-gray-600">
         <Link href="/" className="underline">
-          Back to home
+          {t("login.back_home")}
         </Link>
       </p>
     </main>

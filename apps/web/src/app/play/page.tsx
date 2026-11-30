@@ -3,7 +3,7 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import {
-  SOCKET_EVENTS,
+  t,  SOCKET_EVENTS,
   type JoinAck,
   type LeaderboardPayload,
   type LobbyUpdatePayload,
@@ -17,6 +17,7 @@ import {
   type SpinResultPayload,
   type WordCloudSlideData,
   type WordCloudEntry,
+
 } from "@slide-solution/shared";
 import { disconnectSocket, getSocket, rejoinTokenKey } from "@/lib/socket";
 import { useServerCountdown } from "@/lib/use-server-countdown";
@@ -113,31 +114,31 @@ function PlayPage() {
 
   if (!state) {
     return (
-      <main className="mx-auto max-w-sm p-8">
-        <h1 className="text-2xl font-bold">Join a session</h1>
+      <main className="mx-auto max-w-sm p-4 sm:p-8">
+        <h1 className="text-2xl font-bold">{t("play.join_title")}</h1>
         <div className="mt-4 flex flex-col gap-2">
           <input
             value={pin}
             onChange={(e) => setPin(e.target.value)}
-            placeholder="6-digit PIN"
+            placeholder={t("play.pin_placeholder")}
             inputMode="numeric"
             maxLength={6}
-            className="rounded border px-3 py-2"
+            className="rounded border px-3 py-3"
           />
           <input
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
-            placeholder="Display name"
+            placeholder={t("play.name_placeholder")}
             maxLength={30}
-            className="rounded border px-3 py-2"
+            className="rounded border px-3 py-3"
           />
           <button
             type="button"
             onClick={join}
             disabled={pin.trim().length !== 6 || !displayName.trim()}
-            className="rounded bg-gray-900 px-3 py-2 text-white disabled:opacity-50"
+            className="rounded bg-gray-900 px-3 py-3 text-white disabled:opacity-50"
           >
-            Join
+            {t("play.join")}
           </button>
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
@@ -156,20 +157,20 @@ function PlayPage() {
   const wall = results?.answers ?? null;
 
   return (
-    <main className="mx-auto max-w-lg p-8">
+    <main className="mx-auto max-w-lg p-4 sm:p-8">
       <p className="text-sm text-gray-500">
-        PIN {state.pin} — {state.participants.length} player(s) — phase: {state.phase}
-        {countdown !== null && ` — ${countdown}s left`}
-        {typeof state.self?.score === "number" && ` — your score: ${state.self.score}`}
+        {t("play.status_line", { pin: state.pin, count: state.participants.length, phase: state.phase })}
+        {countdown !== null && ` ${t("play.time_left", { count: countdown })}`}
+        {typeof state.self?.score === "number" && ` ${t("play.your_score", { score: state.self.score })}`}
       </p>
 
       {state.phase === "lobby" && (
-        <p className="mt-6 text-lg">Waiting for the host to start…</p>
+        <p className="mt-6 text-lg">{t("play.waiting")}</p>
       )}
 
       {state.phase === "show" && slide && (
         <div className="mt-6">
-          <h1 className="text-xl font-bold">{slide.title || "Question"}</h1>
+          <h1 className="text-xl font-bold">{slide.title || t("play.question_fallback")}</h1>
           {quiz && (
             <>
               <p className="mt-2 text-lg">{quiz.question}</p>
@@ -182,14 +183,14 @@ function PlayPage() {
                       answered || state.self?.answeredSlideId === slide.id
                     }
                     onClick={() => answer({ optionIndex: i })}
-                    className="rounded border px-4 py-3 text-left disabled:opacity-50"
+                    className="rounded border px-4 py-4 text-left text-lg disabled:opacity-50"
                   >
                     {opt}
                   </button>
                 ))}
               </div>
               {(answered || state.self?.answeredSlideId === slide.id) && (
-                <p className="mt-3 text-green-700">Answer submitted.</p>
+                <p className="mt-3 text-green-700">{t("play.answer_submitted")}</p>
               )}
             </>
           )}
@@ -202,14 +203,14 @@ function PlayPage() {
                     key={i}
                     type="button"
                     onClick={() => answer({ optionIndex: i })}
-                    className="rounded border px-4 py-3 text-left"
+                    className="rounded border px-4 py-4 text-left text-lg"
                   >
                     {opt}
                   </button>
                 ))}
               </div>
               <p className="mt-3 text-sm text-gray-500">
-                You can change your vote until answers close.
+                {t("play.change_vote")}
               </p>
             </>
           )}
@@ -231,14 +232,14 @@ function PlayPage() {
                   value={word}
                   onChange={(e) => setWord(e.target.value)}
                   maxLength={30}
-                  placeholder="One word…"
-                  className="flex-1 rounded border px-3 py-2"
+                  placeholder={t("play.word_placeholder")}
+                  className="flex-1 rounded border px-3 py-3"
                 />
                 <button
                   type="submit"
-                  className="rounded bg-gray-900 px-3 py-2 text-white"
+                  className="rounded bg-gray-900 px-3 py-3 text-white"
                 >
-                  Add
+                  {t("play.add")}
                 </button>
               </form>
               {wcResults && wcResults.entries.length > 0 && (
@@ -265,13 +266,13 @@ function PlayPage() {
                   onChange={(e) => setText(e.target.value)}
                   maxLength={280}
                   rows={3}
-                  className="rounded border px-3 py-2"
+                  className="rounded border px-3 py-3"
                 />
                 <button
                   type="submit"
-                  className="self-start rounded bg-gray-900 px-3 py-2 text-white"
+                  className="self-start rounded bg-gray-900 px-3 py-3 text-white"
                 >
-                  Submit
+                  {t("play.submit")}
                 </button>
               </form>
               {wall && wall.length > 0 && <AnswerWall answers={wall} />}
@@ -282,10 +283,10 @@ function PlayPage() {
           )}
           {slide.type === "spinner" && (
             <div className="mt-4 text-center">
-              <p className="text-lg">Watch the wheel on the big screen…</p>
+              <p className="text-lg">{t("play.watch_wheel")}</p>
               {spinResult && spinResult.slideId === slide.id && (
                 <p className="mt-4 text-2xl font-bold text-green-700">
-                  Winner: {spinResult.winnerName}
+                  {t("play.winner", { name: spinResult.winnerName })}
                 </p>
               )}
             </div>
@@ -293,7 +294,7 @@ function PlayPage() {
         </div>
       )}
 
-      {state.phase === "locked" && <p className="mt-6 text-lg">Answers are closed.</p>}
+      {state.phase === "locked" && <p className="mt-6 text-lg">{t("play.locked")}</p>}
 
       {state.phase === "reveal" && quiz && quizResults && (
         <div className="mt-6">
@@ -306,7 +307,7 @@ function PlayPage() {
                 <div key={i} className={`rounded border p-3 ${isCorrect ? "border-green-600 bg-green-50" : ""}`}>
                   <div className="flex justify-between">
                     <span>{opt}</span>
-                    <span className="text-sm text-gray-600">{count} vote(s)</span>
+                    <span className="text-sm text-gray-600">{t("play.votes", { count })}</span>
                   </div>
                   <div className="mt-1 h-2 rounded bg-gray-200">
                     <div
@@ -331,7 +332,7 @@ function PlayPage() {
                 <div key={i} className="rounded border p-3">
                   <div className="flex justify-between">
                     <span>{opt}</span>
-                    <span className="text-sm text-gray-600">{count} vote(s)</span>
+                    <span className="text-sm text-gray-600">{t("play.votes", { count })}</span>
                   </div>
                   <div className="mt-1 h-2 rounded bg-gray-200">
                     <div
@@ -355,14 +356,14 @@ function PlayPage() {
 
       {state.phase === "reveal" && wall && wall.length > 0 && (
         <div className="mt-6">
-          <h1 className="text-xl font-bold">Answers</h1>
+          <h1 className="text-xl font-bold">{t("play.answers")}</h1>
           <AnswerWall answers={wall} />
         </div>
       )}
 
       {(state.phase === "results" || state.phase === "podium") && leaderboard && (
         <div className="mt-6">
-          <h1 className="text-xl font-bold">Leaderboard</h1>
+          <h1 className="text-xl font-bold">{t("play.leaderboard")}</h1>
           <ol className="mt-2 flex flex-col gap-1">
             {leaderboard.entries.map((e) => (
               <li key={e.participantId} className="flex justify-between rounded border px-3 py-1">
@@ -376,7 +377,7 @@ function PlayPage() {
         </div>
       )}
 
-      {state.phase === "ended" && <p className="mt-6 text-lg">Thanks for playing!</p>}
+      {state.phase === "ended" && <p className="mt-6 text-lg">{t("play.thanks")}</p>}
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
       <p className="mt-6 text-sm text-gray-500">
         <button type="button" onClick={() => router.push("/")} className="underline">

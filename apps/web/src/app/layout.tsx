@@ -5,6 +5,12 @@ import { TRPCProvider } from "@/lib/trpc";
 import { APP_NAME } from "@slide-solution/shared";
 import "./globals.css";
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+} as const;
+
 export const metadata: Metadata = {
   title: APP_NAME,
   description:

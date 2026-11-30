@@ -121,7 +121,10 @@ export function SpinnerWheel({
   }, [spinKey]);
 
   return (
-    <div className="relative inline-block" style={{ width: size, height: size }}>
+    <div
+      className="relative inline-block"
+      style={{ width: size, height: size, maxWidth: "90vw", maxHeight: "90vw" }}
+    >
       {/* fixed pointer at the top */}
       <div
         className="absolute -top-3 left-1/2 z-10 -translate-x-1/2 text-3xl text-gray-900"
@@ -133,7 +136,7 @@ export function SpinnerWheel({
         ref={canvasRef}
         width={size * 2}
         height={size * 2}
-        style={{ width: size, height: size }}
+        style={{ width: "100%", height: "100%" }}
         className="rounded-full border-4 border-gray-900"
         role="img"
         aria-label={`Wheel with ${segments.length} participant(s)`}

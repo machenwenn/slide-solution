@@ -4,7 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { SpinnerWheel } from "@slide-solution/ui";
 import { use, useEffect, useMemo, useState } from "react";
 import {
-  SOCKET_EVENTS,
+  t,  SOCKET_EVENTS,
   type LeaderboardPayload,
   type LobbyUpdatePayload,
   type OpenTextAnswerView,
@@ -19,6 +19,7 @@ import {
   type WordCloudEntry,
   type WordCloudSlideData,
   type OpenTextSlideData,
+
 } from "@slide-solution/shared";
 import { disconnectSocket, getSocket } from "@/lib/socket";
 import { useServerCountdown } from "@/lib/use-server-countdown";
@@ -92,14 +93,14 @@ export default function ProjectorPage({
   if (error) {
     return (
       <main className="flex min-h-screen items-center justify-center p-8">
-        <p className="text-xl text-red-600">Session not found: {error}</p>
+        <p className="text-xl text-red-600">{t("s.not_found", { reason: error })}</p>
       </main>
     );
   }
   if (!state) {
     return (
       <main className="flex min-h-screen items-center justify-center p-8">
-        <p className="text-xl">Connecting to session {pin}…</p>
+        <p className="text-xl">{t("s.connecting", { pin })}</p>
       </main>
     );
   }
@@ -115,11 +116,11 @@ export default function ProjectorPage({
   const wall = results?.answers ?? null;
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-8 text-center">
+    <main className="flex min-h-screen flex-col items-center justify-center p-4 text-center sm:p-8">
       {state.phase === "lobby" && (
         <>
-          <p className="text-2xl text-gray-600">Join at</p>
-          <p className="mt-2 text-7xl font-mono font-bold tracking-widest">{state.pin}</p>
+          <p className="text-2xl text-gray-600">{t("s.join_at")}</p>
+          <p className="mt-2 text-6xl font-mono font-bold tracking-widest sm:text-8xl">{state.pin}</p>
           {joinUrl && (
             <>
               <div className="mt-6 rounded bg-white p-3">
@@ -129,7 +130,7 @@ export default function ProjectorPage({
             </>
           )}
           <p className="mt-6 text-xl">
-            {state.participants.length} player(s) in the lobby
+            {t("s.in_lobby", { count: state.participants.length })}
           </p>
           <ul className="mt-2 flex flex-wrap justify-center gap-2">
             {state.participants.map((p) => (
@@ -143,14 +144,14 @@ export default function ProjectorPage({
 
       {(state.phase === "show" || state.phase === "locked") && slide && (
         <>
-          <h1 className="text-4xl font-bold">{slide.title || (quiz ? quiz.question : "")}</h1>
+          <h1 className="text-3xl font-bold sm:text-5xl">{slide.title || (quiz ? quiz.question : "")}</h1>
           {countdown !== null && (
             <p className="mt-4 text-3xl font-mono">{countdown}s</p>
           )}
           {quiz && (
             <div className="mt-8 grid w-full max-w-2xl grid-cols-2 gap-4">
               {quiz.options.map((opt, i) => (
-                <div key={i} className="rounded border px-6 py-8 text-2xl">
+                <div key={i} className="rounded border px-4 py-6 text-lg sm:px-6 sm:py-8 sm:text-2xl">
                   {opt}
                 </div>
               ))}
@@ -158,10 +159,10 @@ export default function ProjectorPage({
           )}
           {poll && (
             <>
-              <p className="mt-6 text-2xl">{poll.question}</p>
+              <p className="mt-6 text-xl sm:text-2xl">{poll.question}</p>
               <div className="mt-8 grid w-full max-w-2xl grid-cols-2 gap-4">
                 {poll.options.map((opt, i) => (
-                  <div key={i} className="rounded border px-6 py-8 text-2xl">
+                  <div key={i} className="rounded border px-4 py-6 text-lg sm:px-6 sm:py-8 sm:text-2xl">
                     {opt}
                   </div>
                 ))}
@@ -170,13 +171,13 @@ export default function ProjectorPage({
           )}
           {wc && (
             <>
-              <p className="mt-6 text-2xl">{wc.prompt}</p>
+              <p className="mt-6 text-xl sm:text-2xl">{wc.prompt}</p>
               {wcResults && <WordCloud entries={wcResults.entries} />}
             </>
           )}
           {ot && (
             <>
-              <p className="mt-6 text-2xl">{ot.prompt}</p>
+              <p className="mt-6 text-xl sm:text-2xl">{ot.prompt}</p>
               {wall && wall.length > 0 && <AnswerWall answers={wall} />}
             </>
           )}
@@ -197,20 +198,20 @@ export default function ProjectorPage({
               )}
               {spinResult && spinResult.slideId === slide.id && (
                 <p className="mt-6 text-3xl font-bold text-green-700">
-                  Winner: {spinResult.winnerName}
+                  {t("s.winner", { name: spinResult.winnerName })}
                 </p>
               )}
             </div>
           )}
           {state.phase === "locked" && (
-            <p className="mt-8 text-xl text-gray-600">Answers closed…</p>
+            <p className="mt-8 text-xl text-gray-600">{t("s.answers_closed")}</p>
           )}
         </>
       )}
 
       {state.phase === "reveal" && quiz && quizResults && (
         <>
-          <h1 className="text-4xl font-bold">{quiz.question}</h1>
+          <h1 className="text-3xl font-bold sm:text-5xl">{quiz.question}</h1>
           <div className="mt-8 flex w-full max-w-2xl flex-col gap-3">
             {quiz.options.map((opt, i) => {
               const count = quizResults.counts[i] ?? 0;
