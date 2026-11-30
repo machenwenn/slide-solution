@@ -113,6 +113,10 @@ async function main() {
   const host = await connectSocket({ Cookie: cookie });
   const hello = await emitAck(host, "host:hello", { pin });
   check("host:hello ok, lobby phase", hello?.ok === true && hello?.state?.phase === "lobby", hello);
+  const hostLobbyUpdates = [];
+  const hostStates = [];
+  host.on("lobby_update", (l) => hostLobbyUpdates.push(l));
+  host.on("state", (s) => hostStates.push(s));
 
   const p1s = await connectSocket();
   const p1join = await emitAck(p1s, "player:join", { pin, displayName: "Alice" });
@@ -121,6 +125,17 @@ async function main() {
   const p2join = await emitAck(p2s, "player:join", { pin, displayName: "Bob" });
   check("player 2 join ok", p2join?.ok === true, p2join);
   check("lobby has 2 participants", p2join?.state?.participants?.length === 2);
+  await new Promise((res) => setTimeout(res, 300));
+  check(
+    "host receives lobby_update with 2 players (dynamic)",
+    hostLobbyUpdates.some((l) => l.participants?.length === 2),
+    hostLobbyUpdates,
+  );
+  check(
+    "host receives state broadcast with 2 participants (dynamic)",
+    hostStates.some((s) => s.participants?.length === 2),
+    hostStates.map((s) => s.participants?.length),
+  );
 
   const showP = waitForState(p1s, (s) => s.phase === "show");
   const startRes = await emitAck(host, "host:start");

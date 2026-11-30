@@ -6,12 +6,14 @@ import {
   SOCKET_EVENTS,
   type JoinAck,
   type LeaderboardPayload,
+  type LobbyUpdatePayload,
   type PlayerSnapshot,
   type QuizSlideData,
   type ResultsPayload,
   type SessionState,
 } from "@slide-solution/shared";
 import { disconnectSocket, getSocket, rejoinTokenKey } from "@/lib/socket";
+import { useServerCountdown } from "@/lib/use-server-countdown";
 
 function PlayPage() {
   const router = useRouter();
@@ -29,9 +31,12 @@ function PlayPage() {
     const onState = (s: SessionState) => setState(s as PlayerSnapshot);
     const onResults = (r: ResultsPayload) => setResults(r);
     const onLeaderboard = (l: LeaderboardPayload) => setLeaderboard(l);
+    const onLobby = (l: LobbyUpdatePayload) =>
+      setState((prev) => (prev ? { ...prev, participants: l.participants } : prev));
     socket.on(SOCKET_EVENTS.STATE, onState);
     socket.on(SOCKET_EVENTS.RESULTS, onResults);
     socket.on(SOCKET_EVENTS.LEADERBOARD, onLeaderboard);
+    socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
     // Reconnect recovery: if we have a token for this pin, rejoin on connect.
     const onConnect = () => {
       const token = pin ? localStorage.getItem(rejoinTokenKey(pin)) : null;
@@ -47,10 +52,13 @@ function PlayPage() {
       socket.off(SOCKET_EVENTS.STATE, onState);
       socket.off(SOCKET_EVENTS.RESULTS, onResults);
       socket.off(SOCKET_EVENTS.LEADERBOARD, onLeaderboard);
+      socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
       socket.off("connect", onConnect);
       disconnectSocket();
     };
   }, [pin]);
+
+  const countdown = useServerCountdown(state);
 
   const join = () => {
     setError(null);
@@ -124,6 +132,7 @@ function PlayPage() {
     <main className="mx-auto max-w-lg p-8">
       <p className="text-sm text-gray-500">
         PIN {state.pin} — {state.participants.length} player(s) — phase: {state.phase}
+        {countdown !== null && ` — ${countdown}s left`}
         {typeof state.self?.score === "number" && ` — your score: ${state.self.score}`}
       </p>
 

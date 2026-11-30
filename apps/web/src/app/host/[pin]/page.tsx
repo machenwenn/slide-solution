@@ -5,10 +5,12 @@ import { use, useEffect, useState } from "react";
 import {
   SOCKET_EVENTS,
   type HostHelloAck,
+  type LobbyUpdatePayload,
   type SessionState,
   type SlideData,
 } from "@slide-solution/shared";
 import { disconnectSocket, getSocket } from "@/lib/socket";
+import { useServerCountdown } from "@/lib/use-server-countdown";
 
 // Host console: controls the session over the socket (intents only, ADR 0004).
 export default function HostPage({
@@ -28,12 +30,18 @@ export default function HostPage({
       else setError(ack.reason);
     });
     const onState = (s: SessionState) => setState(s);
+    const onLobby = (l: LobbyUpdatePayload) =>
+      setState((prev) => (prev ? { ...prev, participants: l.participants } : prev));
     socket.on(SOCKET_EVENTS.STATE, onState);
+    socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
     return () => {
       socket.off(SOCKET_EVENTS.STATE, onState);
+      socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
       disconnectSocket();
     };
   }, [pin]);
+
+  const countdown = useServerCountdown(state);
 
   const intent = (event: string) => {
     setBusy(true);
@@ -73,7 +81,15 @@ export default function HostPage({
         Phase: <span className="font-mono">{state.phase}</span> — slide{" "}
         {state.slideIndex === null ? "-" : state.slideIndex + 1}/{state.slidesCount} —{" "}
         {state.participants.length} player(s)
+        {countdown !== null && (
+          <span className="ml-2 font-mono">— {countdown}s left</span>
+        )}
       </p>
+      {state.participants.length > 0 && (
+        <p className="mt-1 text-sm text-gray-600">
+          {state.participants.map((p) => p.displayName).join(", ")}
+        </p>
+      )}
       <p className="mt-1 text-sm">
         Join URL: <span className="font-mono">{joinUrl}</span> —{" "}
         <Link href={`/s/${state.pin}`} className="underline" target="_blank">

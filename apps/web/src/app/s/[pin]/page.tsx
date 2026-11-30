@@ -4,6 +4,7 @@ import { use, useEffect, useState } from "react";
 import {
   SOCKET_EVENTS,
   type LeaderboardPayload,
+  type LobbyUpdatePayload,
   type PodiumPayload,
   type QuizSlideData,
   type ResultsPayload,
@@ -11,6 +12,7 @@ import {
   type ViewerHelloAck,
 } from "@slide-solution/shared";
 import { disconnectSocket, getSocket } from "@/lib/socket";
+import { useServerCountdown } from "@/lib/use-server-countdown";
 
 // Projector / big-screen view: read-only, joins the room as a viewer.
 export default function ProjectorPage({
@@ -32,18 +34,24 @@ export default function ProjectorPage({
       else setError(ack.reason);
     });
     const onState = (s: SessionState) => setState(s);
+    const onLobby = (l: LobbyUpdatePayload) =>
+      setState((prev) => (prev ? { ...prev, participants: l.participants } : prev));
     socket.on(SOCKET_EVENTS.STATE, onState);
     socket.on(SOCKET_EVENTS.RESULTS, setResults);
     socket.on(SOCKET_EVENTS.LEADERBOARD, setLeaderboard);
     socket.on(SOCKET_EVENTS.PODIUM, setPodium);
+    socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
     return () => {
       socket.off(SOCKET_EVENTS.STATE, onState);
       socket.off(SOCKET_EVENTS.RESULTS, setResults);
       socket.off(SOCKET_EVENTS.LEADERBOARD, setLeaderboard);
       socket.off(SOCKET_EVENTS.PODIUM, setPodium);
+      socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
       disconnectSocket();
     };
   }, [pin]);
+
+  const countdown = useServerCountdown(state);
 
   if (error) {
     return (
@@ -86,6 +94,9 @@ export default function ProjectorPage({
       {(state.phase === "show" || state.phase === "locked") && slide && (
         <>
           <h1 className="text-4xl font-bold">{slide.title || (quiz ? quiz.question : "")}</h1>
+          {countdown !== null && (
+            <p className="mt-4 text-3xl font-mono">{countdown}s</p>
+          )}
           {quiz && (
             <div className="mt-8 grid w-full max-w-2xl grid-cols-2 gap-4">
               {quiz.options.map((opt, i) => (

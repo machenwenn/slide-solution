@@ -78,6 +78,19 @@ function listParticipants(room: RoomRuntime) {
   }));
 }
 
+/** Broadcasts the full current state to everyone in the room. */
+function broadcastState(io: Server, room: RoomRuntime): void {
+  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE, buildState(room));
+}
+
+/** Membership change: lobby_update + full state so every screen stays live. */
+function broadcastMembership(io: Server, room: RoomRuntime): void {
+  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.LOBBY_UPDATE, {
+    participants: listParticipants(room),
+  });
+  broadcastState(io, room);
+}
+
 function publicSlide(room: RoomRuntime, index: number): PublicSlide | null {
   const s = room.slides[index];
   if (!s) return null;
@@ -148,7 +161,7 @@ async function executeEffect(io: Server, room: RoomRuntime, effect: Effect): Pro
       });
       break;
     case "state":
-      io.to(roomId).emit(SOCKET_EVENTS.STATE, buildState(room));
+      broadcastState(io, room);
       break;
     case "results":
       await emitResults(io, room, effect.slideIndex);
@@ -353,9 +366,7 @@ export async function handlePlayerJoin(
   room.participants.set(participant.id, rp);
   socket.data = { role: "player", pin: room.pin, participantId: participant.id };
   await socket.join(roomName(room.pin));
-  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.LOBBY_UPDATE, {
-    participants: listParticipants(room),
-  });
+  broadcastMembership(io, room);
   cb?.({
     ok: true,
     participantId: participant.id,
@@ -410,6 +421,7 @@ export async function handlePlayerRejoin(
     where: { id: participant.id },
     data: { lastSeenAt: new Date() },
   });
+  broadcastState(io, room);
   cb?.({
     ok: true,
     participantId: participant.id,
@@ -514,9 +526,7 @@ export async function handleLeave(
     room.participants.delete(d.participantId);
     for (const m of room.answers.values()) m.delete(d.participantId);
     await prisma.participant.delete({ where: { id: d.participantId } }).catch(() => {});
-    io.to(roomName(room.pin)).emit(SOCKET_EVENTS.LOBBY_UPDATE, {
-      participants: listParticipants(room),
-    });
+    broadcastMembership(io, room);
   }
   cb?.({ ok: true });
 }
