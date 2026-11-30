@@ -10,7 +10,10 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "audit:external": "node scripts/audit-external-calls.mjs",
+    "load-test": "node scripts/load-test.mjs",
+    "smoke": "node scripts/smoke-session.mjs"
   },
   "devDependencies": {
     "@prisma/client": "^6.6.0",
