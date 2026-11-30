@@ -38,6 +38,8 @@ function defaultSlideData(type: SlideTypeName): SlideData {
       return { type, title: "", prompt: "One word that comes to mind" };
     case "opentext":
       return { type, title: "", prompt: "Your answer" };
+    case "spinner":
+      return { type, title: "" };
   }
 }
 

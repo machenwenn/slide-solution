@@ -41,6 +41,8 @@ export interface RoomRuntime extends RoomState {
   slideShownAt: number | null;
   timerHandle: ReturnType<typeof setTimeout> | null;
   highlightedAnswerId: string | null;
+  /** Spinner slide: participant ids the host removed from future spins. */
+  spinnerExcluded: Set<string>;
 }
 
 const PHASES: readonly SessionPhase[] = [
@@ -128,6 +130,7 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     slideShownAt: null,
     timerHandle: null,
     highlightedAnswerId: null,
+    spinnerExcluded: new Set(),
   };
   rooms.set(session.pin, room);
   return room;

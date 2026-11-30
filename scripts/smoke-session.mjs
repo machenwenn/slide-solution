@@ -200,6 +200,16 @@ async function main() {
     r.data,
   );
 
+  r = await trpc("decks.addSlide", { id: deckId, type: "spinner" }, cookie);
+  const spinId = r.data?.id;
+  check("decks.addSlide spinner", !!spinId && r.data?.timerSeconds === 10, r.data);
+  r = await trpc(
+    "decks.updateSlide",
+    { deckId, slideId: spinId, data: { type: "spinner", title: "Lucky draw" }, timerSeconds: 10 },
+    cookie,
+  );
+  check("decks.updateSlide spinner", r.status === 200 && !r.error, r.error);
+
   r = await trpc("sessions.create", { deckId }, cookie);
   const pin = r.data?.pin;
   check("sessions.create returns 6-digit pin", typeof pin === "string" && /^\d{6}$/.test(pin));
@@ -238,7 +248,7 @@ async function main() {
   const stShow = await showP;
   check(
     "players see show on slide 0 with timer",
-    stShow.slide?.id === slideId && stShow.phaseEndsAt !== null && stShow.slidesCount === 5,
+    stShow.slide?.id === slideId && stShow.phaseEndsAt !== null && stShow.slidesCount === 6,
   );
   check("correctIndex hidden during show", !("correctIndex" in (stShow.slide?.data ?? {})));
 
@@ -427,6 +437,62 @@ async function main() {
     return !!r2 && r2.answers.find((a) => a.id === targetId)?.highlighted === true;
   });
   check("results re-emitted with highlighted answer", okHl, resultsLog.slice(-1)[0]?.answers);
+
+  // --- spinner wheel: server-side draw, host exclusion ---
+  const spinWrong = await emitAck(host, "host:spin");
+  check(
+    "host:spin rejected on a non-spinner slide",
+    spinWrong?.ok === false && spinWrong?.reason === "wrong_slide",
+    spinWrong,
+  );
+
+  const showSpinP = waitForState(p1b, (s) => s.phase === "show" && s.slideIndex === 5);
+  await emitAck(host, "host:next"); // reveal -> results
+  await emitAck(host, "host:next"); // results -> show spinner
+  const stSpin = await showSpinP;
+  check("spinner slide shows (index 5)", stSpin.slide?.id === spinId && stSpin.phase === "show", {
+    id: stSpin.slide?.id,
+    phase: stSpin.phase,
+  });
+
+  const spinResultP = waitForEvent(p1b, "spin_result");
+  const spin1 = await emitAck(host, "host:spin");
+  const allIds = [p1join.participantId, p2join.participantId];
+  check(
+    "host:spin ok, winner drawn among participants",
+    spin1?.ok === true && allIds.includes(spin1?.result?.winnerId),
+    spin1,
+  );
+  const spinEv = await spinResultP;
+  check(
+    "players receive spin_result broadcast (winner + 2 eligible)",
+    spinEv?.slideId === spinId &&
+      spinEv?.winnerId === spin1?.result?.winnerId &&
+      spinEv?.eligibleIds?.length === 2,
+    spinEv,
+  );
+
+  const diffSpinP = waitForEvent(p1b, "state_diff");
+  const rem = await emitAck(host, "host:spin_remove", { participantId: spin1.result.winnerId });
+  check("host:spin_remove ok", rem?.ok === true, rem);
+  const diffSpin = await diffSpinP;
+  check(
+    "state_diff carries spinnerExcludedIds with the removed winner",
+    Array.isArray(diffSpin?.spinnerExcludedIds) && diffSpin.spinnerExcludedIds.includes(spin1.result.winnerId),
+    diffSpin,
+  );
+
+  const otherId = allIds.find((id) => id !== spin1.result.winnerId);
+  const spin2 = await emitAck(host, "host:spin");
+  check(
+    "second spin cannot redraw the excluded winner (1 eligible left)",
+    spin2?.ok === true && spin2?.result?.winnerId === otherId && spin2?.result?.eligibleIds?.length === 1,
+    spin2?.result,
+  );
+
+  await emitAck(host, "host:spin_remove", { participantId: otherId });
+  const spin3 = await emitAck(host, "host:spin");
+  check("spin with zero eligible participants rejected", spin3?.ok === false && spin3?.reason === "no_eligible", spin3);
 
   const endP = waitForState(p2s, (s) => s.phase === "ended");
   await emitAck(host, "host:end");

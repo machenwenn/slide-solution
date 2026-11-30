@@ -201,6 +201,9 @@ function SlideForm({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
       case "opentext":
         next = { type: "opentext", title, prompt };
         break;
+      case "spinner":
+        next = { type: "spinner", title };
+        break;
     }
     update.mutate({
       deckId,

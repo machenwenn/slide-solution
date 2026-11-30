@@ -60,6 +60,8 @@ export interface StateDiff {
   slideIndex?: number | null;
   slide?: PublicSlide | null;
   highlightedAnswerId?: string | null;
+  /** Spinner slide: participant ids excluded from future spins on this slide. */
+  spinnerExcludedIds?: string[];
 }
 
 const REVEALED_PHASES: readonly SessionPhase[] = [

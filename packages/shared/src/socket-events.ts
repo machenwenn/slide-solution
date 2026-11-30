@@ -21,6 +21,7 @@ export const SOCKET_EVENTS = {
   RESULTS: "results",
   LEADERBOARD: "leaderboard",
   PODIUM: "podium",
+  SPIN_RESULT: "spin_result",
   // host -> server (intents)
   HOST_HELLO: "host:hello",
   HOST_START: "host:start",
@@ -28,6 +29,8 @@ export const SOCKET_EVENTS = {
   HOST_REVEAL: "host:reveal",
   HOST_LOCK: "host:lock",
   HOST_HIGHLIGHT: "host:highlight",
+  HOST_SPIN: "host:spin",
+  HOST_SPIN_REMOVE: "host:spin_remove",
   HOST_END: "host:end",
   // player -> server
   PLAYER_JOIN: "player:join",
@@ -64,6 +67,12 @@ export const highlightPayloadSchema = z.object({
   answerId: z.string().min(1),
 });
 export type HighlightPayload = z.infer<typeof highlightPayloadSchema>;
+
+export const spinRemovePayloadSchema = z.object({
+  participantId: z.string().min(1),
+});
+
+export type SpinRemovePayload = z.infer<typeof spinRemovePayloadSchema>;
 
 export const pinPayloadSchema = z.object({
   pin: z.string().regex(/^\d{6}$/, "PIN must be exactly 6 digits"),
@@ -129,3 +138,33 @@ export interface LeaderboardPayload {
 export interface PodiumPayload {
   top: LeaderboardEntry[];
 }
+
+// ---- spinner wheel ----
+// The server draws the winner (pickSpinnerWinner) and broadcasts the result;
+// clients only run the animation. eligibleIds = participants still in the
+// draw for this slide; excludedIds = removed by the host for future spins.
+
+export interface SpinResultPayload {
+  slideId: string;
+  winnerId: string;
+  winnerName: string;
+  eligibleIds: string[];
+  excludedIds: string[];
+}
+
+export type SpinAck =
+  | { ok: true; result: SpinResultPayload }
+  | {
+      ok: false;
+      reason:
+        | "invalid"
+        | "forbidden"
+        | "session_not_found"
+        | "wrong_slide"
+        | "no_eligible"
+        | "not_found";
+    };
+
+export type SpinRemoveAck =
+  | { ok: true }
+  | { ok: false; reason: "invalid" | "forbidden" | "session_not_found" | "not_found" };

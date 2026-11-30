@@ -14,6 +14,7 @@ import {
   type QuizSlideData,
   type ResultsPayload,
   type SessionState,
+  type SpinResultPayload,
   type WordCloudSlideData,
   type WordCloudEntry,
 } from "@slide-solution/shared";
@@ -32,6 +33,7 @@ function PlayPage() {
   const [answered, setAnswered] = useState(false);
   const [word, setWord] = useState("");
   const [text, setText] = useState("");
+  const [spinResult, setSpinResult] = useState<SpinResultPayload | null>(null);
 
   useEffect(() => {
     const socket = getSocket();
@@ -44,6 +46,7 @@ function PlayPage() {
     socket.on(SOCKET_EVENTS.RESULTS, onResults);
     socket.on(SOCKET_EVENTS.LEADERBOARD, onLeaderboard);
     socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
+    socket.on(SOCKET_EVENTS.SPIN_RESULT, setSpinResult);
     // Reconnect recovery: if we have a token for this pin, rejoin on connect.
     const onConnect = () => {
       const token = pin ? localStorage.getItem(rejoinTokenKey(pin)) : null;
@@ -60,6 +63,7 @@ function PlayPage() {
       socket.off(SOCKET_EVENTS.RESULTS, onResults);
       socket.off(SOCKET_EVENTS.LEADERBOARD, onLeaderboard);
       socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
+      socket.off(SOCKET_EVENTS.SPIN_RESULT, setSpinResult);
       socket.off("connect", onConnect);
       disconnectSocket();
     };
@@ -74,6 +78,7 @@ function PlayPage() {
     setAnswered(false);
     setWord("");
     setText("");
+    setSpinResult(null);
   }, [slideId]);
 
   const join = () => {
@@ -274,6 +279,16 @@ function PlayPage() {
           )}
           {slide.type === "content" && (
             <p className="mt-2 whitespace-pre-wrap">{(slide.data as { body?: string }).body}</p>
+          )}
+          {slide.type === "spinner" && (
+            <div className="mt-4 text-center">
+              <p className="text-lg">Watch the wheel on the big screen…</p>
+              {spinResult && spinResult.slideId === slide.id && (
+                <p className="mt-4 text-2xl font-bold text-green-700">
+                  Winner: {spinResult.winnerName}
+                </p>
+              )}
+            </div>
           )}
         </div>
       )}

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import type { Server, Socket } from "socket.io";
 import { Prisma } from "@prisma/client";
 import {
@@ -13,9 +13,11 @@ import {
   highlightPayloadSchema,
   joinPayloadSchema,
   maskSlideData,
+  pickSpinnerWinner,
   pinPayloadSchema,
   reconnectPayloadSchema,
   slideDefinitions,
+  spinRemovePayloadSchema,
   type Effect,
   type HostIntent,
   type JoinAck,
@@ -33,6 +35,9 @@ import {
   type SessionState,
   type SlideTypeName,
   type WordCloudPlayerPayload,
+  type SpinAck,
+  type SpinRemoveAck,
+  type SpinResultPayload,
 } from "@slide-solution/shared";
 import { prisma } from "../db";
 import { getSessionSecret } from "../session";
@@ -296,6 +301,14 @@ async function emitResults(io: Server, room: RoomRuntime, slideIndex: number): P
     return;
   }
 
+  if (slide.type === "spinner") {
+    io.to(roomId).emit(SOCKET_EVENTS.RESULTS, {
+      slideId: slide.id,
+      aggregate: { type: "spinner" },
+    });
+    return;
+  }
+
   io.to(roomId).emit(SOCKET_EVENTS.RESULTS, {
     slideId: slide.id,
     aggregate: { type: "content" },
@@ -336,6 +349,10 @@ export async function applyIntent(
 ): Promise<boolean> {
   const result = applyHostIntent(room, intent, Date.now());
   if (!result.ok) return false;
+  if (result.state.slideIndex !== room.slideIndex) {
+    // Per-slide transient state resets when the slide changes.
+    room.spinnerExcluded.clear();
+  }
   room.phase = result.state.phase;
   room.status = result.state.status;
   room.slideIndex = result.state.slideIndex;
@@ -596,6 +613,90 @@ export async function handleHighlight(
   if (room.slideIndex !== null) {
     await emitResults(io, room, room.slideIndex);
   }
+  cb?.({ ok: true });
+}
+
+function buildSpinResult(room: RoomRuntime, winnerId: string): SpinResultPayload {
+  const winner = room.participants.get(winnerId);
+  const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
+  return {
+    slideId: slide?.id ?? "",
+    winnerId,
+    winnerName: winner?.displayName ?? "",
+    eligibleIds: [...room.participants.values()]
+      .filter((p) => !room.spinnerExcluded.has(p.id))
+      .map((p) => p.id),
+    excludedIds: [...room.spinnerExcluded],
+  };
+}
+
+/**
+ * Spinner wheel: the server draws the winner uniformly at random among the
+ * participants not yet excluded on this slide; clients only animate.
+ */
+export async function handleSpin(
+  io: Server,
+  socket: Socket,
+  cb?: Ack<SpinAck>,
+): Promise<void> {
+  const d = data(socket);
+  const room = d.pin ? getRoom(d.pin) : undefined;
+  if (!room) {
+    cb?.({ ok: false, reason: "session_not_found" });
+    return;
+  }
+  if (d.role !== "host" || room.hostSocketId !== socket.id) {
+    cb?.({ ok: false, reason: "forbidden" });
+    return;
+  }
+  const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
+  if (room.phase !== "show" || !slide || slide.type !== "spinner") {
+    cb?.({ ok: false, reason: "wrong_slide" });
+    return;
+  }
+  const eligible = [...room.participants.values()].filter(
+    (p) => !room.spinnerExcluded.has(p.id),
+  );
+  const winnerId = pickSpinnerWinner(
+    eligible.map((p) => p.id),
+    (min, max) => randomInt(min, max),
+  );
+  if (!winnerId) {
+    cb?.({ ok: false, reason: "no_eligible" });
+    return;
+  }
+  const result = buildSpinResult(room, winnerId);
+  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.SPIN_RESULT, result);
+  cb?.({ ok: true, result });
+}
+
+/** Host removes a participant from future spins on the current spinner slide. */
+export async function handleSpinRemove(
+  io: Server,
+  socket: Socket,
+  raw: unknown,
+  cb?: Ack<SpinRemoveAck>,
+): Promise<void> {
+  const parsed = spinRemovePayloadSchema.safeParse(raw);
+  const d = data(socket);
+  const room = d.pin ? getRoom(d.pin) : undefined;
+  if (!parsed.success || !room) {
+    cb?.({ ok: false, reason: parsed.success ? "session_not_found" : "invalid" });
+    return;
+  }
+  if (d.role !== "host" || room.hostSocketId !== socket.id) {
+    cb?.({ ok: false, reason: "forbidden" });
+    return;
+  }
+  if (!room.participants.has(parsed.data.participantId)) {
+    cb?.({ ok: false, reason: "not_found" });
+    return;
+  }
+  room.spinnerExcluded.add(parsed.data.participantId);
+  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
+    spinnerExcludedIds: [...room.spinnerExcluded],
+    serverNow: Date.now(),
+  });
   cb?.({ ok: true });
 }
 

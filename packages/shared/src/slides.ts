@@ -11,6 +11,7 @@ export const SLIDE_TYPES = [
   "poll",
   "wordcloud",
   "opentext",
+  "spinner",
 ] as const;
 export type SlideTypeName = (typeof SLIDE_TYPES)[number];
 
@@ -54,6 +55,15 @@ export const openTextSlideDataObject = z.object({
 });
 export type OpenTextSlideData = z.infer<typeof openTextSlideDataObject>;
 
+// Spinner wheel: spectators only, no player payload. The winner is drawn
+// server-side by pickSpinnerWinner; clients only animate.
+export const spinnerSlideDataObject = z.object({
+  type: z.literal("spinner"),
+  title: titleField,
+});
+
+export type SpinnerSlideData = z.infer<typeof spinnerSlideDataObject>;
+
 export const slideDataSchema = z
   .discriminatedUnion("type", [
     quizSlideDataObject,
@@ -61,6 +71,7 @@ export const slideDataSchema = z
     pollSlideDataObject,
     wordCloudSlideDataObject,
     openTextSlideDataObject,
+    spinnerSlideDataObject,
   ])
   .superRefine((data, ctx) => {
     if (data.type === "quiz" && data.correctIndex >= data.options.length) {
@@ -104,6 +115,9 @@ export type OpenTextPlayerPayload = z.infer<typeof openTextPlayerPayloadSchema>;
 
 export type ContentPlayerPayload = null;
 
+/** Spinner wheel: spectators do not submit anything. */
+export type SpinnerPlayerPayload = null;
+
 // ---- Aggregates (server-side reducers, pure) ----
 
 export interface QuizAggregate {
@@ -138,12 +152,17 @@ export interface OpenTextAggregate {
   total: number;
 }
 
+export interface SpinnerAggregate {
+  type: "spinner";
+}
+
 export type SlideAggregate =
   | QuizAggregate
   | ContentAggregate
   | PollAggregate
   | WordCloudAggregate
-  | OpenTextAggregate;
+  | OpenTextAggregate
+  | SpinnerAggregate;
 
 export function aggregateQuiz(
   payloads: QuizPlayerPayload[],
@@ -200,6 +219,23 @@ export function aggregateOpenText(
   return { type: "opentext", total: payloads.length };
 }
 
+export function aggregateSpinner(): SpinnerAggregate {
+  return { type: "spinner" };
+}
+
+/**
+ * Server-side random draw for the spinner wheel. Pure: the RNG is injected
+ * so tests are deterministic. Returns null when nobody is eligible.
+ */
+export function pickSpinnerWinner(
+  eligibleIds: readonly string[],
+  randInt: (minInclusive: number, maxExclusive: number) => number,
+): string | null {
+  if (eligibleIds.length === 0) return null;
+  const idx = randInt(0, eligibleIds.length);
+  return eligibleIds[Math.min(Math.max(idx, 0), eligibleIds.length - 1)] ?? null;
+}
+
 export const slideDefinitions = {
   quiz: {
     type: "quiz" as const,
@@ -231,6 +267,14 @@ export const slideDefinitions = {
     dataSchema: openTextSlideDataObject,
     playerPayloadSchema: openTextPlayerPayloadSchema,
     aggregate: aggregateOpenText,
+  },
+  spinner: {
+    type: "spinner" as const,
+    dataSchema: spinnerSlideDataObject,
+    // Spectators: no player payload accepted on this slide type.
+    playerPayloadSchema: null,
+    aggregate: (_payloads: never[], _data: SpinnerSlideData): SpinnerAggregate =>
+      aggregateSpinner(),
   },
 };
 

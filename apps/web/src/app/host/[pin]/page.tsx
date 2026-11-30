@@ -9,6 +9,8 @@ import {
   type ResultsPayload,
   type SessionState,
   type SlideData,
+  type SpinAck,
+  type SpinResultPayload,
 } from "@slide-solution/shared";
 import { disconnectSocket, getSocket } from "@/lib/socket";
 import { trpc } from "@/lib/trpc";
@@ -23,6 +25,8 @@ export default function HostPage({
   const { pin } = use(params);
   const [state, setState] = useState<SessionState | null>(null);
   const [results, setResults] = useState<ResultsPayload | null>(null);
+  const [spinResult, setSpinResult] = useState<SpinResultPayload | null>(null);
+  const [excludedIds, setExcludedIds] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const utils = trpc.useUtils();
@@ -55,13 +59,37 @@ export default function HostPage({
     socket.on(SOCKET_EVENTS.STATE, onState);
     socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
     socket.on(SOCKET_EVENTS.RESULTS, setResults);
+    socket.on(SOCKET_EVENTS.SPIN_RESULT, setSpinResult);
+    const onDiff = (d: { spinnerExcludedIds?: string[] }) => {
+      if (d.spinnerExcludedIds) setExcludedIds(d.spinnerExcludedIds);
+    };
+    socket.on(SOCKET_EVENTS.STATE_DIFF, onDiff);
     return () => {
       socket.off(SOCKET_EVENTS.STATE, onState);
       socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
       socket.off(SOCKET_EVENTS.RESULTS, setResults);
+      socket.off(SOCKET_EVENTS.SPIN_RESULT, setSpinResult);
+      socket.off(SOCKET_EVENTS.STATE_DIFF, onDiff);
       disconnectSocket();
     };
   }, [pin]);
+
+  // Per-slide transient UI state resets when the slide changes.
+  const slideId = state?.slide?.id;
+  useEffect(() => {
+    setSpinResult(null);
+    setExcludedIds([]);
+  }, [slideId]);
+
+  const spin = () => {
+    setBusy(true);
+    setError(null);
+    getSocket().emit(SOCKET_EVENTS.HOST_SPIN, (ack: SpinAck) => {
+      setBusy(false);
+      if (ack.ok) setSpinResult(ack.result);
+      else setError(ack.reason);
+    });
+  };
 
   const countdown = useServerCountdown(state);
 
@@ -129,6 +157,45 @@ export default function HostPage({
           <p className="text-lg font-semibold">{slideData?.title || "(untitled)"}</p>
           {slide.type === "quiz" && (
             <p className="mt-1">{(slideData as { question?: string })?.question}</p>
+          )}
+          {slide.type === "spinner" && (
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={spin}
+                disabled={busy}
+                className="rounded bg-purple-700 px-4 py-2 text-white disabled:opacity-50"
+              >
+                Spin the wheel
+              </button>
+              {spinResult && spinResult.slideId === slide.id && (
+                <p className="mt-2 text-lg font-semibold text-green-700">
+                  Winner: {spinResult.winnerName}
+                </p>
+              )}
+              <ul className="mt-3 flex flex-col gap-1">
+                {state.participants.map((p) => {
+                  const excluded = excludedIds.includes(p.id);
+                  return (
+                    <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
+                      <span className={excluded ? "text-gray-400 line-through" : ""}>
+                        {p.displayName}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={excluded || busy}
+                        onClick={() =>
+                          intent(SOCKET_EVENTS.HOST_SPIN_REMOVE, { participantId: p.id })
+                        }
+                        className="rounded border px-2 py-0.5 text-xs disabled:opacity-50"
+                      >
+                        Exclude from future spins
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           )}
         </div>
       )}

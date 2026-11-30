@@ -8,6 +8,7 @@ import {
   pollPlayerPayloadSchema,
   wordCloudPlayerPayloadSchema,
   openTextPlayerPayloadSchema,
+  pickSpinnerWinner,
   quizPlayerPayloadSchema,
   slideDefinitions,
 } from "./slides";
@@ -48,7 +49,7 @@ describe("slideDataSchema", () => {
     expect(parseSlideData({ type: "content", title: "Intro", body: "hi" }).type).toBe(
       "content",
     );
-    expect(() => parseSlideData({ type: "spinner", title: "x" })).toThrow();
+    expect(() => parseSlideData({ type: "video", title: "x" })).toThrow();
   });
 
   it("accepts poll slides (2-8 options, no correct answer)", () => {
@@ -198,5 +199,45 @@ describe("player payload schemas", () => {
     expect(slideDefinitions.content.aggregate([], { type: "content", title: "", body: "" })).toEqual({
       type: "content",
     });
+  });
+});
+
+describe("spinner slide type", () => {
+  it("accepts spinner slide data (title only)", () => {
+    const parsed = parseSlideData({ type: "spinner", title: "Draw" });
+    expect(parsed).toEqual({ type: "spinner", title: "Draw" });
+    expect(() => parseSlideData({ type: "spinner" })).not.toThrow(); // title defaults to ""
+    // unknown keys are stripped by zod (non-strict objects)
+    expect(parseSlideData({ type: "spinner", prompt: "x" } as never)).toEqual({
+      type: "spinner",
+      title: "",
+    });
+  });
+
+  it("spinner accepts no player payload (spectators)", () => {
+    expect(slideDefinitions.spinner.playerPayloadSchema).toBeNull();
+    expect(slideDefinitions.spinner.aggregate([], { type: "spinner", title: "" })).toEqual({
+      type: "spinner",
+    });
+  });
+
+  it("pickSpinnerWinner returns null when nobody is eligible", () => {
+    expect(pickSpinnerWinner([], () => 0)).toBeNull();
+  });
+
+  it("pickSpinnerWinner uses the injected RNG deterministically", () => {
+    const ids = ["a", "b", "c"];
+    expect(pickSpinnerWinner(ids, () => 0)).toBe("a");
+    expect(pickSpinnerWinner(ids, () => 2)).toBe("c");
+    expect(pickSpinnerWinner(ids, (min, max) => {
+      expect(min).toBe(0);
+      expect(max).toBe(3);
+      return 1;
+    })).toBe("b");
+  });
+
+  it("pickSpinnerWinner clamps an out-of-range RNG value", () => {
+    expect(pickSpinnerWinner(["a", "b"], () => 99)).toBe("b");
+    expect(pickSpinnerWinner(["a", "b"], () => -5)).toBe("a");
   });
 });
