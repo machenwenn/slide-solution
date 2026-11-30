@@ -40,10 +40,18 @@ function stats(values) {
   };
 }
 
+// Distinct X-Forwarded-For for the load test's own API calls, so the per-IP
+// auth rate limit (10/min) is not shared with other local clients (e.g. smoke).
+const LOAD_API_IP = process.env.LOAD_API_IP ?? "10.9.9.8";
+
 async function trpc(path, input, cookie) {
   const res = await fetch(`${BASE}/api/trpc/${path}?batch=1`, {
     method: "POST",
-    headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
+    headers: {
+      "content-type": "application/json",
+      "x-forwarded-for": LOAD_API_IP,
+      ...(cookie ? { cookie } : {}),
+    },
     body: JSON.stringify({ "0": { json: input } }),
   });
   const setCookie = res.headers.get("set-cookie");
