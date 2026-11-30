@@ -7,6 +7,6 @@ Status on `dev`:
 1. **Sprint 0–1 — done.** Monorepo scaffold, auth (host accounts), deck editor with quiz + content slides, DB schema, `packages/shared` contracts. Wireframe-quality UI.
 2. **Sprint 2 — done.** Session engine: rooms, lobby, host control loop, quiz slide live with scoring and leaderboard, player join by PIN, reconnect recovery.
 3. **Sprint 3 — done.** Remaining slide types, podium, CSV export, QR join, mobile polish, i18n-ready string layer.
-4. **Sprint 4 — planned.** Hardening: load test (200 players), rate limiting, backups, deploy scripts, external-network audit (zero calls outside origin).
+4. **Sprint 4 — in progress.** Hardening: load test (200 players), rate limiting, backups, deploy scripts, external-network audit (zero calls outside origin).
 
 The realtime engine was the highest technical risk and is now in place; keep it under test from here on (target: 200 concurrent participants, `docs/PRD.md` §9).
