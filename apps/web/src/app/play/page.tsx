@@ -215,7 +215,7 @@ function PlayPage() {
 export default function PlayPageWrapper() {
   useLocale();
   return (
-    <Suspense fallback={<main className="p-8">Loading…</main>}>
+    <Suspense fallback={<main className="p-8">{t("app.loading")}</main>}>
       <PlayPage />
     </Suspense>
   );

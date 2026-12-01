@@ -186,7 +186,7 @@ export default function ProjectorPage({
 
       {state.phase === "results" && leaderboard && (
         <>
-          <h1 className="text-4xl font-bold">Leaderboard</h1>
+          <h1 className="text-4xl font-bold">{t("s.leaderboard")}</h1>
           <ol className="mt-6 flex w-full max-w-xl flex-col gap-2">
             {leaderboard.entries.map((e) => (
               <li key={e.participantId} className="flex justify-between rounded border px-4 py-2 text-xl">
@@ -202,7 +202,7 @@ export default function ProjectorPage({
 
       {state.phase === "podium" && podium && (
         <>
-          <h1 className="text-4xl font-bold">Podium</h1>
+          <h1 className="text-4xl font-bold">{t("s.podium")}</h1>
           <ol className="mt-6 flex w-full max-w-xl flex-col gap-2">
             {podium.top.map((e) => (
               <li key={e.participantId} className="flex justify-between rounded border px-4 py-3 text-2xl">
@@ -216,7 +216,7 @@ export default function ProjectorPage({
         </>
       )}
 
-      {state.phase === "ended" && <p className="text-4xl font-bold">Thank you!</p>}
+      {state.phase === "ended" && <p className="text-4xl font-bold">{t("s.thanks")}</p>}
       </div>
     </main>
   );

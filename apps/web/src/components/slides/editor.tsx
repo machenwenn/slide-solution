@@ -101,7 +101,7 @@ export function EditorCommon({
         {editor.update.error && (
           <span className="text-sm text-red-400">{editor.update.error.message}</span>
         )}
-        {editor.update.isSuccess && <span className="text-sm text-green-400">Saved</span>}
+        {editor.update.isSuccess && <span className="text-sm text-green-400">{t("editor.saved")}</span>}
       </div>
     </>
   );

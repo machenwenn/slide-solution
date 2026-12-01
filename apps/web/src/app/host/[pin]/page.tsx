@@ -48,7 +48,7 @@ export default function HostPage({
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "CSV export failed");
+      setError(e instanceof Error ? e.message : t("host.csv_error"));
     }
   };
 

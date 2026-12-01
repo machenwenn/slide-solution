@@ -98,7 +98,16 @@ export const en = {
   "s.in_lobby": "{count} player(s) in the lobby",
   "s.join_at": "Join at",
   "s.not_found": "Session not found: {reason}",
-  "s.winner": "Winner: {name}"
+  "s.winner": "Winner: {name}",
+  "app.loading": "Loading…",
+  "app.language": "Language / 语言",
+  "app.description": "Live presentation and interaction platform, self-hosted to run inside mainland China.",
+  "editor.loading_deck": "Loading deck…",
+  "editor.saved": "Saved",
+  "host.csv_error": "CSV export failed",
+  "s.leaderboard": "Leaderboard",
+  "s.podium": "Podium",
+  "s.thanks": "Thank you!"
 } as const;
 
 export const zhCN = {
@@ -194,7 +203,16 @@ export const zhCN = {
   "s.in_lobby": "已有 {count} 位参与者在大厅",
   "s.join_at": "扫码或输入",
   "s.not_found": "未找到活动：{reason}",
-  "s.winner": "获奖者：{name}"
+  "s.winner": "获奖者：{name}",
+  "app.loading": "加载中…",
+  "app.language": "Language / 语言",
+  "app.description": "互动演示平台，自托管，可在中国大陆网络环境直接运行。",
+  "editor.loading_deck": "正在加载卡组…",
+  "editor.saved": "已保存",
+  "host.csv_error": "CSV 导出失败",
+  "s.leaderboard": "排行榜",
+  "s.podium": "领奖台",
+  "s.thanks": "谢谢！"
 } as const;
 
 export const TABLES = { "en": en, "zh-CN": zhCN } as const;

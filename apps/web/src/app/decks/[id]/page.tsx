@@ -32,7 +32,7 @@ export default function DeckEditorPage({
   });
 
   if (deckQuery.isLoading) {
-    return <main className="p-8">Loading deck…</main>;
+    return <main className="p-8">{t("editor.loading_deck")}</main>;
   }
   if (deckQuery.error || !deckQuery.data) {
     return (

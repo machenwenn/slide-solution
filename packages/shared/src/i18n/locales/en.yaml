@@ -94,3 +94,12 @@ s.in_lobby: "{count} player(s) in the lobby"
 s.join_at: Join at
 s.not_found: "Session not found: {reason}"
 s.winner: "Winner: {name}"
+app.loading: Loading…
+app.language: Language / 语言
+app.description: Live presentation and interaction platform, self-hosted to run inside mainland China.
+editor.loading_deck: Loading deck…
+editor.saved: Saved
+host.csv_error: CSV export failed
+s.leaderboard: Leaderboard
+s.podium: Podium
+s.thanks: Thank you!

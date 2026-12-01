@@ -5,7 +5,7 @@ import { TRPCProvider } from "@/lib/trpc";
 
 import { LocaleProvider } from "@slide-solution/ui";
 
-import { APP_NAME } from "@slide-solution/shared";
+import { APP_NAME, t } from "@slide-solution/shared";
 import "./globals.css";
 
 export const viewport = {
@@ -17,7 +17,7 @@ export const viewport = {
 export const metadata: Metadata = {
   title: APP_NAME,
   description:
-    "Live presentation and interaction platform, self-hosted to run inside mainland China.",
+    t("app.description"),
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

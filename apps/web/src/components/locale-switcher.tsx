@@ -1,6 +1,6 @@
 "use client";
 
-import { LOCALES, setActiveLocale, setLocale, type Locale } from "@slide-solution/shared";
+import { LOCALES, setActiveLocale, setLocale, t, type Locale } from "@slide-solution/shared";
 import { useLocale } from "@slide-solution/ui";
 
 // Display names per locale; adding a locale file requires adding its label
@@ -16,7 +16,7 @@ export function LocaleSwitcher() {
 
   return (
     <select
-      aria-label="Language / 语言"
+      aria-label={t("app.language")}
       value={locale}
       onChange={(e) => {
         const next = e.target.value as Locale;
