@@ -5,7 +5,11 @@ import {
   LOCALES,
   STRINGS,
   currentLocale,
+  getActiveLocale,
+  getActiveLocaleServer,
   isLocale,
+  setActiveLocale,
+  subscribeLocale,
   t,
   type StringKey,
 } from "./i18n";
@@ -64,5 +68,33 @@ describe("i18n string layer", () => {
   it("currentLocale falls back to the default outside the browser", () => {
     // vitest runs in node: no window/localStorage -> default locale
     expect(currentLocale()).toBe(DEFAULT_LOCALE);
+  });
+});
+
+describe("reactive active locale (dynamic switch, hydration-safe)", () => {
+  it("starts at the default locale (SSR and first client render agree)", () => {
+    expect(getActiveLocale()).toBe(DEFAULT_LOCALE);
+    expect(getActiveLocaleServer()).toBe(DEFAULT_LOCALE);
+    // t() without explicit locale must use the active locale, not navigator
+    expect(t("play.join")).toBe(STRINGS.en["play.join"]);
+  });
+
+  it("setActiveLocale switches t() output and notifies subscribers", () => {
+    let notified = 0;
+    const unsub = subscribeLocale(() => {
+      notified++;
+    });
+    setActiveLocale("zh-CN");
+    expect(getActiveLocale()).toBe("zh-CN");
+    expect(notified).toBe(1);
+    expect(t("play.join")).toBe(STRINGS["zh-CN"]["play.join"]);
+    expect(t("play.join")).not.toBe(STRINGS.en["play.join"]);
+    // no-op when unchanged
+    setActiveLocale("zh-CN");
+    expect(notified).toBe(1);
+    unsub();
+    setActiveLocale("en");
+    expect(getActiveLocale()).toBe("en");
+    expect(t("play.join")).toBe(STRINGS.en["play.join"]);
   });
 });

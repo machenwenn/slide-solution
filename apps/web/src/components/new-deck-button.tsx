@@ -5,8 +5,10 @@ import { t } from "@slide-solution/shared";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { trpc } from "@/lib/trpc";
+import { useLocale } from "@slide-solution/ui";
 
 export function NewDeckButton() {
+  useLocale();
   const router = useRouter();
   const [title, setTitle] = useState("");
   const create = trpc.decks.create.useMutation({

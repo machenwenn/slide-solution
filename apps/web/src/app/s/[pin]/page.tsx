@@ -16,6 +16,7 @@ import {
 import { getSlideComponents, UnknownSlide } from "@/components/slides";
 import { disconnectSocket, getSocket } from "@/lib/socket";
 import { useServerCountdown } from "@/lib/use-server-countdown";
+import { useLocale } from "@slide-solution/ui";
 
 // Projector / big-screen view: read-only, joins the room as a viewer.
 // Slide-type specific rendering lives in components/slides/<type>.tsx; this
@@ -26,6 +27,7 @@ export default function ProjectorPage({
 }: {
   params: Promise<{ pin: string }>;
 }) {
+  useLocale();
   const { pin } = use(params);
   const [state, setState] = useState<SessionState | null>(null);
   const [results, setResults] = useState<ResultsPayload | null>(null);

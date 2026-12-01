@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { TRPCProvider } from "@/lib/trpc";
 
+import { LocaleProvider } from "@slide-solution/ui";
+
 import { APP_NAME } from "@slide-solution/shared";
 import "./globals.css";
 
@@ -23,10 +25,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body>
         <TRPCProvider>
-          <div className="fixed right-3 top-3 z-10">
-            <LocaleSwitcher />
-          </div>
-          {children}
+          <LocaleProvider>
+            <div className="fixed right-3 top-3 z-10">
+              <LocaleSwitcher />
+            </div>
+            {children}
+          </LocaleProvider>
         </TRPCProvider>
       </body>
     </html>

@@ -4,8 +4,10 @@ import { t } from "@slide-solution/shared";
 
 import { useRouter } from "next/navigation";
 import { trpc } from "@/lib/trpc";
+import { useLocale } from "@slide-solution/ui";
 
 export function LogoutButton() {
+  useLocale();
   const router = useRouter();
   const logout = trpc.auth.logout.useMutation({
     onSuccess: () => {

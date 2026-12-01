@@ -6,8 +6,10 @@ import { useState, type FormEvent } from "react";
 import { trpc } from "@/lib/trpc";
 
 import { t, APP_NAME } from "@slide-solution/shared";
+import { useLocale } from "@slide-solution/ui";
 
 export default function LoginPage() {
+  useLocale();
   const router = useRouter();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");

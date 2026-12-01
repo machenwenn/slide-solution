@@ -1,13 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  DEFAULT_LOCALE,
-  LOCALES,
-  currentLocale,
-  setLocale,
-  type Locale,
-} from "@slide-solution/shared";
+import { LOCALES, setActiveLocale, setLocale, type Locale } from "@slide-solution/shared";
+import { useLocale } from "@slide-solution/ui";
 
 // Display names per locale; adding a locale file requires adding its label
 // here (compile-enforced by Record<Locale, string>).
@@ -16,13 +10,9 @@ const LABELS: Record<Locale, string> = {
   "zh-CN": "中文（简体）",
 };
 
-/** Language picker: persists the choice in localStorage and reloads so every screen re-renders in the new locale. */
+/** Language picker: persists the choice and switches locale live (no reload). */
 export function LocaleSwitcher() {
-  const [locale, setLocaleState] = useState<Locale>(DEFAULT_LOCALE);
-
-  useEffect(() => {
-    setLocaleState(currentLocale());
-  }, []);
+  const locale = useLocale();
 
   return (
     <select
@@ -30,9 +20,8 @@ export function LocaleSwitcher() {
       value={locale}
       onChange={(e) => {
         const next = e.target.value as Locale;
-        setLocale(next);
-        setLocaleState(next);
-        window.location.reload();
+        setLocale(next); // persist for next visits
+        setActiveLocale(next); // switch every subscribed screen immediately
       }}
       className="rounded border bg-gray-900 px-2 py-1 text-sm"
     >

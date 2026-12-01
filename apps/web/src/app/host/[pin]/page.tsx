@@ -16,6 +16,7 @@ import { getSlideComponents } from "@/components/slides";
 import { disconnectSocket, getSocket } from "@/lib/socket";
 import { trpc } from "@/lib/trpc";
 import { useServerCountdown } from "@/lib/use-server-countdown";
+import { useLocale } from "@slide-solution/ui";
 
 // Host console: controls the session over the socket (intents only, ADR 0004).
 // The per-slide panel (e.g. spinner wheel, open-text wall) is slide-type
@@ -26,6 +27,7 @@ export default function HostPage({
 }: {
   params: Promise<{ pin: string }>;
 }) {
+  useLocale();
   const { pin } = use(params);
   const [state, setState] = useState<SessionState | null>(null);
   const [results, setResults] = useState<ResultsPayload | null>(null);

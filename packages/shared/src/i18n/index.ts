@@ -24,9 +24,10 @@ export function isLocale(value: unknown): value is Locale {
 }
 
 /**
- * Active locale: localStorage override (set by the LocaleSwitcher), then the
- * browser language, then the default. Server-side there is no window, so this
- * returns DEFAULT_LOCALE (server-rendered pages render in the default locale).
+ * Detector: localStorage override (set by the LocaleSwitcher), then the
+ * browser language, then the default. CLIENT-ONLY and must only be called
+ * after mount — during SSR/first client render there is no window and the
+ * active locale must stay DEFAULT_LOCALE or hydration mismatches.
  */
 export function currentLocale(): Locale {
   if (typeof window === "undefined") return DEFAULT_LOCALE;
@@ -40,6 +41,36 @@ export function currentLocale(): Locale {
   } catch {
     return DEFAULT_LOCALE;
   }
+}
+
+// Reactive active locale. Starts at DEFAULT_LOCALE on BOTH server and client
+// (so the first client render matches the SSR HTML — no hydration mismatch);
+// the LocaleProvider switches it to the detected locale after mount, and the
+// LocaleSwitcher changes it live without any page reload.
+let activeLocale: Locale = DEFAULT_LOCALE;
+const localeListeners = new Set<() => void>();
+
+export function getActiveLocale(): Locale {
+  return activeLocale;
+}
+
+/** Server snapshot for useSyncExternalStore: always the default locale. */
+export function getActiveLocaleServer(): Locale {
+  return DEFAULT_LOCALE;
+}
+
+export function subscribeLocale(listener: () => void): () => void {
+  localeListeners.add(listener);
+  return () => {
+    localeListeners.delete(listener);
+  };
+}
+
+/** Changes the active locale and notifies subscribers (dynamic, no reload). */
+export function setActiveLocale(locale: Locale): void {
+  if (locale === activeLocale) return;
+  activeLocale = locale;
+  for (const listener of [...localeListeners]) listener();
 }
 
 /** Persists the locale choice (client-side only). */
@@ -59,7 +90,10 @@ export function setLocale(locale: Locale): void {
 export function t(
   key: StringKey,
   params?: Record<string, string | number>,
-  locale: Locale = currentLocale(),
+  // NOTE: defaults to the reactive active locale (DEFAULT_LOCALE until the
+  // provider detects the real one after mount) — NOT to currentLocale(),
+  // which reads navigator and would break hydration.
+  locale: Locale = getActiveLocale(),
 ): string {
   const table: Record<StringKey, string> =
     STRINGS[locale] ?? STRINGS[DEFAULT_LOCALE];

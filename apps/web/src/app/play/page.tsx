@@ -16,6 +16,7 @@ import {
 import { getSlideComponents, UnknownSlide } from "@/components/slides";
 import { disconnectSocket, getSocket, rejoinTokenKey } from "@/lib/socket";
 import { useServerCountdown } from "@/lib/use-server-countdown";
+import { useLocale } from "@slide-solution/ui";
 
 // Player screen: join by PIN, then render the current slide through the
 // slide-type component registry (components/slides/<type>.tsx). Only the
@@ -212,6 +213,7 @@ function PlayPage() {
 }
 
 export default function PlayPageWrapper() {
+  useLocale();
   return (
     <Suspense fallback={<main className="p-8">Loading…</main>}>
       <PlayPage />

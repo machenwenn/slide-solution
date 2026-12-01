@@ -6,6 +6,7 @@ import { t, SLIDE_TYPES } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { StartLiveButton } from "@/components/start-live-button";
 import { trpc } from "@/lib/trpc";
+import { useLocale } from "@slide-solution/ui";
 
 type DeckSlide = EditorSlide;
 
@@ -14,6 +15,7 @@ export default function DeckEditorPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  useLocale();
   const { id } = use(params);
   const utils = trpc.useUtils();
   const deckQuery = trpc.decks.get.useQuery({ id });

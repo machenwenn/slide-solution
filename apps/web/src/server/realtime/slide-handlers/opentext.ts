@@ -13,8 +13,14 @@ import type { SlideHandler } from "./types";
 
 export const openTextHandler: SlideHandler = {
   async buildResults({ room, slide, answers }) {
+    // Scope the wall to THIS session: slides belong to a deck and are shared
+    // by every session of that deck, so filtering by slideId alone would leak
+    // answers from previous sessions on the same deck.
     const rows = await prisma.answer.findMany({
-      where: { slideId: slide.id },
+      where: {
+        slideId: slide.id,
+        participant: { sessionId: room.sessionId },
+      },
       include: { participant: { select: { displayName: true } } },
       orderBy: { receivedAt: "desc" },
       take: 100,

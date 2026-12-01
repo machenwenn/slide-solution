@@ -525,6 +525,42 @@ async function main() {
     lateJoin?.ok === false && lateJoin?.reason === "session_not_found",
     lateJoin,
   );
+  lateS.disconnect();
+
+  // --- regression: the opentext wall must not leak answers across sessions
+  // that share the same deck (slides are per-deck, answers are per-session) ---
+  r = await trpc("sessions.create", { deckId }, cookie);
+  const pin2 = r.data?.pin;
+  const host2 = await connectSocket({ Cookie: cookie });
+  const hello2 = await emitAck(host2, "host:hello", { pin: pin2 });
+  check("second session on the same deck created", hello2?.ok === true, hello2);
+  const ghost = await connectSocket();
+  const ghostJoin = await emitAck(ghost, "player:join", { pin: pin2, displayName: "Ghost" });
+  check("ghost joins session 2", ghostJoin?.ok === true, ghostJoin);
+  const ghostResults = [];
+  ghost.on("results", (x) => ghostResults.push(x));
+  const showOt2P = waitForState(ghost, (s) => s.phase === "show" && s.slideIndex === 4);
+  await emitAck(host2, "host:start");
+  for (let i = 0; i < 4; i++) await emitAck(host2, "host:next"); // -> show opentext (index 4)
+  await showOt2P;
+  const ghostAns = await emitAck(ghost, "player:answer", {
+    slideId: textId,
+    payload: { text: "only-in-session-2" },
+  });
+  check("ghost answer accepted in session 2", ghostAns?.ok === true, ghostAns);
+  const okNoLeak = await waitFor(() => {
+    const r2 = ghostResults.filter((x) => x.slideId === textId && Array.isArray(x.extras?.answers)).pop();
+    return !!r2 && r2.extras.answers.length === 1;
+  });
+  const wall2 = ghostResults.filter((x) => x.slideId === textId).pop()?.extras?.answers ?? [];
+  check(
+    "opentext wall in session 2 shows ONLY session-2 answers (no cross-session leak)",
+    okNoLeak && wall2.length === 1 && wall2[0]?.displayName === "Ghost" && wall2[0]?.text === "only-in-session-2",
+    wall2,
+  );
+  await emitAck(host2, "host:end");
+  host2.disconnect();
+  ghost.disconnect();
 
   // --- CSV export (owner only) ---
   r = await trpcQuery("sessions.exportCsv", { pin }, cookie);
