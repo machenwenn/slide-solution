@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_LOCALE, LOCALES, STRINGS, t, type StringKey } from "./i18n";
+import {
+  DEFAULT_LOCALE,
+  LOCALES,
+  STRINGS,
+  currentLocale,
+  isLocale,
+  t,
+  type StringKey,
+} from "./i18n";
 
 describe("i18n string layer", () => {
   it("exposes english as the default locale", () => {
@@ -8,15 +16,21 @@ describe("i18n string layer", () => {
     expect(DEFAULT_LOCALE).toBe("en");
   });
 
+  it("ships Simplified Chinese as a data locale (zh-CN)", () => {
+    expect(LOCALES).toContain("zh-CN");
+    expect(t("play.join", undefined, "zh-CN")).toBe("加入");
+    expect(t("play.winner", { name: "Alice" }, "zh-CN")).toBe("获奖者：Alice");
+  });
+
   it("t() returns the english string for a key", () => {
-    expect(t("play.join")).toBe("Join");
-    expect(t("host.export_csv")).toBe("Export CSV");
+    expect(t("play.join", undefined, "en")).toBe("Join");
+    expect(t("host.export_csv", undefined, "en")).toBe("Export CSV");
   });
 
   it("t() interpolates {params}", () => {
-    expect(t("play.winner", { name: "Alice" })).toBe("Winner: Alice");
-    expect(t("host.title", { pin: "123456" })).toBe("Host console — PIN 123456");
-    expect(t("decks.slides_count", { count: 3 })).toBe("3 slides");
+    expect(t("play.winner", { name: "Alice" }, "en")).toBe("Winner: Alice");
+    expect(t("host.title", { pin: "123456" }, "en")).toBe("Host console — PIN 123456");
+    expect(t("decks.slides_count", { count: 3 }, "en")).toBe("3 slides");
   });
 
   it("every locale table defines every key (type + runtime check)", () => {
@@ -26,7 +40,29 @@ describe("i18n string layer", () => {
     }
   });
 
+  it("every locale uses the same {placeholders} as en for each key", () => {
+    const paramsOf = (s: string) =>
+      [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+    for (const locale of LOCALES) {
+      for (const key of Object.keys(STRINGS.en) as StringKey[]) {
+        expect(paramsOf(STRINGS[locale][key]), `${locale}:${key}`).toBe(paramsOf(STRINGS.en[key]));
+      }
+    }
+  });
+
   it("unknown keys fall back to the key itself", () => {
-    expect(t("does.not.exist" as StringKey)).toBe("does.not.exist");
+    expect(t("does.not.exist" as StringKey, undefined, "en")).toBe("does.not.exist");
+  });
+
+  it("isLocale validates locale ids", () => {
+    expect(isLocale("en")).toBe(true);
+    expect(isLocale("zh-CN")).toBe(true);
+    expect(isLocale("fr")).toBe(false);
+    expect(isLocale(42)).toBe(false);
+  });
+
+  it("currentLocale falls back to the default outside the browser", () => {
+    // vitest runs in node: no window/localStorage -> default locale
+    expect(currentLocale()).toBe(DEFAULT_LOCALE);
   });
 });

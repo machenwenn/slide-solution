@@ -1,0 +1,96 @@
+# English strings — source of truth for all other locales.
+# Every locale file must define exactly these keys (enforced by `pnpm i18n:check` and tests).
+# Interpolate with {param} placeholders, using the same names as in en.yaml.
+decks.back: Back to my decks
+decks.create: Create deck
+decks.empty: No decks yet — create one above.
+decks.new_placeholder: New deck title
+decks.not_found: Deck not found
+decks.slides_count: "{count} slides"
+decks.title: My decks
+editor.add_option: Add option
+editor.add_slide: Add {type} slide
+editor.body: Body
+editor.delete: Delete
+editor.down: Down
+editor.my_decks: My decks
+editor.no_slides: No slides yet.
+editor.options_poll: Options (2–8)
+editor.options_quiz: Options (2–4, radio = correct answer)
+editor.poll_question: Poll question
+editor.prompt: Prompt
+editor.question: Question
+editor.save: Save slide
+editor.select_slide: Select a slide or add one.
+editor.slide_item: "{position}. {title}"
+editor.slide_type: "{type} slide"
+editor.start_live: Start live session
+editor.starting: Starting…
+editor.timer: Timer (seconds, 5–300, empty = none)
+editor.timer_placeholder: none
+editor.title: Title
+editor.untitled: (untitled)
+editor.up: Up
+home.my_decks: My decks
+home.sign_in: Sign in
+home.sign_in_hint: to manage your decks.
+home.sign_out: Sign out
+home.signed_in: Signed in as {email}
+host.answers_header: Answers ({count}) — click to highlight
+host.cannot_host: "Cannot host session {pin}: {reason}"
+host.connecting: Connecting as host…
+host.end: End
+host.end_now: End now
+host.end_session: End session
+host.ended: Session ended.
+host.exclude: Exclude from future spins
+host.export_csv: Export CSV
+host.highlight: Highlight
+host.highlighted: highlighted
+host.join_url: "Join URL:"
+host.lock: Lock answers
+host.next: Next
+host.open_projector: Open projector
+host.reveal: Reveal
+host.slide_type: "{type} slide"
+host.spin: Spin the wheel
+host.start: Start
+host.status_line: "Phase: {phase} — slide {current}/{total} — {count} player(s)"
+host.time_left: — {count}s left
+host.title: Host console — PIN {pin}
+host.untitled: (untitled)
+host.winner: "Winner: {name}"
+login.back_home: Back to home
+login.email: Email
+login.password: Password (min 8 chars)
+login.submit_login: Sign in
+login.submit_register: Create account
+login.tab_login: Login
+login.tab_register: Register
+play.add: Add
+play.answer_submitted: Answer submitted.
+play.answers: Answers
+play.change_vote: You can change your vote until answers close.
+play.join: Join
+play.join_title: Join a session
+play.leaderboard: Leaderboard
+play.locked: Answers are closed.
+play.name_placeholder: Display name
+play.pin_placeholder: 6-digit PIN
+play.question_fallback: Question
+play.status_line: "PIN {pin} — {count} player(s) — phase: {phase}"
+play.submit: Submit
+play.thanks: Thanks for playing!
+play.time_left: — {count}s left
+play.votes: "{count} vote(s)"
+play.waiting: Waiting for the host to start…
+play.watch_wheel: Watch the wheel on the big screen…
+play.winner: "Winner: {name}"
+play.word_placeholder: One word…
+play.your_score: "— your score: {score}"
+s.answers_closed: Answers closed…
+s.connecting: Connecting to session {pin}…
+s.in_lobby: "{count} player(s) in the lobby"
+s.join_at: Join at
+s.not_found: "Session not found: {reason}"
+s.winner: "Winner: {name}"

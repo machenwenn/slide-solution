@@ -1,7 +1,9 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "lib": ["ES2022"],
+    // DOM is types-only here: shared is isomorphic and guards browser globals
+    // with `typeof window === "undefined"` (see src/i18n/index.ts).
+    "lib": ["ES2022", "DOM"],
     "types": ["node"]
   },
   "include": ["src", "vitest.config.ts"]

@@ -12,12 +12,15 @@
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
     "audit:external": "node scripts/audit-external-calls.mjs",
+    "i18n:gen": "node scripts/i18n-gen.mjs",
+    "i18n:check": "node scripts/i18n-gen.mjs --check",
     "load-test": "node scripts/load-test.mjs",
     "smoke": "node scripts/smoke-session.mjs"
   },
   "devDependencies": {
     "@prisma/client": "^6.6.0",
     "prisma": "^6.6.0",
-    "typescript": "^5.8.3"
+    "typescript": "^5.8.3",
+    "yaml": "^2.9.1"
   }
 }
