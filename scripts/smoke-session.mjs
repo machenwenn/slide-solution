@@ -499,10 +499,32 @@ async function main() {
   const spin3 = await emitAck(host, "host:action", { action: "spin" });
   check("spin with zero eligible participants rejected", spin3?.ok === false && spin3?.reason === "no_eligible", spin3);
 
+  // --- late join: the game is running (spinner slide in "show") and join must still work ---
+  const p3s = await connectSocket();
+  const p3join = await emitAck(p3s, "player:join", { pin, displayName: "Carol" });
+  check(
+    "late join during a running game is accepted with the current snapshot",
+    p3join?.ok === true &&
+      p3join?.state?.phase === "show" &&
+      p3join?.state?.slide?.id === spinId &&
+      p3join?.state?.participants?.length === 3,
+    p3join?.ok
+      ? { phase: p3join.state?.phase, slide: p3join.state?.slide?.id, participants: p3join.state?.participants?.length }
+      : p3join,
+  );
+
   const endP = waitForState(p2s, (s) => s.phase === "ended");
   await emitAck(host, "host:end");
   await endP;
   check("host:end broadcasts ended", true);
+
+  const lateS = await connectSocket();
+  const lateJoin = await emitAck(lateS, "player:join", { pin, displayName: "Late" });
+  check(
+    "join rejected once the session has ended",
+    lateJoin?.ok === false && lateJoin?.reason === "session_not_found",
+    lateJoin,
+  );
 
   // --- CSV export (owner only) ---
   r = await trpcQuery("sessions.exportCsv", { pin }, cookie);

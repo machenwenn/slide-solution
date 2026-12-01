@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { maskSlideData } from "./session";
+import { canJoinSession, maskSlideData } from "./session";
 import type { QuizSlideData, ContentSlideData } from "./slides";
 
 const quiz: QuizSlideData = {
@@ -30,5 +30,19 @@ describe("maskSlideData", () => {
 
   it("passes content slides through unchanged", () => {
     expect(maskSlideData(content, "show")).toEqual(content);
+  });
+});
+
+describe("canJoinSession", () => {
+  it("allows joining while the session is in the lobby", () => {
+    expect(canJoinSession("lobby")).toBe(true);
+  });
+
+  it("allows joining at any moment of a running game", () => {
+    expect(canJoinSession("running")).toBe(true);
+  });
+
+  it("rejects joining once the session has ended", () => {
+    expect(canJoinSession("ended")).toBe(false);
   });
 });

@@ -6,6 +6,7 @@ import {
   answerPayloadSchema,
   applyHostIntent,
   canAcceptAnswer,
+  canJoinSession,
   getSlideDefinition,
   hostActionPayloadSchema,
   joinPayloadSchema,
@@ -355,8 +356,11 @@ export async function handlePlayerJoin(
     cb?.({ ok: false, reason: "rate_limited" });
     return;
   }
-  const room = getRoom(parsed.data.pin);
-  if (!room || room.status === "ended") {
+  // Join is allowed at any moment of the session (lobby or any live phase);
+  // only an ended session rejects it. getOrLoadRoom (not getRoom) so a join
+  // never fails just because the room is not materialized in memory yet.
+  const room = await getOrLoadRoom(parsed.data.pin);
+  if (!room || !canJoinSession(room.status)) {
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }
@@ -405,7 +409,7 @@ export async function handlePlayerRejoin(
     where: { reconnectToken: parsed.data.reconnectToken },
     include: { session: true },
   });
-  if (!participant || participant.session.status === "ended") {
+  if (!participant || !canJoinSession(participant.session.status)) {
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }

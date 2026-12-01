@@ -81,3 +81,13 @@ export function maskSlideData(
   if (def?.mask) return def.mask(data, phase);
   return data;
 }
+
+/**
+ * Join rule: a participant may join (or rejoin) at any moment of a session —
+ * lobby or any live phase (show / locked / reveal / results / podium) — and
+ * only an ended session blocks new joins. The phase is irrelevant here; the
+ * status alone decides, so late joiners can always get in until the game ends.
+ */
+export function canJoinSession(status: SessionStatus): boolean {
+  return status !== "ended";
+}
