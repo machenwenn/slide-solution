@@ -36,7 +36,7 @@ A live interaction platform (AhaSlides category): a host presents mixed interact
 - **Game loop:** see `docs/architecture.md` §Realtime protocol before touching anything in the game engine.
 - **Reconnection:** players reconnecting mid-question must recover their score and current slide from the server on `reconnect`. Test this path.
 - **Scoring:** quiz score = correctness + speed bonus, computed server-side only; algorithm in `packages/shared` as a pure function, so it is testable and identical everywhere.
-- **Slide model:** slides are polymorphic (quiz / poll / word cloud / open text / content / spinner wheel — authoritative list in `docs/PRD.md` §4). New slide types implement the shared `SlideTypeDefinition` interface from `docs/architecture.md` §5 (Zod-validated `playerPayload`, host + player renderers, pure server-side `aggregate`); adding a type never touches the game engine.
+- **Slide model:** slides are polymorphic (quiz / poll / word cloud / open text / content / spinner wheel — authoritative list in `docs/PRD.md` §4). Slide types are three-layer plugins (ADR 0005, `docs/architecture.md` §5): a declarative definition in `packages/shared/src/slides/<type>.ts`, a server handler in `apps/web/src/server/realtime/slide-handlers/<type>.ts`, and UI components in `apps/web/src/components/slides/<type>.tsx` — each registered in its `index.ts`. Adding a type never touches the game engine, the socket contract or the pages.
 
 ## Do / Don't
 

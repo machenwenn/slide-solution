@@ -5,9 +5,10 @@
 https://mainlandportal.com
 
 - Host presents a deck of interactive slides on the big screen; participants join instantly from their phone: PIN or QR code, no account, no app install
-- Implemented today: host auth, deck editor (quiz + content slides), live sessions over Socket.IO with PIN join, host control loop, server-authoritative quiz scoring and reconnect recovery
-- Roadmap: see `docs/roadmap.md` — sprint 3 next (poll, word cloud, open text, spinner wheel slides, podium, CSV export)
+- MVP implemented: host auth, deck editor with all MVP slide types (quiz, poll, word cloud, open text, content, spinner wheel), live sessions over Socket.IO (PIN join, QR, host control loop, server-authoritative scoring, reconnect recovery, podium, CSV export, rate limiting)
+- Slide types are plugins: adding one touches only `packages/shared/src/slides/`, `apps/web/src/server/realtime/slide-handlers/` and `apps/web/src/components/slides/` — never the engine, the socket contract or the pages (`docs/architecture.md` §5, ADR 0005)
 - Everything (app, database, realtime, media, fonts) is self-hosted on a single server: no external CDN, no blocked third-party service
+- Roadmap: see `docs/roadmap.md` — all 4 MVP sprints done; remaining manual step is the first live deploy on a China VM (`docs/deployment.md`)
 
 ## Repository layout
 
@@ -17,15 +18,19 @@ pnpm workspaces monorepo (rationale in `docs/architecture.md` §2):
 apps/web/                        @slide-solution/web — the single deployable (Next.js 15, App Router)
   server.mts                     custom server: Next.js HTTP + Socket.IO on the same port (3001)
   src/app/                       pages: /login, /decks, /decks/[id], /host/[pin], /play, /s/[pin] (projector), /api/trpc
-  src/server/                    tRPC routers (auth, decks, sessions), Prisma client, signed session cookie
-  src/server/realtime/           Socket.IO server: rooms by PIN, engine, host/player handlers, crash recovery
-  src/lib/, src/components/      client socket + tRPC setup, shared buttons
-packages/shared/                 @slide-solution/shared — Socket.IO event contracts, slide type definitions
-                                 (Zod), session state machine, pure quiz scoring/reveal, unit-tested
-packages/ui/                     @slide-solution/ui — shared React components
+  src/server/                    tRPC routers (auth, decks, sessions), Prisma client, signed session cookie, rate limiting
+  src/server/realtime/           Socket.IO server: generic engine + rooms by PIN + per-slide-type handlers
+                                 (slide-handlers/<type>.ts), crash recovery from Postgres
+  src/components/slides/         per-slide-type UI (editor, projector, player, host) + registry
+  src/lib/                       client socket + tRPC setup
+packages/shared/                 @slide-solution/shared — Socket.IO event contracts, slides/<type>.ts declarative
+                                 definitions (Zod schemas, pure aggregates, behavior flags), session state
+                                 machine, pure quiz scoring/reveal, unit-tested
+packages/ui/                     @slide-solution/ui — shared React components (spinner wheel canvas)
 prisma/                          schema.prisma + migrations (reviewed like code)
-scripts/                         smoke-session.mjs (realtime E2E smoke test), rename.mjs
-docs/                            PRD, architecture, ADRs — see documentation map below
+scripts/                         deploy.sh, backup.sh, load-test.mjs, smoke-session.mjs, audit-external-calls.mjs
+deploy/                          systemd unit + nginx config for plain-VM deploys
+docs/                            PRD, architecture, roadmap, deployment, ADRs — see documentation map below
 AGENTS.md / CLAUDE.md            context and rules for AI coding agents (start here)
 ```
 
@@ -38,8 +43,9 @@ Root config: `package.json` (workspace scripts: `dev`, `build`, `test`, `typeche
 | `AGENTS.md` | Context, non-negotiable constraints and conventions for AI agents — read this first |
 | `CLAUDE.md` | Pointer to `AGENTS.md` for Claude Code |
 | `docs/PRD.md` | Product requirements: scope, slide types, scoring, roles — source of truth for scope |
-| `docs/architecture.md` | Stack, monorepo layout, data model, Socket.IO protocol, deployment |
+| `docs/architecture.md` | Stack, monorepo layout, data model, Socket.IO protocol, slide-type plugin system (§5), deployment |
 | `docs/roadmap.md` | Sprint plan / execution order — living document, re-estimated each sprint |
+| `docs/deployment.md` | Plain-VM production deploy (systemd, nginx, TLS, backups, post-deploy checks) |
 | `docs/decisions/` | Architecture Decision Records (ADRs) — settled decisions, do not relitigate |
 
 ## Stack (summary)
@@ -70,4 +76,4 @@ pnpm db:studio                # web UI to inspect the database
 
 ## Status
 
-MVP in development. `docs/` holds the product and architecture brief that all development (human or AI-assisted) must follow; sprint plan in `docs/roadmap.md` (sprints 0–2 done, sprint 3 next).
+**MVP complete** (sprints 0–4 done, see `docs/roadmap.md`): all PRD §4 slide types live, 200-player load test passed, rate limiting, backups and deploy scripts in place, external-network audit clean. Current phase: MVP polish — the slide-type plugin architecture (ADR 0005) is in place so new slide types are pure additions. Remaining manual step before go-live: first deployment on a China VM per `docs/deployment.md`.
