@@ -17,11 +17,13 @@ Technical architecture for the MVP. Read together with `AGENTS.md` (constraints)
 ## 2. Monorepo layout
 
 ```
-apps/web/            Next.js app (host console, player, API routes, tRPC)
-packages/shared/     Socket.IO event contracts, slide type definitions, scoring pure functions
-packages/ui/         shared React components (slide renderers, charts)
-prisma/schema.prisma data model
-scripts/             deploy, backup, load-test helpers
+apps/web/                        Next.js app (host console, player, projector, API routes, tRPC)
+  src/server/realtime/           Socket.IO engine (generic) + slide-handlers/<type>.ts (per-type runtime)
+  src/components/slides/         per-slide-type UI components (editor, projector, player, host) + registry
+packages/shared/                 Socket.IO event contracts, slides/<type>.ts declarative definitions, scoring
+packages/ui/                     shared React components (spinner wheel canvas, ...)
+prisma/schema.prisma             data model
+scripts/                         deploy, backup, load-test, smoke, external-call audit
 ```
 
 ## 3. Data model (Prisma, simplified)
@@ -41,28 +43,68 @@ Design notes: keep `Slide.data` schema-validated with Zod per slide type in `pac
 A single namespace; roles are separated by room membership and event permissions:
 
 - Room `session:{pin}` — every socket of a session (host screen, projector screen, players)
-- Server broadcasts: `state` (full snapshot on join/reconnect), `state_diff` (slide change, phase change), `lobby_update` (participant list), `results` (aggregates at reveal), `leaderboard`, `podium`
-- Host emits: `host:start`, `host:next`, `host:reveal`, `host:lock`, `host:highlight` (payload: answerId), `host:end`
+- Server broadcasts: `state` (full snapshot on join/reconnect, includes `slideState`), `state_diff` (slide change, phase change, `slideState` patch), `lobby_update` (participant list), `results` (aggregate + type-specific `extras` at reveal and, for live types, on each answer), `leaderboard`, `podium`, `slide:event` (type-specific event, e.g. `spin_result`)
+- Host emits: `host:start`, `host:next`, `host:reveal`, `host:lock`, `host:end`, and `host:action` (`{ action, payload? }`) — a generic per-slide action dispatched to the **current slide type's handler** (e.g. `spin`, `spin_remove`, `highlight`)
 - Player emits: `player:join` (pin, displayName) → returns participantId + reconnectToken; `player:answer` (slideId, payload); `player:leave`
-- Server rules: validate every emit against current phase; ignore late/duplicate answers for quiz slides; replace-before-reveal allowed for poll/text; `player:answer` accepted only if `slideId === currentSlideId` and phase is `show`.
+- Server rules: validate every emit against current phase; answer acceptance follows the slide type's `answerPolicy` (`none` / `once` / `replace`); `player:answer` accepted only if `slideId === currentSlideId` and phase is `show`; `host:action` is rejected with `wrong_slide` unless the current slide type implements that action.
+- `slideState` is a per-slide transient bag owned by the current slide type's handler (e.g. spinner exclusions, highlighted answer); it is reset on every slide change and broadcast inside `state` / `state_diff`.
 
 Reconnect: on `connection`, if a socket presents a valid reconnectToken, reattach to participant, send `state` snapshot. State snapshots are idempotent and complete — clients never guess.
 
 Timer: server-side only (Redis key with TTL, or in-process with periodic sync); clients display a countdown from timestamps broadcast in state, never from their own timer start.
 
-## 5. Slide type system
+## 5. Slide type system (plugin architecture)
+
+Slide types are plugins in three layers; **the game engine, the socket contract and the screens are generic and never change when a slide type is added**.
+
+**Layer 1 — declarative contract (`packages/shared/src/slides/<type>.ts`, registered in `slides/index.ts`):**
 
 ```ts
-interface SlideTypeDefinition<P, R> {
+interface SlideTypeDefinition<D, P, A> {
   type: string;
-  playerPayload: ZodSchema<P>;        // validates participant input
-  aggregate(submissions: P[]): R;     // server-side reducer, pure
-  hostRender: React.FC<...>;
-  playerRender: React.FC<...>;
+  dataSchema: ZodSchema<D>;            // authoring data (stored in Slide.data)
+  playerPayloadSchema: ZodSchema<P> | null; // participant input; null = none
+  aggregate(payloads: P[], data: D): A;     // pure server-side reducer
+  defaultData(): D;                    // editor "add slide" defaults
+  answerPolicy: "none" | "once" | "replace"; // how answers are accepted
+  liveResults: boolean;                // rebroadcast results on every answer
+  revealOnAdvance: boolean;            // leaving the slide scores/emits results
+  mask?(data: D, phase): unknown;      // what clients may see per phase
 }
 ```
 
-Adding a slide type = implementing this interface + a Zod schema for authoring data + tests. No changes to the game engine.
+**Layer 2 — server runtime handler (`apps/web/src/server/realtime/slide-handlers/<type>.ts`, registered in its `index.ts`):**
+
+```ts
+interface SlideHandler {
+  buildResults(ctx): Promise<ResultsPayload>;  // aggregate + extras + side effects (e.g. quiz scoring)
+  hostActions?: Record<string, (payload, ctx) => Promise<HostActionOutcome>>; // per-slide host actions
+}
+```
+
+The engine only delegates: `emitResults` → `getSlideHandler(slide.type).buildResults(...)`; `host:action` → the handler's `hostActions[action]`. The outcome may patch `slideState`, broadcast a `slide:event`, or refresh `results`.
+
+**Layer 3 — UI components (`apps/web/src/components/slides/<type>.tsx`, registered in its `index.tsx`):**
+
+```ts
+interface SlideComponents {
+  editor:    ComponentType<{ deckId, slide }>;   // deck editor form
+  projector: ComponentType<SlideViewProps>;       // big screen
+  player:    ComponentType<SlideViewProps>;       // phone (onAnswer)
+  host:      ComponentType<SlideViewProps>;       // host console (onAction)
+}
+```
+
+Pages (`/decks/[id]`, `/s/[pin]`, `/play`, `/host/[pin]`) only look up `getSlideComponents(slide.type)` / `getSlideHandler(...)` and render; they contain zero per-type branches.
+
+**Adding a slide type (checklist):**
+
+1. `packages/shared/src/slides/<type>.ts` — schemas, payload, pure aggregate, flags, `defaultData`, optional `mask` + action payload schemas; register in `slides/index.ts` (adds it to `SLIDE_TYPES`).
+2. `apps/web/src/server/realtime/slide-handlers/<type>.ts` — `buildResults` (+ optional `hostActions`); register in the handler `index.ts`.
+3. `apps/web/src/components/slides/<type>.tsx` — the four components; register in the component `index.tsx`.
+4. Unit tests for the aggregate / scoring rules and the state-machine flags (Vitest).
+
+No change to `engine.ts`, `socket.ts`, `session-machine.ts`, or any page. MVP types: quiz, content, poll, wordcloud, opentext, spinner.
 
 ## 6. Deployment
 

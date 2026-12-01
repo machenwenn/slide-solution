@@ -1,25 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { use, useEffect, useMemo, useState } from "react";
+import { use, useEffect, useState } from "react";
 import {
-  t,  SOCKET_EVENTS,
+  t,
+  SOCKET_EVENTS,
   type HostHelloAck,
   type LobbyUpdatePayload,
   type ResultsPayload,
-  buildWheelSegments,
   type SessionState,
   type SlideData,
-  type SpinAck,
-  type SpinResultPayload,
-
+  type SlideEventPayload,
 } from "@slide-solution/shared";
-import { SpinnerWheel } from "@slide-solution/ui";
+import { getSlideComponents } from "@/components/slides";
 import { disconnectSocket, getSocket } from "@/lib/socket";
 import { trpc } from "@/lib/trpc";
 import { useServerCountdown } from "@/lib/use-server-countdown";
 
 // Host console: controls the session over the socket (intents only, ADR 0004).
+// The per-slide panel (e.g. spinner wheel, open-text wall) is slide-type
+// specific and lives in components/slides/<type>.tsx; per-slide host actions
+// go through the generic host:action event dispatched by the slide handler.
 export default function HostPage({
   params,
 }: {
@@ -28,8 +29,7 @@ export default function HostPage({
   const { pin } = use(params);
   const [state, setState] = useState<SessionState | null>(null);
   const [results, setResults] = useState<ResultsPayload | null>(null);
-  const [spinResult, setSpinResult] = useState<SpinResultPayload | null>(null);
-  const [excludedIds, setExcludedIds] = useState<string[]>([]);
+  const [slideEvent, setSlideEvent] = useState<SlideEventPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const utils = trpc.useUtils();
@@ -59,19 +59,23 @@ export default function HostPage({
     const onState = (s: SessionState) => setState(s);
     const onLobby = (l: LobbyUpdatePayload) =>
       setState((prev) => (prev ? { ...prev, participants: l.participants } : prev));
+    const onDiff = (d: { slideState?: Record<string, unknown> }) => {
+      if (d.slideState) {
+        setState((prev) =>
+          prev ? { ...prev, slideState: { ...prev.slideState, ...d.slideState } } : prev,
+        );
+      }
+    };
     socket.on(SOCKET_EVENTS.STATE, onState);
     socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
     socket.on(SOCKET_EVENTS.RESULTS, setResults);
-    socket.on(SOCKET_EVENTS.SPIN_RESULT, setSpinResult);
-    const onDiff = (d: { spinnerExcludedIds?: string[] }) => {
-      if (d.spinnerExcludedIds) setExcludedIds(d.spinnerExcludedIds);
-    };
+    socket.on(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
     socket.on(SOCKET_EVENTS.STATE_DIFF, onDiff);
     return () => {
       socket.off(SOCKET_EVENTS.STATE, onState);
       socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
       socket.off(SOCKET_EVENTS.RESULTS, setResults);
-      socket.off(SOCKET_EVENTS.SPIN_RESULT, setSpinResult);
+      socket.off(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
       socket.off(SOCKET_EVENTS.STATE_DIFF, onDiff);
       disconnectSocket();
     };
@@ -80,28 +84,8 @@ export default function HostPage({
   // Per-slide transient UI state resets when the slide changes.
   const slideId = state?.slide?.id;
   useEffect(() => {
-    setSpinResult(null);
-    setExcludedIds([]);
+    setSlideEvent(null);
   }, [slideId]);
-
-  const wheelSegments = useMemo(
-    () => buildWheelSegments(state?.participants ?? []),
-    [state?.participants],
-  );
-  const wheelTarget =
-    spinResult && state?.slide && spinResult.slideId === state.slide.id
-      ? wheelSegments.findIndex((seg) => seg.id === spinResult.winnerId)
-      : null;
-
-  const spin = () => {
-    setBusy(true);
-    setError(null);
-    getSocket().emit(SOCKET_EVENTS.HOST_SPIN, (ack: SpinAck) => {
-      setBusy(false);
-      if (ack.ok) setSpinResult(ack.result);
-      else setError(ack.reason);
-    });
-  };
 
   const countdown = useServerCountdown(state);
 
@@ -112,6 +96,11 @@ export default function HostPage({
       if (!ack?.ok) setError(ack?.reason ?? "rejected");
     });
   };
+
+  // Generic per-slide host action (spin, highlight, ...): dispatched server-side
+  // to the current slide type's handler.
+  const slideAction = (action: string, payload?: unknown) =>
+    intent(SOCKET_EVENTS.HOST_ACTION, { action, payload });
 
   if (error && !state) {
     return (
@@ -131,6 +120,7 @@ export default function HostPage({
 
   const slide = state.slide;
   const slideData = slide?.data as SlideData | undefined;
+  const slideComponents = slide ? getSlideComponents(slide.type) : undefined;
   const joinUrl =
     typeof window !== "undefined"
       ? `${window.location.origin}/play?pin=${state.pin}`
@@ -165,58 +155,16 @@ export default function HostPage({
         <div className="mt-4 rounded border p-4">
           <p className="text-sm text-gray-500 capitalize">{t("host.slide_type", { type: slide.type })}</p>
           <p className="text-lg font-semibold">{slideData?.title || t("host.untitled")}</p>
-          {slide.type === "quiz" && (
-            <p className="mt-1">{(slideData as { question?: string })?.question}</p>
-          )}
-          {slide.type === "spinner" && (
-            <div className="mt-3">
-              {wheelSegments.length > 0 && (
-                <div className="mb-3">
-                  <SpinnerWheel
-                    segments={wheelSegments}
-                    targetIndex={wheelTarget === -1 ? null : wheelTarget}
-                    spinKey={spinResult && spinResult.slideId === slide.id ? spinResult.spunAt : null}
-                    size={200}
-                    spinDurationMs={4500}
-                  />
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={spin}
-                disabled={busy}
-                className="rounded bg-purple-700 px-4 py-2 text-white disabled:opacity-50"
-              >
-                {t("host.spin")}
-              </button>
-              {spinResult && spinResult.slideId === slide.id && (
-                <p className="mt-2 text-lg font-semibold text-green-700">
-                  {t("host.winner", { name: spinResult.winnerName })}
-                </p>
-              )}
-              <ul className="mt-3 flex flex-col gap-1">
-                {state.participants.map((p) => {
-                  const excluded = excludedIds.includes(p.id);
-                  return (
-                    <li key={p.id} className="flex items-center justify-between gap-2 text-sm">
-                      <span className={excluded ? "text-gray-400 line-through" : ""}>
-                        {p.displayName}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={excluded || busy}
-                        onClick={() =>
-                          intent(SOCKET_EVENTS.HOST_SPIN_REMOVE, { participantId: p.id })
-                        }
-                        className="rounded border px-2 py-0.5 text-xs disabled:opacity-50"
-                      >
-                        {t("host.exclude")}
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+          {slideComponents && (
+            <slideComponents.host
+              slide={slide}
+              state={state}
+              phase={state.phase}
+              results={results}
+              slideEvent={slideEvent}
+              onAction={slideAction}
+              busy={busy}
+            />
           )}
         </div>
       )}
@@ -258,29 +206,6 @@ export default function HostPage({
           </button>
         )}
       </div>
-
-      {results?.answers && results.answers.length > 0 && (
-        <div className="mt-4 rounded border p-4">
-          <p className="text-sm font-semibold">{t("host.answers_header", { count: results.answers.length })}</p>
-          <ul className="mt-2 flex flex-col gap-1">
-            {results.answers.map((a) => (
-              <li key={a.id} className="flex items-center justify-between gap-2 rounded border px-2 py-1 text-sm">
-                <span>
-                  {a.text} <span className="text-gray-500">— {a.displayName}</span>
-                  {a.highlighted && <span className="ml-1 text-yellow-600">{t("host.highlighted")}</span>}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => intent(SOCKET_EVENTS.HOST_HIGHLIGHT, { answerId: a.id })}
-                  className="rounded border px-2 py-0.5 text-xs"
-                >
-                  {t("host.highlight")}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
 
       {state.phase === "ended" && <p className="mt-6 text-lg">{t("host.ended")}</p>}
       {error && <p className="mt-4 text-sm text-red-600">{error}</p>}

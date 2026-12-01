@@ -4,6 +4,7 @@ import {
   aggregatePoll,
   aggregateQuiz,
   aggregateWordCloud,
+  getSlideDefinition,
   parseSlideData,
   pollPlayerPayloadSchema,
   wordCloudPlayerPayloadSchema,
@@ -11,6 +12,7 @@ import {
   pickSpinnerWinner,
   quizPlayerPayloadSchema,
   slideDefinitions,
+  SLIDE_TYPES,
 } from "./slides";
 
 describe("slideDataSchema", () => {
@@ -239,5 +241,50 @@ describe("spinner slide type", () => {
   it("pickSpinnerWinner clamps an out-of-range RNG value", () => {
     expect(pickSpinnerWinner(["a", "b"], () => 99)).toBe("b");
     expect(pickSpinnerWinner(["a", "b"], () => -5)).toBe("a");
+  });
+});
+
+describe("slideDefinitions registry (declarative behavioral flags)", () => {
+  it("every SLIDE_TYPES entry has a definition and vice versa", () => {
+    for (const type of SLIDE_TYPES) {
+      expect(getSlideDefinition(type)).toBeDefined();
+      expect(slideDefinitions[type].type).toBe(type);
+    }
+    expect(getSlideDefinition("video")).toBeUndefined();
+  });
+
+  it("quiz: once-only answers, no live results, scores on advance, defaults validate", () => {
+    const def = slideDefinitions.quiz;
+    expect(def.answerPolicy).toBe("once");
+    expect(def.liveResults).toBe(false);
+    expect(def.revealOnAdvance).toBe(true);
+    expect(def.dataSchema.parse(def.defaultData())).toEqual(def.defaultData());
+  });
+
+  it("poll/wordcloud/opentext: replaceable answers with live results, no scoring", () => {
+    for (const type of ["poll", "wordcloud", "opentext"] as const) {
+      const def = slideDefinitions[type];
+      expect(def.answerPolicy).toBe("replace");
+      expect(def.liveResults).toBe(true);
+      expect(def.revealOnAdvance).toBe(false);
+      expect(def.playerPayloadSchema).not.toBeNull();
+    }
+  });
+
+  it("content/spinner: no player input", () => {
+    for (const type of ["content", "spinner"] as const) {
+      const def = slideDefinitions[type];
+      expect(def.answerPolicy).toBe("none");
+      expect(def.playerPayloadSchema).toBeNull();
+      expect(def.liveResults).toBe(false);
+      expect(def.revealOnAdvance).toBe(false);
+    }
+  });
+
+  it("defaultData of every type parses against its own dataSchema", () => {
+    for (const type of SLIDE_TYPES) {
+      const def = slideDefinitions[type];
+      expect(() => parseSlideData(def.defaultData())).not.toThrow();
+    }
   });
 });

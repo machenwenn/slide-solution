@@ -40,9 +40,12 @@ export interface RoomRuntime extends RoomState {
   answers: Map<string, Map<string, CachedAnswer>>;
   slideShownAt: number | null;
   timerHandle: ReturnType<typeof setTimeout> | null;
-  highlightedAnswerId: string | null;
-  /** Spinner slide: participant ids the host removed from future spins. */
-  spinnerExcluded: Set<string>;
+  /**
+   * Per-slide transient state owned by the current slide type's handler
+   * (e.g. spinner exclusions, highlighted answer). Reset on slide change;
+   * broadcast to clients as SessionState.slideState / StateDiff.slideState.
+   */
+  slideState: Record<string, unknown>;
 }
 
 const PHASES: readonly SessionPhase[] = [
@@ -129,8 +132,7 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     answers: new Map(),
     slideShownAt: null,
     timerHandle: null,
-    highlightedAnswerId: null,
-    spinnerExcluded: new Set(),
+    slideState: {},
   };
   rooms.set(session.pin, room);
   return room;

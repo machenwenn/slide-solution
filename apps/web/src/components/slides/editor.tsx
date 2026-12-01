@@ -1,0 +1,174 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { t, type SlideData } from "@slide-solution/shared";
+import { trpc } from "@/lib/trpc";
+import type { EditorSlide } from "./types";
+
+// Shared editor plumbing: title + timer fields and the save mutation, so
+// each slide type's editor only renders its own fields.
+
+// Omit distributes over the SlideData union so each call site can pass only
+// its own type's fields (excess property checks stay per-member).
+type SlideDataWithoutTitle = SlideData extends infer D
+  ? D extends SlideData
+    ? Omit<D, "title">
+    : never
+  : never;
+
+export function useSlideEditor(deckId: string, slide: EditorSlide) {
+  const utils = trpc.useUtils();
+  const [title, setTitle] = useState(slide.data.title);
+  // Empty field means "no timer" (null in DB); the 10s default only applies
+  // when a slide is created, never when an existing null timer is reopened.
+  const [timer, setTimer] = useState(
+    slide.timerSeconds === null ? "" : String(slide.timerSeconds),
+  );
+  const update = trpc.decks.updateSlide.useMutation({
+    onSuccess: () => utils.decks.get.invalidate({ id: deckId }),
+  });
+  const save = (data: SlideDataWithoutTitle) => {
+    // The discriminated union is re-narrowed server-side by slideDataSchema;
+    // here we only merge the shared title field into the type-specific data.
+    update.mutate({
+      deckId,
+      slideId: slide.id,
+      data: { ...data, title } as SlideData,
+      timerSeconds: timer === "" ? null : Number(timer),
+    });
+  };
+  return { title, setTitle, timer, setTimer, save, update };
+}
+
+export type SlideEditor = ReturnType<typeof useSlideEditor>;
+
+export function SlideEditorFrame({
+  slide,
+  children,
+}: {
+  slide: EditorSlide;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-3 rounded border p-4">
+      <div className="text-sm font-semibold capitalize">
+        {t("editor.slide_type", { type: slide.type })}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function EditorCommon({
+  editor,
+  onSave,
+  children,
+}: {
+  editor: SlideEditor;
+  onSave: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      <label className="flex flex-col gap-1 text-sm">
+        {t("editor.title")}
+        <input
+          value={editor.title}
+          onChange={(e) => editor.setTitle(e.target.value)}
+          className="rounded border px-2 py-1"
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        {t("editor.timer")}
+        <input
+          value={editor.timer}
+          onChange={(e) => editor.setTimer(e.target.value)}
+          inputMode="numeric"
+          placeholder={t("editor.timer_placeholder")}
+          className="w-32 rounded border px-2 py-1"
+        />
+      </label>
+      {children}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={onSave}
+          disabled={editor.update.isPending}
+          className="rounded bg-gray-900 px-3 py-1 text-white disabled:opacity-50"
+        >
+          {t("editor.save")}
+        </button>
+        {editor.update.error && (
+          <span className="text-sm text-red-600">{editor.update.error.message}</span>
+        )}
+        {editor.update.isSuccess && <span className="text-sm text-green-700">Saved</span>}
+      </div>
+    </>
+  );
+}
+
+/** Options editor shared by quiz (radio = correct) and poll (plain). */
+export function OptionsEditor({
+  options,
+  setOptions,
+  correctIndex,
+  setCorrectIndex,
+  maxOptions,
+  withCorrect,
+  labels,
+}: {
+  options: string[];
+  setOptions: (v: string[]) => void;
+  correctIndex: number;
+  setCorrectIndex: (v: number) => void;
+  maxOptions: number;
+  withCorrect: boolean;
+  labels: { options: string; addOption: string };
+}) {
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      {labels.options}
+      {options.map((opt, i) => (
+        <div key={i} className="flex items-center gap-2">
+          {withCorrect && (
+            <input
+              type="radio"
+              name="correct"
+              checked={correctIndex === i}
+              onChange={() => setCorrectIndex(i)}
+            />
+          )}
+          <input
+            value={opt}
+            onChange={(e) => {
+              const next = [...options];
+              next[i] = e.target.value;
+              setOptions(next);
+            }}
+            className="flex-1 rounded border px-2 py-1"
+          />
+          <button
+            type="button"
+            disabled={options.length <= 2}
+            onClick={() => {
+              const next = options.filter((_, j) => j !== i);
+              setOptions(next);
+              if (correctIndex >= next.length) setCorrectIndex(0);
+            }}
+            className="rounded border px-1 text-red-600 disabled:opacity-30"
+          >
+            x
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        disabled={options.length >= maxOptions}
+        onClick={() => setOptions([...options, ""])}
+        className="self-start rounded border px-2 py-1 text-xs disabled:opacity-30"
+      >
+        {labels.addOption}
+      </button>
+    </div>
+  );
+}

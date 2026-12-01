@@ -1,48 +1,34 @@
-import { randomInt, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import type { Server, Socket } from "socket.io";
 import { Prisma } from "@prisma/client";
 import {
   SOCKET_EVENTS,
-  aggregateOpenText,
-  aggregatePoll,
-  aggregateWordCloud,
   answerPayloadSchema,
   applyHostIntent,
   canAcceptAnswer,
-  computeQuizReveal,
-  highlightPayloadSchema,
+  getSlideDefinition,
+  hostActionPayloadSchema,
   joinPayloadSchema,
   maskSlideData,
-  pickSpinnerWinner,
   pinPayloadSchema,
   reconnectPayloadSchema,
-  slideDefinitions,
-  spinRemovePayloadSchema,
   type Effect,
   type HostIntent,
+  type HostActionAck,
   type JoinAck,
   type AnswerAck,
   type HostHelloAck,
   type ViewerHelloAck,
   type PlayerSnapshot,
   type PublicSlide,
-  type OpenTextAnswerView,
-  type OpenTextPlayerPayload,
-  type PollPlayerPayload,
-  type PollSlideData,
-  type QuizPlayerPayload,
-  type QuizSlideData,
   type SessionState,
-  type SlideTypeName,
-  type WordCloudPlayerPayload,
-  type SpinAck,
-  type SpinRemoveAck,
-  type SpinResultPayload,
+  type SlideEventPayload,
 } from "@slide-solution/shared";
 import { prisma } from "../db";
 import { getRateLimiter, RATE_LIMITS } from "../rate-limit";
 import { getSessionSecret } from "../session";
 import { SESSION_COOKIE, verifySessionToken } from "../session-token";
+import { getSlideHandler } from "./slide-handlers";
 import { getOrLoadRoom, getRoom, removeRoom, roomName, type RoomParticipant, type RoomRuntime } from "./store";
 
 // Realtime engine: the only writer of room state (ADR 0004). Sockets emit
@@ -159,6 +145,7 @@ export function buildState(room: RoomRuntime): SessionState {
     slidesCount: room.slides.length,
     slide: room.slideIndex === null ? null : publicSlide(room, room.slideIndex),
     participants: listParticipants(room),
+    slideState: { ...room.slideState },
   };
 }
 
@@ -229,106 +216,24 @@ async function executeEffect(io: Server, room: RoomRuntime, effect: Effect): Pro
   }
 }
 
+/**
+ * Builds the RESULTS payload via the current slide type's handler and
+ * broadcasts it. All type-specific logic (scoring, walls, aggregates) lives
+ * in server/realtime/slide-handlers/<type>.ts.
+ */
 async function emitResults(io: Server, room: RoomRuntime, slideIndex: number): Promise<void> {
-  const roomId = roomName(room.pin);
   const slide = room.slides[slideIndex];
   if (!slide) return;
+  const handler = getSlideHandler(slide.type);
+  if (!handler) return;
   const answerMap = room.answers.get(slide.id) ?? new Map();
-  const records = [...answerMap.entries()].map(([participantId, a]) => ({
+  const answers = [...answerMap.entries()].map(([participantId, a]) => ({
     participantId,
     payload: a.payload,
     receivedAt: a.receivedAt,
   }));
-
-  if (slide.type === "quiz") {
-    const quizData = slide.data as QuizSlideData;
-    const quizRecords = records.map((r) => ({
-      participantId: r.participantId,
-      optionIndex: (r.payload as QuizPlayerPayload).optionIndex,
-      receivedAt: r.receivedAt,
-    }));
-    const reveal = computeQuizReveal({
-      answers: quizRecords,
-      data: quizData,
-      slideShownAt: room.slideShownAt ?? Date.now(),
-      timerSeconds: slide.timerSeconds,
-    });
-    await prisma.$transaction([
-      ...quizRecords.map((r) =>
-        prisma.answer.update({
-          where: { participantId_slideId: { participantId: r.participantId, slideId: slide.id } },
-          data: { points: reveal.points[r.participantId] ?? 0 },
-        }),
-      ),
-      ...Object.entries(reveal.points).map(([participantId, pts]) =>
-        prisma.participant.update({
-          where: { id: participantId },
-          data: { score: { increment: pts } },
-        }),
-      ),
-    ]);
-    for (const [participantId, pts] of Object.entries(reveal.points)) {
-      const p = room.participants.get(participantId);
-      if (p) p.score += pts;
-    }
-    io.to(roomId).emit(SOCKET_EVENTS.RESULTS, {
-      slideId: slide.id,
-      aggregate: reveal.aggregate,
-    });
-    return;
-  }
-
-  if (slide.type === "poll") {
-    const data = slide.data as PollSlideData;
-    const aggregate = aggregatePoll(
-      records.map((r) => r.payload as PollPlayerPayload),
-      data,
-    );
-    io.to(roomId).emit(SOCKET_EVENTS.RESULTS, { slideId: slide.id, aggregate });
-    return;
-  }
-
-  if (slide.type === "wordcloud") {
-    const aggregate = aggregateWordCloud(
-      records.map((r) => r.payload as WordCloudPlayerPayload),
-    );
-    io.to(roomId).emit(SOCKET_EVENTS.RESULTS, { slideId: slide.id, aggregate });
-    return;
-  }
-
-  if (slide.type === "opentext") {
-    const rows = await prisma.answer.findMany({
-      where: { slideId: slide.id },
-      include: { participant: { select: { displayName: true } } },
-      orderBy: { receivedAt: "desc" },
-      take: 100,
-    });
-    const answers: OpenTextAnswerView[] = rows.map((row) => ({
-      id: row.id,
-      displayName: row.participant.displayName,
-      text: (row.payload as OpenTextPlayerPayload).text,
-      receivedAt: row.receivedAt.getTime(),
-      highlighted: room.highlightedAnswerId === row.id,
-    }));
-    const aggregate = aggregateOpenText(
-      records.map((r) => r.payload as OpenTextPlayerPayload),
-    );
-    io.to(roomId).emit(SOCKET_EVENTS.RESULTS, { slideId: slide.id, aggregate, answers });
-    return;
-  }
-
-  if (slide.type === "spinner") {
-    io.to(roomId).emit(SOCKET_EVENTS.RESULTS, {
-      slideId: slide.id,
-      aggregate: { type: "spinner" },
-    });
-    return;
-  }
-
-  io.to(roomId).emit(SOCKET_EVENTS.RESULTS, {
-    slideId: slide.id,
-    aggregate: { type: "content" },
-  });
+  const payload = await handler.buildResults({ room, slide, slideIndex, answers });
+  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.RESULTS, payload);
 }
 
 async function emitLeaderboard(io: Server, room: RoomRuntime): Promise<void> {
@@ -366,8 +271,9 @@ export async function applyIntent(
   const result = applyHostIntent(room, intent, Date.now());
   if (!result.ok) return false;
   if (result.state.slideIndex !== room.slideIndex) {
-    // Per-slide transient state resets when the slide changes.
-    room.spinnerExcluded.clear();
+    // Per-slide transient state (owned by the slide type's handler) resets
+    // when the slide changes.
+    room.slideState = {};
   }
   room.phase = result.state.phase;
   room.status = result.state.status;
@@ -569,8 +475,8 @@ export async function handleAnswer(
     cb?.({ ok: false, reason: "wrong_slide" });
     return;
   }
-  const def = slideDefinitions[slide.type as SlideTypeName];
-  if (!def.playerPayloadSchema) {
+  const def = getSlideDefinition(slide.type);
+  if (!def || def.answerPolicy === "none" || !def.playerPayloadSchema) {
     cb?.({ ok: false, reason: "invalid" });
     return;
   }
@@ -580,10 +486,10 @@ export async function handleAnswer(
     return;
   }
   const existing = room.answers.get(slide.id)?.get(d.participantId);
-  // Quiz: one answer per slide per player, no replace. Poll / wordcloud /
-  // opentext: the answer may be replaced while the slide is in "show".
-  const replaceable = slide.type !== "quiz" && slide.type !== "content";
-  if (existing && !replaceable) {
+  // Answer policy comes from the slide type definition: "once" (e.g. quiz)
+  // rejects duplicates; "replace" (poll / wordcloud / opentext) allows
+  // changing the answer while the slide is in "show".
+  if (existing && def.answerPolicy === "once") {
     cb?.({ ok: false, reason: "duplicate" });
     return;
   }
@@ -616,101 +522,27 @@ export async function handleAnswer(
     where: { id: d.participantId },
     data: { lastSeenAt: new Date() },
   });
-  // Poll / wordcloud / opentext aggregates grow live: broadcast on each answer.
-  if (slide.type !== "quiz" && slide.type !== "content" && room.slideIndex !== null) {
+  // Slide types with liveResults (poll / wordcloud / opentext) re-broadcast
+  // the aggregate on each answer while the slide is shown.
+  if (def.liveResults && room.slideIndex !== null) {
     await emitResults(io, room, room.slideIndex);
   }
   cb?.({ ok: true });
-}
-
-export async function handleHighlight(
-  io: Server,
-  socket: Socket,
-  raw: unknown,
-  cb?: Ack<{ ok: boolean; reason?: string }>,
-): Promise<void> {
-  const parsed = highlightPayloadSchema.safeParse(raw);
-  const d = data(socket);
-  const room = d.pin ? getRoom(d.pin) : undefined;
-  if (!parsed.success || !room || d.role !== "host" || room.hostSocketId !== socket.id) {
-    cb?.({ ok: false, reason: "forbidden" });
-    return;
-  }
-  room.highlightedAnswerId = parsed.data.answerId;
-  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
-    highlightedAnswerId: parsed.data.answerId,
-    serverNow: Date.now(),
-  });
-  // Re-emit results so the open-text wall shows the highlight immediately.
-  if (room.slideIndex !== null) {
-    await emitResults(io, room, room.slideIndex);
-  }
-  cb?.({ ok: true });
-}
-
-function buildSpinResult(room: RoomRuntime, winnerId: string): SpinResultPayload {
-  const winner = room.participants.get(winnerId);
-  const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
-  return {
-    slideId: slide?.id ?? "",
-    winnerId,
-    winnerName: winner?.displayName ?? "",
-    eligibleIds: [...room.participants.values()]
-      .filter((p) => !room.spinnerExcluded.has(p.id))
-      .map((p) => p.id),
-    excludedIds: [...room.spinnerExcluded],
-    spunAt: Date.now(),
-  };
 }
 
 /**
- * Spinner wheel: the server draws the winner uniformly at random among the
- * participants not yet excluded on this slide; clients only animate.
+ * Generic per-slide host action. The action is dispatched to the current
+ * slide type's handler (slide-handlers/<type>.ts); the engine only executes
+ * the returned outcome (slideState diff, slide:event broadcast, results
+ * refresh). Adding an action to a slide type never touches the engine.
  */
-export async function handleSpin(
-  io: Server,
-  socket: Socket,
-  cb?: Ack<SpinAck>,
-): Promise<void> {
-  const d = data(socket);
-  const room = d.pin ? getRoom(d.pin) : undefined;
-  if (!room) {
-    cb?.({ ok: false, reason: "session_not_found" });
-    return;
-  }
-  if (d.role !== "host" || room.hostSocketId !== socket.id) {
-    cb?.({ ok: false, reason: "forbidden" });
-    return;
-  }
-  const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
-  if (room.phase !== "show" || !slide || slide.type !== "spinner") {
-    cb?.({ ok: false, reason: "wrong_slide" });
-    return;
-  }
-  const eligible = [...room.participants.values()].filter(
-    (p) => !room.spinnerExcluded.has(p.id),
-  );
-  const winnerId = pickSpinnerWinner(
-    eligible.map((p) => p.id),
-    (min, max) => randomInt(min, max),
-  );
-  if (!winnerId) {
-    cb?.({ ok: false, reason: "no_eligible" });
-    return;
-  }
-  const result = buildSpinResult(room, winnerId);
-  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.SPIN_RESULT, result);
-  cb?.({ ok: true, result });
-}
-
-/** Host removes a participant from future spins on the current spinner slide. */
-export async function handleSpinRemove(
+export async function handleHostAction(
   io: Server,
   socket: Socket,
   raw: unknown,
-  cb?: Ack<SpinRemoveAck>,
+  cb?: Ack<HostActionAck>,
 ): Promise<void> {
-  const parsed = spinRemovePayloadSchema.safeParse(raw);
+  const parsed = hostActionPayloadSchema.safeParse(raw);
   const d = data(socket);
   const room = d.pin ? getRoom(d.pin) : undefined;
   if (!parsed.success || !room) {
@@ -721,16 +553,41 @@ export async function handleSpinRemove(
     cb?.({ ok: false, reason: "forbidden" });
     return;
   }
-  if (!room.participants.has(parsed.data.participantId)) {
-    cb?.({ ok: false, reason: "not_found" });
+  const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
+  const handler = slide ? getSlideHandler(slide.type) : undefined;
+  const action = slide && handler?.hostActions?.[parsed.data.action];
+  if (!slide || !action) {
+    cb?.({ ok: false, reason: "wrong_slide" });
     return;
   }
-  room.spinnerExcluded.add(parsed.data.participantId);
-  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
-    spinnerExcludedIds: [...room.spinnerExcluded],
-    serverNow: Date.now(),
+  const outcome = await action(parsed.data.payload, {
+    io,
+    socket,
+    room,
+    slide,
+    payload: parsed.data.payload,
   });
-  cb?.({ ok: true });
+  if (!outcome.ok) {
+    cb?.({ ok: false, reason: outcome.reason ?? "rejected" });
+    return;
+  }
+  if (outcome.slideState) {
+    room.slideState = { ...room.slideState, ...outcome.slideState };
+    io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
+      slideState: { ...room.slideState },
+      serverNow: Date.now(),
+    });
+  }
+  const event: SlideEventPayload | undefined = outcome.event
+    ? { slideId: slide.id, name: outcome.event.name, data: outcome.event.data }
+    : undefined;
+  if (event) {
+    io.to(roomName(room.pin)).emit(SOCKET_EVENTS.SLIDE_EVENT, event);
+  }
+  if (outcome.refreshResults && room.slideIndex !== null) {
+    await emitResults(io, room, room.slideIndex);
+  }
+  cb?.({ ok: true, event });
 }
 
 export async function handleHostIntent(

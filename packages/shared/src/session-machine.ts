@@ -1,4 +1,5 @@
 import type { SessionPhase, SessionStatus } from "./session";
+import { getSlideDefinition } from "./slides";
 
 // Pure session state machine. The server is the only writer (ADR 0004);
 // this reducer is pure and unit-tested here, the server executes the
@@ -134,8 +135,10 @@ export function applyHostIntent(
     }
     case "next": {
       if (s.phase === "show" || s.phase === "locked") {
-        // Leaving a quiz slide without reveal still scores it (results effect).
-        return advance(s, now, slide?.type === "quiz");
+        // Leaving a scored slide type (e.g. quiz) without reveal still
+        // emits results: decided by the slide type's `revealOnAdvance` flag.
+        const revealOnAdvance = slide ? (getSlideDefinition(slide.type)?.revealOnAdvance ?? false) : false;
+        return advance(s, now, revealOnAdvance);
       }
       if (s.phase === "reveal") {
         return {

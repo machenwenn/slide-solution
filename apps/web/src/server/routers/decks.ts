@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   DEFAULT_SLIDE_TIMER_SECONDS,
   SLIDE_TYPES,
+  getSlideDefinition,
   parseSlideData,
   slideDataSchema,
   type SlideData,
@@ -15,32 +16,14 @@ const idSchema = z.object({ id: z.string().min(1) });
 const titleSchema = z.string().trim().min(1).max(200);
 const timerSchema = z.number().int().min(5).max(300).nullish();
 
+// Default authoring data comes from the slide type's own definition
+// (SlideTypeDefinition.defaultData); no per-type switch here.
 function defaultSlideData(type: SlideTypeName): SlideData {
-  switch (type) {
-    case "quiz":
-      return {
-        type,
-        title: "",
-        question: "New question",
-        options: ["Option 1", "Option 2"],
-        correctIndex: 0,
-      };
-    case "content":
-      return { type, title: "", body: "" };
-    case "poll":
-      return {
-        type,
-        title: "",
-        question: "New poll question",
-        options: ["Option 1", "Option 2"],
-      };
-    case "wordcloud":
-      return { type, title: "", prompt: "One word that comes to mind" };
-    case "opentext":
-      return { type, title: "", prompt: "Your answer" };
-    case "spinner":
-      return { type, title: "" };
+  const def = getSlideDefinition(type);
+  if (!def) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: `Unknown slide type: ${type}` });
   }
+  return def.defaultData();
 }
 
 async function ownedDeck(userId: string, deckId: string) {

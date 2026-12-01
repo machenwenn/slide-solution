@@ -1,0 +1,63 @@
+"use client";
+
+import type { OpenTextAnswerView, WordCloudEntry } from "@slide-solution/shared";
+
+// Render helpers shared by several slide type components. Class names are
+// written out literally (Tailwind scans source files, no dynamic classes).
+
+export function WordCloud({
+  entries,
+  compact = false,
+}: {
+  entries: WordCloudEntry[];
+  compact?: boolean;
+}) {
+  const max = Math.max(1, ...entries.map((e) => e.count));
+  const wrap = compact
+    ? "mt-4 flex flex-wrap items-baseline justify-start gap-2"
+    : "mt-8 flex flex-wrap items-baseline justify-center gap-3";
+  return (
+    <div className={wrap}>
+      {entries.map((e) => (
+        <span
+          key={e.word.toLowerCase()}
+          className="rounded border px-3 py-1"
+          style={{
+            fontSize: `${(compact ? 0.9 : 1) + (e.count / max) * (compact ? 1.1 : 2)}rem`,
+          }}
+        >
+          {compact ? `${e.word}×${e.count}` : e.word}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+export function AnswerWall({
+  answers,
+  compact = false,
+}: {
+  answers: OpenTextAnswerView[];
+  compact?: boolean;
+}) {
+  const list = compact
+    ? "mt-3 flex flex-col gap-2"
+    : "mt-6 flex w-full max-w-2xl flex-col gap-2";
+  return (
+    <ul className={list}>
+      {answers.map((a) => (
+        <li
+          key={a.id}
+          className={`rounded border p-3 text-left ${
+            compact ? "" : "text-xl"
+          } ${a.highlighted ? "border-yellow-500 bg-yellow-50" : ""}`}
+        >
+          {compact ? <p>{a.text}</p> : a.text}
+          <span className={`mt-1 block text-gray-500 ${compact ? "text-xs" : "text-sm"}`}>
+            — {a.displayName}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}

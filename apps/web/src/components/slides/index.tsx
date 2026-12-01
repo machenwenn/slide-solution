@@ -1,0 +1,34 @@
+"use client";
+
+import type { PublicSlide } from "@slide-solution/shared";
+import { contentSlide } from "./content";
+import { openTextSlide } from "./opentext";
+import { pollSlide } from "./poll";
+import { quizSlide } from "./quiz";
+import { spinnerSlide } from "./spinner";
+import type { SlideComponents } from "./types";
+import { wordCloudSlide } from "./wordcloud";
+
+// Client-side slide-type component registry. Pages look the current slide's
+// type up here and render the matching editor / projector / player / host
+// component; nothing in the pages is slide-type specific. Adding a slide
+// type = one module in this folder + one entry here. See docs/architecture.md §5.
+
+export const slideComponents: Record<string, SlideComponents> = {
+  quiz: quizSlide,
+  content: contentSlide,
+  poll: pollSlide,
+  wordcloud: wordCloudSlide,
+  opentext: openTextSlide,
+  spinner: spinnerSlide,
+};
+
+export function getSlideComponents(type: string): SlideComponents | undefined {
+  return slideComponents[type];
+}
+
+export function UnknownSlide({ slide }: { slide: PublicSlide }) {
+  return <p className="mt-6 text-gray-500">Unsupported slide type: {slide.type}</p>;
+}
+
+export type { SlideComponents, SlideViewProps, SlideEditorProps, EditorSlide } from "./types";

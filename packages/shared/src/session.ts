@@ -1,4 +1,4 @@
-import type { QuizSlideData, SlideData } from "./slides";
+import { getSlideDefinition, type SlideData } from "./slides";
 
 // Session state shapes exchanged over Socket.IO. The server is the only
 // writer (ADR 0004); clients render these snapshots and emit intents.
@@ -42,6 +42,11 @@ export interface SessionState {
   slidesCount: number;
   slide: PublicSlide | null;
   participants: LobbyParticipant[];
+  /**
+   * Per-slide transient state owned by the current slide type's handler
+   * (e.g. spinner exclusions, highlighted answer). Reset on every slide change.
+   */
+  slideState: Record<string, unknown>;
 }
 
 /** Full snapshot sent to a (re)joining player, including their own state. */
@@ -59,37 +64,20 @@ export interface StateDiff {
   phaseEndsAt?: number | null;
   slideIndex?: number | null;
   slide?: PublicSlide | null;
-  highlightedAnswerId?: string | null;
-  /** Spinner slide: participant ids excluded from future spins on this slide. */
-  spinnerExcludedIds?: string[];
+  /** Merged per-slide transient state owned by the current slide type's handler. */
+  slideState?: Record<string, unknown>;
 }
-
-const REVEALED_PHASES: readonly SessionPhase[] = [
-  "reveal",
-  "results",
-  "podium",
-  "ended",
-];
 
 /**
  * Returns the slide data as visible to clients in the given phase.
- * Quiz correctIndex is stripped until the reveal phases.
+ * Delegates to the slide type's own `mask` (e.g. quiz hides correctIndex
+ * until the reveal phases); types without a mask are passed through.
  */
 export function maskSlideData(
   data: SlideData,
   phase: SessionPhase,
 ): unknown {
-  if (data.type === "quiz") {
-    const d = data as QuizSlideData;
-    const base = {
-      type: d.type,
-      title: d.title,
-      question: d.question,
-      options: d.options,
-    };
-    return REVEALED_PHASES.includes(phase)
-      ? { ...base, correctIndex: d.correctIndex }
-      : base;
-  }
+  const def = getSlideDefinition(data.type);
+  if (def?.mask) return def.mask(data, phase);
   return data;
 }

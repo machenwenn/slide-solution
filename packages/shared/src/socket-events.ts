@@ -11,7 +11,9 @@ import type { SlideAggregate } from "./slides";
 // Changing an event means updating this file first (AGENTS.md).
 // Convention: client -> server payloads are Zod-validated (untrusted input);
 // server -> client payloads are plain types (trusted, produced by the server).
-// See docs/architecture.md §4.
+// The contract is slide-type agnostic: per-slide behavior travels through
+// the generic host:action / slide:event channels, dispatched by the current
+// slide type's handler. See docs/architecture.md §4-§5.
 
 export const SOCKET_EVENTS = {
   // server -> clients
@@ -21,17 +23,17 @@ export const SOCKET_EVENTS = {
   RESULTS: "results",
   LEADERBOARD: "leaderboard",
   PODIUM: "podium",
-  SPIN_RESULT: "spin_result",
+  /** Type-specific server -> room event (e.g. spinner draw); see SlideEventPayload. */
+  SLIDE_EVENT: "slide:event",
   // host -> server (intents)
   HOST_HELLO: "host:hello",
   HOST_START: "host:start",
   HOST_NEXT: "host:next",
   HOST_REVEAL: "host:reveal",
   HOST_LOCK: "host:lock",
-  HOST_HIGHLIGHT: "host:highlight",
-  HOST_SPIN: "host:spin",
-  HOST_SPIN_REMOVE: "host:spin_remove",
   HOST_END: "host:end",
+  /** Generic per-slide host action, dispatched to the current slide type's handler. */
+  HOST_ACTION: "host:action",
   // player -> server
   PLAYER_JOIN: "player:join",
   PLAYER_REJOIN: "player:rejoin",
@@ -58,21 +60,21 @@ export type ReconnectPayload = z.infer<typeof reconnectPayloadSchema>;
 
 export const answerPayloadSchema = z.object({
   slideId: z.string().min(1),
-  // Validated per slide type against slideDefinitions[type].playerPayloadSchema.
+  // Validated per slide type against the definition's playerPayloadSchema.
   payload: z.unknown(),
 });
 export type AnswerPayload = z.infer<typeof answerPayloadSchema>;
 
-export const highlightPayloadSchema = z.object({
-  answerId: z.string().min(1),
+/**
+ * Generic host action on the current slide (e.g. { action: "spin" },
+ * { action: "highlight", payload: { answerId } }). The `payload` is validated
+ * by the target slide type's handler against its own action schema.
+ */
+export const hostActionPayloadSchema = z.object({
+  action: z.string().trim().min(1).max(50),
+  payload: z.unknown().optional(),
 });
-export type HighlightPayload = z.infer<typeof highlightPayloadSchema>;
-
-export const spinRemovePayloadSchema = z.object({
-  participantId: z.string().min(1),
-});
-
-export type SpinRemovePayload = z.infer<typeof spinRemovePayloadSchema>;
+export type HostActionPayload = z.infer<typeof hostActionPayloadSchema>;
 
 export const pinPayloadSchema = z.object({
   pin: z.string().regex(/^\d{6}$/, "PIN must be exactly 6 digits"),
@@ -102,6 +104,19 @@ export type AnswerAck =
       reason: "invalid" | "wrong_slide" | "locked" | "duplicate" | "not_joined" | "rate_limited";
     };
 
+export type HostActionAck =
+  | { ok: true; /** echoed when the action broadcast a slide:event to the room */ event?: SlideEventPayload }
+  | { ok: false; reason: string };
+
+/** Type-specific event broadcast to the whole room by a slide handler. */
+export interface SlideEventPayload {
+  slideId: string;
+  /** Handler-defined event name, e.g. "spin_result". */
+  name: string;
+  /** Handler-defined payload (typed in the slide type's module, e.g. SpinResultPayload). */
+  data: unknown;
+}
+
 export type StatePayload = SessionState;
 export type StateDiffPayload = StateDiff;
 
@@ -109,19 +124,11 @@ export interface LobbyUpdatePayload {
   participants: LobbyParticipant[];
 }
 
-export interface OpenTextAnswerView {
-  id: string;
-  displayName: string;
-  text: string;
-  receivedAt: number;
-  highlighted: boolean;
-}
-
 export interface ResultsPayload {
   slideId: string;
   aggregate: SlideAggregate;
-  /** Open-text slides only: the wall of answers (newest first, capped). */
-  answers?: OpenTextAnswerView[];
+  /** Type-specific extras (e.g. the open-text wall under `answers`). */
+  extras?: Record<string, unknown>;
 }
 
 export interface LeaderboardEntry {
@@ -138,35 +145,3 @@ export interface LeaderboardPayload {
 export interface PodiumPayload {
   top: LeaderboardEntry[];
 }
-
-// ---- spinner wheel ----
-// The server draws the winner (pickSpinnerWinner) and broadcasts the result;
-// clients only run the animation. eligibleIds = participants still in the
-// draw for this slide; excludedIds = removed by the host for future spins.
-
-export interface SpinResultPayload {
-  slideId: string;
-  winnerId: string;
-  winnerName: string;
-  eligibleIds: string[];
-  excludedIds: string[];
-  /** Server clock ms of the draw; used by clients as the spin animation key. */
-  spunAt: number;
-}
-
-export type SpinAck =
-  | { ok: true; result: SpinResultPayload }
-  | {
-      ok: false;
-      reason:
-        | "invalid"
-        | "forbidden"
-        | "session_not_found"
-        | "wrong_slide"
-        | "no_eligible"
-        | "not_found";
-    };
-
-export type SpinRemoveAck =
-  | { ok: true }
-  | { ok: false; reason: "invalid" | "forbidden" | "session_not_found" | "not_found" };
