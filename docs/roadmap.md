@@ -12,6 +12,7 @@ Status on `dev`:
 **MVP complete — current phase: MVP polish.** The sprint iteration is finished; work now is refinement, not new scope:
 
 - **Slide-type plugin architecture (done, ADR 0005).** Slide types are three-layer plugins (shared declarative definition + server handler + UI component set); the engine, socket contract and pages are generic. Adding a slide type touches only `packages/shared/src/slides/`, `apps/web/src/server/realtime/slide-handlers/`, `apps/web/src/components/slides/` — never the engine or the pages. See `docs/architecture.md` §5 checklist.
+- **CI (done).** `.github/workflows/ci.yml`: frozen-lockfile install, Prisma validate/format, `i18n:check`, typecheck, unit tests, external-call audit, production build — plus an integration job (Postgres + Redis services) that applies migrations, checks migration/schema drift, boots the server and runs the realtime smoke test. The 200-player load test and the live egress audit stay manual on the production VM (`docs/deployment.md` §6).
 - Next candidates when product asks for them: more slide types (the plugin path is now cheap), Playwright E2E happy path, Redis-backed room store for multi-instance scale-out.
 
 The realtime engine was the highest technical risk and is now in place; keep it under test from here on (target: 200 concurrent participants, `docs/PRD.md` §9).

@@ -6,27 +6,41 @@ on:
   pull_request:
     branches: [dev, main]
 
+# No secrets are used anywhere in this workflow; the default token is only
+# needed to read the repo.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      # pnpm version is pinned by packageManager in package.json (pnpm@12.23.0)
-      - uses: pnpm/action-setup@v4
+      # Actions pinned to commit SHAs (tag in comment) to avoid mutable-tag surprises.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
+          # pinned by packageManager in package.json (pnpm@12.23.0)
           version: 12.23.0
-
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: pnpm
 
+      # Frozen lockfile: supply-chain safety. pnpm 12 blocks postinstall scripts
+      # unless listed in allowBuilds (pnpm-workspace.yaml).
       - name: Install dependencies (frozen lockfile)
         run: pnpm install --frozen-lockfile
 
       - name: Prisma client
         run: pnpm db:generate
+
+      - name: Prisma schema valid and formatted
+        env:
+          # validate needs the env var to exist, any syntactically valid URL works
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/dummy
+        run: |
+          pnpm exec prisma validate
+          pnpm exec prisma format --check
 
       - name: i18n generated files up to date
         run: pnpm i18n:check
@@ -42,3 +56,84 @@ jobs:
 
       - name: Production build
         run: pnpm build
+
+  # Full-stack integration: real Postgres + Redis, migrations applied, server
+  # booted, end-to-end realtime smoke test. The 200-player load test stays a
+  # manual check on the production VM (docs/deployment.md §6).
+  integration:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/slide_solution
+      REDIS_URL: redis://localhost:6379
+      SESSION_SECRET: ci-only-secret-not-for-production
+      NEXT_PUBLIC_APP_URL: http://localhost:3001
+      NEXT_PUBLIC_APP_NAME: Slide Solution CI
+      PORT: "3001"
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: slide_solution
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d slide_solution"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+      redis:
+        image: redis:7
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12.23.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Prisma client
+        run: pnpm db:generate
+
+      - name: Apply migrations (proves the migration files run cleanly)
+        run: pnpm exec prisma migrate deploy
+
+      - name: Migrations in sync with schema (drift check)
+        run: pnpm exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+
+      - name: Production build
+        run: pnpm build
+
+      - name: Start server
+        run: |
+          nohup pnpm --filter @slide-solution/web start > /tmp/server.log 2>&1 &
+          echo $! > /tmp/server.pid
+
+      - name: Wait for health
+        run: |
+          for i in $(seq 1 90); do
+            if curl -sf http://localhost:3001/login > /dev/null; then
+              echo "server up after ~${i}s"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "server failed to start; log follows"
+          cat /tmp/server.log
+          exit 1
+
+      - name: Realtime smoke test (full session flow over Socket.IO)
+        run: SMOKE_URL=http://localhost:3001 node scripts/smoke-session.mjs

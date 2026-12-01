@@ -63,18 +63,18 @@ model Media {
 }
 
 model GameSession {
-  id           String        @id @default(cuid())
-  deckId       String
-  deck         Deck          @relation(fields: [deckId], references: [id])
-  pin          String        @unique
-  status       SessionStatus @default(lobby)
+  id                String        @id @default(cuid())
+  deckId            String
+  deck              Deck          @relation(fields: [deckId], references: [id])
+  pin               String        @unique
+  status            SessionStatus @default(lobby)
   // Live state mirror, persisted at every transition so a process restart
   // can rebuild the room from Postgres (full live state is in memory/Redis).
-  phase        String        @default("lobby")
+  phase             String        @default("lobby")
   currentSlideIndex Int?
-  startedAt    DateTime?
-  endedAt      DateTime?
-  participants Participant[]
+  startedAt         DateTime?
+  endedAt           DateTime?
+  participants      Participant[]
 }
 
 model Participant {
