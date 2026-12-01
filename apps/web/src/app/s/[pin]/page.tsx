@@ -140,8 +140,25 @@ export default function ProjectorPage({
     );
   }
 
+  // After the lobby, a top banner stays visible for the whole live session
+  // (join is accepted in any live phase, rejected once ended) so late
+  // participants can still join from the QR code or the link.
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-4 text-center sm:p-8">
+    <main className="flex min-h-screen flex-col">
+      {state.phase !== "ended" && joinUrl && (
+        <header className="flex items-center justify-center gap-4 border-b border-gray-800 bg-gray-900 px-4 py-2">
+          <div className="rounded bg-white p-1">
+            <QRCodeSVG value={joinUrl} size={56} level="M" />
+          </div>
+          <a
+            href={joinUrl}
+            className="break-all text-sm text-indigo-400 underline underline-offset-2 hover:text-indigo-300"
+          >
+            {joinUrl}
+          </a>
+        </header>
+      )}
+      <div className="flex flex-1 flex-col items-center justify-center p-4 text-center sm:p-8">
       {(state.phase === "show" || state.phase === "locked" || state.phase === "reveal") &&
         slide && (
           <>
@@ -198,6 +215,7 @@ export default function ProjectorPage({
       )}
 
       {state.phase === "ended" && <p className="text-4xl font-bold">Thank you!</p>}
+      </div>
     </main>
   );
 }
