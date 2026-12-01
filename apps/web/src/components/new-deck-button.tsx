@@ -30,7 +30,7 @@ export function NewDeckButton() {
       <button
         type="submit"
         disabled={create.isPending || !title.trim()}
-        className="rounded bg-gray-900 px-3 py-1 text-white disabled:opacity-50"
+        className="rounded bg-gray-100 px-3 py-1 text-gray-900 disabled:opacity-50"
       >
         {t("decks.create")}
       </button>

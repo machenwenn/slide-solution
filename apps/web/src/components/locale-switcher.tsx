@@ -34,7 +34,7 @@ export function LocaleSwitcher() {
         setLocaleState(next);
         window.location.reload();
       }}
-      className="rounded border bg-white px-2 py-1 text-sm"
+      className="rounded border bg-gray-900 px-2 py-1 text-sm"
     >
       {LOCALES.map((l) => (
         <option key={l} value={l}>

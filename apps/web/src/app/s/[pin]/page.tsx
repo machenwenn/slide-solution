@@ -86,7 +86,7 @@ export default function ProjectorPage({
   if (error) {
     return (
       <main className="flex min-h-screen items-center justify-center p-8">
-        <p className="text-xl text-red-600">{t("s.not_found", { reason: error })}</p>
+        <p className="text-xl text-red-400">{t("s.not_found", { reason: error })}</p>
       </main>
     );
   }
@@ -101,33 +101,47 @@ export default function ProjectorPage({
   const slide = state.slide;
   const slideComponents = slide ? getSlideComponents(slide.type) : undefined;
 
-  return (
-    <main className="flex min-h-screen flex-col items-center justify-center p-4 text-center sm:p-8">
-      {state.phase === "lobby" && (
-        <>
-          <p className="text-2xl text-gray-600">{t("s.join_at")}</p>
-          <p className="mt-2 text-6xl font-mono font-bold tracking-widest sm:text-8xl">{state.pin}</p>
+  // Home projection screen (lobby): left column takes 1/5 of the page and
+  // shows the QR code with the join link below it; the rest shows the PIN
+  // and the participants joining.
+  if (state.phase === "lobby") {
+    return (
+      <main className="flex min-h-screen w-full">
+        <aside className="flex w-1/5 min-w-48 flex-col items-center justify-center gap-4 border-r border-gray-800 bg-gray-900 p-6">
           {joinUrl && (
             <>
-              <div className="mt-6 rounded bg-white p-3">
-                <QRCodeSVG value={joinUrl} size={192} level="M" />
+              <div className="rounded-xl bg-white p-3">
+                <QRCodeSVG value={joinUrl} size={180} level="M" />
               </div>
-              <p className="mt-2 break-all text-sm text-gray-500">{joinUrl}</p>
+              <a
+                href={joinUrl}
+                className="break-all text-center text-sm text-indigo-400 underline underline-offset-2 hover:text-indigo-300"
+              >
+                {joinUrl}
+              </a>
             </>
           )}
+        </aside>
+        <section className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+          <p className="text-2xl text-gray-400">{t("s.join_at")}</p>
+          <p className="mt-2 text-6xl font-mono font-bold tracking-widest sm:text-8xl">{state.pin}</p>
           <p className="mt-6 text-xl">
             {t("s.in_lobby", { count: state.participants.length })}
           </p>
           <ul className="mt-2 flex flex-wrap justify-center gap-2">
             {state.participants.map((p) => (
-              <li key={p.id} className="rounded border px-2 py-1 text-sm">
+              <li key={p.id} className="rounded border border-gray-700 px-2 py-1 text-sm">
                 {p.displayName}
               </li>
             ))}
           </ul>
-        </>
-      )}
+        </section>
+      </main>
+    );
+  }
 
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center p-4 text-center sm:p-8">
       {(state.phase === "show" || state.phase === "locked" || state.phase === "reveal") &&
         slide && (
           <>
@@ -146,7 +160,7 @@ export default function ProjectorPage({
               <UnknownSlide slide={slide} />
             )}
             {state.phase === "locked" && (
-              <p className="mt-8 text-xl text-gray-600">{t("s.answers_closed")}</p>
+              <p className="mt-8 text-xl text-gray-400">{t("s.answers_closed")}</p>
             )}
           </>
         )}

@@ -51,7 +51,7 @@ function PollBars({ poll, agg }: { poll: PollSlideData; agg: PollAggregate }) {
               <span>{opt}</span>
               <span>{count}</span>
             </div>
-            <div className="mt-1 h-4 rounded bg-gray-200">
+            <div className="mt-1 h-4 rounded bg-gray-800">
               <div
                 className="h-4 rounded bg-blue-500"
                 style={{ width: `${agg.total > 0 ? (count / agg.total) * 100 : 0}%` }}
@@ -104,9 +104,9 @@ function PollPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
               <div key={i} className="rounded border p-3">
                 <div className="flex justify-between">
                   <span>{opt}</span>
-                  <span className="text-sm text-gray-600">{t("play.votes", { count })}</span>
+                  <span className="text-sm text-gray-400">{t("play.votes", { count })}</span>
                 </div>
-                <div className="mt-1 h-2 rounded bg-gray-200">
+                <div className="mt-1 h-2 rounded bg-gray-800">
                   <div
                     className="h-2 rounded bg-blue-500"
                     style={{ width: `${agg.total > 0 ? (count / agg.total) * 100 : 0}%` }}
@@ -135,7 +135,7 @@ function PollPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
           </button>
         ))}
       </div>
-      <p className="mt-3 text-sm text-gray-500">{t("play.change_vote")}</p>
+      <p className="mt-3 text-sm text-gray-400">{t("play.change_vote")}</p>
     </div>
   );
 }

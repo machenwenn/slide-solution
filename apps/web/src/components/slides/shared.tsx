@@ -53,7 +53,7 @@ export function AnswerWall({
           } ${a.highlighted ? "border-yellow-500 bg-yellow-50" : ""}`}
         >
           {compact ? <p>{a.text}</p> : a.text}
-          <span className={`mt-1 block text-gray-500 ${compact ? "text-xs" : "text-sm"}`}>
+          <span className={`mt-1 block text-gray-400 ${compact ? "text-xs" : "text-sm"}`}>
             — {a.displayName}
           </span>
         </li>

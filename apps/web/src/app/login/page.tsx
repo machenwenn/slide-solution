@@ -38,7 +38,7 @@ export default function LoginPage() {
             type="button"
             onClick={() => setMode(m)}
             className={`rounded border px-3 py-2 capitalize ${
-              mode === m ? "bg-gray-900 text-white" : ""
+              mode === m ? "bg-gray-100 text-gray-900" : ""
             }`}
           >
             {m === "login" ? t("login.tab_login") : t("login.tab_register")}
@@ -63,16 +63,16 @@ export default function LoginPage() {
           onChange={(e) => setPassword(e.target.value)}
           className="rounded border px-3 py-3"
         />
-        {error && <p className="text-sm text-red-600">{error}</p>}
+        {error && <p className="text-sm text-red-400">{error}</p>}
         <button
           type="submit"
           disabled={mutation.isPending}
-          className="rounded bg-gray-900 px-3 py-3 text-white disabled:opacity-50"
+          className="rounded bg-gray-100 px-3 py-3 text-gray-900 disabled:opacity-50"
         >
           {mode === "login" ? t("login.submit_login") : t("login.submit_register")}
         </button>
       </form>
-      <p className="mt-4 text-sm text-gray-600">
+      <p className="mt-4 text-sm text-gray-400">
         <Link href="/" className="underline">
           {t("login.back_home")}
         </Link>

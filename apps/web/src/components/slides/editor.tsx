@@ -94,14 +94,14 @@ export function EditorCommon({
           type="button"
           onClick={onSave}
           disabled={editor.update.isPending}
-          className="rounded bg-gray-900 px-3 py-1 text-white disabled:opacity-50"
+          className="rounded bg-gray-100 px-3 py-1 text-gray-900 disabled:opacity-50"
         >
           {t("editor.save")}
         </button>
         {editor.update.error && (
-          <span className="text-sm text-red-600">{editor.update.error.message}</span>
+          <span className="text-sm text-red-400">{editor.update.error.message}</span>
         )}
-        {editor.update.isSuccess && <span className="text-sm text-green-700">Saved</span>}
+        {editor.update.isSuccess && <span className="text-sm text-green-400">Saved</span>}
       </div>
     </>
   );
@@ -155,7 +155,7 @@ export function OptionsEditor({
               setOptions(next);
               if (correctIndex >= next.length) setCorrectIndex(0);
             }}
-            className="rounded border px-1 text-red-600 disabled:opacity-30"
+            className="rounded border px-1 text-red-400 disabled:opacity-30"
           >
             x
           </button>

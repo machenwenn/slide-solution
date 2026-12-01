@@ -13,11 +13,11 @@ export default async function HomePage() {
       <h1 className="text-2xl font-bold">{APP_NAME}</h1>
       {user ? (
         <div className="mt-4">
-          <p className="text-gray-700">{t("home.signed_in", { email: user.email })}</p>
+          <p className="text-gray-300">{t("home.signed_in", { email: user.email })}</p>
           <div className="mt-2 flex gap-2">
             <Link
               href="/decks"
-              className="rounded bg-gray-900 px-3 py-1 text-white"
+              className="rounded bg-gray-100 px-3 py-1 text-gray-900"
             >
               {t("home.my_decks")}
             </Link>
@@ -25,7 +25,7 @@ export default async function HomePage() {
           </div>
         </div>
       ) : (
-        <p className="mt-4 text-gray-600">
+        <p className="mt-4 text-gray-400">
           <Link href="/login" className="underline">
             {t("home.sign_in")}
           </Link>{" "}

@@ -140,11 +140,11 @@ function PlayPage() {
             type="button"
             onClick={join}
             disabled={pin.trim().length !== 6 || !displayName.trim()}
-            className="rounded bg-gray-900 px-3 py-3 text-white disabled:opacity-50"
+            className="rounded bg-gray-100 px-3 py-3 text-gray-900 disabled:opacity-50"
           >
             {t("play.join")}
           </button>
-          {error && <p className="text-sm text-red-600">{error}</p>}
+          {error && <p className="text-sm text-red-400">{error}</p>}
         </div>
       </main>
     );
@@ -156,7 +156,7 @@ function PlayPage() {
 
   return (
     <main className="mx-auto max-w-lg p-4 sm:p-8">
-      <p className="text-sm text-gray-500">
+      <p className="text-sm text-gray-400">
         {t("play.status_line", { pin: state.pin, count: state.participants.length, phase: state.phase })}
         {countdown !== null && ` ${t("play.time_left", { count: countdown })}`}
         {typeof state.self?.score === "number" && ` ${t("play.your_score", { score: state.self.score })}`}
@@ -201,8 +201,8 @@ function PlayPage() {
       )}
 
       {state.phase === "ended" && <p className="mt-6 text-lg">{t("play.thanks")}</p>}
-      {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
-      <p className="mt-6 text-sm text-gray-500">
+      {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+      <p className="mt-6 text-sm text-gray-400">
         <button type="button" onClick={() => router.push("/")} className="underline">
           Home
         </button>

@@ -82,7 +82,7 @@ function WordCloudPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
               placeholder={t("play.word_placeholder")}
               className="flex-1 rounded border px-3 py-3"
             />
-            <button type="submit" className="rounded bg-gray-900 px-3 py-3 text-white">
+            <button type="submit" className="rounded bg-gray-100 px-3 py-3 text-gray-900">
               {t("play.add")}
             </button>
           </form>

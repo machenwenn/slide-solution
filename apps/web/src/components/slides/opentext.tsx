@@ -92,7 +92,7 @@ function OpenTextPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
             />
             <button
               type="submit"
-              className="self-start rounded bg-gray-900 px-3 py-3 text-white"
+              className="self-start rounded bg-gray-100 px-3 py-3 text-gray-900"
             >
               {t("play.submit")}
             </button>
@@ -117,7 +117,7 @@ function OpenTextHost({ results, onAction, busy }: SlideViewProps) {
             className="flex items-center justify-between gap-2 rounded border px-2 py-1 text-sm"
           >
             <span>
-              {a.text} <span className="text-gray-500">— {a.displayName}</span>
+              {a.text} <span className="text-gray-400">— {a.displayName}</span>
               {a.highlighted && (
                 <span className="ml-1 text-yellow-600">{t("host.highlighted")}</span>
               )}

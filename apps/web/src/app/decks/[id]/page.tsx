@@ -35,7 +35,7 @@ export default function DeckEditorPage({
   if (deckQuery.error || !deckQuery.data) {
     return (
       <main className="p-8">
-        <p className="text-red-600">
+        <p className="text-red-400">
           {deckQuery.error?.message ?? t("decks.not_found")}
         </p>
         <p className="mt-2">
@@ -53,7 +53,7 @@ export default function DeckEditorPage({
 
   return (
     <main className="mx-auto max-w-4xl p-4 sm:p-8">
-      <p className="text-sm text-gray-600">
+      <p className="text-sm text-gray-400">
         <Link href="/decks" className="underline">
           {t("editor.my_decks")}
         </Link>
@@ -83,7 +83,7 @@ export default function DeckEditorPage({
             <li
               key={slide.id}
               className={`rounded border p-2 text-sm ${
-                selected?.id === slide.id ? "bg-gray-200" : ""
+                selected?.id === slide.id ? "bg-gray-800" : ""
               }`}
             >
               <button
@@ -127,7 +127,7 @@ export default function DeckEditorPage({
                   onClick={() =>
                     deleteSlide.mutate({ deckId: id, slideId: slide.id })
                   }
-                  className="rounded border px-1 text-red-600"
+                  className="rounded border px-1 text-red-400"
                 >
                   {t("editor.delete")}
                 </button>
@@ -135,14 +135,14 @@ export default function DeckEditorPage({
             </li>
           ))}
           {slides.length === 0 && (
-            <li className="text-sm text-gray-500">{t("editor.no_slides")}</li>
+            <li className="text-sm text-gray-400">{t("editor.no_slides")}</li>
           )}
         </ul>
 
         {selected ? (
           <SlideEditor key={selected.id} deckId={id} slide={selected} />
         ) : (
-          <p className="text-gray-500">{t("editor.select_slide")}</p>
+          <p className="text-gray-400">{t("editor.select_slide")}</p>
         )}
       </div>
     </main>
@@ -154,7 +154,7 @@ export default function DeckEditorPage({
 function SlideEditor({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
   const components = getSlideComponents(slide.type);
   if (!components) {
-    return <p className="text-gray-500">Unsupported slide type: {slide.type}</p>;
+    return <p className="text-gray-400">Unsupported slide type: {slide.type}</p>;
   }
   return <components.editor deckId={deckId} slide={slide} />;
 }

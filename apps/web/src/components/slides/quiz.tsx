@@ -59,9 +59,9 @@ function QuizProjector({ slide, phase, results }: SlideViewProps) {
                   </span>
                   <span>{count}</span>
                 </div>
-                <div className="mt-1 h-4 rounded bg-gray-200">
+                <div className="mt-1 h-4 rounded bg-gray-800">
                   <div
-                    className={`h-4 rounded ${isCorrect ? "bg-green-600" : "bg-blue-500"}`}
+                    className={`h-4 rounded ${isCorrect ? "bg-green-500" : "bg-blue-500"}`}
                     style={{ width: `${agg.total > 0 ? (count / agg.total) * 100 : 0}%` }}
                   />
                 </div>
@@ -100,15 +100,15 @@ function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProp
             return (
               <div
                 key={i}
-                className={`rounded border p-3 ${isCorrect ? "border-green-600 bg-green-50" : ""}`}
+                className={`rounded border p-3 ${isCorrect ? "border-green-500 bg-green-950" : ""}`}
               >
                 <div className="flex justify-between">
                   <span>{opt}</span>
-                  <span className="text-sm text-gray-600">{t("play.votes", { count })}</span>
+                  <span className="text-sm text-gray-400">{t("play.votes", { count })}</span>
                 </div>
-                <div className="mt-1 h-2 rounded bg-gray-200">
+                <div className="mt-1 h-2 rounded bg-gray-800">
                   <div
-                    className={`h-2 rounded ${isCorrect ? "bg-green-600" : "bg-gray-500"}`}
+                    className={`h-2 rounded ${isCorrect ? "bg-green-500" : "bg-gray-600"}`}
                     style={{ width: `${agg.total > 0 ? (count / agg.total) * 100 : 0}%` }}
                   />
                 </div>
@@ -136,7 +136,7 @@ function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProp
           </button>
         ))}
       </div>
-      {answered && <p className="mt-3 text-green-700">{t("play.answer_submitted")}</p>}
+      {answered && <p className="mt-3 text-green-400">{t("play.answer_submitted")}</p>}
     </div>
   );
 }

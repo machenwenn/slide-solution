@@ -51,7 +51,7 @@ function SpinnerProjector({ slide, state, slideEvent }: SlideViewProps) {
           />
         )}
         {spinResult && (
-          <p className="mt-6 text-3xl font-bold text-green-700">
+          <p className="mt-6 text-3xl font-bold text-green-400">
             {t("s.winner", { name: spinResult.winnerName })}
           </p>
         )}
@@ -68,7 +68,7 @@ function SpinnerPlayer({ slide, slideEvent }: SlideViewProps) {
       <div className="mt-4 text-center">
         <p className="text-lg">{t("play.watch_wheel")}</p>
         {spinResult && (
-          <p className="mt-4 text-2xl font-bold text-green-700">
+          <p className="mt-4 text-2xl font-bold text-green-400">
             {t("play.winner", { name: spinResult.winnerName })}
           </p>
         )}
@@ -100,12 +100,12 @@ function SpinnerHost({ slide, state, slideEvent, onAction, busy }: SlideViewProp
         type="button"
         onClick={() => onAction?.("spin")}
         disabled={busy}
-        className="rounded bg-purple-700 px-4 py-2 text-white disabled:opacity-50"
+        className="rounded bg-purple-600 px-4 py-2 text-white disabled:opacity-50"
       >
         {t("host.spin")}
       </button>
       {spinResult && (
-        <p className="mt-2 text-lg font-semibold text-green-700">
+        <p className="mt-2 text-lg font-semibold text-green-400">
           {t("host.winner", { name: spinResult.winnerName })}
         </p>
       )}

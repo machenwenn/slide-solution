@@ -23,7 +23,7 @@ export default async function DecksPage() {
       </div>
       <ul className="mt-4 flex flex-col gap-2">
         {decks.length === 0 && (
-          <li className="text-gray-500">{t("decks.empty")}</li>
+          <li className="text-gray-400">{t("decks.empty")}</li>
         )}
         {decks.map((deck) => (
           <li
@@ -33,7 +33,7 @@ export default async function DecksPage() {
             <Link href={`/decks/${deck.id}`} className="underline">
               {deck.title}
             </Link>
-            <span className="text-sm text-gray-500">
+            <span className="text-sm text-gray-400">
               {t("decks.slides_count", { count: deck._count.slides })}
             </span>
           </li>

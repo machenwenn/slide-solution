@@ -105,7 +105,7 @@ export default function HostPage({
   if (error && !state) {
     return (
       <main className="mx-auto max-w-lg p-8">
-        <p className="text-red-600">{t("host.cannot_host", { pin, reason: error })}</p>
+        <p className="text-red-400">{t("host.cannot_host", { pin, reason: error })}</p>
         <p className="mt-2">
           <Link href="/decks" className="underline">
             Back to my decks
@@ -129,14 +129,14 @@ export default function HostPage({
   return (
     <main className="mx-auto max-w-2xl p-4 sm:p-8">
       <h1 className="text-2xl font-bold">{t("host.title", { pin: state.pin })}</h1>
-      <p className="mt-1 text-sm text-gray-600">
+      <p className="mt-1 text-sm text-gray-400">
         {t("host.status_line", { phase: state.phase, current: state.slideIndex === null ? "-" : state.slideIndex + 1, total: state.slidesCount, count: state.participants.length })}
         {countdown !== null && (
           <span className="ml-2 font-mono">{t("host.time_left", { count: countdown })}</span>
         )}
       </p>
       {state.participants.length > 0 && (
-        <p className="mt-1 text-sm text-gray-600">
+        <p className="mt-1 text-sm text-gray-400">
           {state.participants.map((p) => p.displayName).join(", ")}
         </p>
       )}
@@ -153,7 +153,7 @@ export default function HostPage({
 
       {slide && (
         <div className="mt-4 rounded border p-4">
-          <p className="text-sm text-gray-500 capitalize">{t("host.slide_type", { type: slide.type })}</p>
+          <p className="text-sm text-gray-400 capitalize">{t("host.slide_type", { type: slide.type })}</p>
           <p className="text-lg font-semibold">{slideData?.title || t("host.untitled")}</p>
           {slideComponents && (
             <slideComponents.host
@@ -171,44 +171,44 @@ export default function HostPage({
 
       <div className="mt-4 flex flex-wrap gap-2">
         {state.phase === "lobby" && (
-          <button onClick={() => intent(SOCKET_EVENTS.HOST_START)} disabled={busy} className="rounded bg-green-700 px-4 py-2 text-white disabled:opacity-50">
+          <button onClick={() => intent(SOCKET_EVENTS.HOST_START)} disabled={busy} className="rounded bg-green-500 px-4 py-2 text-white disabled:opacity-50">
             {t("host.start")}
           </button>
         )}
         {(state.phase === "show" || state.phase === "locked") && (
           <>
             {state.phase === "show" && (
-              <button onClick={() => intent(SOCKET_EVENTS.HOST_LOCK)} disabled={busy} className="rounded bg-gray-700 px-4 py-2 text-white disabled:opacity-50">
+              <button onClick={() => intent(SOCKET_EVENTS.HOST_LOCK)} disabled={busy} className="rounded bg-gray-600 px-4 py-2 text-white disabled:opacity-50">
                 {t("host.lock")}
               </button>
             )}
-            <button onClick={() => intent(SOCKET_EVENTS.HOST_REVEAL)} disabled={busy} className="rounded bg-blue-700 px-4 py-2 text-white disabled:opacity-50">
+            <button onClick={() => intent(SOCKET_EVENTS.HOST_REVEAL)} disabled={busy} className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50">
               {t("host.reveal")}
             </button>
-            <button onClick={() => intent(SOCKET_EVENTS.HOST_NEXT)} disabled={busy} className="rounded bg-gray-900 px-4 py-2 text-white disabled:opacity-50">
+            <button onClick={() => intent(SOCKET_EVENTS.HOST_NEXT)} disabled={busy} className="rounded bg-gray-100 px-4 py-2 text-gray-900 disabled:opacity-50">
               {t("host.next")}
             </button>
           </>
         )}
         {(state.phase === "reveal" || state.phase === "results") && (
-          <button onClick={() => intent(SOCKET_EVENTS.HOST_NEXT)} disabled={busy} className="rounded bg-gray-900 px-4 py-2 text-white disabled:opacity-50">
+          <button onClick={() => intent(SOCKET_EVENTS.HOST_NEXT)} disabled={busy} className="rounded bg-gray-100 px-4 py-2 text-gray-900 disabled:opacity-50">
             {t("host.next")}
           </button>
         )}
         {state.phase === "podium" && (
-          <button onClick={() => intent(SOCKET_EVENTS.HOST_END)} disabled={busy} className="rounded bg-red-700 px-4 py-2 text-white disabled:opacity-50">
+          <button onClick={() => intent(SOCKET_EVENTS.HOST_END)} disabled={busy} className="rounded bg-red-600 px-4 py-2 text-white disabled:opacity-50">
             {t("host.end_session")}
           </button>
         )}
         {state.phase !== "ended" && state.phase !== "podium" && (
-          <button onClick={() => intent(SOCKET_EVENTS.HOST_END)} disabled={busy} className="rounded border border-red-700 px-4 py-2 text-red-700 disabled:opacity-50">
+          <button onClick={() => intent(SOCKET_EVENTS.HOST_END)} disabled={busy} className="rounded border border-red-500 px-4 py-2 text-red-400 disabled:opacity-50">
             {t("host.end_now")}
           </button>
         )}
       </div>
 
       {state.phase === "ended" && <p className="mt-6 text-lg">{t("host.ended")}</p>}
-      {error && <p className="mt-4 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
     </main>
   );
 }

@@ -28,7 +28,7 @@ export function getSlideComponents(type: string): SlideComponents | undefined {
 }
 
 export function UnknownSlide({ slide }: { slide: PublicSlide }) {
-  return <p className="mt-6 text-gray-500">Unsupported slide type: {slide.type}</p>;
+  return <p className="mt-6 text-gray-400">Unsupported slide type: {slide.type}</p>;
 }
 
 export type { SlideComponents, SlideViewProps, SlideEditorProps, EditorSlide } from "./types";
