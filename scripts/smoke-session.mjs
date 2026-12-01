@@ -458,6 +458,20 @@ async function main() {
     phase: stSpin.phase,
   });
 
+  const wheelColors = stSpin.slideState?.wheelColors;
+  const colorValues = wheelColors ? Object.values(wheelColors) : [];
+  check(
+    "spinner slide carries server-assigned wheelColors, one per participant, no adjacent duplicates",
+    wheelColors != null &&
+      Object.keys(wheelColors).length === stSpin.participants.length &&
+      colorValues.length === new Set(colorValues).size &&
+      stSpin.participants.every((p, i) => {
+        const next = stSpin.participants[(i + 1) % stSpin.participants.length];
+        return wheelColors[p.id] !== wheelColors[next.id];
+      }),
+    { participants: stSpin.participants.length, colors: colorValues },
+  );
+
   const spinResultP = waitForEvent(p1b, "slide:event", 5000, (ev) => ev?.name === "spin_result");
   const spin1 = await emitAck(host, "host:action", { action: "spin" });
   const allIds = [p1join.participantId, p2join.participantId];

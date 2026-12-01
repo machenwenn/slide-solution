@@ -3,7 +3,9 @@ import type { Server, Socket } from "socket.io";
 import { Prisma } from "@prisma/client";
 import {
   SOCKET_EVENTS,
+  SPINNER_COLORS_KEY,
   answerPayloadSchema,
+  assignWheelColors,
   applyHostIntent,
   canAcceptAnswer,
   canJoinSession,
@@ -263,6 +265,19 @@ async function emitPodium(io: Server, room: RoomRuntime): Promise<void> {
   io.to(roomName(room.pin)).emit(SOCKET_EVENTS.PODIUM, { top });
 }
 
+/**
+ * Wheel colors are server-authoritative: stored per slide in slideState and
+ * broadcast with the state, so every screen renders the identical wheel.
+ * Entering a spinner slide assigns them; every join/leave while the spinner
+ * slide is current reshuffles ALL colors (adjacency-safe, see wheel.ts).
+ */
+function refreshWheelColors(room: RoomRuntime, reshuffle: boolean): void {
+  const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
+  if (!slide || slide.type !== "spinner") return;
+  if (!reshuffle && SPINNER_COLORS_KEY in room.slideState) return;
+  room.slideState[SPINNER_COLORS_KEY] = assignWheelColors([...room.participants.keys()]);
+}
+
 /** Applies a host intent to a room and executes the resulting effects. */
 export async function applyIntent(
   io: Server,
@@ -283,6 +298,7 @@ export async function applyIntent(
   room.serverNow = result.state.serverNow;
   if (result.state.phase === "show") room.slideShownAt = Date.now();
   if (intent === "start" && !room.startedAt) room.startedAt = Date.now();
+  refreshWheelColors(room, false);
   for (const effect of result.effects) {
     await executeEffect(io, room, effect);
   }
@@ -381,6 +397,7 @@ export async function handlePlayerJoin(
   room.participants.set(participant.id, rp);
   socket.data = { role: "player", pin: room.pin, participantId: participant.id };
   await socket.join(roomName(room.pin));
+  refreshWheelColors(room, true);
   broadcastMembership(io, room);
   cb?.({
     ok: true,
@@ -625,6 +642,7 @@ export async function handleLeave(
     room.participants.delete(d.participantId);
     for (const m of room.answers.values()) m.delete(d.participantId);
     await prisma.participant.delete({ where: { id: d.participantId } }).catch(() => {});
+    refreshWheelColors(room, true);
     broadcastMembership(io, room);
   }
   cb?.({ ok: true });

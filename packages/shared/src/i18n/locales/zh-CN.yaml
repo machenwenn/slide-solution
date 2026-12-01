@@ -42,7 +42,6 @@ host.end: 结束
 host.end_now: 立即结束
 host.end_session: 结束活动
 host.ended: 活动已结束。
-host.exclude: 从后续抽奖中排除
 host.export_csv: 导出 CSV
 host.highlight: 高亮
 host.highlighted: 已高亮
@@ -102,3 +101,5 @@ host.csv_error: CSV 导出失败
 s.leaderboard: 排行榜
 s.podium: 领奖台
 s.thanks: 谢谢！
+host.remove_from_wheel: "将 {name} 移出转盘"
+wheel.aria: "包含 {count} 名参与者的转盘"

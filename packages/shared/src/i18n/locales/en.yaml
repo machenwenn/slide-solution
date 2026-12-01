@@ -43,7 +43,6 @@ host.end: End
 host.end_now: End now
 host.end_session: End session
 host.ended: Session ended.
-host.exclude: Exclude from future spins
 host.export_csv: Export CSV
 host.highlight: Highlight
 host.highlighted: highlighted
@@ -103,3 +102,5 @@ host.csv_error: CSV export failed
 s.leaderboard: Leaderboard
 s.podium: Podium
 s.thanks: Thank you!
+host.remove_from_wheel: "Remove {name} from the wheel"
+wheel.aria: "Wheel with {count} participant(s)"

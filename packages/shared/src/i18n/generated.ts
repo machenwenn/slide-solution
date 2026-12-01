@@ -48,7 +48,6 @@ export const en = {
   "host.end_now": "End now",
   "host.end_session": "End session",
   "host.ended": "Session ended.",
-  "host.exclude": "Exclude from future spins",
   "host.export_csv": "Export CSV",
   "host.highlight": "Highlight",
   "host.highlighted": "highlighted",
@@ -107,7 +106,9 @@ export const en = {
   "host.csv_error": "CSV export failed",
   "s.leaderboard": "Leaderboard",
   "s.podium": "Podium",
-  "s.thanks": "Thank you!"
+  "s.thanks": "Thank you!",
+  "host.remove_from_wheel": "Remove {name} from the wheel",
+  "wheel.aria": "Wheel with {count} participant(s)"
 } as const;
 
 export const zhCN = {
@@ -153,7 +154,6 @@ export const zhCN = {
   "host.end_now": "立即结束",
   "host.end_session": "结束活动",
   "host.ended": "活动已结束。",
-  "host.exclude": "从后续抽奖中排除",
   "host.export_csv": "导出 CSV",
   "host.highlight": "高亮",
   "host.highlighted": "已高亮",
@@ -212,7 +212,9 @@ export const zhCN = {
   "host.csv_error": "CSV 导出失败",
   "s.leaderboard": "排行榜",
   "s.podium": "领奖台",
-  "s.thanks": "谢谢！"
+  "s.thanks": "谢谢！",
+  "host.remove_from_wheel": "将 {name} 移出转盘",
+  "wheel.aria": "包含 {count} 名参与者的转盘"
 } as const;
 
 export const TABLES = { "en": en, "zh-CN": zhCN } as const;

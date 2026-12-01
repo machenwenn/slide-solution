@@ -57,6 +57,14 @@ export type SpinRemoveActionPayload = z.infer<typeof spinRemoveActionSchema>;
 /** Key under which the spinner handler stores the excluded ids in the room slideState. */
 export const SPINNER_EXCLUDED_KEY = "excludedIds";
 
+/**
+ * Key under which the engine stores the random wheel color assignment
+ * ({ participantId: color }) in the room slideState. Recomputed (all colors
+ * reshuffled) whenever a participant joins or leaves while the spinner slide
+ * is current; the slideState resets on slide change, so colors are per-slide.
+ */
+export const SPINNER_COLORS_KEY = "wheelColors";
+
 export const spinnerDefinition: SlideTypeDefinition<
   SpinnerSlideData,
   SpinnerPlayerPayload,
