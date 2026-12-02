@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { LOCALES, setActiveLocale, setLocale, t, type Locale } from "@slide-solution/shared";
 import { useLocale } from "@slide-solution/ui";
 
@@ -10,26 +11,78 @@ const LABELS: Record<Locale, string> = {
   "zh-CN": "中文（简体）",
 };
 
-/** Language picker: persists the choice and switches locale live (no reload). */
+function GlobeIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.8}
+      strokeLinecap="round"
+      className="h-4 w-4"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18" />
+      <path d="M12 3c2.5 2.6 3.8 5.7 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.7-3.8-9S9.5 5.6 12 3z" />
+    </svg>
+  );
+}
+
+/** Language picker: globe button that opens a dropdown; the choice persists and
+ *  switches locale live (no reload). */
 export function LocaleSwitcher() {
   const locale = useLocale();
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    return () => document.removeEventListener("mousedown", onPointerDown);
+  }, [open]);
+
+  const choose = (next: Locale) => {
+    setLocale(next); // persist for next visits
+    setActiveLocale(next); // switch every subscribed screen immediately
+    setOpen(false);
+  };
 
   return (
-    <select
-      aria-label={t("app.language")}
-      value={locale}
-      onChange={(e) => {
-        const next = e.target.value as Locale;
-        setLocale(next); // persist for next visits
-        setActiveLocale(next); // switch every subscribed screen immediately
-      }}
-      className="rounded border bg-gray-900 px-2 py-1 text-sm"
-    >
-      {LOCALES.map((l) => (
-        <option key={l} value={l}>
-          {LABELS[l] ?? l}
-        </option>
-      ))}
-    </select>
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        aria-label={t("app.language")}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1.5 rounded border border-gray-700 bg-gray-900 px-2 py-1 text-sm hover:bg-gray-800"
+      >
+        <GlobeIcon />
+        <span>{LABELS[locale] ?? locale}</span>
+      </button>
+      {open && (
+        <ul className="absolute right-0 z-20 mt-1 w-40 rounded border border-gray-700 bg-gray-900 py-1 text-sm shadow-lg shadow-black/50">
+          {LOCALES.map((l) => (
+            <li key={l}>
+              <button
+                type="button"
+                onClick={() => choose(l)}
+                aria-current={l === locale}
+                className={`block w-full px-3 py-1.5 text-left hover:bg-gray-800 ${
+                  l === locale ? "text-indigo-400" : ""
+                }`}
+              >
+                {LABELS[l] ?? l}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

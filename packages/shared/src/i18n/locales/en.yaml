@@ -8,6 +8,7 @@ decks.new_placeholder: New deck title
 decks.not_found: Deck not found
 decks.slides_count: "{count} slides"
 decks.title: My decks
+editor.add: Add
 editor.add_option: Add option
 editor.add_slide: Add {type} slide
 editor.body: Body
@@ -15,20 +16,25 @@ editor.delete: Delete
 editor.down: Down
 editor.my_decks: My decks
 editor.no_slides: No slides yet.
+editor.options: Options
 editor.options_poll: Options (2–8)
 editor.options_quiz: Options (2–4, radio = correct answer)
 editor.poll_question: Poll question
+editor.preview: Preview
 editor.prompt: Prompt
 editor.question: Question
 editor.save: Save slide
 editor.select_slide: Select a slide or add one.
 editor.slide_item: "{position}. {title}"
 editor.slide_type: "{type} slide"
+editor.slide_types: Slide types
+editor.slides: Slides
 editor.start_live: Start live session
 editor.starting: Starting…
 editor.timer: Timer (seconds, 5–300, empty = none)
 editor.timer_placeholder: none
 editor.title: Title
+editor.type: Type
 editor.untitled: (untitled)
 editor.up: Up
 home.my_decks: My decks

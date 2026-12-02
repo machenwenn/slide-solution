@@ -7,6 +7,7 @@ decks.new_placeholder: 新演示文稿标题
 decks.not_found: 未找到演示文稿
 decks.slides_count: "{count} 张幻灯片"
 decks.title: 我的演示文稿
+editor.add: 添加
 editor.add_option: 添加选项
 editor.add_slide: "添加 {type} 幻灯片"
 editor.body: 正文
@@ -14,20 +15,25 @@ editor.delete: 删除
 editor.down: 下移
 editor.my_decks: 我的演示文稿
 editor.no_slides: 还没有幻灯片。
+editor.options: 选项
 editor.options_poll: 选项（2–8 个）
 editor.options_quiz: 选项（2–4 个，单选 = 正确答案）
 editor.poll_question: 投票问题
+editor.preview: 预览
 editor.prompt: 提示词
 editor.question: 问题
 editor.save: 保存幻灯片
 editor.select_slide: 选择或添加一张幻灯片。
 editor.slide_item: "{position}. {title}"
 editor.slide_type: "{type} 幻灯片"
+editor.slide_types: 幻灯片类型
+editor.slides: 幻灯片
 editor.start_live: 开始直播活动
 editor.starting: 正在启动…
 editor.timer: 计时器（秒，5–300，留空 = 不计时）
 editor.timer_placeholder: 无
 editor.title: 标题
+editor.type: 类型
 editor.untitled: （未命名）
 editor.up: 上移
 home.my_decks: 我的演示文稿
