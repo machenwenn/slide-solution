@@ -4,7 +4,10 @@ import { getSlideDefinition } from "./slides";
 // Pure session state machine. The server is the only writer (ADR 0004);
 // this reducer is pure and unit-tested here, the server executes the
 // returned effects (broadcasts, persistence, timers).
-// Phases: lobby -> show -> locked -> reveal -> results -> (next show | podium) -> ended.
+// Phases: lobby -> show -> locked -> reveal -> (next show | leaderboard) -> ended.
+// "reveal" is quiz-only (the only slide type with an answer to reveal); the
+// leaderboard is NOT shown after every slide anymore: entering a "leaderboard"
+// slide emits the leaderboard event.
 
 export interface RoomSlideMeta {
   id: string;
@@ -29,9 +32,8 @@ export type HostIntent = "start" | "next" | "lock" | "reveal" | "end" | "tick";
 
 export type Effect =
   | { type: "state" }
-  | { type: "results"; slideIndex: number }
+  | { type: "results"; slideIndex: number; /** Runtime-only: when the revealed slide was shown (speed bonus). Set by the engine. */ shownAt?: number }
   | { type: "leaderboard" }
-  | { type: "podium" }
   | { type: "persist" }
   | { type: "timer"; endsAt: number }
   | { type: "timer_clear" }
@@ -67,11 +69,16 @@ function advance(
   if (emitResults && base.slideIndex !== null) {
     effects.push({ type: "results", slideIndex: base.slideIndex });
   }
+  const nextSlide = nextIndex < base.slides.length ? (base.slides[nextIndex] ?? null) : null;
+  // Entering a leaderboard slide emits the current ranking.
+  if (nextSlide?.type === "leaderboard") {
+    effects.push({ type: "leaderboard" });
+  }
   if (nextIndex >= base.slides.length) {
     return {
       ok: true,
-      state: { ...base, serverNow: now, phase: "podium", phaseEndsAt: null },
-      effects: [...effects, { type: "podium" }, { type: "timer_clear" }],
+      state: { ...base, serverNow: now, phase: "leaderboard", phaseEndsAt: null },
+      effects: [...effects, { type: "leaderboard" }, { type: "timer_clear" }],
     };
   }
   const target = base.slides[nextIndex] ?? null;
@@ -121,7 +128,10 @@ export function applyHostIntent(
       if (s.phase !== "show" && s.phase !== "locked") {
         return { ok: false, reason: "invalid_transition" };
       }
-      if (s.slideIndex === null) return { ok: false, reason: "invalid_transition" };
+      // Reveal is quiz-only: the answer exists only on question slides.
+      if (s.slideIndex === null || slide?.type !== "quiz") {
+        return { ok: false, reason: "invalid_transition" };
+      }
       return {
         ok: true,
         state: { ...s, phase: "reveal", phaseEndsAt: null },
@@ -141,13 +151,8 @@ export function applyHostIntent(
         return advance(s, now, revealOnAdvance);
       }
       if (s.phase === "reveal") {
-        return {
-          ok: true,
-          state: { ...s, phase: "results" },
-          effects: [{ type: "persist" }, { type: "state" }, { type: "leaderboard" }],
-        };
-      }
-      if (s.phase === "results") {
+        // After a quiz reveal, go straight to the next slide (which may be a
+        // leaderboard slide); no more leaderboard-after-every-slide.
         return advance(s, now, false);
       }
       return { ok: false, reason: "invalid_transition" };

@@ -7,7 +7,6 @@ import {
   SOCKET_EVENTS,
   type LeaderboardPayload,
   type LobbyUpdatePayload,
-  type PodiumPayload,
   type ResultsPayload,
   type SessionState,
   type SlideEventPayload,
@@ -20,7 +19,7 @@ import { useLocale } from "@slide-solution/ui";
 
 // Projector / big-screen view: read-only, joins the room as a viewer.
 // Slide-type specific rendering lives in components/slides/<type>.tsx; this
-// page only renders the session chrome (lobby, leaderboard, podium, ended)
+// page only renders the session chrome (lobby, leaderboard, ended)
 // and dispatches the current slide through the component registry.
 export default function ProjectorPage({
   params,
@@ -32,7 +31,6 @@ export default function ProjectorPage({
   const [state, setState] = useState<SessionState | null>(null);
   const [results, setResults] = useState<ResultsPayload | null>(null);
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
-  const [podium, setPodium] = useState<PodiumPayload | null>(null);
   const [slideEvent, setSlideEvent] = useState<SlideEventPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Join URL for the QR code, built client-side from our own origin only.
@@ -61,7 +59,6 @@ export default function ProjectorPage({
     socket.on(SOCKET_EVENTS.STATE, onState);
     socket.on(SOCKET_EVENTS.RESULTS, setResults);
     socket.on(SOCKET_EVENTS.LEADERBOARD, setLeaderboard);
-    socket.on(SOCKET_EVENTS.PODIUM, setPodium);
     socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
     socket.on(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
     socket.on(SOCKET_EVENTS.STATE_DIFF, onDiff);
@@ -69,7 +66,6 @@ export default function ProjectorPage({
       socket.off(SOCKET_EVENTS.STATE, onState);
       socket.off(SOCKET_EVENTS.RESULTS, setResults);
       socket.off(SOCKET_EVENTS.LEADERBOARD, setLeaderboard);
-      socket.off(SOCKET_EVENTS.PODIUM, setPodium);
       socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
       socket.off(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
       socket.off(SOCKET_EVENTS.STATE_DIFF, onDiff);
@@ -173,6 +169,7 @@ export default function ProjectorPage({
                 state={state}
                 phase={state.phase}
                 results={results}
+                leaderboard={leaderboard}
                 slideEvent={slideEvent}
               />
             ) : (
@@ -184,27 +181,11 @@ export default function ProjectorPage({
           </>
         )}
 
-      {state.phase === "results" && leaderboard && (
+      {state.phase === "leaderboard" && leaderboard && (
         <>
           <h1 className="text-4xl font-bold">{t("s.leaderboard")}</h1>
           <ol className="mt-6 flex w-full max-w-xl flex-col gap-2">
             {leaderboard.entries.map((e) => (
-              <li key={e.participantId} className="flex justify-between rounded border px-4 py-2 text-xl">
-                <span>
-                  {e.rank}. {e.displayName}
-                </span>
-                <span className="font-mono">{e.score}</span>
-              </li>
-            ))}
-          </ol>
-        </>
-      )}
-
-      {state.phase === "podium" && podium && (
-        <>
-          <h1 className="text-4xl font-bold">{t("s.podium")}</h1>
-          <ol className="mt-6 flex w-full max-w-xl flex-col gap-2">
-            {podium.top.map((e) => (
               <li key={e.participantId} className="flex justify-between rounded border px-4 py-3 text-2xl">
                 <span>
                   {e.rank}. {e.displayName}

@@ -61,7 +61,6 @@ export const en = {
   "host.lock": "Lock answers",
   "host.next": "Next",
   "host.open_projector": "Open projector",
-  "host.reveal": "Reveal",
   "host.slide_type": "{type} slide",
   "host.spin": "Spin the wheel",
   "host.start": "Start",
@@ -111,10 +110,12 @@ export const en = {
   "editor.saved": "Saved",
   "host.csv_error": "CSV export failed",
   "s.leaderboard": "Leaderboard",
-  "s.podium": "Podium",
   "s.thanks": "Thank you!",
   "host.remove_from_wheel": "Remove {name} from the wheel",
-  "wheel.aria": "Wheel with {count} participant(s)"
+  "wheel.aria": "Wheel with {count} participant(s)",
+  "host.reveal": "Reveal",
+  "editor.leaderboard_note": "This slide only shows the leaderboard — no title, no timer.",
+  "leaderboard.empty": "No scores yet"
 } as const;
 
 export const zhCN = {
@@ -173,7 +174,6 @@ export const zhCN = {
   "host.lock": "锁定答案",
   "host.next": "下一张",
   "host.open_projector": "打开投影视图",
-  "host.reveal": "公布结果",
   "host.slide_type": "{type} 幻灯片",
   "host.spin": "转动转盘",
   "host.start": "开始",
@@ -223,10 +223,12 @@ export const zhCN = {
   "editor.saved": "已保存",
   "host.csv_error": "CSV 导出失败",
   "s.leaderboard": "排行榜",
-  "s.podium": "领奖台",
   "s.thanks": "谢谢！",
   "host.remove_from_wheel": "将 {name} 移出转盘",
-  "wheel.aria": "包含 {count} 名参与者的转盘"
+  "wheel.aria": "包含 {count} 名参与者的转盘",
+  "host.reveal": "公布答案",
+  "editor.leaderboard_note": "此幻灯片仅展示排行榜——无标题、无计时器。",
+  "leaderboard.empty": "暂无得分"
 } as const;
 
 export const TABLES = { "en": en, "zh-CN": zhCN } as const;

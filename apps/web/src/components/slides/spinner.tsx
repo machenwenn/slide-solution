@@ -19,10 +19,15 @@ import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
 function SpinnerEditor({ deckId, slide }: SlideEditorProps) {
-  const editor = useSlideEditor(deckId, slide);
+  // The spinner has no timer setting.
+  const editor = useSlideEditor(deckId, slide, { noTimer: true });
   return (
     <SlideEditorFrame slide={slide}>
-      <EditorCommon editor={editor} onSave={() => editor.save({ type: "spinner" })} />
+      <EditorCommon
+        editor={editor}
+        onSave={() => editor.save({ type: "spinner" })}
+        showTimer={false}
+      />
     </SlideEditorFrame>
   );
 }

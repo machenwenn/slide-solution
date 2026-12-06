@@ -41,8 +41,7 @@ export function aggregateQuiz(
 
 const REVEALED_PHASES: readonly SessionPhase[] = [
   "reveal",
-  "results",
-  "podium",
+  "leaderboard",
   "ended",
 ];
 

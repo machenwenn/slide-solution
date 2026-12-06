@@ -19,6 +19,8 @@ export interface ResultsContext {
   slide: RuntimeSlide;
   slideIndex: number;
   answers: AnswerRecord[];
+  /** When the revealed slide was shown (speed bonus); set by the engine for leaving-slide results. */
+  shownAt?: number;
 }
 
 export interface HostActionContext {

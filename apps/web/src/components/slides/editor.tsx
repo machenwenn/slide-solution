@@ -16,7 +16,11 @@ type SlideDataWithoutTitle = SlideData extends infer D
     : never
   : never;
 
-export function useSlideEditor(deckId: string, slide: EditorSlide) {
+export function useSlideEditor(
+  deckId: string,
+  slide: EditorSlide,
+  opts?: { noTimer?: boolean },
+) {
   const utils = trpc.useUtils();
   const [title, setTitle] = useState(slide.data.title);
   // Empty field means "no timer" (null in DB); the 10s default only applies
@@ -34,7 +38,7 @@ export function useSlideEditor(deckId: string, slide: EditorSlide) {
       deckId,
       slideId: slide.id,
       data: { ...data, title } as SlideData,
-      timerSeconds: timer === "" ? null : Number(timer),
+      timerSeconds: opts?.noTimer ? null : timer === "" ? null : Number(timer),
     });
   };
   return { title, setTitle, timer, setTimer, save, update };
@@ -63,13 +67,18 @@ export function EditorCommon({
   editor,
   onSave,
   children,
+  showTitle = true,
+  showTimer = true,
 }: {
   editor: SlideEditor;
   onSave: () => void;
   children?: ReactNode;
+  showTitle?: boolean;
+  showTimer?: boolean;
 }) {
   return (
     <>
+      {showTitle && (
       <label className="flex flex-col gap-1 text-sm">
         {t("editor.title")}
         <input
@@ -78,6 +87,8 @@ export function EditorCommon({
           className="rounded border px-2 py-1"
         />
       </label>
+      )}
+      {showTimer && (
       <label className="flex flex-col gap-1 text-sm">
         {t("editor.timer")}
         <input
@@ -88,6 +99,7 @@ export function EditorCommon({
           className="w-32 rounded border px-2 py-1"
         />
       </label>
+      )}
       {children}
       <div className="flex items-center gap-2">
         <button

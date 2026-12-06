@@ -91,15 +91,34 @@ export const decksRouter = router({
     .mutation(async ({ ctx, input }) => {
       const deck = await ownedDeck(ctx.user.id, input.id);
       const count = await prisma.slide.count({ where: { deckId: deck.id } });
-      return prisma.slide.create({
+      // Timer-less slide types (spinner, leaderboard) get no default timer.
+      const timerSeconds =
+        input.type === "spinner" || input.type === "leaderboard"
+          ? null
+          : DEFAULT_SLIDE_TIMER_SECONDS;
+      const slide = await prisma.slide.create({
         data: {
           deckId: deck.id,
           position: count,
           type: input.type,
           data: defaultSlideData(input.type),
-          timerSeconds: DEFAULT_SLIDE_TIMER_SECONDS,
+          timerSeconds,
         },
       });
+      // Every quiz slide automatically gets a leaderboard slide right after it
+      // in the panel (the user can freely delete it or add more).
+      if (input.type === "quiz") {
+        await prisma.slide.create({
+          data: {
+            deckId: deck.id,
+            position: count + 1,
+            type: "leaderboard",
+            data: defaultSlideData("leaderboard"),
+            timerSeconds: null,
+          },
+        });
+      }
+      return slide;
     }),
 
   updateSlide: protectedProcedure
@@ -125,11 +144,16 @@ export const decksRouter = router({
           message: "Slide type cannot change",
         });
       }
+      // Timer-less slide types (spinner, leaderboard) always save timer null.
+      const timerSeconds =
+        slide.type === "spinner" || slide.type === "leaderboard"
+          ? null
+          : (input.timerSeconds ?? null);
       return prisma.slide.update({
         where: { id: slide.id },
         data: {
           data: input.data,
-          timerSeconds: input.timerSeconds ?? null,
+          timerSeconds,
         },
       });
     }),

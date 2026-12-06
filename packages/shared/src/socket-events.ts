@@ -22,7 +22,6 @@ export const SOCKET_EVENTS = {
   LOBBY_UPDATE: "lobby_update",
   RESULTS: "results",
   LEADERBOARD: "leaderboard",
-  PODIUM: "podium",
   /** Type-specific server -> room event (e.g. spinner draw); see SlideEventPayload. */
   SLIDE_EVENT: "slide:event",
   // host -> server (intents)
@@ -142,6 +141,3 @@ export interface LeaderboardPayload {
   entries: LeaderboardEntry[];
 }
 
-export interface PodiumPayload {
-  top: LeaderboardEntry[];
-}

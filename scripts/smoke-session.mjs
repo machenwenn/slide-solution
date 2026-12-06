@@ -117,6 +117,15 @@ async function main() {
   const slideId = r.data?.id;
   check("decks.addSlide quiz", !!slideId);
 
+  r = await trpcQuery("decks.get", { id: deckId }, cookie);
+  const deckSlides0 = r.data?.slides ?? [];
+  const lb0Id = deckSlides0[1]?.id;
+  check(
+    "addSlide quiz auto-inserts a leaderboard slide right after it",
+    deckSlides0[1]?.type === "leaderboard" && deckSlides0[1]?.timerSeconds === null,
+    deckSlides0.map((x) => ({ type: x.type, timer: x.timerSeconds, position: x.position })),
+  );
+
   const quizData = {
     type: "quiz",
     title: "Smoke Q",
@@ -151,6 +160,17 @@ async function main() {
     cookie,
   );
   check("decks.updateSlide Q2", r.status === 200 && !r.error);
+
+  r = await trpcQuery("decks.get", { id: deckId }, cookie);
+  const deckSlides1 = r.data?.slides ?? [];
+  const lb1Id = deckSlides1[3]?.id;
+  check(
+    "second quiz auto-inserts its own leaderboard slide; saving does not duplicate it",
+    deckSlides1.length === 4 &&
+      deckSlides1[2]?.type === "quiz" &&
+      deckSlides1[3]?.type === "leaderboard",
+    deckSlides1.map((x) => x.type),
+  );
 
   r = await trpc("decks.addSlide", { id: deckId, type: "poll" }, cookie);
   const pollId = r.data?.id;
@@ -205,7 +225,7 @@ async function main() {
 
   r = await trpc("decks.addSlide", { id: deckId, type: "spinner" }, cookie);
   const spinId = r.data?.id;
-  check("decks.addSlide spinner", !!spinId && r.data?.timerSeconds === 10, r.data);
+  check("decks.addSlide spinner (no timer on spinner slides)", !!spinId && r.data?.timerSeconds === null, r.data);
   r = await trpc(
     "decks.updateSlide",
     { deckId, slideId: spinId, data: { type: "spinner", title: "Lucky draw" }, timerSeconds: 10 },
@@ -251,7 +271,7 @@ async function main() {
   const stShow = await showP;
   check(
     "players see show on slide 0 with timer",
-    stShow.slide?.id === slideId && stShow.phaseEndsAt !== null && stShow.slidesCount === 6,
+    stShow.slide?.id === slideId && stShow.phaseEndsAt !== null && stShow.slidesCount === 8,
   );
   check("correctIndex hidden during show", !("correctIndex" in (stShow.slide?.data ?? {})));
 
@@ -266,25 +286,36 @@ async function main() {
 
   const resultsP = waitForEvent(p1s, "results");
   const rev = await emitAck(host, "host:reveal");
-  check("host:reveal ok", rev?.ok === true);
+  check("host:reveal on quiz ok", rev?.ok === true, rev);
   const resultsEvent = await resultsP;
   check(
-    "results aggregate counts [1,1] + correctIndex revealed",
-    JSON.stringify(resultsEvent?.aggregate?.counts) === "[1,1]" && resultsEvent?.aggregate?.correctIndex === 1,
+    "quiz reveal results: counts [1,1] + correctIndex",
+    resultsEvent?.slideId === slideId &&
+      JSON.stringify(resultsEvent?.aggregate?.counts) === "[1,1]" &&
+      resultsEvent?.aggregate?.correctIndex === 1,
+    resultsEvent?.aggregate,
   );
 
   const lbP = waitForEvent(p1s, "leaderboard");
-  await emitAck(host, "host:next");
+  const lbShowP = waitForState(p1s, (s) => s.phase === "show" && s.slideIndex === 1);
+  await emitAck(host, "host:next"); // reveal -> leaderboard slide (index 1)
   const lb = await lbP;
   check(
-    "leaderboard: Alice first with speed bonus > 500, Bob 0",
+    "leaderboard slide emits the ranking: Alice first with speed bonus > 500, Bob 0",
     lb?.entries?.[0]?.displayName === "Alice" &&
       lb?.entries?.[0]?.score > 500 &&
       lb?.entries?.find((e) => e.displayName === "Bob")?.score === 0,
+    lb?.entries,
+  );
+  const stLb = await lbShowP;
+  check(
+    "leaderboard slide shows right after the quiz (index 1)",
+    stLb.slide?.id === lb0Id && stLb.slide?.type === "leaderboard" && stLb.phase === "show",
+    { id: stLb.slide?.id, type: stLb.slide?.type },
   );
 
-  // advance to question 2: results -> show slide index 1
-  const show2P = waitForState(p1s, (s) => s.phase === "show" && s.slideIndex === 1);
+  // advance to question 2: leaderboard -> show slide index 2
+  const show2P = waitForState(p1s, (s) => s.phase === "show" && s.slideIndex === 2);
   await emitAck(host, "host:next");
   const stShow2 = await show2P;
   check(
@@ -300,12 +331,21 @@ async function main() {
   const a3 = await emitAck(p1s, "player:answer", { slideId: slide2Id, payload: { optionIndex: 1 } });
   check("answer accepted on question 2", a3?.ok === true, a3);
   const results2P = waitForEvent(p1s, "results");
-  await emitAck(host, "host:reveal");
+  const rev2 = await emitAck(host, "host:reveal");
+  check("host:reveal on Q2 ok", rev2?.ok === true, rev2);
   const results2 = await results2P;
   check(
-    "Q2 results counts [0,1]",
-    JSON.stringify(results2?.aggregate?.counts) === "[0,1]",
+    "Q2 reveal results counts [0,1]",
+    results2?.slideId === slide2Id && JSON.stringify(results2?.aggregate?.counts) === "[0,1]",
     results2?.aggregate,
+  );
+  const lb2P = waitForState(p1s, (s) => s.phase === "show" && s.slideIndex === 3);
+  await emitAck(host, "host:next"); // reveal -> leaderboard slide (index 3)
+  const stLb2 = await lb2P;
+  check(
+    "second leaderboard slide shows (index 3)",
+    stLb2.slide?.id === lb1Id && stLb2.slide?.type === "leaderboard",
+    { id: stLb2.slide?.id, type: stLb2.slide?.type },
   );
 
   // reconnect: Alice drops and rejoins with her reconnectToken
@@ -315,11 +355,12 @@ async function main() {
   const p1b = await connectSocket();
   const rejoin = await emitAck(p1b, "player:rejoin", { reconnectToken: token });
   check(
-    "rejoin recovers score + current-slide answered flag",
+    "rejoin recovers score and lands on the current leaderboard slide",
     rejoin?.ok === true &&
       rejoin?.state?.self?.score > 500 &&
-      rejoin?.state?.self?.answeredSlideId === slide2Id,
-    rejoin?.state?.self,
+      rejoin?.state?.slide?.id === lb1Id &&
+      rejoin?.state?.self?.answeredSlideId === null,
+    { self: rejoin?.state?.self, slide: rejoin?.state?.slide?.id },
   );
 
   // --- poll: replace-before-reveal ---
@@ -330,11 +371,10 @@ async function main() {
   });
   p1b.on("results", (r2) => resultsLog.push({ ...r2, phaseAtArrival: lastPhase }));
 
-  const showPollP = waitForState(p1b, (s) => s.phase === "show" && s.slideIndex === 2);
-  await emitAck(host, "host:next"); // reveal -> results
-  await emitAck(host, "host:next"); // results -> show poll
+  const showPollP = waitForState(p1b, (s) => s.phase === "show" && s.slideIndex === 4);
+  await emitAck(host, "host:next"); // leaderboard slide -> show poll
   const stPoll = await showPollP;
-  check("poll slide shows (index 2)", stPoll.slide?.id === pollId && stPoll.phase === "show", {
+  check("poll slide shows (index 4)", stPoll.slide?.id === pollId && stPoll.phase === "show", {
     id: stPoll.slide?.id,
     phase: stPoll.phase,
   });
@@ -347,32 +387,28 @@ async function main() {
   check("p2 poll answer accepted", pa2?.ok === true, pa2);
   await new Promise((res) => setTimeout(res, 300));
 
-  const beforePollReveal = resultsLog.length;
   const revPoll = await emitAck(host, "host:reveal");
-  check("host:reveal on poll ok", revPoll?.ok === true, revPoll);
+  check("host:reveal rejected on a non-quiz slide (poll)", revPoll?.ok === false, revPoll);
   const okPoll = await waitFor(() =>
-    resultsLog
-      .slice(beforePollReveal)
-      .some(
-        (r2) =>
-          r2.slideId === pollId &&
-          r2.aggregate?.type === "poll" &&
-          JSON.stringify(r2.aggregate?.counts) === "[0,2,0]" &&
-          r2.aggregate?.total === 2,
-      ),
+    resultsLog.some(
+      (r2) =>
+        r2.slideId === pollId &&
+        r2.aggregate?.type === "poll" &&
+        JSON.stringify(r2.aggregate?.counts) === "[0,2,0]" &&
+        r2.aggregate?.total === 2,
+    ),
   );
   check(
-    "poll reveal counts [0,2,0] total 2 (last vote wins)",
+    "poll live counts [0,2,0] total 2 during show (last vote wins)",
     okPoll,
     resultsLog.map((x) => ({ slideId: x.slideId, agg: x.aggregate, phase: x.phaseAtArrival })),
   );
 
   // --- wordcloud: live aggregate during show ---
-  const showCloudP = waitForState(p1b, (s) => s.phase === "show" && s.slideIndex === 3);
-  await emitAck(host, "host:next"); // reveal -> results
-  await emitAck(host, "host:next"); // results -> show wordcloud
+  const showCloudP = waitForState(p1b, (s) => s.phase === "show" && s.slideIndex === 5);
+  await emitAck(host, "host:next"); // show poll -> show wordcloud
   const stCloud = await showCloudP;
-  check("wordcloud slide shows (index 3)", stCloud.slide?.id === cloudId && stCloud.phase === "show", {
+  check("wordcloud slide shows (index 5)", stCloud.slide?.id === cloudId && stCloud.phase === "show", {
     id: stCloud.slide?.id,
     phase: stCloud.phase,
   });
@@ -397,10 +433,10 @@ async function main() {
   );
 
   // --- opentext: live wall + reveal + highlight ---
-  const showTextP = waitForState(p1b, (s) => s.phase === "show" && s.slideIndex === 4);
+  const showTextP = waitForState(p1b, (s) => s.phase === "show" && s.slideIndex === 6);
   await emitAck(host, "host:next"); // show wordcloud -> show opentext
   const stText = await showTextP;
-  check("opentext slide shows (index 4)", stText.slide?.id === textId && stText.phase === "show", {
+  check("opentext slide shows (index 6)", stText.slide?.id === textId && stText.phase === "show", {
     id: stText.slide?.id,
     phase: stText.phase,
   });
@@ -420,13 +456,8 @@ async function main() {
   });
   check("opentext live answer wall during show (2 answers)", okWall, resultsLog.filter((x) => x.slideId === textId));
 
-  const beforeTextReveal = resultsLog.length;
   const revText = await emitAck(host, "host:reveal");
-  check("host:reveal on opentext ok", revText?.ok === true, revText);
-  const okTextReveal = await waitFor(
-    () => resultsLog.length > beforeTextReveal && resultsLog[resultsLog.length - 1]?.extras?.answers?.length === 2,
-  );
-  check("reveal re-emits opentext wall", okTextReveal, resultsLog.slice(beforeTextReveal));
+  check("host:reveal rejected on a non-quiz slide (opentext)", revText?.ok === false, revText);
 
   const wall = resultsLog[resultsLog.length - 1];
   const targetId = wall?.extras?.answers?.[0]?.id;
@@ -449,11 +480,10 @@ async function main() {
     spinWrong,
   );
 
-  const showSpinP = waitForState(p1b, (s) => s.phase === "show" && s.slideIndex === 5);
-  await emitAck(host, "host:next"); // reveal -> results
-  await emitAck(host, "host:next"); // results -> show spinner
+  const showSpinP = waitForState(p1b, (s) => s.phase === "show" && s.slideIndex === 7);
+  await emitAck(host, "host:next"); // show opentext -> show spinner
   const stSpin = await showSpinP;
-  check("spinner slide shows (index 5)", stSpin.slide?.id === spinId && stSpin.phase === "show", {
+  check("spinner slide shows (index 7)", stSpin.slide?.id === spinId && stSpin.phase === "show", {
     id: stSpin.slide?.id,
     phase: stSpin.phase,
   });
@@ -553,9 +583,9 @@ async function main() {
   check("ghost joins session 2", ghostJoin?.ok === true, ghostJoin);
   const ghostResults = [];
   ghost.on("results", (x) => ghostResults.push(x));
-  const showOt2P = waitForState(ghost, (s) => s.phase === "show" && s.slideIndex === 4);
+  const showOt2P = waitForState(ghost, (s) => s.phase === "show" && s.slideIndex === 6);
   await emitAck(host2, "host:start");
-  for (let i = 0; i < 4; i++) await emitAck(host2, "host:next"); // -> show opentext (index 4)
+  for (let i = 0; i < 6; i++) await emitAck(host2, "host:next"); // -> show opentext (index 6)
   await showOt2P;
   const ghostAns = await emitAck(ghost, "player:answer", {
     slideId: textId,

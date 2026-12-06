@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import type {
+  LeaderboardPayload,
   PlayerSnapshot,
   PublicSlide,
   ResultsPayload,
@@ -33,6 +34,8 @@ export interface SlideViewProps {
   state: SessionState | PlayerSnapshot;
   phase: SessionPhase;
   results: ResultsPayload | null;
+  /** Latest leaderboard (emitted when a "leaderboard" slide becomes current). */
+  leaderboard?: LeaderboardPayload | null;
   /** Latest slide:event for the current slide (type-specific, e.g. spin_result). */
   slideEvent: SlideEventPayload | null;
   /** player screen: submit an answer payload */

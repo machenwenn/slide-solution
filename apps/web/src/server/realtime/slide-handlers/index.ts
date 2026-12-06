@@ -1,3 +1,4 @@
+import { leaderboardHandler } from "./leaderboard";
 import { contentHandler } from "./content";
 import { openTextHandler } from "./opentext";
 import { pollHandler } from "./poll";
@@ -13,6 +14,7 @@ import { wordCloudHandler } from "./wordcloud";
 
 const handlers: Record<string, SlideHandler> = {
   quiz: quizHandler,
+  leaderboard: leaderboardHandler,
   content: contentHandler,
   poll: pollHandler,
   wordcloud: wordCloudHandler,

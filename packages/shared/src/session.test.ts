@@ -22,7 +22,7 @@ describe("maskSlideData", () => {
   });
 
   it("reveals correctIndex from the reveal phase on", () => {
-    for (const phase of ["reveal", "results", "podium", "ended"] as const) {
+    for (const phase of ["reveal", "leaderboard", "ended"] as const) {
       const masked = maskSlideData(quiz, phase) as Record<string, unknown>;
       expect(masked.correctIndex).toBe(1);
     }

@@ -53,8 +53,7 @@ const PHASES: readonly SessionPhase[] = [
   "show",
   "locked",
   "reveal",
-  "results",
-  "podium",
+  "leaderboard",
   "ended",
 ];
 

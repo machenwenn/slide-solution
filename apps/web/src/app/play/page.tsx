@@ -174,6 +174,7 @@ function PlayPage() {
             state={state}
             phase={state.phase}
             results={results}
+            leaderboard={leaderboard}
             slideEvent={slideEvent}
             onAnswer={answer}
             answered={answeredNow}
@@ -185,7 +186,7 @@ function PlayPage() {
 
       {state.phase === "locked" && <p className="mt-6 text-lg">{t("play.locked")}</p>}
 
-      {(state.phase === "results" || state.phase === "podium") && leaderboard && (
+      {state.phase === "leaderboard" && leaderboard && (
         <div className="mt-6">
           <h1 className="text-xl font-bold">{t("play.leaderboard")}</h1>
           <ol className="mt-2 flex flex-col gap-1">

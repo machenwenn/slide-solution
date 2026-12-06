@@ -63,7 +63,7 @@ describe("applyHostIntent", () => {
     if (r.ok) expect(r.state.phase).toBe("locked");
   });
 
-  it("reveal: show|locked -> reveal with results effect", () => {
+  it("reveal: show|locked -> reveal with results effect (quiz slide)", () => {
     const started = applyHostIntent(room(), "start", NOW);
     if (!started.ok) throw new Error("start failed");
     const r = applyHostIntent(started.state, "reveal", NOW + 1000);
@@ -73,21 +73,19 @@ describe("applyHostIntent", () => {
     expect(r.effects).toContainEqual({ type: "results", slideIndex: 0 });
   });
 
-  it("reveal is rejected from lobby", () => {
+  it("reveal is rejected from lobby and on non-quiz slides", () => {
     expect(applyHostIntent(room(), "reveal", NOW).ok).toBe(false);
+    // room's slide 1 is content: reveal must be rejected there
+    const onContent = room({ status: "running", phase: "show", slideIndex: 1, phaseEndsAt: null });
+    expect(applyHostIntent(onContent, "reveal", NOW).ok).toBe(false);
   });
 
-  it("next: reveal -> results (leaderboard), results -> next slide show", () => {
+  it("next: reveal -> straight to the next slide show (no results phase)", () => {
     let s = applyHostIntent(room(), "start", NOW);
     if (!s.ok) throw new Error("start failed");
     s = applyHostIntent(s.state, "reveal", NOW + 1000);
     if (!s.ok) throw new Error("reveal failed");
-    const toResults = applyHostIntent(s.state, "next", NOW + 2000);
-    expect(toResults.ok).toBe(true);
-    if (!toResults.ok) return;
-    expect(toResults.state.phase).toBe("results");
-    expect(toResults.effects).toContainEqual({ type: "leaderboard" });
-    const toNext = applyHostIntent(toResults.state, "next", NOW + 3000);
+    const toNext = applyHostIntent(s.state, "next", NOW + 2000);
     expect(toNext.ok).toBe(true);
     if (!toNext.ok) return;
     expect(toNext.state.phase).toBe("show");
@@ -96,12 +94,54 @@ describe("applyHostIntent", () => {
     expect(toNext.state.phaseEndsAt).toBeNull();
   });
 
-  it("next on the last slide goes to podium", () => {
-    let s = applyHostIntent(room({ phase: "results", status: "running", slideIndex: 1 }), "next", NOW);
+  it("next into a leaderboard slide emits the leaderboard event", () => {
+    const deck = room({
+      status: "running",
+      phase: "show",
+      slideIndex: 0,
+      phaseEndsAt: null,
+      slides: [
+        { id: "s0", position: 0, type: "quiz", timerSeconds: 30 },
+        { id: "s1", position: 1, type: "leaderboard", timerSeconds: null },
+        { id: "s2", position: 2, type: "content", timerSeconds: null },
+      ],
+    });
+    const r = applyHostIntent(deck, "next", NOW + 1000);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.slideIndex).toBe(1);
+    expect(r.effects).toContainEqual({ type: "leaderboard" });
+    // leaving the quiz still emits its results exactly once (scoring)
+    const resultsEffects = r.effects.filter((e) => e.type === "results");
+    expect(resultsEffects).toEqual([{ type: "results", slideIndex: 0 }]);
+  });
+
+  it("leaving a leaderboard slide emits nothing", () => {
+    const deck = room({
+      status: "running",
+      phase: "show",
+      slideIndex: 1,
+      phaseEndsAt: null,
+      slides: [
+        { id: "s0", position: 0, type: "quiz", timerSeconds: 30 },
+        { id: "s1", position: 1, type: "leaderboard", timerSeconds: null },
+        { id: "s2", position: 2, type: "content", timerSeconds: null },
+      ],
+    });
+    const r = applyHostIntent(deck, "next", NOW + 1000);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.slideIndex).toBe(2);
+    expect(r.effects.find((e) => e.type === "results")).toBeUndefined();
+    expect(r.effects.find((e) => e.type === "leaderboard")).toBeUndefined();
+  });
+
+  it("next on the last slide goes to the final leaderboard phase", () => {
+    let s = applyHostIntent(room({ phase: "reveal", status: "running", slideIndex: 1 }), "next", NOW);
     expect(s.ok).toBe(true);
     if (!s.ok) return;
-    expect(s.state.phase).toBe("podium");
-    expect(s.effects).toContainEqual({ type: "podium" });
+    expect(s.state.phase).toBe("leaderboard");
+    expect(s.effects).toContainEqual({ type: "leaderboard" });
   });
 
   it("next from show on a quiz slide scores it (results effect) then advances", () => {
@@ -118,7 +158,7 @@ describe("applyHostIntent", () => {
     const s0 = applyHostIntent(room({ status: "running", phase: "show", slideIndex: 1, phaseEndsAt: null }), "next", NOW);
     expect(s0.ok).toBe(true);
     if (!s0.ok) return;
-    expect(s0.state.phase).toBe("podium");
+    expect(s0.state.phase).toBe("leaderboard");
     expect(s0.effects.find((e) => e.type === "results")).toBeUndefined();
   });
 

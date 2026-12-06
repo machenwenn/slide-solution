@@ -193,13 +193,10 @@ async function executeEffect(io: Server, room: RoomRuntime, effect: Effect): Pro
       broadcastState(io, room);
       break;
     case "results":
-      await emitResults(io, room, effect.slideIndex);
+      await emitResults(io, room, effect.slideIndex, effect.shownAt);
       break;
     case "leaderboard":
       await emitLeaderboard(io, room);
-      break;
-    case "podium":
-      await emitPodium(io, room);
       break;
     case "timer": {
       if (room.timerHandle) clearTimeout(room.timerHandle);
@@ -224,7 +221,12 @@ async function executeEffect(io: Server, room: RoomRuntime, effect: Effect): Pro
  * broadcasts it. All type-specific logic (scoring, walls, aggregates) lives
  * in server/realtime/slide-handlers/<type>.ts.
  */
-async function emitResults(io: Server, room: RoomRuntime, slideIndex: number): Promise<void> {
+async function emitResults(
+  io: Server,
+  room: RoomRuntime,
+  slideIndex: number,
+  shownAt?: number,
+): Promise<void> {
   const slide = room.slides[slideIndex];
   if (!slide) return;
   const handler = getSlideHandler(slide.type);
@@ -235,7 +237,7 @@ async function emitResults(io: Server, room: RoomRuntime, slideIndex: number): P
     payload: a.payload,
     receivedAt: a.receivedAt,
   }));
-  const payload = await handler.buildResults({ room, slide, slideIndex, answers });
+  const payload = await handler.buildResults({ room, slide, slideIndex, answers, shownAt });
   io.to(roomName(room.pin)).emit(SOCKET_EVENTS.RESULTS, payload);
 }
 
@@ -250,19 +252,6 @@ async function emitLeaderboard(io: Server, room: RoomRuntime): Promise<void> {
       score: p.score,
     }));
   io.to(roomName(room.pin)).emit(SOCKET_EVENTS.LEADERBOARD, { entries });
-}
-
-async function emitPodium(io: Server, room: RoomRuntime): Promise<void> {
-  const top = [...room.participants.values()]
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3)
-    .map((p, i) => ({
-      rank: i + 1,
-      participantId: p.id,
-      displayName: p.displayName,
-      score: p.score,
-    }));
-  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.PODIUM, { top });
 }
 
 /**
@@ -284,6 +273,10 @@ export async function applyIntent(
   room: RoomRuntime,
   intent: HostIntent,
 ): Promise<boolean> {
+  // Captured before the state update: a results effect for the LEAVING slide
+  // (reveal on advance, e.g. into a leaderboard slide) must use the leaving slide's
+  // shownAt for the speed bonus, not the new slide's.
+  const leavingSlideShownAt = room.slideShownAt;
   const result = applyHostIntent(room, intent, Date.now());
   if (!result.ok) return false;
   if (result.state.slideIndex !== room.slideIndex) {
@@ -300,7 +293,15 @@ export async function applyIntent(
   if (intent === "start" && !room.startedAt) room.startedAt = Date.now();
   refreshWheelColors(room, false);
   for (const effect of result.effects) {
-    await executeEffect(io, room, effect);
+    if (
+      effect.type === "results" &&
+      effect.slideIndex !== room.slideIndex &&
+      leavingSlideShownAt !== null
+    ) {
+      await executeEffect(io, room, { ...effect, shownAt: leavingSlideShownAt });
+    } else {
+      await executeEffect(io, room, effect);
+    }
   }
   return true;
 }

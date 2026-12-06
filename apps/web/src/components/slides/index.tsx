@@ -1,6 +1,8 @@
 "use client";
 
 import type { PublicSlide } from "@slide-solution/shared";
+
+import { leaderboardSlide } from "./leaderboard";
 import { contentSlide } from "./content";
 import { openTextSlide } from "./opentext";
 import { pollSlide } from "./poll";
@@ -16,6 +18,7 @@ import { wordCloudSlide } from "./wordcloud";
 
 export const slideComponents: Record<string, SlideComponents> = {
   quiz: quizSlide,
+  leaderboard: leaderboardSlide,
   content: contentSlide,
   poll: pollSlide,
   wordcloud: wordCloudSlide,

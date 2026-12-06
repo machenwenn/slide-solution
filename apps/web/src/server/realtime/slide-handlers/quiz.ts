@@ -11,7 +11,7 @@ import type { SlideHandler } from "./types";
 // reveal time (ADR 0004); the pure formula lives in packages/shared.
 
 export const quizHandler: SlideHandler = {
-  async buildResults({ room, slide, answers }) {
+  async buildResults({ room, slide, answers, shownAt }) {
     const data = slide.data as QuizSlideData;
     const records = answers.map((a) => ({
       participantId: a.participantId,
@@ -21,7 +21,9 @@ export const quizHandler: SlideHandler = {
     const reveal = computeQuizReveal({
       answers: records,
       data,
-      slideShownAt: room.slideShownAt ?? Date.now(),
+      // For a leaving slide (reveal on advance into an "answer" slide) the
+      // engine passes the shownAt captured before the slide change.
+      slideShownAt: shownAt ?? room.slideShownAt ?? Date.now(),
       timerSeconds: slide.timerSeconds,
     });
     await prisma.$transaction([

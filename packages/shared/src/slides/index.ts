@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { leaderboardDefinition, leaderboardSlideDataObject } from "./leaderboard";
 import { contentDefinition, contentSlideDataObject } from "./content";
 import { openTextDefinition, openTextSlideDataObject } from "./opentext";
 import { pollDefinition, pollSlideDataObject } from "./poll";
@@ -13,6 +14,7 @@ import { wordCloudDefinition, wordCloudSlideDataObject } from "./wordcloud";
 
 export const SLIDE_TYPES = [
   "quiz",
+  "leaderboard",
   "content",
   "poll",
   "wordcloud",
@@ -24,6 +26,7 @@ export type SlideTypeName = (typeof SLIDE_TYPES)[number];
 export const slideDataSchema = z
   .discriminatedUnion("type", [
     quizSlideDataObject,
+    leaderboardSlideDataObject,
     contentSlideDataObject,
     pollSlideDataObject,
     wordCloudSlideDataObject,
@@ -47,6 +50,7 @@ export function parseSlideData(input: unknown): SlideData {
 
 export const slideDefinitions = {
   quiz: quizDefinition,
+  leaderboard: leaderboardDefinition,
   content: contentDefinition,
   poll: pollDefinition,
   wordcloud: wordCloudDefinition,
@@ -56,6 +60,7 @@ export const slideDefinitions = {
 export type SlideDefinition = (typeof slideDefinitions)[keyof typeof slideDefinitions];
 
 export type SlideAggregate =
+  | import("./leaderboard").LeaderboardAggregate
   | import("./quiz").QuizAggregate
   | import("./content").ContentAggregate
   | import("./poll").PollAggregate
@@ -77,6 +82,7 @@ export function getSlideDefinition(
 }
 
 export * from "./types";
+export * from "./leaderboard";
 export * from "./quiz";
 export * from "./content";
 export * from "./poll";
