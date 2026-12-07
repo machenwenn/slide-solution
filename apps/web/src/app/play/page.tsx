@@ -5,10 +5,14 @@ import { Suspense, useEffect, useState } from "react";
 import {
   t,
   SOCKET_EVENTS,
+  REACTION_EMOJI,
+  REACTION_TYPES,
   type JoinAck,
   type LeaderboardPayload,
   type LobbyUpdatePayload,
   type PlayerSnapshot,
+  type ReactAck,
+  type ReactionType,
   type ResultsPayload,
   type SessionState,
   type SlideEventPayload,
@@ -117,6 +121,13 @@ function PlayPage() {
     );
   };
 
+  // Live reaction: fire-and-forget intent; the server counts and broadcasts.
+  const react = (type: ReactionType) => {
+    getSocket().emit(SOCKET_EVENTS.PLAYER_REACT, { type }, (ack: ReactAck) => {
+      if (!ack.ok && ack.reason !== "rate_limited") setError(ack.reason);
+    });
+  };
+
   if (!state) {
     return (
       <main className="mx-auto max-w-sm p-4 sm:p-8">
@@ -156,7 +167,7 @@ function PlayPage() {
   const answeredNow = answered || (state.self?.answeredSlideId != null && state.self.answeredSlideId === slide?.id);
 
   return (
-    <main className="mx-auto max-w-lg p-4 sm:p-8">
+    <main className="mx-auto max-w-lg p-4 pb-28 sm:p-8">
       <p className="text-sm text-gray-400">
         {t("play.status_line", { pin: state.pin, count: state.participants.length, phase: state.phase })}
         {countdown !== null && ` ${t("play.time_left", { count: countdown })}`}
@@ -209,6 +220,24 @@ function PlayPage() {
           Home
         </button>
       </p>
+
+      {/* Live reactions: one button per reaction type, data-driven from
+          REACTION_TYPES so adding/removing a reaction never touches this UI. */}
+      <div className="fixed bottom-0 left-0 right-0 border-t border-gray-800 bg-gray-900/95 px-4 py-2 backdrop-blur">
+        <div className="mx-auto flex max-w-lg items-center justify-center gap-3">
+          {REACTION_TYPES.map((type) => (
+            <button
+              key={type}
+              type="button"
+              aria-label={t(`reactions.${type}`)}
+              onClick={() => react(type)}
+              className="rounded-full border border-gray-700 bg-gray-800 px-4 py-2 text-2xl transition hover:bg-gray-700 active:scale-90"
+            >
+              {REACTION_EMOJI[type]}
+            </button>
+          ))}
+        </div>
+      </div>
     </main>
   );
 }

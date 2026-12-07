@@ -7,6 +7,8 @@ import {
   answerPayloadSchema,
   assignWheelColors,
   applyHostIntent,
+  applyReaction,
+  reactPayloadSchema,
   canAcceptAnswer,
   canJoinSession,
   getSlideDefinition,
@@ -24,6 +26,8 @@ import {
   type ViewerHelloAck,
   type PlayerSnapshot,
   type PublicSlide,
+  type ReactAck,
+  type ReactionPayload,
   type SessionState,
   type SlideEventPayload,
 } from "@slide-solution/shared";
@@ -149,6 +153,7 @@ export function buildState(room: RoomRuntime): SessionState {
     slide: room.slideIndex === null ? null : publicSlide(room, room.slideIndex),
     participants: listParticipants(room),
     slideState: { ...room.slideState },
+    reactions: { ...room.reactions },
   };
 }
 
@@ -549,6 +554,49 @@ export async function handleAnswer(
   if (def.liveResults && room.slideIndex !== null) {
     await emitResults(io, room, room.slideIndex);
   }
+  cb?.({ ok: true });
+}
+
+/**
+ * Live emoji reaction from a joined player. The server is the only counter
+ * (ADR 0004): it increments the tally and broadcasts the full counts to the
+ * room, so the projector can animate + display totals. Reactions are session-
+ * wide (not per slide) and accepted in any phase until the session ends.
+ */
+export async function handleReact(
+  io: Server,
+  socket: Socket,
+  raw: unknown,
+  cb?: Ack<ReactAck>,
+): Promise<void> {
+  const parsed = reactPayloadSchema.safeParse(raw);
+  if (!parsed.success) {
+    cb?.({ ok: false, reason: "invalid" });
+    return;
+  }
+  const d = data(socket);
+  const room = d.pin ? getRoom(d.pin) : undefined;
+  if (!room || d.role !== "player" || !d.participantId) {
+    cb?.({ ok: false, reason: "not_joined" });
+    return;
+  }
+  if (room.status === "ended") {
+    cb?.({ ok: false, reason: "session_ended" });
+    return;
+  }
+  if (!(await allow("react", `${d.pin}:${d.participantId}`))) {
+    cb?.({ ok: false, reason: "rate_limited" });
+    return;
+  }
+  room.reactions = applyReaction(room.reactions, parsed.data.type);
+  await prisma.participant
+    .update({ where: { id: d.participantId }, data: { lastSeenAt: new Date() } })
+    .catch(() => {});
+  const payload: ReactionPayload = {
+    type: parsed.data.type,
+    counts: { ...room.reactions },
+  };
+  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.REACTION, payload);
   cb?.({ ok: true });
 }
 

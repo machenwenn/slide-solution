@@ -1,12 +1,18 @@
 "use client";
 
 import { QRCodeSVG } from "qrcode.react";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import {
   t,
   SOCKET_EVENTS,
+  REACTION_EMOJI,
+  REACTION_TYPES,
+  emptyReactionCounts,
   type LeaderboardPayload,
   type LobbyUpdatePayload,
+  type ReactionCounts,
+  type ReactionPayload,
+  type ReactionType,
   type ResultsPayload,
   type SessionState,
   type SlideEventPayload,
@@ -15,7 +21,7 @@ import {
 import { getSlideComponents, UnknownSlide } from "@/components/slides";
 import { disconnectSocket, getSocket } from "@/lib/socket";
 import { useServerCountdown } from "@/lib/use-server-countdown";
-import { useLocale } from "@slide-solution/ui";
+import { ReactionBurst, useLocale } from "@slide-solution/ui";
 
 // Projector / big-screen view: read-only, joins the room as a viewer.
 // Slide-type specific rendering lives in components/slides/<type>.tsx; this
@@ -33,6 +39,10 @@ export default function ProjectorPage({
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
   const [slideEvent, setSlideEvent] = useState<SlideEventPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Live reactions: server-counted tallies + transient float animations.
+  const [reactionCounts, setReactionCounts] = useState<ReactionCounts>(emptyReactionCounts());
+  const [bursts, setBursts] = useState<{ id: number; type: ReactionType }[]>([]);
+  const burstId = useRef(0);
   // Join URL for the QR code, built client-side from our own origin only.
   const [joinUrl, setJoinUrl] = useState("");
 
@@ -43,10 +53,21 @@ export default function ProjectorPage({
   useEffect(() => {
     const socket = getSocket();
     socket.emit(SOCKET_EVENTS.VIEWER_HELLO, { pin }, (ack: ViewerHelloAck) => {
-      if (ack.ok) setState(ack.state);
-      else setError(ack.reason);
+      if (ack.ok) {
+        setState(ack.state);
+        setReactionCounts(ack.state.reactions);
+      } else setError(ack.reason);
     });
-    const onState = (s: SessionState) => setState(s);
+    const onState = (s: SessionState) => {
+      setState(s);
+      setReactionCounts(s.reactions);
+    };
+    const onReaction = (p: ReactionPayload) => {
+      setReactionCounts(p.counts);
+      burstId.current += 1;
+      const id = burstId.current;
+      setBursts((prev) => [...prev, { id, type: p.type }]);
+    };
     const onLobby = (l: LobbyUpdatePayload) =>
       setState((prev) => (prev ? { ...prev, participants: l.participants } : prev));
     const onDiff = (d: { slideState?: Record<string, unknown> }) => {
@@ -62,6 +83,7 @@ export default function ProjectorPage({
     socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
     socket.on(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
     socket.on(SOCKET_EVENTS.STATE_DIFF, onDiff);
+    socket.on(SOCKET_EVENTS.REACTION, onReaction);
     return () => {
       socket.off(SOCKET_EVENTS.STATE, onState);
       socket.off(SOCKET_EVENTS.RESULTS, setResults);
@@ -69,11 +91,16 @@ export default function ProjectorPage({
       socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
       socket.off(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
       socket.off(SOCKET_EVENTS.STATE_DIFF, onDiff);
+      socket.off(SOCKET_EVENTS.REACTION, onReaction);
       disconnectSocket();
     };
   }, [pin]);
 
   const countdown = useServerCountdown(state);
+
+  const removeBurst = (id: number) => {
+    setBursts((prev) => prev.filter((b) => b.id !== id));
+  };
 
   // Slide-type events reset when the slide on screen changes.
   const slideId = state?.slide?.id;
@@ -104,7 +131,10 @@ export default function ProjectorPage({
   // and the participants joining.
   if (state.phase === "lobby") {
     return (
-      <main className="flex min-h-screen w-full">
+      <main className="relative flex min-h-screen w-full">
+        <div className="absolute right-4 top-4">
+          <ReactionStrip counts={reactionCounts} bursts={bursts} onBurstDone={removeBurst} />
+        </div>
         <aside className="flex w-1/5 min-w-48 flex-col items-center justify-center gap-4 border-r border-gray-800 bg-gray-900 p-6">
           {joinUrl && (
             <>
@@ -154,6 +184,9 @@ export default function ProjectorPage({
           >
             {joinUrl}
           </a>
+          <div className="ml-auto">
+            <ReactionStrip counts={reactionCounts} bursts={bursts} onBurstDone={removeBurst} />
+          </div>
         </header>
       )}
       <div className="flex flex-1 flex-col items-center justify-center p-4 text-center sm:p-8">
@@ -200,5 +233,39 @@ export default function ProjectorPage({
       {state.phase === "ended" && <p className="text-4xl font-bold">{t("s.thanks")}</p>}
       </div>
     </main>
+  );
+}
+
+// Live reaction strip for the projector: one emoji per reaction type with its
+// running total just below (hidden while zero — nothing displayed at launch),
+// and a floating burst animation above the emoji on every new reaction.
+// Data-driven from REACTION_TYPES: adding/removing a reaction needs no change here.
+function ReactionStrip({
+  counts,
+  bursts,
+  onBurstDone,
+}: {
+  counts: ReactionCounts;
+  bursts: { id: number; type: ReactionType }[];
+  onBurstDone: (id: number) => void;
+}) {
+  return (
+    <div className="flex items-end gap-4">
+      {REACTION_TYPES.map((type) => (
+        <div key={type} className="relative flex w-10 flex-col items-center">
+          {bursts
+            .filter((b) => b.type === type)
+            .map((b) => (
+              <ReactionBurst key={b.id} id={b.id} type={type} onDone={onBurstDone} />
+            ))}
+          <span className="text-2xl" role="img" aria-label={t(`reactions.${type}`)}>
+            {REACTION_EMOJI[type]}
+          </span>
+          {counts[type] > 0 && (
+            <span className="font-mono text-sm text-gray-300">{counts[type]}</span>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }

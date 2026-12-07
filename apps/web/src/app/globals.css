@@ -18,3 +18,23 @@
     @apply border-gray-700 bg-gray-900 text-gray-100 placeholder-gray-500;
   }
 }
+
+/* Live-reaction float on the projector: fade in above the emoji, rise
+   slightly, fade out. Animation detail lives here (MVP: one keyframe set). */
+@keyframes reaction-float {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.8);
+  }
+  20% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -56px) scale(1.15);
+  }
+}
+
+.animate-reaction-float {
+  animation: reaction-float 1.4s ease-out forwards;
+}

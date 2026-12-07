@@ -74,6 +74,7 @@ export const RATE_LIMITS = {
   join: { limit: 10, windowMs: 60_000 }, // per IP
   rejoin: { limit: 20, windowMs: 60_000 }, // per IP
   answer: { limit: 30, windowMs: 60_000 }, // per participant + session
+  react: { limit: 20, windowMs: 10_000 }, // per participant + session (reactions can be spammy)
   hostHello: { limit: 30, windowMs: 60_000 }, // per IP
   auth: { limit: 10, windowMs: 60_000 }, // per IP (login/register)
 } as const;

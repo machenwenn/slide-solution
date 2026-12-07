@@ -91,6 +91,9 @@ play.watch_wheel: 请观看大屏幕上的转盘…
 play.winner: "获奖者：{name}"
 play.word_placeholder: 一个词…
 play.your_score: "— 你的得分：{score}"
+reactions.thumbsup: 点赞
+reactions.heart: 爱心
+reactions.sad: 难过
 s.answers_closed: 答案已关闭…
 s.connecting: "正在连接活动 {pin}…"
 s.in_lobby: "已有 {count} 位参与者在大厅"

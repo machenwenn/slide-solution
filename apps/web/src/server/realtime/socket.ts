@@ -26,6 +26,8 @@ export function attachRealtime(httpServer: HttpServer): Server {
       void engine.handlePlayerRejoin(io, socket, args[0], ackOf(args)));
     socket.on(SOCKET_EVENTS.PLAYER_ANSWER, (...args) =>
       void engine.handleAnswer(io, socket, args[0], ackOf(args)));
+    socket.on(SOCKET_EVENTS.PLAYER_REACT, (...args) =>
+      void engine.handleReact(io, socket, args[0], ackOf(args)));
     socket.on(SOCKET_EVENTS.PLAYER_LEAVE, (...args) =>
       void engine.handleLeave(io, socket, ackOf(args)));
     socket.on(SOCKET_EVENTS.HOST_START, (...args) =>

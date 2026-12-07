@@ -1,5 +1,7 @@
 import {
+  emptyReactionCounts,
   parseSlideData,
+  type ReactionCounts,
   type RoomSlideMeta,
   type RoomState,
   type SessionPhase,
@@ -46,6 +48,8 @@ export interface RoomRuntime extends RoomState {
    * broadcast to clients as SessionState.slideState / StateDiff.slideState.
    */
   slideState: Record<string, unknown>;
+  /** Live reaction tallies (runtime-only, like answers); broadcast as SessionState.reactions. */
+  reactions: ReactionCounts;
 }
 
 const PHASES: readonly SessionPhase[] = [
@@ -132,6 +136,7 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     slideShownAt: null,
     timerHandle: null,
     slideState: {},
+    reactions: emptyReactionCounts(),
   };
   rooms.set(session.pin, room);
   return room;

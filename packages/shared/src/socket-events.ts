@@ -5,6 +5,7 @@ import type {
   SessionState,
   StateDiff,
 } from "./session";
+import { REACTION_TYPES, type ReactionCounts, type ReactionType } from "./reactions";
 import type { SlideAggregate } from "./slides";
 
 // Socket.IO event contracts, typed once here and imported by both sides.
@@ -24,6 +25,8 @@ export const SOCKET_EVENTS = {
   LEADERBOARD: "leaderboard",
   /** Type-specific server -> room event (e.g. spinner draw); see SlideEventPayload. */
   SLIDE_EVENT: "slide:event",
+  /** Live participant reaction broadcast to the whole room (see ReactionPayload). */
+  REACTION: "reaction",
   // host -> server (intents)
   HOST_HELLO: "host:hello",
   HOST_START: "host:start",
@@ -37,6 +40,8 @@ export const SOCKET_EVENTS = {
   PLAYER_JOIN: "player:join",
   PLAYER_REJOIN: "player:rejoin",
   PLAYER_ANSWER: "player:answer",
+  /** Live emoji reaction; the server counts it and broadcasts `reaction`. */
+  PLAYER_REACT: "player:react",
   PLAYER_LEAVE: "player:leave",
   // spectator (projector) -> server
   VIEWER_HELLO: "viewer:hello",
@@ -79,6 +84,11 @@ export const pinPayloadSchema = z.object({
   pin: z.string().regex(/^\d{6}$/, "PIN must be exactly 6 digits"),
 });
 export type PinPayload = z.infer<typeof pinPayloadSchema>;
+
+export const reactPayloadSchema = z.object({
+  type: z.enum(REACTION_TYPES),
+});
+export type ReactPayload = z.infer<typeof reactPayloadSchema>;
 
 // Host hello additionally relies on the session cookie (handshake headers),
 // verified server-side; ownership of the session's deck is checked.
@@ -140,4 +150,17 @@ export interface LeaderboardEntry {
 export interface LeaderboardPayload {
   entries: LeaderboardEntry[];
 }
+
+/**
+ * Broadcast on every accepted reaction. `counts` is the full per-type tally
+ * (idempotent snapshot, so reconnecting screens can resync from it).
+ */
+export interface ReactionPayload {
+  type: ReactionType;
+  counts: ReactionCounts;
+}
+
+export type ReactAck =
+  | { ok: true }
+  | { ok: false; reason: "invalid" | "not_joined" | "rate_limited" | "session_ended" };
 

@@ -1,3 +1,4 @@
+import type { ReactionCounts } from "./reactions";
 import { getSlideDefinition, type SlideData } from "./slides";
 
 // Session state shapes exchanged over Socket.IO. The server is the only
@@ -46,6 +47,8 @@ export interface SessionState {
    * (e.g. spinner exclusions, highlighted answer). Reset on every slide change.
    */
   slideState: Record<string, unknown>;
+  /** Live reaction tallies for the session (server-counted, zeroed at launch). */
+  reactions: ReactionCounts;
 }
 
 /** Full snapshot sent to a (re)joining player, including their own state. */
