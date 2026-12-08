@@ -265,6 +265,24 @@ async function main() {
     hostStates.map((s) => s.participants?.length),
   );
 
+  // --- reactions: broadcast + 0.1s anti-flood throttle per participant ---
+  const reactionP = waitForEvent(p1s, "reaction");
+  const rA = await emitAck(p1s, "player:react", { type: "heart" });
+  check("first reaction accepted", rA?.ok === true, rA);
+  const reactionEv = await reactionP;
+  check(
+    "reaction broadcast with server-counted tally",
+    reactionEv?.type === "heart" && reactionEv?.counts?.heart === 1,
+    reactionEv,
+  );
+  const rB = await emitAck(p1s, "player:react", { type: "thumbsup" });
+  check("immediate second reaction rejected (0.1s min interval)", rB?.ok === false && rB?.reason === "rate_limited", rB);
+  await new Promise((res) => setTimeout(res, 150));
+  const rC = await emitAck(p1s, "player:react", { type: "thumbsup" });
+  check("reaction accepted again after 0.1s", rC?.ok === true, rC);
+  const rBad = await emitAck(p1s, "player:react", { type: "clap" });
+  check("unknown reaction type rejected", rBad?.ok === false && rBad?.reason === "invalid", rBad);
+
   const showP = waitForState(p1s, (s) => s.phase === "show");
   const startRes = await emitAck(host, "host:start");
   check("host:start ok", startRes?.ok === true);

@@ -8,6 +8,8 @@ import {
   assignWheelColors,
   applyHostIntent,
   applyReaction,
+  canReact,
+  REACTION_MIN_INTERVAL_MS,
   reactPayloadSchema,
   canAcceptAnswer,
   canJoinSession,
@@ -399,6 +401,7 @@ export async function handlePlayerJoin(
     score: participant.score,
     reconnectToken: participant.reconnectToken,
     socketId: socket.id,
+    lastReactAt: 0,
   };
   room.participants.set(participant.id, rp);
   socket.data = { role: "player", pin: room.pin, participantId: participant.id };
@@ -451,6 +454,7 @@ export async function handlePlayerRejoin(
       score: participant.score,
       reconnectToken: participant.reconnectToken,
       socketId: socket.id,
+      lastReactAt: 0,
     });
   }
   socket.data = {
@@ -588,6 +592,14 @@ export async function handleReact(
     cb?.({ ok: false, reason: "rate_limited" });
     return;
   }
+  // Anti-flood: at most one reaction per 0.1s per participant.
+  const participant = room.participants.get(d.participantId);
+  const now = Date.now();
+  if (participant && !canReact(participant.lastReactAt, now, REACTION_MIN_INTERVAL_MS)) {
+    cb?.({ ok: false, reason: "rate_limited" });
+    return;
+  }
+  if (participant) participant.lastReactAt = now;
   room.reactions = applyReaction(room.reactions, parsed.data.type);
   await prisma.participant
     .update({ where: { id: d.participantId }, data: { lastSeenAt: new Date() } })

@@ -132,7 +132,7 @@ export default function ProjectorPage({
   if (state.phase === "lobby") {
     return (
       <main className="relative flex min-h-screen w-full">
-        <div className="absolute right-4 top-4">
+        <div className="absolute bottom-6 left-1/2 z-10 -translate-x-1/2">
           <ReactionStrip counts={reactionCounts} bursts={bursts} onBurstDone={removeBurst} />
         </div>
         <aside className="flex w-1/5 min-w-48 flex-col items-center justify-center gap-4 border-r border-gray-800 bg-gray-900 p-6">
@@ -172,7 +172,12 @@ export default function ProjectorPage({
   // (join is accepted in any live phase, rejected once ended) so late
   // participants can still join from the QR code or the link.
   return (
-    <main className="flex min-h-screen flex-col">
+    <main className="relative flex min-h-screen flex-col">
+      {state.phase !== "ended" && (
+        <div className="absolute bottom-6 left-1/2 z-10 -translate-x-1/2">
+          <ReactionStrip counts={reactionCounts} bursts={bursts} onBurstDone={removeBurst} />
+        </div>
+      )}
       {state.phase !== "ended" && joinUrl && (
         <header className="flex items-center justify-center gap-4 border-b border-gray-800 bg-gray-900 px-4 py-2">
           <div className="rounded bg-white p-1">
@@ -184,9 +189,6 @@ export default function ProjectorPage({
           >
             {joinUrl}
           </a>
-          <div className="ml-auto">
-            <ReactionStrip counts={reactionCounts} bursts={bursts} onBurstDone={removeBurst} />
-          </div>
         </header>
       )}
       <div className="flex flex-1 flex-col items-center justify-center p-4 text-center sm:p-8">

@@ -25,6 +25,8 @@ export interface RoomParticipant {
   score: number;
   reconnectToken: string;
   socketId: string | null;
+  /** Last accepted reaction timestamp (ms) — anti-flood throttle (0.1s min). */
+  lastReactAt: number;
 }
 
 export interface CachedAnswer {
@@ -161,6 +163,7 @@ export async function recoverRooms(): Promise<number> {
           score: p.score,
           reconnectToken: p.reconnectToken,
           socketId: null,
+          lastReactAt: 0,
         });
       }
       const answers = await prisma.answer.findMany({

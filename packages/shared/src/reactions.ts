@@ -27,6 +27,21 @@ export function emptyReactionCounts(): ReactionCounts {
   return { thumbsup: 0, heart: 0, sad: 0 };
 }
 
+/**
+ * Anti-flood: minimum interval between two reactions of the SAME participant
+ * (0.1s = at most 10 reactions/second per player).
+ */
+export const REACTION_MIN_INTERVAL_MS = 100;
+
+/** Pure throttle predicate: true when the participant may react again at now. */
+export function canReact(
+  lastReactAt: number,
+  now: number,
+  minIntervalMs: number = REACTION_MIN_INTERVAL_MS,
+): boolean {
+  return now - lastReactAt >= minIntervalMs;
+}
+
 /** Pure reducer: returns a new counts object with the reaction incremented. */
 export function applyReaction(
   counts: ReactionCounts,
