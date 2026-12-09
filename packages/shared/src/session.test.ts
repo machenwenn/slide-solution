@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canJoinSession, maskSlideData } from "./session";
+import { canJoinSession, maskSlideData, normalizeDisplayName } from "./session";
 import type { QuizSlideData, ContentSlideData } from "./slides";
 
 const quiz: QuizSlideData = {
@@ -44,5 +44,13 @@ describe("canJoinSession", () => {
 
   it("rejects joining once the session has ended", () => {
     expect(canJoinSession("ended")).toBe(false);
+  });
+});
+
+describe("normalizeDisplayName", () => {
+  it("trims and lowercases so ban matching is case/space-insensitive", () => {
+    expect(normalizeDisplayName("  Alice ")).toBe("alice");
+    expect(normalizeDisplayName("ALICE")).toBe("alice");
+    expect(normalizeDisplayName("Bob")).toBe("bob");
   });
 });

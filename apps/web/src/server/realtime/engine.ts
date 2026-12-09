@@ -15,13 +15,18 @@ import {
   canJoinSession,
   getSlideDefinition,
   hostActionPayloadSchema,
+  hostBanPayloadSchema,
+  hostKickPayloadSchema,
   joinPayloadSchema,
   maskSlideData,
+  normalizeDisplayName,
   pinPayloadSchema,
   reconnectPayloadSchema,
   type Effect,
   type HostIntent,
   type HostActionAck,
+  type HostBanAck,
+  type HostKickAck,
   type JoinAck,
   type AnswerAck,
   type HostHelloAck,
@@ -34,7 +39,7 @@ import {
   type SlideEventPayload,
 } from "@slide-solution/shared";
 import { prisma } from "../db";
-import { getRateLimiter, RATE_LIMITS } from "../rate-limit";
+import { getRateLimiter, MAX_PARTICIPANTS_PER_SESSION, RATE_LIMITS } from "../rate-limit";
 import { getSessionSecret } from "../session";
 import { SESSION_COOKIE, verifySessionToken } from "../session-token";
 import { getSlideHandler } from "./slide-handlers";
@@ -376,7 +381,12 @@ export async function handlePlayerJoin(
     cb?.({ ok: false, reason: "invalid" });
     return;
   }
-  if (!(await allow("join", socketIp(socket)))) {
+  // Join is rate limited PER PIN (not per IP — venue Wi-Fi NATs share one IP)
+  // plus a global budget against distributed PIN enumeration.
+  if (
+    !(await allow("join", parsed.data.pin)) ||
+    !(await allow("joinGlobal", "global"))
+  ) {
     cb?.({ ok: false, reason: "rate_limited" });
     return;
   }
@@ -386,6 +396,22 @@ export async function handlePlayerJoin(
   const room = await getOrLoadRoom(parsed.data.pin);
   if (!room || !canJoinSession(room.status)) {
     cb?.({ ok: false, reason: "session_not_found" });
+    return;
+  }
+  if (room.participants.size >= MAX_PARTICIPANTS_PER_SESSION) {
+    cb?.({ ok: false, reason: "session_full" });
+    return;
+  }
+  // Ban list is keyed on the normalized display name (SessionBan).
+  const banned = await prisma.sessionBan.findFirst({
+    where: {
+      sessionId: room.sessionId,
+      displayName: normalizeDisplayName(parsed.data.displayName),
+    },
+    select: { id: true },
+  });
+  if (banned) {
+    cb?.({ ok: false, reason: "banned" });
     return;
   }
   const participant = await prisma.participant.create({
@@ -690,6 +716,102 @@ export async function handleHostIntent(
   }
   const ok = await applyIntent(io, room, intent);
   cb?.(ok ? { ok: true } : { ok: false, reason: "invalid_transition" });
+}
+
+/**
+ * Removes a participant from the room: the player's socket receives `kicked`
+ * (so its UI can leave cleanly), the participant row is deleted (answers
+ * cascade), and the room broadcasts the new membership. Returns the removed
+ * participant (undefined when the id is unknown).
+ */
+async function removeParticipant(
+  io: Server,
+  room: RoomRuntime,
+  participantId: string,
+): Promise<RoomParticipant | undefined> {
+  const participant = room.participants.get(participantId);
+  if (!participant) return undefined;
+  room.participants.delete(participant.id);
+  for (const m of room.answers.values()) m.delete(participant.id);
+  if (participant.socketId) {
+    io.to(participant.socketId).emit(SOCKET_EVENTS.KICKED);
+  }
+  await prisma.participant.delete({ where: { id: participant.id } }).catch(() => {});
+  refreshWheelColors(room, true);
+  broadcastMembership(io, room);
+  return participant;
+}
+
+/** Shared guard for host moderation events: only the room's host socket may act. */
+function hostModerationGuard(
+  socket: Socket,
+  raw: unknown,
+  schema: typeof hostKickPayloadSchema,
+): { room?: RoomRuntime; participantId?: string; error?: "invalid" | "session_not_found" | "forbidden" } {
+  const parsed = schema.safeParse(raw);
+  const d = data(socket);
+  const room = d.pin ? getRoom(d.pin) : undefined;
+  if (!parsed.success || !room) {
+    return { error: parsed.success ? "session_not_found" : "invalid" };
+  }
+  if (d.role !== "host" || room.hostSocketId !== socket.id) {
+    return { error: "forbidden" };
+  }
+  return { room, participantId: parsed.data.participantId };
+}
+
+/**
+ * Host moderation: kick removes the participant but they may rejoin.
+ * Only the host socket of the room may kick (same check as host intents).
+ */
+export async function handleHostKick(
+  io: Server,
+  socket: Socket,
+  raw: unknown,
+  cb?: Ack<HostKickAck>,
+): Promise<void> {
+  const g = hostModerationGuard(socket, raw, hostKickPayloadSchema);
+  if (g.error || !g.room || !g.participantId) {
+    cb?.({ ok: false, reason: g.error ?? "invalid" });
+    return;
+  }
+  const removed = await removeParticipant(io, g.room, g.participantId);
+  if (!removed) {
+    cb?.({ ok: false, reason: "not_found" });
+    return;
+  }
+  cb?.({ ok: true });
+}
+
+/**
+ * Host moderation: ban = kick + the normalized display name is recorded in
+ * SessionBan, so `player:join` with that name is rejected with "banned".
+ */
+export async function handleHostBan(
+  io: Server,
+  socket: Socket,
+  raw: unknown,
+  cb?: Ack<HostBanAck>,
+): Promise<void> {
+  const g = hostModerationGuard(socket, raw, hostBanPayloadSchema);
+  if (g.error || !g.room || !g.participantId) {
+    cb?.({ ok: false, reason: g.error ?? "invalid" });
+    return;
+  }
+  const removed = await removeParticipant(io, g.room, g.participantId);
+  if (!removed) {
+    cb?.({ ok: false, reason: "not_found" });
+    return;
+  }
+  await prisma.sessionBan
+    .create({
+      data: {
+        sessionId: g.room.sessionId,
+        displayName: normalizeDisplayName(removed.displayName),
+      },
+    })
+    .catch(() => {}); // already banned: nothing to do
+  cb?.({ ok: true });
 }
 
 export async function handleLeave(

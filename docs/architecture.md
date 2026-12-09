@@ -32,7 +32,8 @@ scripts/                         deploy, backup, load-test, smoke, external-call
 - `Deck` — belongs to User (title, createdAt)
 - `Slide` — belongs to Deck, ordered (`position`), polymorphic: `type` + `data Json` validated per slide type; per-slide settings (timerSeconds, imageId)
 - `Media` — uploaded assets (path, mime, size, ownerDeckId)
-- `GameSession` — a live run of a Deck (deckId, pin (6-digit, unique among open sessions), status: lobby|running|ended, startedAt, endedAt)
+- `GameSession` — a live run of a Deck (deckId, pin (6-digit, unique **among open sessions only** — enforced by the partial unique index `GameSession_pin_active_unique (pin) WHERE status <> 'ended'`, so an ended session's PIN is reusable and the space is not limited to 10^6 total sessions), status: lobby|running|ended, startedAt, endedAt)
+- `SessionBan` — host moderation: (sessionId, displayName normalized via `normalizeDisplayName()`); a banned name is rejected at `player:join` with `banned`
 - `Participant` — (sessionId, displayName, joinedAt, lastSeenAt, score, reconnectToken)
 - `Answer` — (participantId, slideId, payload Json, receivedAt, points) ; unique (participantId, slideId)
 
@@ -44,9 +45,9 @@ A single namespace; roles are separated by room membership and event permissions
 
 - Room `session:{pin}` — every socket of a session (host screen, projector screen, players)
 - Server broadcasts: `state` (full snapshot on join/reconnect, includes `slideState` and `reactions`), `state_diff` (slide change, phase change, `slideState` patch), `lobby_update` (participant list), `results` (aggregate + type-specific `extras` at reveal and, for live types, on each answer), `leaderboard`, `podium`, `slide:event` (type-specific event, e.g. `spin_result`), `reaction` (live emoji reaction: `{ type, counts }` with the full per-type tally)
-- Host emits: `host:start`, `host:next`, `host:reveal`, `host:lock`, `host:end`, and `host:action` (`{ action, payload? }`) — a generic per-slide action dispatched to the **current slide type's handler** (e.g. `spin`, `spin_remove`, `highlight`)
+- Host emits: `host:start`, `host:next`, `host:reveal`, `host:lock`, `host:end`, `host:kick` (`{ participantId }` — removes the participant; they may rejoin), `host:ban` (`{ participantId }` — kick + the normalized display name is recorded in `SessionBan` and can no longer join; the kicked player's socket receives `kicked`, the participant row is deleted and membership is rebroadcast), and `host:action` (`{ action, payload? }`) — a generic per-slide action dispatched to the **current slide type's handler** (e.g. `spin`, `spin_remove`, `highlight`)
 - Player emits: `player:join` (pin, displayName) → returns participantId + reconnectToken; `player:answer` (slideId, payload); `player:react` (reaction type from `REACTION_TYPES` — server-counted, session-wide, accepted in any phase until `ended`); `player:leave`
-- Server rules: validate every emit against current phase; answer acceptance follows the slide type's `answerPolicy` (`none` / `once` / `replace`); `player:answer` accepted only if `slideId === currentSlideId` and phase is `show`; `host:action` is rejected with `wrong_slide` unless the current slide type implements that action. `player:join` / `player:rejoin` are accepted at any moment of a session — lobby or any live phase — and only rejected once the session is `ended`; a late joiner receives the current snapshot and may answer the slide on screen.
+- Server rules: validate every emit against current phase; answer acceptance follows the slide type's `answerPolicy` (`none` / `once` / `replace`); `player:answer` accepted only if `slideId === currentSlideId` and phase is `show`; `host:action` is rejected with `wrong_slide` unless the current slide type implements that action. `player:join` / `player:rejoin` are accepted at any moment of a session — lobby or any live phase — and only rejected once the session is `ended`; a late joiner receives the current snapshot and may answer the slide on screen. Join is additionally rejected with `session_full` beyond 1000 participants and with `banned` when the (normalized) display name is in `SessionBan`.
 - `slideState` is a per-slide transient bag owned by the current slide type's handler (e.g. spinner exclusions, highlighted answer); it is reset on every slide change and broadcast inside `state` / `state_diff`.
 
 Reconnect: on `connection`, if a socket presents a valid reconnectToken, reattach to participant, send `state` snapshot. State snapshots are idempotent and complete — clients never guess.
@@ -122,7 +123,9 @@ No change to `engine.ts`, `socket.ts`, `session-machine.ts`, or any page. MVP ty
 ## 8. Security (MVP level)
 
 - argon2 password hashing; httpOnly SameSite cookies; CSRF-safe mutations.
-- Rate limits: join attempts and answers per IP+session (Redis counters).
+- Rate limits (Redis fixed-window counters, memory fallback single-process): `join` **per PIN** (300/min — not per IP: at live events the venue Wi-Fi NAT shares one IP across hundreds of players) plus a **global** join budget (2000/min, anti PIN-enumeration); `rejoin` per IP 60/min; `answer` per participant+session 30/min; `react` per participant+session 20/10s + 0.1s anti-flood; `hostHello` per IP 30/min; `auth` per IP 10/min. Hard cap: 1000 participants per session (`session_full`). PIN enumeration is additionally impractical because the PIN space is only reusable-after-end but join codes are per-open-session and rate limited per PIN + globally.
+- Moderation: `host:kick` removes a participant (may rejoin), `host:ban` also blocks the normalized display name from rejoining (`SessionBan`). No IP-based restrictions anywhere: event attendees join from mixed venue-Wi-Fi/mobile networks (and mobile CGNAT shares IPs), so IP allowlists would block legitimate users.
+- PIN uniqueness is scoped to open sessions via a partial unique index (see §3); sessions are not limited to 10^6 total.
 - Uploads: mime sniffing + size caps (images 10 MB), served with `X-Content-Type-Options: nosniff`; never execute uploads.
 - No secrets in client bundles (Next.js server-only env access).
 - Pin entropy: 6 digits is fine for 90-second-lived sessions; invalidate pins on session end.

@@ -656,17 +656,18 @@ async function main() {
     { status: r3.status, error: r3.error },
   );
 
-  // --- rate limiting (fixed window, per IP; Redis down -> memory fallback) ---
+  // --- rate limiting (fixed window; Redis down -> memory fallback).
+  // join is limited PER PIN (300/60s), not per IP: venue Wi-Fi NATs share one IP.
   const joinHammer = [];
-  for (let i = 0; i < 14; i++) {
+  for (let i = 0; i < 305; i++) {
     const s = await connectSocket();
     joinHammer.push(await emitAck(s, "player:join", { pin: "000000", displayName: `Hammer${i}` }));
     s.disconnect();
   }
   check(
-    "player:join rate limited after 10/60s per IP",
+    "player:join rate limited after 300/60s per PIN",
     joinHammer.some((a) => a?.ok === false && a?.reason === "rate_limited"),
-    joinHammer.map((a) => a?.reason),
+    joinHammer.map((a) => a?.reason).filter((r, i, arr) => i === arr.indexOf(r)),
   );
 
   const authHammer = [];

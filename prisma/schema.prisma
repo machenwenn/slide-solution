@@ -66,7 +66,11 @@ model GameSession {
   id                String        @id @default(cuid())
   deckId            String
   deck              Deck          @relation(fields: [deckId], references: [id])
-  pin               String        @unique
+  // Join code, unique only among OPEN sessions: enforced by the partial unique
+  // index "GameSession_pin_active_unique" (pin) WHERE status <> 'ended' — see
+  // migrations. Prisma cannot express partial indexes, so there is no @unique
+  // here; all pin lookups must use findFirst and scope status explicitly.
+  pin               String
   status            SessionStatus @default(lobby)
   // Live state mirror, persisted at every transition so a process restart
   // can rebuild the room from Postgres (full live state is in memory/Redis).
@@ -75,6 +79,21 @@ model GameSession {
   startedAt         DateTime?
   endedAt           DateTime?
   participants      Participant[]
+  bans              SessionBan[]
+}
+
+// Host moderation: a banned display name can no longer join the session
+// (kick only removes the current participant; ban also blocks rejoin).
+// displayName is stored normalized (trimmed, lowercased) — see
+// normalizeDisplayName() in packages/shared.
+model SessionBan {
+  id          String      @id @default(cuid())
+  sessionId   String
+  session     GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  displayName String
+  createdAt   DateTime    @default(now())
+
+  @@unique([sessionId, displayName])
 }
 
 model Participant {

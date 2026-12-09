@@ -81,8 +81,11 @@ export function getRoom(pin: string): RoomRuntime | undefined {
 export async function getOrLoadRoom(pin: string): Promise<RoomRuntime | undefined> {
   const existing = rooms.get(pin);
   if (existing) return existing;
-  const session = await prisma.gameSession.findUnique({
+  // pin is unique only among open sessions (partial index); several ended
+  // sessions may share the PIN, so pick the most recent row.
+  const session = await prisma.gameSession.findFirst({
     where: { pin },
+    orderBy: { id: "desc" },
     select: { id: true },
   });
   if (!session) return undefined;

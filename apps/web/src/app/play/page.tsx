@@ -37,6 +37,7 @@ function PlayPage() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
   const [answered, setAnswered] = useState(false);
   const [slideEvent, setSlideEvent] = useState<SlideEventPayload | null>(null);
+  const [kicked, setKicked] = useState(false);
 
   useEffect(() => {
     const socket = getSocket();
@@ -58,6 +59,14 @@ function PlayPage() {
     socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
     socket.on(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
     socket.on(SOCKET_EVENTS.STATE_DIFF, onDiff);
+    // Kicked by the host: drop the rejoin token and leave the session.
+    const onKicked = () => {
+      if (pin) localStorage.removeItem(rejoinTokenKey(pin));
+      setKicked(true);
+      setState(null);
+      disconnectSocket();
+    };
+    socket.on(SOCKET_EVENTS.KICKED, onKicked);
     // Reconnect recovery: if we have a token for this pin, rejoin on connect.
     const onConnect = () => {
       const token = pin ? localStorage.getItem(rejoinTokenKey(pin)) : null;
@@ -76,6 +85,7 @@ function PlayPage() {
       socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
       socket.off(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
       socket.off(SOCKET_EVENTS.STATE_DIFF, onDiff);
+      socket.off(SOCKET_EVENTS.KICKED, onKicked);
       socket.off("connect", onConnect);
       disconnectSocket();
     };
@@ -101,6 +111,10 @@ function PlayPage() {
         if (ack.ok) {
           localStorage.setItem(rejoinTokenKey(ack.state.pin), ack.reconnectToken);
           setState(ack.state);
+        } else if (ack.reason === "banned") {
+          setError(t("play.banned"));
+        } else if (ack.reason === "session_full") {
+          setError(t("play.session_full"));
         } else {
           setError(ack.reason);
         }
@@ -129,6 +143,14 @@ function PlayPage() {
   };
 
   if (!state) {
+    if (kicked) {
+      return (
+        <main className="mx-auto max-w-sm p-4 sm:p-8">
+          <h1 className="text-2xl font-bold">{t("play.join_title")}</h1>
+          <p className="mt-4 text-lg">{t("play.kicked")}</p>
+        </main>
+      );
+    }
     return (
       <main className="mx-auto max-w-sm p-4 sm:p-8">
         <h1 className="text-2xl font-bold">{t("play.join_title")}</h1>

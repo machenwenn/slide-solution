@@ -36,6 +36,7 @@ export default function HostPage({
   const [slideEvent, setSlideEvent] = useState<SlideEventPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [participantSearch, setParticipantSearch] = useState("");
   const utils = trpc.useUtils();
 
   const exportCsv = async () => {
@@ -142,9 +143,49 @@ export default function HostPage({
         )}
       </p>
       {state.participants.length > 0 && (
-        <p className="mt-1 text-sm text-gray-400">
-          {state.participants.map((p) => p.displayName).join(", ")}
-        </p>
+        <div className="mt-2 rounded border p-3">
+          <p className="text-sm font-semibold">
+            {t("host.participants", { count: state.participants.length })}
+          </p>
+          <input
+            value={participantSearch}
+            onChange={(e) => setParticipantSearch(e.target.value)}
+            placeholder={t("host.search_participants")}
+            className="mt-2 w-full rounded border px-3 py-2 text-sm"
+          />
+          <ul className="mt-2 flex flex-col gap-1">
+            {state.participants
+              .filter((p) =>
+                p.displayName.toLowerCase().includes(participantSearch.trim().toLowerCase()),
+              )
+              .map((p) => (
+                <li
+                  key={p.id}
+                  className="flex items-center justify-between rounded border px-3 py-1 text-sm"
+                >
+                  <span className="truncate">{p.displayName}</span>
+                  <span className="ml-2 flex shrink-0 gap-1">
+                    <button
+                      type="button"
+                      onClick={() => intent(SOCKET_EVENTS.HOST_KICK, { participantId: p.id })}
+                      disabled={busy}
+                      className="rounded border border-red-500 px-2 py-1 text-red-400 disabled:opacity-50"
+                    >
+                      {t("host.kick")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => intent(SOCKET_EVENTS.HOST_BAN, { participantId: p.id })}
+                      disabled={busy}
+                      className="rounded bg-red-600 px-2 py-1 text-white disabled:opacity-50"
+                    >
+                      {t("host.ban")}
+                    </button>
+                  </span>
+                </li>
+              ))}
+          </ul>
+        </div>
       )}
       <p className="mt-1 text-sm">
         {t("host.join_url")} <span className="font-mono">{joinUrl}</span> —{" "}

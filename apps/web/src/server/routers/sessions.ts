@@ -26,8 +26,10 @@ export const sessionsRouter = router({
       let pin = "";
       for (let attempt = 0; attempt < 20; attempt++) {
         pin = randomInt(0, 1_000_000).toString().padStart(6, "0");
-        const existing = await prisma.gameSession.findUnique({
-          where: { pin },
+        // PINs are unique only among OPEN sessions (partial unique index), so
+        // a PIN used by an ended session is free to reuse.
+        const existing = await prisma.gameSession.findFirst({
+          where: { pin, status: { not: "ended" } },
           select: { id: true },
         });
         if (!existing) break;
@@ -50,8 +52,11 @@ export const sessionsRouter = router({
   getByPin: protectedProcedure
     .input(pinPayloadSchema)
     .query(async ({ ctx, input }) => {
-      const session = await prisma.gameSession.findUnique({
+      // Several ended sessions may share a PIN; the host view targets the
+      // most recent one (the open session while it runs).
+      const session = await prisma.gameSession.findFirst({
         where: { pin: input.pin },
+        orderBy: { id: "desc" },
         include: { deck: { include: { slides: { orderBy: { position: "asc" } } } } },
       });
       if (!session || session.deck.ownerId !== ctx.user.id) {
@@ -82,8 +87,9 @@ export const sessionsRouter = router({
   exportCsv: protectedProcedure
     .input(pinPayloadSchema)
     .query(async ({ ctx, input }) => {
-      const session = await prisma.gameSession.findUnique({
+      const session = await prisma.gameSession.findFirst({
         where: { pin: input.pin },
+        orderBy: { id: "desc" },
         include: {
           deck: { include: { slides: { orderBy: { position: "asc" } } } },
           participants: { include: { answers: true } },

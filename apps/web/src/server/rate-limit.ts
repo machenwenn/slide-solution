@@ -70,11 +70,19 @@ export function clientIpFromHeaders(headers: {
 }
 
 // Predefined budgets (per window). Tuned for MVP: see docs/architecture.md §8.
+// Join is limited PER PIN (not per IP): at live events everyone shares the
+// venue Wi-Fi NAT, so an IP-based join limit would throttle legitimate mass
+// joins; a per-PIN budget still caps flooding of one room, and a global budget
+// blunts distributed PIN enumeration.
 export const RATE_LIMITS = {
-  join: { limit: 10, windowMs: 60_000 }, // per IP
-  rejoin: { limit: 20, windowMs: 60_000 }, // per IP
+  join: { limit: 300, windowMs: 60_000 }, // per PIN (blockbuster events: hundreds join at once)
+  joinGlobal: { limit: 2_000, windowMs: 60_000 }, // across all PINs (anti-enumeration)
+  rejoin: { limit: 60, windowMs: 60_000 }, // per IP (NAT-tolerant; rejoin is per device token)
   answer: { limit: 30, windowMs: 60_000 }, // per participant + session
   react: { limit: 20, windowMs: 10_000 }, // per participant + session (reactions can be spammy)
   hostHello: { limit: 30, windowMs: 60_000 }, // per IP
   auth: { limit: 10, windowMs: 60_000 }, // per IP (login/register)
 } as const;
+
+/** Hard cap on participants per session; join is rejected with "session_full". */
+export const MAX_PARTICIPANTS_PER_SESSION = 1_000;

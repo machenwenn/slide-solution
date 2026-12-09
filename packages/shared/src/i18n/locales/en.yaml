@@ -52,8 +52,12 @@ host.ended: Session ended.
 host.export_csv: Export CSV
 host.highlight: Highlight
 host.highlighted: highlighted
+host.ban: Ban
 host.join_url: "Join URL:"
+host.kick: Kick
 host.lock: Lock answers
+host.participants: "Participants ({count})"
+host.search_participants: Search participants…
 host.next: Next
 host.open_projector: Open projector
 host.slide_type: "{type} slide"
@@ -77,6 +81,9 @@ play.answers: Answers
 play.change_vote: You can change your vote until answers close.
 play.join: Join
 play.join_title: Join a session
+play.banned: You are banned from this session.
+play.kicked: You were removed from the session by the host.
+play.session_full: This session is full.
 play.leaderboard: Leaderboard
 play.locked: Answers are closed.
 play.name_placeholder: Display name
