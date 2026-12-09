@@ -30,14 +30,6 @@ export interface LobbyParticipant {
   displayName: string;
 }
 
-/**
- * Canonical form of a display name for ban matching: bans are keyed on the
- * normalized name so "Alice", " alice " and "ALICE" are the same ban target.
- */
-export function normalizeDisplayName(name: string): string {
-  return name.trim().toLowerCase();
-}
-
 export interface SessionState {
   pin: string;
   status: SessionStatus;

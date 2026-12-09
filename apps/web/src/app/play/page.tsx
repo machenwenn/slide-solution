@@ -111,8 +111,6 @@ function PlayPage() {
         if (ack.ok) {
           localStorage.setItem(rejoinTokenKey(ack.state.pin), ack.reconnectToken);
           setState(ack.state);
-        } else if (ack.reason === "banned") {
-          setError(t("play.banned"));
         } else if (ack.reason === "session_full") {
           setError(t("play.session_full"));
         } else {

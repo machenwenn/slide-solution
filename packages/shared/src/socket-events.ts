@@ -38,8 +38,6 @@ export const SOCKET_EVENTS = {
   HOST_END: "host:end",
   /** Host removes a participant from the session (moderation). */
   HOST_KICK: "host:kick",
-  /** Host removes a participant AND bans their display name from rejoining. */
-  HOST_BAN: "host:ban",
   /** Generic per-slide host action, dispatched to the current slide type's handler. */
   HOST_ACTION: "host:action",
   // player -> server
@@ -103,13 +101,6 @@ export const hostKickPayloadSchema = z.object({
 
 export type HostKickPayload = z.infer<typeof hostKickPayloadSchema>;
 
-/** Host -> server: remove a participant and ban their display name. */
-export const hostBanPayloadSchema = z.object({
-  participantId: z.string().min(1),
-});
-
-export type HostBanPayload = z.infer<typeof hostBanPayloadSchema>;
-
 // Host hello additionally relies on the session cookie (handshake headers),
 // verified server-side; ownership of the session's deck is checked.
 export type HostHelloAck =
@@ -131,8 +122,7 @@ export type JoinAck =
         | "session_ended"
         | "invalid"
         | "rate_limited"
-        | "session_full"
-        | "banned";
+        | "session_full";
     };
 
 export type AnswerAck =
@@ -149,8 +139,6 @@ export type HostActionAck =
 export type HostKickAck =
   | { ok: true }
   | { ok: false; reason: "invalid" | "session_not_found" | "forbidden" | "not_found" };
-
-export type HostBanAck = HostKickAck;
 
 /** Type-specific event broadcast to the whole room by a slide handler. */
 export interface SlideEventPayload {

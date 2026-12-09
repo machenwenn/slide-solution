@@ -164,24 +164,14 @@ export default function HostPage({
                   className="flex items-center justify-between rounded border px-3 py-1 text-sm"
                 >
                   <span className="truncate">{p.displayName}</span>
-                  <span className="ml-2 flex shrink-0 gap-1">
-                    <button
-                      type="button"
-                      onClick={() => intent(SOCKET_EVENTS.HOST_KICK, { participantId: p.id })}
-                      disabled={busy}
-                      className="rounded border border-red-500 px-2 py-1 text-red-400 disabled:opacity-50"
-                    >
-                      {t("host.kick")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => intent(SOCKET_EVENTS.HOST_BAN, { participantId: p.id })}
-                      disabled={busy}
-                      className="rounded bg-red-600 px-2 py-1 text-white disabled:opacity-50"
-                    >
-                      {t("host.ban")}
-                    </button>
-                  </span>
+                  <button
+                    type="button"
+                    onClick={() => intent(SOCKET_EVENTS.HOST_KICK, { participantId: p.id })}
+                    disabled={busy}
+                    className="ml-2 shrink-0 rounded border border-red-500 px-2 py-1 text-red-400 disabled:opacity-50"
+                  >
+                    {t("host.kick")}
+                  </button>
                 </li>
               ))}
           </ul>

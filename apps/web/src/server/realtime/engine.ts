@@ -15,17 +15,14 @@ import {
   canJoinSession,
   getSlideDefinition,
   hostActionPayloadSchema,
-  hostBanPayloadSchema,
   hostKickPayloadSchema,
   joinPayloadSchema,
   maskSlideData,
-  normalizeDisplayName,
   pinPayloadSchema,
   reconnectPayloadSchema,
   type Effect,
   type HostIntent,
   type HostActionAck,
-  type HostBanAck,
   type HostKickAck,
   type JoinAck,
   type AnswerAck,
@@ -402,18 +399,6 @@ export async function handlePlayerJoin(
     cb?.({ ok: false, reason: "session_full" });
     return;
   }
-  // Ban list is keyed on the normalized display name (SessionBan).
-  const banned = await prisma.sessionBan.findFirst({
-    where: {
-      sessionId: room.sessionId,
-      displayName: normalizeDisplayName(parsed.data.displayName),
-    },
-    select: { id: true },
-  });
-  if (banned) {
-    cb?.({ ok: false, reason: "banned" });
-    return;
-  }
   const participant = await prisma.participant.create({
     data: {
       sessionId: room.sessionId,
@@ -780,37 +765,6 @@ export async function handleHostKick(
     cb?.({ ok: false, reason: "not_found" });
     return;
   }
-  cb?.({ ok: true });
-}
-
-/**
- * Host moderation: ban = kick + the normalized display name is recorded in
- * SessionBan, so `player:join` with that name is rejected with "banned".
- */
-export async function handleHostBan(
-  io: Server,
-  socket: Socket,
-  raw: unknown,
-  cb?: Ack<HostBanAck>,
-): Promise<void> {
-  const g = hostModerationGuard(socket, raw, hostBanPayloadSchema);
-  if (g.error || !g.room || !g.participantId) {
-    cb?.({ ok: false, reason: g.error ?? "invalid" });
-    return;
-  }
-  const removed = await removeParticipant(io, g.room, g.participantId);
-  if (!removed) {
-    cb?.({ ok: false, reason: "not_found" });
-    return;
-  }
-  await prisma.sessionBan
-    .create({
-      data: {
-        sessionId: g.room.sessionId,
-        displayName: normalizeDisplayName(removed.displayName),
-      },
-    })
-    .catch(() => {}); // already banned: nothing to do
   cb?.({ ok: true });
 }
 

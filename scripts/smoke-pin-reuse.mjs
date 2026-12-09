@@ -1,4 +1,4 @@
-// Smoke test: PIN reuse after ended sessions + engine flow + kick/ban.
+// Smoke test: PIN reuse after ended sessions + engine flow + kick.
 // Usage: start the app (e.g. `PORT=3002 pnpm --filter @slide-solution/web dev`),
 // then: `SMOKE_URL=http://localhost:3002 node scripts/smoke-pin-reuse.mjs`
 import { createRequire } from "node:module";
@@ -137,20 +137,7 @@ async function main() {
   check("kicked player CAN rejoin (kick is not a ban)", ack.ok === true, ack);
   const bob2Id = ack.participantId;
 
-  // 6. ban: Troll is removed and cannot rejoin, even normalized differently
-  const troll = await connectSocket();
-  ack = await emitAck(troll, "player:join", { pin, displayName: "Troll" });
-  const trollId = ack.participantId;
-  check("player:join ok (Troll)", ack.ok === true, ack);
-  const kickedP2 = waitForEvent(troll, "kicked", 5000).catch(() => null);
-  ack = await emitAck(host, "host:ban", { participantId: trollId });
-  check("host:ban ok", ack.ok === true, ack);
-  check("banned player socket receives 'kicked'", (await kickedP2) !== null);
-  const troll2 = await connectSocket();
-  ack = await emitAck(troll2, "player:join", { pin, displayName: "  TROLL " });
-  check("banned name CANNOT rejoin (normalized match -> 'banned')", ack.ok === false && ack.reason === "banned", ack);
-
-  // 7. a non-host socket cannot kick
+  // 6. a non-host socket cannot kick
   ack = await emitAck(bob2, "host:kick", { participantId: aliceId });
   check("player socket cannot host:kick (forbidden)", ack.ok === false && ack.reason === "forbidden", ack);
 
@@ -170,7 +157,7 @@ async function main() {
   } catch { freed = false; }
   check("PIN of the ended session is reusable again (partial index)", freed);
 
-  host.close(); alice.close(); bob.close(); bob2.close(); troll.close(); troll2.close(); late.close();
+  host.close(); alice.close(); bob.close(); bob2.close(); late.close();
   const failed = results.filter(([, ok]) => !ok).length;
   console.log(`\n${results.length - failed}/${results.length} checks passed`);
   await prisma.$disconnect();

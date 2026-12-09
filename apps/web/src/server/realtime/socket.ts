@@ -42,8 +42,6 @@ export function attachRealtime(httpServer: HttpServer): Server {
       void engine.handleHostIntent(io, socket, "end", ackOf(args)));
     socket.on(SOCKET_EVENTS.HOST_KICK, (...args) =>
       void engine.handleHostKick(io, socket, args[0], ackOf(args)));
-    socket.on(SOCKET_EVENTS.HOST_BAN, (...args) =>
-      void engine.handleHostBan(io, socket, args[0], ackOf(args)));
     socket.on(SOCKET_EVENTS.HOST_ACTION, (...args) =>
       void engine.handleHostAction(io, socket, args[0], ackOf(args)));
     socket.on("disconnect", () => engine.handleDisconnect(io, socket));

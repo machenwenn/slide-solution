@@ -79,21 +79,6 @@ model GameSession {
   startedAt         DateTime?
   endedAt           DateTime?
   participants      Participant[]
-  bans              SessionBan[]
-}
-
-// Host moderation: a banned display name can no longer join the session
-// (kick only removes the current participant; ban also blocks rejoin).
-// displayName is stored normalized (trimmed, lowercased) — see
-// normalizeDisplayName() in packages/shared.
-model SessionBan {
-  id          String      @id @default(cuid())
-  sessionId   String
-  session     GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  displayName String
-  createdAt   DateTime    @default(now())
-
-  @@unique([sessionId, displayName])
 }
 
 model Participant {
