@@ -81,6 +81,7 @@ export const RATE_LIMITS = {
   answer: { limit: 30, windowMs: 60_000 }, // per participant + session
   react: { limit: 20, windowMs: 10_000 }, // per participant + session (reactions can be spammy)
   hostHello: { limit: 30, windowMs: 60_000 }, // per IP
+  viewerHello: { limit: 60, windowMs: 60_000 }, // per IP (anti PIN-enumeration oracle)
   auth: { limit: 10, windowMs: 60_000 }, // per IP (login/register)
 } as const;
 
