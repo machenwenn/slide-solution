@@ -72,10 +72,15 @@ model GameSession {
   // here; all pin lookups must use findFirst and scope status explicitly.
   pin               String
   status            SessionStatus @default(lobby)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
   // Live state mirror, persisted at every transition so a process restart
   // can rebuild the room from Postgres (full live state is in memory/Redis).
   phase             String        @default("lobby")
   currentSlideIndex Int?
+  // Persisted so a restart can re-arm the slide timer instead of leaving a
+  // timed slide stuck in "show" forever (see recoverRooms / resumeRoomTimers).
+  phaseEndsAt       DateTime?
   startedAt         DateTime?
   endedAt           DateTime?
   participants      Participant[]

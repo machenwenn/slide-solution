@@ -93,3 +93,29 @@ export function maskSlideData(
 export function canJoinSession(status: SessionStatus): boolean {
   return status !== "ended";
 }
+
+/**
+ * Staleness budget for sessions that are never explicitly ended (host closed
+ * the tab, crash, deploy): a lobby is reaped after 2 h, a running session
+ * after 12 h. Used by the in-process janitor and mirrored by the DB-level
+ * cleanup cron (scripts/cleanup-stale-sessions.sh) — keep both in sync.
+ */
+export const LOBBY_STALE_MS = 2 * 60 * 60 * 1000; // 2 hours
+export const RUNNING_STALE_MS = 12 * 60 * 60 * 1000; // 12 hours
+
+/**
+ * Pure staleness check (unit-tested here, used by the server janitor).
+ * `createdAt`/`startedAt` are ms epochs; a running session ages from
+ * `startedAt` (falling back to `createdAt` if the start was never persisted).
+ */
+export function isSessionStale(
+  session: { status: SessionStatus; createdAt: number; startedAt: number | null },
+  now: number,
+): boolean {
+  if (session.status === "ended") return false;
+  if (session.status === "running") {
+    const since = session.startedAt ?? session.createdAt;
+    return now - since >= RUNNING_STALE_MS;
+  }
+  return now - session.createdAt >= LOBBY_STALE_MS;
+}
