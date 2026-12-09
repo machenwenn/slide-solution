@@ -73,7 +73,7 @@ model GameSession {
   pin               String
   status            SessionStatus @default(lobby)
   createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  updatedAt         DateTime      @default(now()) @updatedAt
   // Live state mirror, persisted at every transition so a process restart
   // can rebuild the room from Postgres (full live state is in memory/Redis).
   phase             String        @default("lobby")
