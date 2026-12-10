@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import {
   t,
+  tPlural,
   SOCKET_EVENTS,
   REACTION_EMOJI,
   REACTION_TYPES,
@@ -188,7 +189,7 @@ function PlayPage() {
   return (
     <main className="mx-auto max-w-lg p-4 pb-28 sm:p-8">
       <p className="text-sm text-gray-400">
-        {t("play.status_line", { pin: state.pin, count: state.participants.length, phase: state.phase })}
+        {tPlural("play.status_line", state.participants.length, { pin: state.pin, phase: state.phase })}
         {countdown !== null && ` ${t("play.time_left", { count: countdown })}`}
         {typeof state.self?.score === "number" && ` ${t("play.your_score", { score: state.self.score })}`}
       </p>

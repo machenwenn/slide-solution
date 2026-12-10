@@ -8,6 +8,8 @@ import { useLocale } from "@slide-solution/ui";
 // here (compile-enforced by Record<Locale, string>).
 const LABELS: Record<Locale, string> = {
   en: "English",
+  fr: "Français",
+  de: "Deutsch",
   "zh-CN": "中文（简体）",
 };
 

@@ -1,4 +1,4 @@
-import { t } from "@slide-solution/shared";
+import { t, tPlural } from "@slide-solution/shared";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { NewDeckButton } from "@/components/new-deck-button";
@@ -34,7 +34,7 @@ export default async function DecksPage() {
               {deck.title}
             </Link>
             <span className="text-sm text-gray-400">
-              {t("decks.slides_count", { count: deck._count.slides })}
+              {tPlural("decks.slides_count", deck._count.slides)}
             </span>
           </li>
         ))}

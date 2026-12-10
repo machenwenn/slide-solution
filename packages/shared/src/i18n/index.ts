@@ -105,3 +105,29 @@ export function t(
   }
   return out;
 }
+
+/** Base key of a pluralizable string: every `<base>_one` key in en.yaml. */
+export type PluralKey = {
+  [K in StringKey]: K extends `${infer Base}_one` ? Base : never;
+}[StringKey];
+
+/**
+ * Plural-aware lookup for count-based strings. Locale tables define
+ * `<key>_one` and `<key>_other` (CLDR categories); the category is selected
+ * with Intl.PluralRules for the requested locale, so e.g. French treats 0
+ * and 1 as singular while English treats only 1 as singular. Languages
+ * without a plural distinction (zh-CN) simply define both forms identically.
+ * `count` is always passed as the {count} param.
+ */
+export function tPlural(
+  key: PluralKey,
+  count: number,
+  params?: Record<string, string | number>,
+  locale: Locale = getActiveLocale(),
+): string {
+  const category = new Intl.PluralRules(locale).select(count);
+  const specific = `${key}_${category}` as StringKey;
+  const fallback = `${key}_other` as StringKey;
+  const chosen = specific in STRINGS[DEFAULT_LOCALE] ? specific : fallback;
+  return t(chosen, { count, ...params }, locale);
+}

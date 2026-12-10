@@ -4,6 +4,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { use, useEffect, useRef, useState } from "react";
 import {
   t,
+  tPlural,
   SOCKET_EVENTS,
   REACTION_EMOJI,
   REACTION_TYPES,
@@ -151,7 +152,7 @@ export default function ProjectorPage({
           <p className="text-2xl text-gray-400">{t("s.join_at")}</p>
           <p className="mt-2 text-6xl font-mono font-bold tracking-widest sm:text-8xl">{state.pin}</p>
           <p className="mt-6 text-xl">
-            {t("s.in_lobby", { count: state.participants.length })}
+            {tPlural("s.in_lobby", state.participants.length)}
           </p>
           <ul className="mt-2 flex flex-wrap justify-center gap-2">
             {state.participants.map((p) => (

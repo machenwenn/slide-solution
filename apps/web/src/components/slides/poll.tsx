@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { t, type PollAggregate, type PollSlideData } from "@slide-solution/shared";
+import { t, tPlural, type PollAggregate, type PollSlideData } from "@slide-solution/shared";
 import { EditorCommon, OptionsEditor, SlideEditorFrame, useSlideEditor } from "./editor";
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
@@ -104,7 +104,7 @@ function PollPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
               <div key={i} className="rounded border p-3">
                 <div className="flex justify-between">
                   <span>{opt}</span>
-                  <span className="text-sm text-gray-400">{t("play.votes", { count })}</span>
+                  <span className="text-sm text-gray-400">{tPlural("play.votes", count)}</span>
                 </div>
                 <div className="mt-1 h-2 rounded bg-gray-800">
                   <div

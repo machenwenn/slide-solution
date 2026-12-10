@@ -1,0 +1,127 @@
+# Deutsch — die Schlüssel müssen exakt denen in en.yaml entsprechen (von `pnpm i18n:check` und Tests erzwungen).
+# Platzhalter {param} müssen dieselben Namen wie in en.yaml tragen.
+decks.back: Zurück zu meinen Präsentationen
+decks.create: Präsentation erstellen
+decks.empty: Noch keine Präsentationen — oben eine erstellen.
+decks.new_placeholder: Titel der neuen Präsentation
+decks.not_found: Präsentation nicht gefunden
+decks.slides_count_one: "{count} Folie"
+decks.slides_count_other: "{count} Folien"
+decks.title: Meine Präsentationen
+editor.add: Hinzufügen
+editor.add_option: Option hinzufügen
+editor.add_slide: "{type}-Folie hinzufügen"
+editor.body: Text
+editor.delete: Löschen
+editor.down: Nach unten
+editor.my_decks: Meine Präsentationen
+editor.no_slides: Noch keine Folien.
+editor.options: Optionen
+editor.options_poll: Optionen (2–8)
+editor.options_quiz: "Optionen (2–4, Radio = richtige Antwort)"
+editor.poll_question: Umfragefrage
+editor.preview: Vorschau
+editor.prompt: Aufforderung
+editor.question: Frage
+editor.save: Folie speichern
+editor.select_slide: Folie auswählen oder hinzufügen.
+editor.slide_item: "{position}. {title}"
+editor.slide_type: "{type}-Folie"
+editor.slide_types: Folientypen
+editor.slides: Folien
+editor.start_live: Live-Session starten
+editor.starting: Startet…
+editor.timer: "Timer (Sekunden, 5–300, leer = keiner)"
+editor.timer_placeholder: keiner
+editor.title: Titel
+editor.type: Typ
+editor.untitled: (ohne Titel)
+editor.up: Nach oben
+home.my_decks: Meine Präsentationen
+home.sign_in: Anmelden
+home.sign_in_hint: um deine Präsentationen zu verwalten.
+home.sign_out: Abmelden
+home.signed_in: "Angemeldet als {email}"
+host.answers_header_one: "Antwort ({count}) — klicken zum Hervorheben"
+host.answers_header_other: "Antworten ({count}) — klicken zum Hervorheben"
+host.cannot_host: "Session {pin} kann nicht geleitet werden: {reason}"
+host.connecting: Verbinde als Moderator…
+host.end: Beenden
+host.end_now: Jetzt beenden
+host.end_session: Session beenden
+host.ended: Session beendet.
+host.export_csv: CSV exportieren
+host.highlight: Hervorheben
+host.highlighted: hervorgehoben
+host.join_url: "Beitritts-URL:"
+host.kick: Entfernen
+host.participants_one: "Teilnehmer ({count})"
+host.participants_other: "Teilnehmer ({count})"
+host.search_participants: Teilnehmer suchen…
+host.next: Weiter
+host.open_projector: Projektor öffnen
+host.slide_type: "{type}-Folie"
+host.spin: Rad drehen
+host.start: Starten
+host.status_line_one: "Phase: {phase} — Folie {current}/{total} — {count} Spieler"
+host.status_line_other: "Phase: {phase} — Folie {current}/{total} — {count} Spieler"
+host.time_left: "— noch {count} s"
+host.title: "Moderator-Konsole — PIN {pin}"
+host.untitled: (ohne Titel)
+host.winner: "Gewinner: {name}"
+login.back_home: Zurück zur Startseite
+login.email: E-Mail
+login.password: Passwort (mind. 8 Zeichen)
+login.submit_login: Anmelden
+login.submit_register: Konto erstellen
+login.tab_login: Anmelden
+login.tab_register: Registrieren
+play.add: Hinzufügen
+play.answer_submitted: Antwort gesendet.
+play.answers: Antworten
+play.change_vote: Du kannst deine Stimme ändern, bis die Antworten geschlossen sind.
+play.join: Beitreten
+play.join_title: Einer Session beitreten
+play.kicked: Du wurdest vom Moderator aus der Session entfernt.
+play.session_full: Diese Session ist voll.
+play.leaderboard: Bestenliste
+play.locked: Antworten sind geschlossen.
+play.name_placeholder: Anzeigename
+play.pin_placeholder: 6-stellige PIN
+play.question_fallback: Frage
+play.status_line_one: "PIN {pin} — {count} Spieler — Phase: {phase}"
+play.status_line_other: "PIN {pin} — {count} Spieler — Phase: {phase}"
+play.submit: Absenden
+play.thanks: Danke fürs Mitspielen!
+play.time_left: "— noch {count} s"
+play.votes_one: "{count} Stimme"
+play.votes_other: "{count} Stimmen"
+play.waiting: Warten auf den Start durch den Moderator…
+play.watch_wheel: Schau auf das Rad auf dem großen Bildschirm…
+play.winner: "Gewinner: {name}"
+play.word_placeholder: Ein Wort…
+play.your_score: "— deine Punkte: {score}"
+reactions.thumbsup: Daumen hoch
+reactions.heart: Herz
+reactions.sad: Traurig
+s.answers_closed: Antworten geschlossen…
+s.connecting: "Verbinde mit Session {pin}…"
+s.in_lobby_one: "{count} Spieler in der Lobby"
+s.in_lobby_other: "{count} Spieler in der Lobby"
+s.join_at: Beitreten unter
+s.not_found: "Session nicht gefunden: {reason}"
+s.winner: "Gewinner: {name}"
+app.loading: Laden…
+app.language: Sprache
+app.description: Live-Präsentations- und Interaktionsplattform, selbst gehostet für den Betrieb in Festland-China.
+editor.loading_deck: Präsentation wird geladen…
+editor.saved: Gespeichert
+host.csv_error: CSV-Export fehlgeschlagen
+s.leaderboard: Bestenliste
+s.thanks: Danke!
+host.remove_from_wheel: "{name} vom Rad entfernen"
+wheel.aria_one: "Rad mit {count} Teilnehmer"
+wheel.aria_other: "Rad mit {count} Teilnehmern"
+host.reveal: Aufdecken
+editor.leaderboard_note: "Diese Folie zeigt nur die Bestenliste — ohne Titel, ohne Timer."
+leaderboard.empty: Noch keine Punkte

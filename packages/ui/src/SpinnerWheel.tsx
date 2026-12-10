@@ -9,6 +9,7 @@ import {
   SPIN_DURATION_MS,
   spinOffsetDeg,
   t,
+  tPlural,
   WHEEL_IDLE_DEG_PER_SEC,
   type WheelSegment,
 } from "@slide-solution/shared";
@@ -203,7 +204,7 @@ export function SpinnerWheel({
         style={{ width: "100%", height: "100%" }}
         className="rounded-full border-4 border-gray-200"
         role="img"
-        aria-label={t("wheel.aria", { count: segments.length })}
+        aria-label={tPlural("wheel.aria", segments.length)}
       />
       <span className="sr-only" data-testid="wheel-angle">
         {normalizeAngle(angleRef.current)}

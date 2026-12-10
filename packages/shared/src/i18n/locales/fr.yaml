@@ -1,0 +1,127 @@
+# Français — les clés doivent être strictement identiques à en.yaml (imposé par `pnpm i18n:check` et les tests).
+# Les placeholders {param} doivent porter les mêmes noms qu'en en.yaml.
+decks.back: Retour à mes présentations
+decks.create: Créer une présentation
+decks.empty: Aucune présentation pour le moment — créez-en une ci-dessus.
+decks.new_placeholder: Titre de la nouvelle présentation
+decks.not_found: Présentation introuvable
+decks.slides_count_one: "{count} diapositive"
+decks.slides_count_other: "{count} diapositives"
+decks.title: Mes présentations
+editor.add: Ajouter
+editor.add_option: Ajouter une option
+editor.add_slide: "Ajouter une diapositive {type}"
+editor.body: Corps du texte
+editor.delete: Supprimer
+editor.down: Descendre
+editor.my_decks: Mes présentations
+editor.no_slides: Aucune diapositive pour le moment.
+editor.options: Options
+editor.options_poll: Options (2–8)
+editor.options_quiz: "Options (2–4, radio = bonne réponse)"
+editor.poll_question: Question du sondage
+editor.preview: Aperçu
+editor.prompt: Consigne
+editor.question: Question
+editor.save: Enregistrer la diapositive
+editor.select_slide: Sélectionnez une diapositive ou ajoutez-en une.
+editor.slide_item: "{position}. {title}"
+editor.slide_type: "Diapositive {type}"
+editor.slide_types: Types de diapositives
+editor.slides: Diapositives
+editor.start_live: Démarrer la session en direct
+editor.starting: Démarrage…
+editor.timer: "Minuteur (secondes, 5–300, vide = aucun)"
+editor.timer_placeholder: aucun
+editor.title: Titre
+editor.type: Type
+editor.untitled: (sans titre)
+editor.up: Monter
+home.my_decks: Mes présentations
+home.sign_in: Se connecter
+home.sign_in_hint: pour gérer vos présentations.
+home.sign_out: Se déconnecter
+home.signed_in: "Connecté en tant que {email}"
+host.answers_header_one: "Réponse ({count}) — cliquez pour la mettre en évidence"
+host.answers_header_other: "Réponses ({count}) — cliquez pour mettre en évidence"
+host.cannot_host: "Impossible d'animer la session {pin} : {reason}"
+host.connecting: Connexion en tant qu'animateur…
+host.end: Terminer
+host.end_now: Terminer maintenant
+host.end_session: Terminer la session
+host.ended: Session terminée.
+host.export_csv: Exporter en CSV
+host.highlight: Mettre en évidence
+host.highlighted: mise en évidence
+host.join_url: "Lien pour rejoindre :"
+host.kick: Exclure
+host.participants_one: "Participant ({count})"
+host.participants_other: "Participants ({count})"
+host.search_participants: Rechercher des participants…
+host.next: Suivant
+host.open_projector: Ouvrir le projecteur
+host.slide_type: "Diapositive {type}"
+host.spin: Lancer la roue
+host.start: Démarrer
+host.status_line_one: "Phase : {phase} — diapositive {current}/{total} — {count} joueur"
+host.status_line_other: "Phase : {phase} — diapositive {current}/{total} — {count} joueurs"
+host.time_left: "— encore {count} s"
+host.title: "Console d'animation — PIN {pin}"
+host.untitled: (sans titre)
+host.winner: "Gagnant : {name}"
+login.back_home: Retour à l'accueil
+login.email: E-mail
+login.password: Mot de passe (min. 8 caractères)
+login.submit_login: Se connecter
+login.submit_register: Créer un compte
+login.tab_login: Connexion
+login.tab_register: Inscription
+play.add: Ajouter
+play.answer_submitted: Réponse envoyée.
+play.answers: Réponses
+play.change_vote: Vous pouvez changer votre vote tant que les réponses sont ouvertes.
+play.join: Rejoindre
+play.join_title: Rejoindre une session
+play.kicked: L'animateur vous a retiré de la session.
+play.session_full: Cette session est complète.
+play.leaderboard: Classement
+play.locked: Les réponses sont closes.
+play.name_placeholder: Nom affiché
+play.pin_placeholder: PIN à 6 chiffres
+play.question_fallback: Question
+play.status_line_one: "PIN {pin} — {count} joueur — phase : {phase}"
+play.status_line_other: "PIN {pin} — {count} joueurs — phase : {phase}"
+play.submit: Envoyer
+play.thanks: Merci d'avoir joué !
+play.time_left: "— encore {count} s"
+play.votes_one: "{count} vote"
+play.votes_other: "{count} votes"
+play.waiting: En attente du démarrage par l'animateur…
+play.watch_wheel: Regardez la roue sur le grand écran…
+play.winner: "Gagnant : {name}"
+play.word_placeholder: Un mot…
+play.your_score: "— votre score : {score}"
+reactions.thumbsup: Pouce levé
+reactions.heart: Cœur
+reactions.sad: Triste
+s.answers_closed: Réponses closes…
+s.connecting: "Connexion à la session {pin}…"
+s.in_lobby_one: "{count} joueur dans le salon"
+s.in_lobby_other: "{count} joueurs dans le salon"
+s.join_at: Rejoignez sur
+s.not_found: "Session introuvable : {reason}"
+s.winner: "Gagnant : {name}"
+app.loading: Chargement…
+app.language: Langue
+app.description: Plateforme de présentation interactive en direct, auto-hébergée pour fonctionner en Chine continentale.
+editor.loading_deck: Chargement de la présentation…
+editor.saved: Enregistré
+host.csv_error: Échec de l'export CSV
+s.leaderboard: Classement
+s.thanks: Merci !
+host.remove_from_wheel: "Retirer {name} de la roue"
+wheel.aria_one: "Roue avec {count} participant"
+wheel.aria_other: "Roue avec {count} participants"
+host.reveal: Révéler
+editor.leaderboard_note: "Cette diapositive affiche uniquement le classement — sans titre ni minuteur."
+leaderboard.empty: Pas encore de scores

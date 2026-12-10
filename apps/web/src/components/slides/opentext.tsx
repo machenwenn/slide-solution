@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   t,
+  tPlural,
   type OpenTextAnswerView,
   type OpenTextSlideData,
 } from "@slide-solution/shared";
@@ -109,7 +110,7 @@ function OpenTextHost({ results, onAction, busy }: SlideViewProps) {
   if (wall.length === 0) return null;
   return (
     <div className="mt-3">
-      <p className="text-sm font-semibold">{t("host.answers_header", { count: wall.length })}</p>
+      <p className="text-sm font-semibold">{tPlural("host.answers_header", wall.length)}</p>
       <ul className="mt-2 flex flex-col gap-1">
         {wall.map((a) => (
           <li

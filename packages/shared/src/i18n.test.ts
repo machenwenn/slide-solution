@@ -11,6 +11,7 @@ import {
   setActiveLocale,
   subscribeLocale,
   t,
+  tPlural,
   type StringKey,
 } from "./i18n";
 
@@ -34,7 +35,33 @@ describe("i18n string layer", () => {
   it("t() interpolates {params}", () => {
     expect(t("play.winner", { name: "Alice" }, "en")).toBe("Winner: Alice");
     expect(t("host.title", { pin: "123456" }, "en")).toBe("Host console — PIN 123456");
-    expect(t("decks.slides_count", { count: 3 }, "en")).toBe("3 slides");
+    expect(tPlural("decks.slides_count", 3, undefined, "en")).toBe("3 slides");
+  });
+
+  it("tPlural() picks the CLDR category per locale (one vs other)", () => {
+    expect(tPlural("play.votes", 1, undefined, "en")).toBe("1 vote");
+    expect(tPlural("play.votes", 2, undefined, "en")).toBe("2 votes");
+    // French: 0 and 1 are singular
+    expect(tPlural("play.votes", 0, undefined, "fr")).toBe("0 vote");
+    expect(tPlural("play.votes", 1, undefined, "fr")).toBe("1 vote");
+    expect(tPlural("play.votes", 2, undefined, "fr")).toBe("2 votes");
+    // German: only 1 is singular
+    expect(tPlural("play.votes", 1, undefined, "de")).toBe("1 Stimme");
+    expect(tPlural("play.votes", 2, undefined, "de")).toBe("2 Stimmen");
+    // Chinese has no plural distinction: both forms identical
+    expect(tPlural("play.votes", 1, undefined, "zh-CN")).toBe("1 票");
+    expect(tPlural("play.votes", 5, undefined, "zh-CN")).toBe("5 票");
+  });
+
+  it("tPlural() interpolates count and extra params", () => {
+    expect(tPlural("play.status_line", 1, { pin: "123456", phase: "show" }, "en")).toBe(
+      "PIN 123456 — 1 player — phase: show",
+    );
+    expect(tPlural("play.status_line", 4, { pin: "123456", phase: "lobby" }, "en")).toBe(
+      "PIN 123456 — 4 players — phase: lobby",
+    );
+    expect(tPlural("s.in_lobby", 1, undefined, "en")).toBe("1 player in the lobby");
+    expect(tPlural("s.in_lobby", 7, undefined, "fr")).toBe("7 joueurs dans le salon");
   });
 
   it("every locale table defines every key (type + runtime check)", () => {
@@ -60,8 +87,10 @@ describe("i18n string layer", () => {
 
   it("isLocale validates locale ids", () => {
     expect(isLocale("en")).toBe(true);
+    expect(isLocale("fr")).toBe(true);
+    expect(isLocale("de")).toBe(true);
     expect(isLocale("zh-CN")).toBe(true);
-    expect(isLocale("fr")).toBe(false);
+    expect(isLocale("pt-BR")).toBe(false);
     expect(isLocale(42)).toBe(false);
   });
 

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import {
   t,
+  tPlural,
   SOCKET_EVENTS,
   type HostHelloAck,
   type LeaderboardPayload,
@@ -137,7 +138,7 @@ export default function HostPage({
     <main className="mx-auto max-w-2xl p-4 sm:p-8">
       <h1 className="text-2xl font-bold">{t("host.title", { pin: state.pin })}</h1>
       <p className="mt-1 text-sm text-gray-400">
-        {t("host.status_line", { phase: state.phase, current: state.slideIndex === null ? "-" : state.slideIndex + 1, total: state.slidesCount, count: state.participants.length })}
+        {tPlural("host.status_line", state.participants.length, { phase: state.phase, current: state.slideIndex === null ? "-" : state.slideIndex + 1, total: state.slidesCount })}
         {countdown !== null && (
           <span className="ml-2 font-mono">{t("host.time_left", { count: countdown })}</span>
         )}
@@ -145,7 +146,7 @@ export default function HostPage({
       {state.participants.length > 0 && (
         <div className="mt-2 rounded border p-3">
           <p className="text-sm font-semibold">
-            {t("host.participants", { count: state.participants.length })}
+            {tPlural("host.participants", state.participants.length)}
           </p>
           <input
             value={participantSearch}

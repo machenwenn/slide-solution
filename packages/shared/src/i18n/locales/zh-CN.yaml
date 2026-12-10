@@ -5,7 +5,8 @@ decks.create: 创建演示文稿
 decks.empty: 还没有演示文稿——请在上方创建一个。
 decks.new_placeholder: 新演示文稿标题
 decks.not_found: 未找到演示文稿
-decks.slides_count: "{count} 张幻灯片"
+decks.slides_count_one: "{count} 张幻灯片"
+decks.slides_count_other: "{count} 张幻灯片"
 decks.title: 我的演示文稿
 editor.add: 添加
 editor.add_option: 添加选项
@@ -41,7 +42,8 @@ home.sign_in: 登录
 home.sign_in_hint: 以管理你的演示文稿。
 home.sign_out: 退出登录
 home.signed_in: "已登录：{email}"
-host.answers_header: "答案（{count}）——点击高亮"
+host.answers_header_one: "答案（{count}）——点击高亮"
+host.answers_header_other: "答案（{count}）——点击高亮"
 host.cannot_host: "无法主持活动 {pin}：{reason}"
 host.connecting: 正在以主持人身份连接…
 host.end: 结束
@@ -53,14 +55,16 @@ host.highlight: 高亮
 host.highlighted: 已高亮
 host.join_url: 加入链接：
 host.kick: 移出
-host.participants: "参与者（{count}）"
+host.participants_one: "参与者（{count}）"
+host.participants_other: "参与者（{count}）"
 host.search_participants: 搜索参与者…
 host.next: 下一张
 host.open_projector: 打开投影视图
 host.slide_type: "{type} 幻灯片"
 host.spin: 转动转盘
 host.start: 开始
-host.status_line: "阶段：{phase} — 幻灯片 {current}/{total} — {count} 位参与者"
+host.status_line_one: "阶段：{phase} — 幻灯片 {current}/{total} — {count} 位参与者"
+host.status_line_other: "阶段：{phase} — 幻灯片 {current}/{total} — {count} 位参与者"
 host.time_left: "— 剩余 {count} 秒"
 host.title: "主持人控制台 — PIN {pin}"
 host.untitled: （未命名）
@@ -85,11 +89,13 @@ play.locked: 答案已关闭。
 play.name_placeholder: 显示名称
 play.pin_placeholder: 6 位数字 PIN
 play.question_fallback: 问题
-play.status_line: "PIN {pin} — {count} 位参与者 — 阶段：{phase}"
+play.status_line_one: "PIN {pin} — {count} 位参与者 — 阶段：{phase}"
+play.status_line_other: "PIN {pin} — {count} 位参与者 — 阶段：{phase}"
 play.submit: 提交
 play.thanks: 感谢参与！
 play.time_left: "— 剩余 {count} 秒"
-play.votes: "{count} 票"
+play.votes_one: "{count} 票"
+play.votes_other: "{count} 票"
 play.waiting: 等待主持人开始…
 play.watch_wheel: 请观看大屏幕上的转盘…
 play.winner: "获奖者：{name}"
@@ -100,7 +106,8 @@ reactions.heart: 爱心
 reactions.sad: 难过
 s.answers_closed: 答案已关闭…
 s.connecting: "正在连接活动 {pin}…"
-s.in_lobby: "已有 {count} 位参与者在大厅"
+s.in_lobby_one: "已有 {count} 位参与者在大厅"
+s.in_lobby_other: "已有 {count} 位参与者在大厅"
 s.join_at: 扫码或输入
 s.not_found: "未找到活动：{reason}"
 s.winner: "获奖者：{name}"
@@ -113,7 +120,8 @@ host.csv_error: CSV 导出失败
 s.leaderboard: 排行榜
 s.thanks: 谢谢！
 host.remove_from_wheel: "将 {name} 移出转盘"
-wheel.aria: "包含 {count} 名参与者的转盘"
+wheel.aria_one: "包含 {count} 名参与者的转盘"
+wheel.aria_other: "包含 {count} 名参与者的转盘"
 host.reveal: 公布答案
 editor.leaderboard_note: 此幻灯片仅展示排行榜——无标题、无计时器。
 leaderboard.empty: 暂无得分

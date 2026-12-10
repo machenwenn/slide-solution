@@ -6,7 +6,8 @@ decks.create: Create deck
 decks.empty: No decks yet — create one above.
 decks.new_placeholder: New deck title
 decks.not_found: Deck not found
-decks.slides_count: "{count} slides"
+decks.slides_count_one: "{count} slide"
+decks.slides_count_other: "{count} slides"
 decks.title: My decks
 editor.add: Add
 editor.add_option: Add option
@@ -42,7 +43,8 @@ home.sign_in: Sign in
 home.sign_in_hint: to manage your decks.
 home.sign_out: Sign out
 home.signed_in: Signed in as {email}
-host.answers_header: Answers ({count}) — click to highlight
+host.answers_header_one: Answer ({count}) — click to highlight
+host.answers_header_other: Answers ({count}) — click to highlight
 host.cannot_host: "Cannot host session {pin}: {reason}"
 host.connecting: Connecting as host…
 host.end: End
@@ -54,14 +56,16 @@ host.highlight: Highlight
 host.highlighted: highlighted
 host.join_url: "Join URL:"
 host.kick: Kick
-host.participants: "Participants ({count})"
+host.participants_one: "Participant ({count})"
+host.participants_other: "Participants ({count})"
 host.search_participants: Search participants…
 host.next: Next
 host.open_projector: Open projector
 host.slide_type: "{type} slide"
 host.spin: Spin the wheel
 host.start: Start
-host.status_line: "Phase: {phase} — slide {current}/{total} — {count} player(s)"
+host.status_line_one: "Phase: {phase} — slide {current}/{total} — {count} player"
+host.status_line_other: "Phase: {phase} — slide {current}/{total} — {count} players"
 host.time_left: — {count}s left
 host.title: Host console — PIN {pin}
 host.untitled: (untitled)
@@ -86,11 +90,13 @@ play.locked: Answers are closed.
 play.name_placeholder: Display name
 play.pin_placeholder: 6-digit PIN
 play.question_fallback: Question
-play.status_line: "PIN {pin} — {count} player(s) — phase: {phase}"
+play.status_line_one: "PIN {pin} — {count} player — phase: {phase}"
+play.status_line_other: "PIN {pin} — {count} players — phase: {phase}"
 play.submit: Submit
 play.thanks: Thanks for playing!
 play.time_left: — {count}s left
-play.votes: "{count} vote(s)"
+play.votes_one: "{count} vote"
+play.votes_other: "{count} votes"
 play.waiting: Waiting for the host to start…
 play.watch_wheel: Watch the wheel on the big screen…
 play.winner: "Winner: {name}"
@@ -101,7 +107,8 @@ reactions.heart: Heart
 reactions.sad: Sad
 s.answers_closed: Answers closed…
 s.connecting: Connecting to session {pin}…
-s.in_lobby: "{count} player(s) in the lobby"
+s.in_lobby_one: "{count} player in the lobby"
+s.in_lobby_other: "{count} players in the lobby"
 s.join_at: Join at
 s.not_found: "Session not found: {reason}"
 s.winner: "Winner: {name}"
@@ -114,7 +121,8 @@ host.csv_error: CSV export failed
 s.leaderboard: Leaderboard
 s.thanks: Thank you!
 host.remove_from_wheel: "Remove {name} from the wheel"
-wheel.aria: "Wheel with {count} participant(s)"
+wheel.aria_one: "Wheel with {count} participant"
+wheel.aria_other: "Wheel with {count} participants"
 host.reveal: Reveal
 editor.leaderboard_note: This slide only shows the leaderboard — no title, no timer.
 leaderboard.empty: No scores yet
