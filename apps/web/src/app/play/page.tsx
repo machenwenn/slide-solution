@@ -236,7 +236,9 @@ function PlayPage() {
       {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
 
       {/* Live reactions: one button per reaction type, data-driven from
-          REACTION_TYPES so adding/removing a reaction never touches this UI. */}
+          REACTION_TYPES so adding/removing a reaction never touches this UI.
+          Hidden during the lobby: reactions are a live-session feature. */}
+      {state.phase !== "lobby" && (
       <div className="fixed bottom-0 left-0 right-0 border-t border-gray-800 bg-gray-900/95 px-4 py-2 backdrop-blur">
         <div className="mx-auto flex max-w-lg items-center justify-center gap-3">
           {REACTION_TYPES.map((type) => (
@@ -252,6 +254,7 @@ function PlayPage() {
           ))}
         </div>
       </div>
+      )}
     </main>
   );
 }

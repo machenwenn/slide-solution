@@ -132,9 +132,6 @@ export default function ProjectorPage({
   if (state.phase === "lobby") {
     return (
       <main className="relative flex min-h-screen w-full">
-        <div className="absolute bottom-6 left-1/2 z-10 -translate-x-1/2">
-          <ReactionStrip counts={reactionCounts} bursts={bursts} onBurstDone={removeBurst} />
-        </div>
         <aside className="flex w-1/5 min-w-48 flex-col items-center justify-center gap-4 border-r border-gray-800 bg-gray-900 p-6">
           {joinUrl && (
             <>

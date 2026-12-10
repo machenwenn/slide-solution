@@ -185,5 +185,5 @@ export interface ReactionPayload {
 
 export type ReactAck =
   | { ok: true }
-  | { ok: false; reason: "invalid" | "not_joined" | "rate_limited" | "session_ended" };
+  | { ok: false; reason: "invalid" | "not_joined" | "rate_limited" | "session_ended" | "lobby" };
 

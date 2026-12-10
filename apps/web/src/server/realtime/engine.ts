@@ -601,7 +601,8 @@ export async function handleAnswer(
  * Live emoji reaction from a joined player. The server is the only counter
  * (ADR 0004): it increments the tally and broadcasts the full counts to the
  * room, so the projector can animate + display totals. Reactions are session-
- * wide (not per slide) and accepted in any phase until the session ends.
+ * wide (not per slide) and accepted once the session has left the lobby,
+ * until the session ends.
  */
 export async function handleReact(
   io: Server,
@@ -622,6 +623,12 @@ export async function handleReact(
   }
   if (room.status === "ended") {
     cb?.({ ok: false, reason: "session_ended" });
+    return;
+  }
+  // No reactions during the lobby: the UI hides them there, the server
+  // refuses them so tallies cannot accumulate invisibly.
+  if (room.phase === "lobby") {
+    cb?.({ ok: false, reason: "lobby" });
     return;
   }
   if (!(await allow("react", `${d.pin}:${d.participantId}`))) {
