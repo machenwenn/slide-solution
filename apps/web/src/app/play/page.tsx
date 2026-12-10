@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import {
   t,
@@ -27,7 +27,6 @@ import { useLocale } from "@slide-solution/ui";
 // session chrome (join form, status line, lobby, leaderboard, ended) lives
 // here.
 function PlayPage() {
-  const router = useRouter();
   const params = useSearchParams();
   const [pin, setPin] = useState(params.get("pin") ?? "");
   const [displayName, setDisplayName] = useState("");
@@ -235,11 +234,6 @@ function PlayPage() {
 
       {state.phase === "ended" && <p className="mt-6 text-lg">{t("play.thanks")}</p>}
       {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
-      <p className="mt-6 text-sm text-gray-400">
-        <button type="button" onClick={() => router.push("/")} className="underline">
-          Home
-        </button>
-      </p>
 
       {/* Live reactions: one button per reaction type, data-driven from
           REACTION_TYPES so adding/removing a reaction never touches this UI. */}
