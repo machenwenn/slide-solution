@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { canJoinSession, maskSlideData } from "./session";
+import {
+  canJoinSession,
+  isSessionStale,
+  LOBBY_STALE_MS,
+  maskSlideData,
+  RUNNING_STALE_MS,
+} from "./session";
 import type { QuizSlideData, ContentSlideData } from "./slides";
 
 const quiz: QuizSlideData = {
@@ -44,5 +50,40 @@ describe("canJoinSession", () => {
 
   it("rejects joining once the session has ended", () => {
     expect(canJoinSession("ended")).toBe(false);
+  });
+});
+
+describe("isSessionStale", () => {
+  const now = 1_000_000_000_000;
+
+  it("never reaps an ended session", () => {
+    expect(
+      isSessionStale({ status: "ended", createdAt: now - 100 * LOBBY_STALE_MS, startedAt: null }, now),
+    ).toBe(false);
+  });
+
+  it("reaps a lobby older than 2 h", () => {
+    expect(
+      isSessionStale({ status: "lobby", createdAt: now - LOBBY_STALE_MS, startedAt: null }, now),
+    ).toBe(true);
+    expect(
+      isSessionStale({ status: "lobby", createdAt: now - LOBBY_STALE_MS + 1, startedAt: null }, now),
+    ).toBe(false);
+  });
+
+  it("reaps a running session only after 12 h from startedAt", () => {
+    const createdAt = now - 20 * 60 * 60 * 1000;
+    expect(
+      isSessionStale({ status: "running", createdAt, startedAt: now - RUNNING_STALE_MS }, now),
+    ).toBe(true);
+    expect(
+      isSessionStale({ status: "running", createdAt, startedAt: now - RUNNING_STALE_MS + 1 }, now),
+    ).toBe(false);
+  });
+
+  it("ages a running session from createdAt when startedAt was never persisted", () => {
+    expect(
+      isSessionStale({ status: "running", createdAt: now - RUNNING_STALE_MS, startedAt: null }, now),
+    ).toBe(true);
   });
 });

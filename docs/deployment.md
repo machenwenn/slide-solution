@@ -69,6 +69,23 @@ CRON
 `backup.sh` = `pg_dump | gzip` to `/var/backups/slide-solution`, 14-day
 retention. Restore: `gunzip < backup.sql.gz | psql "$DATABASE_URL"`.
 
+## 5b. Stale-session cleanup (backup cron)
+
+The app reaps sessions that are never ended (lobby > 2 h, running > 12 h) via
+its in-process janitor, which also frees memory. As a DB-level fallback — e.g.
+while the app process is down — install this cron (same budgets as
+`LOBBY_STALE_MS` / `RUNNING_STALE_MS` in `packages/shared/src/session.ts`):
+
+```bash
+sudo tee /etc/cron.d/slide-solution-cleanup <<'CRON'
+*/15 * * * * slide /srv/slide-solution/scripts/cleanup-stale-sessions.sh >> /var/log/slide-solution-cleanup.log 2>&1
+CRON
+```
+
+`cleanup-stale-sessions.sh` lives in `scripts/` next to `backup.sh` and marks
+stale open `GameSession` rows `ended` directly in Postgres; it ships with the
+repo, so `deploy.sh` (pull) keeps it up to date on the VM.
+
 ## 6. Checks after every deploy
 
 - `scripts/load-test.mjs` against the VM (200 players) — see PRD §9 targets.

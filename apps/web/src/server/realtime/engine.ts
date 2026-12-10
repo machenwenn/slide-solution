@@ -40,7 +40,7 @@ import { getRateLimiter, MAX_PARTICIPANTS_PER_SESSION, RATE_LIMITS } from "../ra
 import { getSessionSecret } from "../session";
 import { SESSION_COOKIE, verifySessionToken } from "../session-token";
 import { getSlideHandler } from "./slide-handlers";
-import { getOrLoadRoom, getRoom, removeRoom, roomName, type RoomParticipant, type RoomRuntime } from "./store";
+import { getOrLoadRoom, getRoom, listRooms, removeRoom, roomName, type RoomParticipant, type RoomRuntime } from "./store";
 
 // Realtime engine: the only writer of room state (ADR 0004). Sockets emit
 // intents; the pure machine in @slide-solution/shared decides transitions;
@@ -193,6 +193,7 @@ async function executeEffect(io: Server, room: RoomRuntime, effect: Effect): Pro
           status: room.status,
           phase: room.phase,
           currentSlideIndex: room.slideIndex,
+          phaseEndsAt: room.phaseEndsAt ? new Date(room.phaseEndsAt) : null,
           ...(room.startedAt ? { startedAt: new Date(room.startedAt) } : {}),
           ...(room.status === "ended" ? { endedAt: new Date() } : {}),
         },
@@ -315,6 +316,23 @@ export async function applyIntent(
   return true;
 }
 
+/**
+ * Re-arms slide timers after a process restart: recoverRooms() rebuilds rooms
+ * from Postgres with the persisted phaseEndsAt; a "show" phase whose timer is
+ * still in the future gets its setTimeout re-armed, one already past fires
+ * "tick" immediately so the slide locks instead of staying answerable forever.
+ */
+export function resumeRoomTimers(io: Server): void {
+  for (const room of listRooms()) {
+    if (room.phase !== "show" || room.phaseEndsAt === null) continue;
+    if (room.timerHandle) clearTimeout(room.timerHandle);
+    const delay = Math.max(0, room.phaseEndsAt - Date.now());
+    room.timerHandle = setTimeout(() => {
+      void applyIntent(io, room, "tick");
+    }, delay);
+  }
+}
+
 // ---- socket handlers ----
 
 type Ack<T> = (response: T) => void;
@@ -357,6 +375,13 @@ export async function handleViewerHello(
   cb?: Ack<ViewerHelloAck>,
 ): Promise<void> {
   const parsed = pinPayloadSchema.safeParse(raw);
+  // Rate limited per IP, and a rate-limited attempt gets the SAME
+  // "session_not_found" ack as an unknown PIN: the endpoint must not become
+  // a PIN-enumeration oracle (player:join is limited per PIN + globally).
+  if (!(await allow("viewerHello", socketIp(socket)))) {
+    cb?.({ ok: false, reason: "session_not_found" });
+    return;
+  }
   const room = parsed.success ? await getOrLoadRoom(parsed.data.pin) : undefined;
   if (!parsed.success || !room || room.status === "ended") {
     cb?.({ ok: false, reason: "session_not_found" });

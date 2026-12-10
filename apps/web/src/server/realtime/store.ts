@@ -103,6 +103,11 @@ export function removeRoom(pin: string): void {
   rooms.delete(pin);
 }
 
+/** All live in-memory rooms (used by the boot timer recovery and the janitor). */
+export function listRooms(): RoomRuntime[] {
+  return [...rooms.values()];
+}
+
 export async function createRoomFromSession(sessionId: string): Promise<RoomRuntime> {
   const session = await prisma.gameSession.findUnique({
     where: { id: sessionId },
@@ -133,7 +138,7 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     slideIndex: session.currentSlideIndex,
     slides,
     serverNow: Date.now(),
-    phaseEndsAt: null,
+    phaseEndsAt: session.phaseEndsAt ? session.phaseEndsAt.getTime() : null,
     hostSocketId: null,
     startedAt: session.startedAt ? session.startedAt.getTime() : null,
     participants: new Map(),
