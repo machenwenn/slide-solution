@@ -54,7 +54,6 @@ host.highlight: Highlight
 host.highlighted: highlighted
 host.join_url: "Join URL:"
 host.kick: Kick
-host.lock: Lock answers
 host.participants: "Participants ({count})"
 host.search_participants: Search participants…
 host.next: Next
