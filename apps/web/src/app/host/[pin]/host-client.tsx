@@ -162,7 +162,14 @@ export default function HostClient({ pin }: { pin: string }) {
                   key={p.id}
                   className="flex items-center justify-between rounded border px-3 py-1 text-sm"
                 >
-                  <span className="truncate">{p.displayName}</span>
+                  {/* Kicked players stay listed (the roster never shrinks); the
+                      kick is purely cosmetic: name greyed out, still re-kickable
+                      so kickedAt keeps the latest kick time. */}
+                  <span
+                    className={`truncate ${p.kickedAt !== null ? "text-gray-500 line-through" : ""}`}
+                  >
+                    {p.displayName}
+                  </span>
                   <button
                     type="button"
                     onClick={() => intent(SOCKET_EVENTS.HOST_KICK, { participantId: p.id })}

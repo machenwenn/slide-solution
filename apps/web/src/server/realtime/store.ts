@@ -27,6 +27,12 @@ export interface RoomParticipant {
   socketId: string | null;
   /** Last accepted reaction timestamp (ms) — anti-flood throttle (0.1s min). */
   lastReactAt: number;
+  /**
+   * Last host:kick time (ms epoch), null when not currently kicked. Kick never
+   * removes the participant from the room: the roster never shrinks and the
+   * score/answers are preserved. Rejoin clears it.
+   */
+  kickedAt: number | null;
 }
 
 export interface CachedAnswer {
@@ -172,6 +178,7 @@ export async function recoverRooms(): Promise<number> {
           reconnectToken: p.reconnectToken,
           socketId: null,
           lastReactAt: 0,
+          kickedAt: p.kickedAt?.getTime() ?? null,
         });
       }
       const answers = await prisma.answer.findMany({

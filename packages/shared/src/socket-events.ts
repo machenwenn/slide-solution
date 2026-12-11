@@ -128,7 +128,7 @@ export type AnswerAck =
   | { ok: true }
   | {
       ok: false;
-      reason: "invalid" | "wrong_slide" | "locked" | "duplicate" | "not_joined" | "rate_limited";
+      reason: "invalid" | "wrong_slide" | "locked" | "duplicate" | "not_joined" | "rate_limited" | "kicked";
     };
 
 export type HostActionAck =
@@ -184,5 +184,5 @@ export interface ReactionPayload {
 
 export type ReactAck =
   | { ok: true }
-  | { ok: false; reason: "invalid" | "not_joined" | "rate_limited" | "session_ended" | "lobby" };
+  | { ok: false; reason: "invalid" | "not_joined" | "rate_limited" | "session_ended" | "lobby" | "kicked" };
 

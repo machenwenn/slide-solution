@@ -104,6 +104,7 @@ function listParticipants(room: RoomRuntime) {
   return [...room.participants.values()].map((p) => ({
     id: p.id,
     displayName: p.displayName,
+    kickedAt: p.kickedAt === null ? null : new Date(p.kickedAt).toISOString(),
   }));
 }
 
@@ -270,14 +271,17 @@ async function emitLeaderboard(io: Server, room: RoomRuntime): Promise<void> {
 /**
  * Wheel colors are server-authoritative: stored per slide in slideState and
  * broadcast with the state, so every screen renders the identical wheel.
- * Entering a spinner slide assigns them; every join/leave while the spinner
+ * Entering a spinner slide assigns them; every join/kick while the spinner
  * slide is current reshuffles ALL colors (adjacency-safe, see wheel.ts).
+ * Kicked participants are excluded from the wheel (they stay in the roster).
  */
 function refreshWheelColors(room: RoomRuntime, reshuffle: boolean): void {
   const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
   if (!slide || slide.type !== "spinner") return;
   if (!reshuffle && SPINNER_COLORS_KEY in room.slideState) return;
-  room.slideState[SPINNER_COLORS_KEY] = assignWheelColors([...room.participants.keys()]);
+  room.slideState[SPINNER_COLORS_KEY] = assignWheelColors(
+    [...room.participants.values()].filter((p) => p.kickedAt === null).map((p) => p.id),
+  );
 }
 
 /** Applies a host intent to a room and executes the resulting effects. */
@@ -453,6 +457,7 @@ export async function handlePlayerJoin(
     reconnectToken: participant.reconnectToken,
     socketId: socket.id,
     lastReactAt: 0,
+    kickedAt: null,
   };
   room.participants.set(participant.id, rp);
   socket.data = { role: "player", pin: room.pin, participantId: participant.id };
@@ -505,6 +510,8 @@ export async function handlePlayerRejoin(
   const existing = room.participants.get(participant.id);
   if (existing) {
     existing.socketId = socket.id;
+    // Rejoining clears a previous kick: same participant, score preserved.
+    existing.kickedAt = null;
   } else {
     room.participants.set(participant.id, {
       id: participant.id,
@@ -513,6 +520,7 @@ export async function handlePlayerRejoin(
       reconnectToken: participant.reconnectToken,
       socketId: socket.id,
       lastReactAt: 0,
+      kickedAt: null,
     });
   }
   socket.data = {
@@ -523,7 +531,7 @@ export async function handlePlayerRejoin(
   await socket.join(roomName(room.pin));
   await prisma.participant.update({
     where: { id: participant.id },
-    data: { lastSeenAt: new Date() },
+    data: { lastSeenAt: new Date(), kickedAt: null },
   });
   broadcastState(io, room);
   cb?.({
@@ -549,6 +557,16 @@ export async function handleAnswer(
   const room = d.pin ? getRoom(d.pin) : undefined;
   if (!room || d.role !== "player" || !d.participantId) {
     cb?.({ ok: false, reason: "not_joined" });
+    return;
+  }
+  const participant = room.participants.get(d.participantId);
+  if (!participant) {
+    cb?.({ ok: false, reason: "not_joined" });
+    return;
+  }
+  // A kicked participant cannot answer until they rejoin (rejoin clears the mark).
+  if (participant.kickedAt !== null) {
+    cb?.({ ok: false, reason: "kicked" });
     return;
   }
   if (!(await allow("answer", `${d.pin}:${d.participantId}`))) {
@@ -653,12 +671,21 @@ export async function handleReact(
     cb?.({ ok: false, reason: "lobby" });
     return;
   }
+  const participant = room.participants.get(d.participantId);
+  if (!participant) {
+    cb?.({ ok: false, reason: "not_joined" });
+    return;
+  }
+  // A kicked participant cannot react until they rejoin (rejoin clears the mark).
+  if (participant.kickedAt !== null) {
+    cb?.({ ok: false, reason: "kicked" });
+    return;
+  }
   if (!(await allow("react", `${d.pin}:${d.participantId}`))) {
     cb?.({ ok: false, reason: "rate_limited" });
     return;
   }
   // Anti-flood: at most one reaction per 0.1s per participant.
-  const participant = room.participants.get(d.participantId);
   const now = Date.now();
   if (participant && !canReact(participant.lastReactAt, now, REACTION_MIN_INTERVAL_MS)) {
     cb?.({ ok: false, reason: "rate_limited" });
@@ -758,24 +785,34 @@ export async function handleHostIntent(
 }
 
 /**
- * Removes a participant from the room: the player's socket receives `kicked`
- * (so its UI can leave cleanly), the participant row is deleted (answers
- * cascade), and the room broadcasts the new membership. Returns the removed
- * participant (undefined when the id is unknown).
+ * Host kick: marks the participant as kicked (`kickedAt` = latest kick time,
+ * a re-kick overwrites it) and detaches their socket (`kicked` event + leave
+ * room), but the participant STAYS in the room and in Postgres — score and
+ * answers are preserved, so the roster never shrinks and the CSV export
+ * keeps every player. A kicked player may rejoin (rejoin clears `kickedAt`).
+ * Returns the kicked participant (undefined when the id is unknown).
  */
-async function removeParticipant(
+async function kickParticipant(
   io: Server,
   room: RoomRuntime,
   participantId: string,
 ): Promise<RoomParticipant | undefined> {
   const participant = room.participants.get(participantId);
   if (!participant) return undefined;
-  room.participants.delete(participant.id);
-  for (const m of room.answers.values()) m.delete(participant.id);
-  if (participant.socketId) {
-    io.to(participant.socketId).emit(SOCKET_EVENTS.KICKED);
+  const kickedAt = Date.now();
+  participant.kickedAt = kickedAt;
+  const socketId = participant.socketId;
+  participant.socketId = null;
+  if (socketId) {
+    io.to(socketId).emit(SOCKET_EVENTS.KICKED);
+    void io.sockets.sockets.get(socketId)?.leave(roomName(room.pin));
   }
-  await prisma.participant.delete({ where: { id: participant.id } }).catch(() => {});
+  await prisma.participant
+    .update({
+      where: { id: participant.id },
+      data: { kickedAt: new Date(kickedAt), lastSeenAt: new Date() },
+    })
+    .catch(() => {});
   refreshWheelColors(room, true);
   broadcastMembership(io, room);
   return participant;
@@ -800,8 +837,10 @@ function hostModerationGuard(
 }
 
 /**
- * Host moderation: kick removes the participant but they may rejoin.
- * Only the host socket of the room may kick (same check as host intents).
+ * Host moderation: kick marks the participant as kicked — purely cosmetic
+ * from the data point of view: they stay in the session record (roster, score,
+ * answers, CSV) and may rejoin, which clears the mark. Only the host socket
+ * of the room may kick (same check as host intents).
  */
 export async function handleHostKick(
   io: Server,
@@ -814,8 +853,8 @@ export async function handleHostKick(
     cb?.({ ok: false, reason: g.error ?? "invalid" });
     return;
   }
-  const removed = await removeParticipant(io, g.room, g.participantId);
-  if (!removed) {
+  const kicked = await kickParticipant(io, g.room, g.participantId);
+  if (!kicked) {
     cb?.({ ok: false, reason: "not_found" });
     return;
   }

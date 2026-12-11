@@ -13,6 +13,8 @@ export interface CsvParticipantRow {
   displayName: string;
   score: number;
   joinedAt: string;
+  /** ISO timestamp of the last host kick, null when never/again active. */
+  kickedAt: string | null;
 }
 
 export interface CsvAnswerRow {
@@ -49,7 +51,7 @@ function row(cells: (string | number)[]): string {
  * single valid CSV table that is trivial to filter/split downstream.
  *
  *   section,key,value            <- session metadata (pin, deck, exported_at)
- *   participants,display_name,score,joined_at
+ *   participants,display_name,score,joined_at,kicked_at
  *   answers,slide_position,slide_title,slide_type,participant,payload,points,received_at
  */
 export function buildSessionCsv(input: SessionCsvInput): string {
@@ -60,10 +62,10 @@ export function buildSessionCsv(input: SessionCsvInput): string {
   lines.push(row(["session", "deck_title", input.deckTitle]));
   lines.push(row(["session", "exported_at", input.exportedAt]));
 
-  lines.push(row(["participants", "display_name", "score", "joined_at"]));
+  lines.push(row(["participants", "display_name", "score", "joined_at", "kicked_at"]));
   const byName = [...input.participants].sort((a, b) => b.score - a.score);
   for (const p of byName) {
-    lines.push(row(["participants", p.displayName, p.score, p.joinedAt]));
+    lines.push(row(["participants", p.displayName, p.score, p.joinedAt, p.kickedAt ?? ""]));
   }
 
   const slideById = new Map(input.slides.map((s) => [s.id, s]));

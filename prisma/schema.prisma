@@ -95,6 +95,10 @@ model Participant {
   lastSeenAt     DateTime    @default(now())
   score          Int         @default(0)
   reconnectToken String      @unique
+  // Last host:kick time (a re-kick overwrites it). Kick is a mark, never a
+  // deletion: the row (score, answers) is kept for the whole session so the
+  // roster never shrinks and the CSV export keeps every player. Rejoin clears it.
+  kickedAt       DateTime?
   answers        Answer[]
 }
 

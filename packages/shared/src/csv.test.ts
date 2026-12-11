@@ -25,8 +25,13 @@ describe("buildSessionCsv", () => {
       { id: "s2", position: 2, title: "Poll", type: "poll" },
     ],
     participants: [
-      { displayName: "Alice", score: 850, joinedAt: "2026-01-01T00:00:01.000Z" },
-      { displayName: "Bob", score: 0, joinedAt: "2026-01-01T00:00:02.000Z" },
+      { displayName: "Alice", score: 850, joinedAt: "2026-01-01T00:00:01.000Z", kickedAt: null },
+      {
+        displayName: "Bob",
+        score: 0,
+        joinedAt: "2026-01-01T00:00:02.000Z",
+        kickedAt: "2026-01-01T00:05:00.000Z",
+      },
     ],
     answers: [
       {
@@ -61,7 +66,19 @@ describe("buildSessionCsv", () => {
     expect(alice).toBeGreaterThan(-1);
     expect(bob).toBeGreaterThan(-1);
     expect(alice).toBeLessThan(bob);
-    expect(lines[alice]).toBe("participants,Alice,850,2026-01-01T00:00:01.000Z");
+    expect(lines[alice]).toBe("participants,Alice,850,2026-01-01T00:00:01.000Z,");
+  });
+
+  it("emits the kicked_at column, empty for active players and set for kicked ones", () => {
+    const csv = buildSessionCsv(input);
+    const lines = csv.split("\r\n");
+    expect(lines).toContain("participants,display_name,score,joined_at,kicked_at");
+    expect(lines.find((l) => l.startsWith("participants,Alice"))).toBe(
+      "participants,Alice,850,2026-01-01T00:00:01.000Z,",
+    );
+    expect(lines.find((l) => l.startsWith("participants,Bob"))).toBe(
+      "participants,Bob,0,2026-01-01T00:00:02.000Z,2026-01-01T00:05:00.000Z",
+    );
   });
 
   it("lists answers sorted by receivedAt with joined slide info", () => {

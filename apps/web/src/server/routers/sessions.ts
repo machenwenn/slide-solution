@@ -112,6 +112,7 @@ export const sessionsRouter = router({
           displayName: p.displayName,
           score: p.score,
           joinedAt: p.joinedAt.toISOString(),
+          kickedAt: p.kickedAt?.toISOString() ?? null,
         })),
         answers: session.participants.flatMap((p) =>
           p.answers.map((a) => ({
