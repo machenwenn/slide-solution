@@ -13,3 +13,16 @@ export async function findActiveSessionByPin(pin: string) {
     select: { id: true, pin: true, status: true },
   });
 }
+
+/**
+ * Same lookup, restricted to sessions whose deck is owned by userId.
+ * Used by /host/[pin] so a logged-in non-owner gets the same 404 as an
+ * unknown PIN (no session-existence leak).
+ */
+export async function findOwnedActiveSessionByPin(pin: string, userId: string) {
+  if (!/^\d{6}$/.test(pin)) return null;
+  return prisma.gameSession.findFirst({
+    where: { pin, status: { not: "ended" }, deck: { ownerId: userId } },
+    select: { id: true, pin: true, status: true },
+  });
+}

@@ -1,0 +1,306 @@
+"use client";
+
+import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useRef, useState } from "react";
+import {
+  t,
+  tPlural,
+  SOCKET_EVENTS,
+  REACTION_EMOJI,
+  REACTION_TYPES,
+  type JoinAck,
+  type LeaderboardPayload,
+  type LobbyUpdatePayload,
+  type PlayerSnapshot,
+  type ReactAck,
+  type ReactionType,
+  type ResultsPayload,
+  type SessionState,
+  type SlideEventPayload,
+} from "@slide-solution/shared";
+import { getSlideComponents, UnknownSlide } from "@/components/slides";
+import { disconnectSocket, getSocket, rejoinTokenKey } from "@/lib/socket";
+import { useServerCountdown } from "@/lib/use-server-countdown";
+import { useLocale } from "@slide-solution/ui";
+
+// Player screen: join by PIN, then render the current slide through the
+// slide-type component registry (components/slides/<type>.tsx). Only the
+// session chrome (join form, status line, lobby, leaderboard, ended) lives
+// here.
+function PlayPage() {
+  const params = useSearchParams();
+  const [pin, setPin] = useState(params.get("pin") ?? "");
+  const [displayName, setDisplayName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [state, setState] = useState<PlayerSnapshot | null>(null);
+  const [results, setResults] = useState<ResultsPayload | null>(null);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
+  const [answered, setAnswered] = useState(false);
+  const [slideEvent, setSlideEvent] = useState<SlideEventPayload | null>(null);
+  const [kicked, setKicked] = useState(false);
+  // Mirrors `state` for use inside socket callbacks (auto-rejoin guard).
+  const stateRef = useRef<PlayerSnapshot | null>(null);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    const onState = (s: SessionState) => setState(s as PlayerSnapshot);
+    const onResults = (r: ResultsPayload) => setResults(r);
+    const onLeaderboard = (l: LeaderboardPayload) => setLeaderboard(l);
+    const onLobby = (l: LobbyUpdatePayload) =>
+      setState((prev) => (prev ? { ...prev, participants: l.participants } : prev));
+    const onDiff = (d: { slideState?: Record<string, unknown> }) => {
+      if (d.slideState) {
+        setState((prev) =>
+          prev ? { ...prev, slideState: { ...prev.slideState, ...d.slideState } } : prev,
+        );
+      }
+    };
+    socket.on(SOCKET_EVENTS.STATE, onState);
+    socket.on(SOCKET_EVENTS.RESULTS, onResults);
+    socket.on(SOCKET_EVENTS.LEADERBOARD, onLeaderboard);
+    socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
+    socket.on(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
+    socket.on(SOCKET_EVENTS.STATE_DIFF, onDiff);
+    // Kicked by the host: drop the rejoin token and leave the session.
+    const onKicked = () => {
+      if (pin) localStorage.removeItem(rejoinTokenKey(pin));
+      setKicked(true);
+      setState(null);
+      disconnectSocket();
+    };
+    socket.on(SOCKET_EVENTS.KICKED, onKicked);
+    // Reconnect recovery: only when this page is already in a session (the
+    // socket dropped mid-game). On a fresh load the user must click Join —
+    // arriving with ?pin=… must not silently rejoin a past session.
+    const onConnect = () => {
+      const token = pin ? localStorage.getItem(rejoinTokenKey(pin)) : null;
+      if (token && stateRef.current) {
+        socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { reconnectToken: token }, (ack: JoinAck) => {
+          if (ack.ok) setState(ack.state);
+        });
+      }
+    };
+    socket.on("connect", onConnect);
+    if (socket.connected) onConnect();
+    return () => {
+      socket.off(SOCKET_EVENTS.STATE, onState);
+      socket.off(SOCKET_EVENTS.RESULTS, onResults);
+      socket.off(SOCKET_EVENTS.LEADERBOARD, onLeaderboard);
+      socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
+      socket.off(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
+      socket.off(SOCKET_EVENTS.STATE_DIFF, onDiff);
+      socket.off(SOCKET_EVENTS.KICKED, onKicked);
+      socket.off("connect", onConnect);
+      disconnectSocket();
+    };
+  }, [pin]);
+
+  const countdown = useServerCountdown(state);
+
+  // Reset the local "answered" flag whenever the slide on screen changes,
+  // so a new question is answerable (the bug: flag stayed true across slides).
+  const slideId = state?.slide?.id;
+  useEffect(() => {
+    setAnswered(false);
+    setSlideEvent(null);
+  }, [slideId]);
+
+  // Join happens ONLY on button click: no proactive check, no silent rejoin.
+  const join = () => {
+    setError(null);
+    const socket = getSocket();
+    const p = pin.trim();
+    const handleJoinAck = (ack: JoinAck) => {
+      if (ack.ok) {
+        localStorage.setItem(rejoinTokenKey(ack.state.pin), ack.reconnectToken);
+        setState(ack.state);
+      } else if (ack.reason === "session_full") {
+        setError(t("play.session_full"));
+      } else if (ack.reason === "session_not_found" || ack.reason === "session_ended") {
+        // Uniform message: unknown and ended sessions are indistinguishable.
+        setError(t("play.session_not_found"));
+      } else {
+        setError(ack.reason);
+      }
+    };
+    // If this device already joined this PIN, recover that identity (score,
+    // answers) instead of creating a duplicate participant.
+    const token = localStorage.getItem(rejoinTokenKey(p));
+    if (token) {
+      socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { reconnectToken: token }, (ack: JoinAck) => {
+        if (ack.ok) {
+          localStorage.setItem(rejoinTokenKey(ack.state.pin), ack.reconnectToken);
+          setState(ack.state);
+        } else {
+          localStorage.removeItem(rejoinTokenKey(p));
+          socket.emit(
+            SOCKET_EVENTS.PLAYER_JOIN,
+            { pin: p, displayName: displayName.trim() },
+            handleJoinAck,
+          );
+        }
+      });
+    } else {
+      socket.emit(
+        SOCKET_EVENTS.PLAYER_JOIN,
+        { pin: p, displayName: displayName.trim() },
+        handleJoinAck,
+      );
+    }
+  };
+
+  const answer = (payload: unknown) => {
+    if (!state?.slide) return;
+    const socket = getSocket();
+    socket.emit(
+      SOCKET_EVENTS.PLAYER_ANSWER,
+      { slideId: state.slide.id, payload },
+      (ack: { ok: boolean; reason?: string }) => {
+        if (ack.ok) setAnswered(true);
+        else setError(ack.reason ?? "error");
+      },
+    );
+  };
+
+  // Live reaction: fire-and-forget intent; the server counts and broadcasts.
+  const react = (type: ReactionType) => {
+    getSocket().emit(SOCKET_EVENTS.PLAYER_REACT, { type }, (ack: ReactAck) => {
+      if (!ack.ok && ack.reason !== "rate_limited") setError(ack.reason);
+    });
+  };
+
+  if (!state) {
+    if (kicked) {
+      return (
+        <main className="mx-auto max-w-sm p-4 sm:p-8">
+          <h1 className="text-2xl font-bold">{t("play.join_title")}</h1>
+          <p className="mt-4 text-lg">{t("play.kicked")}</p>
+        </main>
+      );
+    }
+    return (
+      <main className="mx-auto max-w-sm p-4 sm:p-8">
+        <h1 className="text-2xl font-bold">{t("play.join_title")}</h1>
+        <div className="mt-4 flex flex-col gap-2">
+          <input
+            value={pin}
+            onChange={(e) => {
+              setPin(e.target.value);
+              setError(null);
+            }}
+            placeholder={t("play.pin_placeholder")}
+            inputMode="numeric"
+            maxLength={6}
+            className="rounded border px-3 py-3"
+          />
+          <input
+            value={displayName}
+            onChange={(e) => setDisplayName(e.target.value)}
+            placeholder={t("play.name_placeholder")}
+            maxLength={30}
+            className="rounded border px-3 py-3"
+          />
+          <button
+            type="button"
+            onClick={join}
+            disabled={pin.trim().length !== 6 || !displayName.trim()}
+            className="rounded bg-gray-100 px-3 py-3 text-gray-900 disabled:opacity-50"
+          >
+            {t("play.join")}
+          </button>
+          {error && <p className="text-sm text-red-400">{error}</p>}
+        </div>
+      </main>
+    );
+  }
+
+  const slide = state.slide;
+  const slideComponents = slide ? getSlideComponents(slide.type) : undefined;
+  const answeredNow = answered || (state.self?.answeredSlideId != null && state.self.answeredSlideId === slide?.id);
+
+  return (
+    <main className="mx-auto max-w-lg p-4 pb-28 sm:p-8">
+      <p className="text-sm text-gray-400">
+        {tPlural("play.status_line", state.participants.length, { pin: state.pin, phase: state.phase })}
+        {state.self?.displayName && ` ${t("play.you", { name: state.self.displayName })}`}
+        {countdown !== null && ` ${t("play.time_left", { count: countdown })}`}
+        {typeof state.self?.score === "number" && ` ${t("play.your_score", { score: state.self.score })}`}
+      </p>
+
+      {state.phase === "lobby" && (
+        <p className="mt-6 text-lg">{t("play.waiting")}</p>
+      )}
+
+      {(state.phase === "show" || state.phase === "reveal") && slide && (
+        slideComponents ? (
+          <slideComponents.player
+            slide={slide}
+            state={state}
+            phase={state.phase}
+            results={results}
+            leaderboard={leaderboard}
+            slideEvent={slideEvent}
+            onAnswer={answer}
+            answered={answeredNow}
+          />
+        ) : (
+          <UnknownSlide slide={slide} />
+        )
+      )}
+
+      {state.phase === "locked" && <p className="mt-6 text-lg">{t("play.locked")}</p>}
+
+      {state.phase === "leaderboard" && leaderboard && (
+        <div className="mt-6">
+          <h1 className="text-xl font-bold">{t("play.leaderboard")}</h1>
+          <ol className="mt-2 flex flex-col gap-1">
+            {leaderboard.entries.map((e) => (
+              <li key={e.participantId} className="flex justify-between rounded border px-3 py-1">
+                <span>
+                  {e.rank}. {e.displayName}
+                </span>
+                <span className="font-mono">{e.score}</span>
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      {state.phase === "ended" && <p className="mt-6 text-lg">{t("play.thanks")}</p>}
+      {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+
+      {/* Live reactions: one button per reaction type, data-driven from
+          REACTION_TYPES so adding/removing a reaction never touches this UI.
+          Hidden during the lobby: reactions are a live-session feature. */}
+      {state.phase !== "lobby" && (
+      <div className="fixed bottom-0 left-0 right-0 border-t border-gray-800 bg-gray-900/95 px-4 py-2 backdrop-blur">
+        <div className="mx-auto flex max-w-lg items-center justify-center gap-3">
+          {REACTION_TYPES.map((type) => (
+            <button
+              key={type}
+              type="button"
+              aria-label={t(`reactions.${type}`)}
+              onClick={() => react(type)}
+              className="rounded-full border border-gray-700 bg-gray-800 px-4 py-2 text-2xl transition hover:bg-gray-700 active:scale-90"
+            >
+              {REACTION_EMOJI[type]}
+            </button>
+          ))}
+        </div>
+      </div>
+      )}
+    </main>
+  );
+}
+
+export default function PlayPageWrapper() {
+  useLocale();
+  return (
+    <Suspense fallback={<main className="p-8">{t("app.loading")}</main>}>
+      <PlayPage />
+    </Suspense>
+  );
+}

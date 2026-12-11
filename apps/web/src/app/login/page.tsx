@@ -1,16 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useState, type FormEvent } from "react";
 import { trpc } from "@/lib/trpc";
 
 import { t, APP_NAME } from "@slide-solution/shared";
 import { useLocale } from "@slide-solution/ui";
 
+// Where to go after a successful auth: the ?next= param when it is a safe
+// internal path (starts with a single "/"), otherwise the home page.
+function safeNextParam(searchParams: URLSearchParams): string {
+  const next = searchParams.get("next") ?? "";
+  return next.startsWith("/") && !next.startsWith("//") ? next : "/";
+}
+
 export default function LoginPage() {
+  return (
+    <Suspense fallback={<main className="p-8">{t("app.loading")}</main>}>
+      <LoginForm />
+    </Suspense>
+  );
+}
+
+function LoginForm() {
   useLocale();
   const router = useRouter();
+  const next = safeNextParam(useSearchParams());
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -18,7 +34,7 @@ export default function LoginPage() {
 
   const mutation = trpc.auth[mode === "login" ? "login" : "register"].useMutation({
     onSuccess: () => {
-      router.push("/");
+      router.push(next);
       router.refresh();
     },
     onError: (err) => setError(err.message),
