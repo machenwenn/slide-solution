@@ -822,23 +822,6 @@ export async function handleHostKick(
   cb?.({ ok: true });
 }
 
-export async function handleLeave(
-  io: Server,
-  socket: Socket,
-  cb?: Ack<{ ok: true }>,
-): Promise<void> {
-  const d = data(socket);
-  const room = d.pin ? getRoom(d.pin) : undefined;
-  if (room && d.role === "player" && d.participantId) {
-    room.participants.delete(d.participantId);
-    for (const m of room.answers.values()) m.delete(d.participantId);
-    await prisma.participant.delete({ where: { id: d.participantId } }).catch(() => {});
-    refreshWheelColors(room, true);
-    broadcastMembership(io, room);
-  }
-  cb?.({ ok: true });
-}
-
 export function handleDisconnect(io: Server, socket: Socket): void {
   const d = data(socket);
   if (!d.pin) return;

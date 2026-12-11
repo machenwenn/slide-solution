@@ -46,7 +46,6 @@ export const SOCKET_EVENTS = {
   PLAYER_ANSWER: "player:answer",
   /** Live emoji reaction; the server counts it and broadcasts `reaction`. */
   PLAYER_REACT: "player:react",
-  PLAYER_LEAVE: "player:leave",
   // spectator (projector) -> server
   VIEWER_HELLO: "viewer:hello",
 } as const;
