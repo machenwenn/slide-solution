@@ -85,7 +85,6 @@ play.join_title: Rejoindre une session
 play.kicked: L'animateur vous a retiré de la session.
 play.session_full: Cette session est complète.
 play.session_not_found: "Session introuvable — vérifiez le PIN."
-play.session_ended: Cette session est terminée.
 play.leaderboard: Classement
 play.locked: Les réponses sont closes.
 play.name_placeholder: Nom affiché

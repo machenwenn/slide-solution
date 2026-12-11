@@ -85,7 +85,6 @@ play.join_title: 加入活动
 play.kicked: 您已被主持人移出本次活动。
 play.session_full: 本次活动人数已满。
 play.session_not_found: 未找到活动——请检查 PIN。
-play.session_ended: 本次活动已结束。
 play.leaderboard: 排行榜
 play.locked: 答案已关闭。
 play.name_placeholder: 显示名称

@@ -85,7 +85,6 @@ play.join_title: Einer Session beitreten
 play.kicked: Du wurdest vom Moderator aus der Session entfernt.
 play.session_full: Diese Session ist voll.
 play.session_not_found: "Session nicht gefunden — bitte PIN prüfen."
-play.session_ended: Diese Session wurde beendet.
 play.leaderboard: Bestenliste
 play.locked: Antworten sind geschlossen.
 play.name_placeholder: Anzeigename

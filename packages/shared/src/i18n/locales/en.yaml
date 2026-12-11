@@ -86,7 +86,6 @@ play.join_title: Join a session
 play.kicked: You were removed from the session by the host.
 play.session_full: This session is full.
 play.session_not_found: "Session not found — check the PIN."
-play.session_ended: This session has ended.
 play.leaderboard: Leaderboard
 play.locked: Answers are closed.
 play.name_placeholder: Display name

@@ -44,7 +44,8 @@ function PlayPage() {
   const pinChecked = useRef(false);
 
   // Proactive PIN check: arriving at /play?pin=… on a session that does not
-  // exist (or has ended) shows the error right away, without pressing Join.
+  // exist (or has ended) shows "session not found" right away, without
+  // pressing Join. One uniform message for both cases.
   useEffect(() => {
     const p = pin.trim();
     if (pinChecked.current || p.length !== 6 || state) return;
@@ -52,7 +53,7 @@ function PlayPage() {
     utils.sessions.check
       .fetch({ pin: p })
       .then((r) => {
-        if (r.status === "ended") setError(t("play.session_ended"));
+        if (r.status === "ended") setError(t("play.session_not_found"));
       })
       .catch((e) => {
         if (e instanceof TRPCClientError && e.data?.code === "NOT_FOUND") {
@@ -99,9 +100,7 @@ function PlayPage() {
           } else if (ack.reason === "session_not_found" || ack.reason === "session_ended") {
             // Stale token (session gone/ended): drop it and say so.
             if (pin) localStorage.removeItem(rejoinTokenKey(pin));
-            setError(
-              t(ack.reason === "session_ended" ? "play.session_ended" : "play.session_not_found"),
-            );
+            setError(t("play.session_not_found"));
           }
         });
       }
@@ -143,10 +142,9 @@ function PlayPage() {
           setState(ack.state);
         } else if (ack.reason === "session_full") {
           setError(t("play.session_full"));
-        } else if (ack.reason === "session_not_found") {
+        } else if (ack.reason === "session_not_found" || ack.reason === "session_ended") {
+          // Uniform message: unknown and ended sessions are indistinguishable.
           setError(t("play.session_not_found"));
-        } else if (ack.reason === "session_ended") {
-          setError(t("play.session_ended"));
         } else {
           setError(ack.reason);
         }
