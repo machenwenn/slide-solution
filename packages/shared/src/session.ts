@@ -55,6 +55,7 @@ export interface SessionState {
 export interface PlayerSnapshot extends SessionState {
   self: {
     participantId: string;
+    displayName: string;
     score: number;
     answeredSlideId: string | null;
   };

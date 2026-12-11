@@ -2,7 +2,6 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { TRPCClientError } from "@trpc/client";
 import {
   t,
   tPlural,
@@ -21,7 +20,6 @@ import {
 } from "@slide-solution/shared";
 import { getSlideComponents, UnknownSlide } from "@/components/slides";
 import { disconnectSocket, getSocket, rejoinTokenKey } from "@/lib/socket";
-import { trpc } from "@/lib/trpc";
 import { useServerCountdown } from "@/lib/use-server-countdown";
 import { useLocale } from "@slide-solution/ui";
 
@@ -40,27 +38,11 @@ function PlayPage() {
   const [answered, setAnswered] = useState(false);
   const [slideEvent, setSlideEvent] = useState<SlideEventPayload | null>(null);
   const [kicked, setKicked] = useState(false);
-  const utils = trpc.useUtils();
-  const pinChecked = useRef(false);
-
-  // Proactive PIN check: arriving at /play?pin=… on a session that does not
-  // exist (or has ended) shows "session not found" right away, without
-  // pressing Join. One uniform message for both cases.
+  // Mirrors `state` for use inside socket callbacks (auto-rejoin guard).
+  const stateRef = useRef<PlayerSnapshot | null>(null);
   useEffect(() => {
-    const p = pin.trim();
-    if (pinChecked.current || p.length !== 6 || state) return;
-    pinChecked.current = true;
-    utils.sessions.check
-      .fetch({ pin: p })
-      .then((r) => {
-        if (r.status === "ended") setError(t("play.session_not_found"));
-      })
-      .catch((e) => {
-        if (e instanceof TRPCClientError && e.data?.code === "NOT_FOUND") {
-          setError(t("play.session_not_found"));
-        }
-      });
-  }, [pin, state, utils]);
+    stateRef.current = state;
+  }, [state]);
 
   useEffect(() => {
     const socket = getSocket();
@@ -90,18 +72,14 @@ function PlayPage() {
       disconnectSocket();
     };
     socket.on(SOCKET_EVENTS.KICKED, onKicked);
-    // Reconnect recovery: if we have a token for this pin, rejoin on connect.
+    // Reconnect recovery: only when this page is already in a session (the
+    // socket dropped mid-game). On a fresh load the user must click Join —
+    // arriving with ?pin=… must not silently rejoin a past session.
     const onConnect = () => {
       const token = pin ? localStorage.getItem(rejoinTokenKey(pin)) : null;
-      if (token) {
+      if (token && stateRef.current) {
         socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { reconnectToken: token }, (ack: JoinAck) => {
-          if (ack.ok) {
-            setState(ack.state);
-          } else if (ack.reason === "session_not_found" || ack.reason === "session_ended") {
-            // Stale token (session gone/ended): drop it and say so.
-            if (pin) localStorage.removeItem(rejoinTokenKey(pin));
-            setError(t("play.session_not_found"));
-          }
+          if (ack.ok) setState(ack.state);
         });
       }
     };
@@ -130,26 +108,48 @@ function PlayPage() {
     setSlideEvent(null);
   }, [slideId]);
 
+  // Join happens ONLY on button click: no proactive check, no silent rejoin.
   const join = () => {
     setError(null);
     const socket = getSocket();
-    socket.emit(
-      SOCKET_EVENTS.PLAYER_JOIN,
-      { pin: pin.trim(), displayName: displayName.trim() },
-      (ack: JoinAck) => {
+    const p = pin.trim();
+    const handleJoinAck = (ack: JoinAck) => {
+      if (ack.ok) {
+        localStorage.setItem(rejoinTokenKey(ack.state.pin), ack.reconnectToken);
+        setState(ack.state);
+      } else if (ack.reason === "session_full") {
+        setError(t("play.session_full"));
+      } else if (ack.reason === "session_not_found" || ack.reason === "session_ended") {
+        // Uniform message: unknown and ended sessions are indistinguishable.
+        setError(t("play.session_not_found"));
+      } else {
+        setError(ack.reason);
+      }
+    };
+    // If this device already joined this PIN, recover that identity (score,
+    // answers) instead of creating a duplicate participant.
+    const token = localStorage.getItem(rejoinTokenKey(p));
+    if (token) {
+      socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { reconnectToken: token }, (ack: JoinAck) => {
         if (ack.ok) {
           localStorage.setItem(rejoinTokenKey(ack.state.pin), ack.reconnectToken);
           setState(ack.state);
-        } else if (ack.reason === "session_full") {
-          setError(t("play.session_full"));
-        } else if (ack.reason === "session_not_found" || ack.reason === "session_ended") {
-          // Uniform message: unknown and ended sessions are indistinguishable.
-          setError(t("play.session_not_found"));
         } else {
-          setError(ack.reason);
+          localStorage.removeItem(rejoinTokenKey(p));
+          socket.emit(
+            SOCKET_EVENTS.PLAYER_JOIN,
+            { pin: p, displayName: displayName.trim() },
+            handleJoinAck,
+          );
         }
-      },
-    );
+      });
+    } else {
+      socket.emit(
+        SOCKET_EVENTS.PLAYER_JOIN,
+        { pin: p, displayName: displayName.trim() },
+        handleJoinAck,
+      );
+    }
   };
 
   const answer = (payload: unknown) => {
@@ -187,7 +187,10 @@ function PlayPage() {
         <div className="mt-4 flex flex-col gap-2">
           <input
             value={pin}
-            onChange={(e) => setPin(e.target.value)}
+            onChange={(e) => {
+              setPin(e.target.value);
+              setError(null);
+            }}
             placeholder={t("play.pin_placeholder")}
             inputMode="numeric"
             maxLength={6}
@@ -222,6 +225,7 @@ function PlayPage() {
     <main className="mx-auto max-w-lg p-4 pb-28 sm:p-8">
       <p className="text-sm text-gray-400">
         {tPlural("play.status_line", state.participants.length, { pin: state.pin, phase: state.phase })}
+        {state.self?.displayName && ` ${t("play.you", { name: state.self.displayName })}`}
         {countdown !== null && ` ${t("play.time_left", { count: countdown })}`}
         {typeof state.self?.score === "number" && ` ${t("play.your_score", { score: state.self.score })}`}
       </p>

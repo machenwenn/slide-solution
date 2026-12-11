@@ -102,6 +102,7 @@ play.watch_wheel: Regardez la roue sur le grand écran…
 play.winner: "Gagnant : {name}"
 play.word_placeholder: Un mot…
 play.your_score: "— votre score : {score}"
+play.you: "— vous jouez en tant que {name}"
 reactions.thumbsup: Pouce levé
 reactions.heart: Cœur
 reactions.sad: Triste

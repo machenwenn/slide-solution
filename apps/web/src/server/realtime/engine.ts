@@ -175,6 +175,7 @@ export function buildPlayerSnapshot(
     ...buildState(room),
     self: {
       participantId,
+      displayName: p?.displayName ?? "",
       score: p?.score ?? 0,
       answeredSlideId,
     },

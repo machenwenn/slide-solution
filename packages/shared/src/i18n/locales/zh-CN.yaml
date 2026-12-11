@@ -102,6 +102,7 @@ play.watch_wheel: 请观看大屏幕上的转盘…
 play.winner: "获奖者：{name}"
 play.word_placeholder: 一个词…
 play.your_score: "— 你的得分：{score}"
+play.you: "— 你的昵称：{name}"
 reactions.thumbsup: 点赞
 reactions.heart: 爱心
 reactions.sad: 难过

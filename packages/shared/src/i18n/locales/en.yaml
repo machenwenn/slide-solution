@@ -103,6 +103,7 @@ play.watch_wheel: Watch the wheel on the big screen…
 play.winner: "Winner: {name}"
 play.word_placeholder: One word…
 play.your_score: "— your score: {score}"
+play.you: "— playing as {name}"
 reactions.thumbsup: Thumbs up
 reactions.heart: Heart
 reactions.sad: Sad

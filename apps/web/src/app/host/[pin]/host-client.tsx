@@ -33,7 +33,14 @@ export default function HostClient({ pin }: { pin: string }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [participantSearch, setParticipantSearch] = useState("");
+  // Join URL is built from window.location.origin only after mount (never a
+  // typeof window branch during render — that breaks hydration).
+  const [joinUrl, setJoinUrl] = useState("");
   const utils = trpc.useUtils();
+
+  useEffect(() => {
+    if (state) setJoinUrl(`${window.location.origin}/play?pin=${state.pin}`);
+  }, [state]);
 
   const exportCsv = async () => {
     setError(null);
@@ -124,10 +131,6 @@ export default function HostClient({ pin }: { pin: string }) {
   const slide = state.slide;
   const slideData = slide?.data as SlideData | undefined;
   const slideComponents = slide ? getSlideComponents(slide.type) : undefined;
-  const joinUrl =
-    typeof window !== "undefined"
-      ? `${window.location.origin}/play?pin=${state.pin}`
-      : `/play?pin=${state.pin}`;
 
   return (
     <main className="mx-auto max-w-2xl p-4 sm:p-8">
