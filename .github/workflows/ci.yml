@@ -119,7 +119,9 @@ jobs:
 
       - name: Start server
         run: |
-          nohup pnpm --filter @slide-solution/web start > /tmp/server.log 2>&1 &
+          # Short grace window so the smoke can also verify the post-grace 404
+          # without waiting the production 10 minutes.
+          ENDED_SESSION_GRACE_MS=15000 nohup pnpm --filter @slide-solution/web start > /tmp/server.log 2>&1 &
           echo $! > /tmp/server.pid
 
       - name: Wait for health
@@ -136,4 +138,4 @@ jobs:
           exit 1
 
       - name: Realtime smoke test (full session flow over Socket.IO)
-        run: SMOKE_URL=http://localhost:3001 node scripts/smoke-session.mjs
+        run: SMOKE_URL=http://localhost:3001 SMOKE_GRACE_MS=15000 node scripts/smoke-session.mjs

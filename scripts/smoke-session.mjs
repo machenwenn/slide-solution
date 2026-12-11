@@ -629,8 +629,9 @@ async function main() {
   // Only runs when the server was started with a shortened grace
   // (ENDED_SESSION_GRACE_MS=…); the smoke then sets SMOKE_GRACE_MS to the same
   // value so it does not wait the production 10 minutes.
-  const graceMs = Number(process.env.SMOKE_GRACE_MS ?? "");
-  if (Number.isFinite(graceMs) && graceMs >= 0) {
+  const graceEnv = process.env.SMOKE_GRACE_MS;
+  const graceMs = graceEnv !== undefined && graceEnv !== "" ? Number(graceEnv) : null;
+  if (graceMs !== null && Number.isFinite(graceMs) && graceMs >= 0) {
     await new Promise((res) => setTimeout(res, graceMs + 500));
     const afterGrace = await fetch(`${BASE}/s/${pin}`);
     check(
