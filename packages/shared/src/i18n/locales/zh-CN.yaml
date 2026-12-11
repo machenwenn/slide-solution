@@ -105,6 +105,8 @@ play.your_score: "— 你的得分：{score}"
 play.you: "— 你的昵称：{name}"
 reactions.thumbsup: 点赞
 reactions.heart: 爱心
+reactions.laugh: 大笑
+reactions.wow: 惊讶
 reactions.sad: 难过
 s.answers_closed: 答案已关闭…
 s.connecting: "正在连接活动 {pin}…"
