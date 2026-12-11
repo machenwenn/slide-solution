@@ -84,6 +84,8 @@ play.join: Rejoindre
 play.join_title: Rejoindre une session
 play.kicked: L'animateur vous a retiré de la session.
 play.session_full: Cette session est complète.
+play.session_not_found: "Session introuvable — vérifiez le PIN."
+play.session_ended: Cette session est terminée.
 play.leaderboard: Classement
 play.locked: Les réponses sont closes.
 play.name_placeholder: Nom affiché
@@ -114,6 +116,8 @@ s.winner: "Gagnant : {name}"
 app.loading: Chargement…
 app.language: Langue
 app.description: Plateforme de présentation interactive en direct, auto-hébergée pour fonctionner en Chine continentale.
+not_found.title: Page introuvable
+not_found.body: Cette session ou page n'existe pas, ou la session est terminée.
 editor.loading_deck: Chargement de la présentation…
 editor.saved: Enregistré
 host.csv_error: Échec de l'export CSV

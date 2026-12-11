@@ -1,0 +1,266 @@
+"use client";
+
+import { QRCodeSVG } from "qrcode.react";
+import { useEffect, useRef, useState } from "react";
+import {
+  t,
+  tPlural,
+  SOCKET_EVENTS,
+  REACTION_EMOJI,
+  REACTION_TYPES,
+  emptyReactionCounts,
+  type LeaderboardPayload,
+  type LobbyUpdatePayload,
+  type ReactionCounts,
+  type ReactionPayload,
+  type ReactionType,
+  type ResultsPayload,
+  type SessionState,
+  type SlideEventPayload,
+  type ViewerHelloAck,
+} from "@slide-solution/shared";
+import { getSlideComponents, UnknownSlide } from "@/components/slides";
+import { disconnectSocket, getSocket } from "@/lib/socket";
+import { useServerCountdown } from "@/lib/use-server-countdown";
+import { ReactionBurst, useLocale } from "@slide-solution/ui";
+
+// Projector / big-screen view: read-only, joins the room as a viewer.
+// Slide-type specific rendering lives in components/slides/<type>.tsx; this
+// page only renders the session chrome (lobby, leaderboard, ended)
+// and dispatches the current slide through the component registry.
+export default function ProjectorClient({ pin }: { pin: string }) {
+  useLocale();
+  const [state, setState] = useState<SessionState | null>(null);
+  const [results, setResults] = useState<ResultsPayload | null>(null);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
+  const [slideEvent, setSlideEvent] = useState<SlideEventPayload | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  // Live reactions: server-counted tallies + transient float animations.
+  const [reactionCounts, setReactionCounts] = useState<ReactionCounts>(emptyReactionCounts());
+  const [bursts, setBursts] = useState<{ id: number; type: ReactionType }[]>([]);
+  const burstId = useRef(0);
+  // Join URL for the QR code, built client-side from our own origin only.
+  const [joinUrl, setJoinUrl] = useState("");
+
+  useEffect(() => {
+    setJoinUrl(`${window.location.origin}/play?pin=${pin}`);
+  }, [pin]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    socket.emit(SOCKET_EVENTS.VIEWER_HELLO, { pin }, (ack: ViewerHelloAck) => {
+      if (ack.ok) {
+        setState(ack.state);
+        setReactionCounts(ack.state.reactions);
+      } else setError(ack.reason);
+    });
+    const onState = (s: SessionState) => {
+      setState(s);
+      setReactionCounts(s.reactions);
+    };
+    const onReaction = (p: ReactionPayload) => {
+      setReactionCounts(p.counts);
+      burstId.current += 1;
+      const id = burstId.current;
+      setBursts((prev) => [...prev, { id, type: p.type }]);
+    };
+    const onLobby = (l: LobbyUpdatePayload) =>
+      setState((prev) => (prev ? { ...prev, participants: l.participants } : prev));
+    const onDiff = (d: { slideState?: Record<string, unknown> }) => {
+      if (d.slideState) {
+        setState((prev) =>
+          prev ? { ...prev, slideState: { ...prev.slideState, ...d.slideState } } : prev,
+        );
+      }
+    };
+    socket.on(SOCKET_EVENTS.STATE, onState);
+    socket.on(SOCKET_EVENTS.RESULTS, setResults);
+    socket.on(SOCKET_EVENTS.LEADERBOARD, setLeaderboard);
+    socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
+    socket.on(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
+    socket.on(SOCKET_EVENTS.STATE_DIFF, onDiff);
+    socket.on(SOCKET_EVENTS.REACTION, onReaction);
+    return () => {
+      socket.off(SOCKET_EVENTS.STATE, onState);
+      socket.off(SOCKET_EVENTS.RESULTS, setResults);
+      socket.off(SOCKET_EVENTS.LEADERBOARD, setLeaderboard);
+      socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
+      socket.off(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
+      socket.off(SOCKET_EVENTS.STATE_DIFF, onDiff);
+      socket.off(SOCKET_EVENTS.REACTION, onReaction);
+      disconnectSocket();
+    };
+  }, [pin]);
+
+  const countdown = useServerCountdown(state);
+
+  const removeBurst = (id: number) => {
+    setBursts((prev) => prev.filter((b) => b.id !== id));
+  };
+
+  // Slide-type events reset when the slide on screen changes.
+  const slideId = state?.slide?.id;
+  useEffect(() => {
+    setSlideEvent(null);
+  }, [slideId]);
+
+  if (error) {
+    return (
+      <main className="flex min-h-screen items-center justify-center p-8">
+        <p className="text-xl text-red-400">{t("s.not_found", { reason: error })}</p>
+      </main>
+    );
+  }
+  if (!state) {
+    return (
+      <main className="flex min-h-screen items-center justify-center p-8">
+        <p className="text-xl">{t("s.connecting", { pin })}</p>
+      </main>
+    );
+  }
+
+  const slide = state.slide;
+  const slideComponents = slide ? getSlideComponents(slide.type) : undefined;
+
+  // Home projection screen (lobby): left column takes 1/5 of the page and
+  // shows the QR code with the join link below it; the rest shows the PIN
+  // and the participants joining.
+  if (state.phase === "lobby") {
+    return (
+      <main className="relative flex min-h-screen w-full">
+        <aside className="flex w-1/5 min-w-48 flex-col items-center justify-center gap-4 border-r border-gray-800 bg-gray-900 p-6">
+          {joinUrl && (
+            <>
+              <div className="rounded-xl bg-white p-3">
+                <QRCodeSVG value={joinUrl} size={180} level="M" />
+              </div>
+              <a
+                href={joinUrl}
+                className="break-all text-center text-sm text-indigo-400 underline underline-offset-2 hover:text-indigo-300"
+              >
+                {joinUrl}
+              </a>
+            </>
+          )}
+        </aside>
+        <section className="flex flex-1 flex-col items-center justify-center p-8 text-center">
+          <p className="text-2xl text-gray-400">{t("s.join_at")}</p>
+          <p className="mt-2 text-6xl font-mono font-bold tracking-widest sm:text-8xl">{state.pin}</p>
+          <p className="mt-6 text-xl">
+            {tPlural("s.in_lobby", state.participants.length)}
+          </p>
+          <ul className="mt-2 flex flex-wrap justify-center gap-2">
+            {state.participants.map((p) => (
+              <li key={p.id} className="rounded border border-gray-700 px-2 py-1 text-sm">
+                {p.displayName}
+              </li>
+            ))}
+          </ul>
+        </section>
+      </main>
+    );
+  }
+
+  // After the lobby, a top banner stays visible for the whole live session
+  // (join is accepted in any live phase, rejected once ended) so late
+  // participants can still join from the QR code or the link.
+  return (
+    <main className="relative flex min-h-screen flex-col">
+      {state.phase !== "ended" && (
+        <div className="absolute bottom-6 left-1/2 z-10 -translate-x-1/2">
+          <ReactionStrip counts={reactionCounts} bursts={bursts} onBurstDone={removeBurst} />
+        </div>
+      )}
+      {state.phase !== "ended" && joinUrl && (
+        <header className="flex items-center justify-center gap-4 border-b border-gray-800 bg-gray-900 px-4 py-2">
+          <div className="rounded bg-white p-1">
+            <QRCodeSVG value={joinUrl} size={56} level="M" />
+          </div>
+          <a
+            href={joinUrl}
+            className="break-all text-sm text-indigo-400 underline underline-offset-2 hover:text-indigo-300"
+          >
+            {joinUrl}
+          </a>
+        </header>
+      )}
+      <div className="flex flex-1 flex-col items-center justify-center p-4 text-center sm:p-8">
+      {(state.phase === "show" || state.phase === "locked" || state.phase === "reveal") &&
+        slide && (
+          <>
+            {(state.phase === "show" || state.phase === "locked") && countdown !== null && (
+              <p className="mt-4 text-3xl font-mono">{countdown}s</p>
+            )}
+            {slideComponents ? (
+              <slideComponents.projector
+                slide={slide}
+                state={state}
+                phase={state.phase}
+                results={results}
+                leaderboard={leaderboard}
+                slideEvent={slideEvent}
+              />
+            ) : (
+              <UnknownSlide slide={slide} />
+            )}
+            {state.phase === "locked" && (
+              <p className="mt-8 text-xl text-gray-400">{t("s.answers_closed")}</p>
+            )}
+          </>
+        )}
+
+      {state.phase === "leaderboard" && leaderboard && (
+        <>
+          <h1 className="text-4xl font-bold">{t("s.leaderboard")}</h1>
+          <ol className="mt-6 flex w-full max-w-xl flex-col gap-2">
+            {leaderboard.entries.map((e) => (
+              <li key={e.participantId} className="flex justify-between rounded border px-4 py-3 text-2xl">
+                <span>
+                  {e.rank}. {e.displayName}
+                </span>
+                <span className="font-mono">{e.score}</span>
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+
+      {state.phase === "ended" && <p className="text-4xl font-bold">{t("s.thanks")}</p>}
+      </div>
+    </main>
+  );
+}
+
+// Live reaction strip for the projector: one emoji per reaction type with its
+// running total just below (hidden while zero — nothing displayed at launch),
+// and a floating burst animation above the emoji on every new reaction.
+// Data-driven from REACTION_TYPES: adding/removing a reaction needs no change here.
+function ReactionStrip({
+  counts,
+  bursts,
+  onBurstDone,
+}: {
+  counts: ReactionCounts;
+  bursts: { id: number; type: ReactionType }[];
+  onBurstDone: (id: number) => void;
+}) {
+  return (
+    <div className="flex items-end gap-4">
+      {REACTION_TYPES.map((type) => (
+        <div key={type} className="relative flex w-10 flex-col items-center">
+          {bursts
+            .filter((b) => b.type === type)
+            .map((b) => (
+              <ReactionBurst key={b.id} id={b.id} type={type} onDone={onBurstDone} />
+            ))}
+          <span className="text-2xl" role="img" aria-label={t(`reactions.${type}`)}>
+            {REACTION_EMOJI[type]}
+          </span>
+          {counts[type] > 0 && (
+            <span className="font-mono text-sm text-gray-300">{counts[type]}</span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}

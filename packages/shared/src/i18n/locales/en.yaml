@@ -85,6 +85,8 @@ play.join: Join
 play.join_title: Join a session
 play.kicked: You were removed from the session by the host.
 play.session_full: This session is full.
+play.session_not_found: "Session not found — check the PIN."
+play.session_ended: This session has ended.
 play.leaderboard: Leaderboard
 play.locked: Answers are closed.
 play.name_placeholder: Display name
@@ -115,6 +117,8 @@ s.winner: "Winner: {name}"
 app.loading: Loading…
 app.language: Language / 语言
 app.description: Live presentation and interaction platform, self-hosted to run inside mainland China.
+not_found.title: Page not found
+not_found.body: This session or page does not exist, or the session has ended.
 editor.loading_deck: Loading deck…
 editor.saved: Saved
 host.csv_error: CSV export failed

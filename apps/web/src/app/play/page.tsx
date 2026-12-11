@@ -113,6 +113,10 @@ function PlayPage() {
           setState(ack.state);
         } else if (ack.reason === "session_full") {
           setError(t("play.session_full"));
+        } else if (ack.reason === "session_not_found") {
+          setError(t("play.session_not_found"));
+        } else if (ack.reason === "session_ended") {
+          setError(t("play.session_ended"));
         } else {
           setError(ack.reason);
         }
