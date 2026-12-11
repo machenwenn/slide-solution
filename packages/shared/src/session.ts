@@ -96,6 +96,29 @@ export function canJoinSession(status: SessionStatus): boolean {
 }
 
 /**
+ * Grace period after a session ends during which the ended state (thank-you
+ * screen) stays viewable: /host/[pin] and /s/[pin] keep rendering (instead of
+ * 404) and viewers/rejoiners can still read the final state. Afterwards the PIN
+ * 404s like an unknown session. 10 minutes: long enough to read the podium on
+ * the projector, short enough that a PIN is not "occupied" forever.
+ */
+export const ENDED_SESSION_GRACE_MS = 10 * 60 * 1000;
+
+/**
+ * Pure check: is an ended session still within its viewable grace window?
+ * `endedAt` is a ms epoch (null when the end was never persisted → treat as
+ * still viewable so a crash between "end" and "persist" never 404s early).
+ */
+export function isEndedSessionViewable(
+  endedAt: number | null,
+  now: number,
+  graceMs: number = ENDED_SESSION_GRACE_MS,
+): boolean {
+  if (endedAt === null) return true;
+  return now - endedAt <= graceMs;
+}
+
+/**
  * Staleness budget for sessions that are never explicitly ended (host closed
  * the tab, crash, deploy): a lobby is reaped after 2 h, a running session
  * after 12 h. Used by the in-process janitor and mirrored by the DB-level

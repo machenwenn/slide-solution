@@ -13,6 +13,7 @@ import {
   reactPayloadSchema,
   canAcceptAnswer,
   canJoinSession,
+  isEndedSessionViewable,
   getSlideDefinition,
   hostActionPayloadSchema,
   hostKickPayloadSchema,
@@ -36,6 +37,7 @@ import {
   type SlideEventPayload,
 } from "@slide-solution/shared";
 import { prisma } from "../db";
+import { endedSessionGraceMs } from "../ended-grace";
 import { getRateLimiter, MAX_PARTICIPANTS_PER_SESSION, RATE_LIMITS } from "../rate-limit";
 import { getSessionSecret } from "../session";
 import { SESSION_COOKIE, verifySessionToken } from "../session-token";
@@ -384,9 +386,21 @@ export async function handleViewerHello(
     return;
   }
   const room = parsed.success ? await getOrLoadRoom(parsed.data.pin) : undefined;
-  if (!parsed.success || !room || room.status === "ended") {
+  if (!parsed.success || !room) {
     cb?.({ ok: false, reason: "session_not_found" });
     return;
+  }
+  // An ended session stays viewable (thank-you screen) only within the grace
+  // window; afterwards the page itself 404s, so reject here too.
+  if (room.status === "ended") {
+    const row = await prisma.gameSession.findUnique({
+      where: { id: room.sessionId },
+      select: { endedAt: true },
+    });
+    if (!isEndedSessionViewable(row?.endedAt?.getTime() ?? null, Date.now(), endedSessionGraceMs())) {
+      cb?.({ ok: false, reason: "session_not_found" });
+      return;
+    }
   }
   socket.data = { role: "viewer", pin: room.pin };
   await socket.join(roomName(room.pin));
@@ -472,7 +486,14 @@ export async function handlePlayerRejoin(
     where: { reconnectToken: parsed.data.reconnectToken },
     include: { session: true },
   });
-  if (!participant || !canJoinSession(participant.session.status)) {
+  // New joins are refused once ended (canJoinSession), but a player who was in
+  // the session may rejoin within the grace window to see the thank-you screen.
+  const s = participant?.session;
+  const rejoinable =
+    s &&
+    (canJoinSession(s.status) ||
+      isEndedSessionViewable(s.endedAt?.getTime() ?? null, Date.now(), endedSessionGraceMs()));
+  if (!participant || !rejoinable) {
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }

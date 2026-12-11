@@ -594,6 +594,62 @@ async function main() {
   );
   lateS.disconnect();
 
+  // --- ended session stays viewable within the grace window ---
+  const viewerEnd = await connectSocket();
+  const vHello = await emitAck(viewerEnd, "viewer:hello", { pin });
+  check(
+    "viewer:hello ok on ended session within grace (thank-you screen)",
+    vHello?.ok === true && vHello?.state?.phase === "ended",
+    vHello,
+  );
+  viewerEnd.disconnect();
+  // p1s was disconnected by the mid-game reconnect check: use a fresh socket
+  // with Alice's token (an ack on a disconnected socket would never arrive).
+  const p1c = await connectSocket();
+  const p1rejoinEnd = await emitAck(p1c, "player:rejoin", { reconnectToken: p1join.reconnectToken });
+  check(
+    "rejoin ok on ended session within grace (phase ended)",
+    p1rejoinEnd?.ok === true && p1rejoinEnd?.state?.phase === "ended",
+    p1rejoinEnd,
+  );
+  p1c.disconnect();
+  const pageRes = await fetch(`${BASE}/s/${pin}`);
+  check("GET /s/[pin] still 200 right after end (grace window)", pageRes.status === 200, pageRes.status);
+  const hostPageRes = await fetch(`${BASE}/host/${pin}`, { redirect: "manual" });
+  check(
+    "GET /host/[pin] redirects anonymous to /login within grace (302)",
+    (hostPageRes.status === 307 || hostPageRes.status === 308) &&
+      (hostPageRes.headers.get("location") ?? "").includes("/login"),
+    { status: hostPageRes.status, location: hostPageRes.headers.get("location") },
+  );
+  const ghostPage = await fetch(`${BASE}/s/000000`);
+  check("GET /s/[pin] is 404 for an unknown PIN", ghostPage.status === 404, ghostPage.status);
+
+  // --- after the grace window the ended session 404s like an unknown PIN ---
+  // Only runs when the server was started with a shortened grace
+  // (ENDED_SESSION_GRACE_MS=…); the smoke then sets SMOKE_GRACE_MS to the same
+  // value so it does not wait the production 10 minutes.
+  const graceMs = Number(process.env.SMOKE_GRACE_MS ?? "");
+  if (Number.isFinite(graceMs) && graceMs >= 0) {
+    await new Promise((res) => setTimeout(res, graceMs + 500));
+    const afterGrace = await fetch(`${BASE}/s/${pin}`);
+    check(
+      "GET /s/[pin] is 404 once the grace window has expired",
+      afterGrace.status === 404,
+      afterGrace.status,
+    );
+    const viewerLate = await connectSocket();
+    const vLate = await emitAck(viewerLate, "viewer:hello", { pin });
+    check(
+      "viewer:hello rejected after the grace window",
+      vLate?.ok === false && vLate?.reason === "session_not_found",
+      vLate,
+    );
+    viewerLate.disconnect();
+  } else {
+    console.log("SKIP  post-grace 404 checks (set SMOKE_GRACE_MS and ENDED_SESSION_GRACE_MS to enable)");
+  }
+
   // --- regression: the opentext wall must not leak answers across sessions
   // that share the same deck (slides are per-deck, answers are per-session) ---
   r = await trpc("sessions.create", { deckId }, cookie);

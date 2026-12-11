@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   canJoinSession,
+  ENDED_SESSION_GRACE_MS,
+  isEndedSessionViewable,
   isSessionStale,
   LOBBY_STALE_MS,
   maskSlideData,
@@ -50,6 +52,30 @@ describe("canJoinSession", () => {
 
   it("rejects joining once the session has ended", () => {
     expect(canJoinSession("ended")).toBe(false);
+  });
+});
+
+describe("isEndedSessionViewable", () => {
+  const now = 1_000_000_000_000;
+
+  it("treats a null endedAt (end not persisted yet) as viewable", () => {
+    expect(isEndedSessionViewable(null, now)).toBe(true);
+  });
+
+  it("viewable right at endedAt and up to the grace boundary", () => {
+    expect(isEndedSessionViewable(now, now)).toBe(true);
+    expect(isEndedSessionViewable(now - ENDED_SESSION_GRACE_MS, now)).toBe(true);
+    expect(isEndedSessionViewable(now - ENDED_SESSION_GRACE_MS - 1, now)).toBe(false);
+  });
+
+  it("not viewable after the grace window", () => {
+    expect(isEndedSessionViewable(now - ENDED_SESSION_GRACE_MS - 1, now)).toBe(false);
+    expect(isEndedSessionViewable(now - 24 * 60 * 60 * 1000, now)).toBe(false);
+  });
+
+  it("accepts a custom grace window (used by the smoke test)", () => {
+    expect(isEndedSessionViewable(now - 2000, now, 3000)).toBe(true);
+    expect(isEndedSessionViewable(now - 4000, now, 3000)).toBe(false);
   });
 });
 
