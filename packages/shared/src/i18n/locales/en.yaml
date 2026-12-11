@@ -106,6 +106,8 @@ play.your_score: "— your score: {score}"
 play.you: "— playing as {name}"
 reactions.thumbsup: Thumbs up
 reactions.heart: Heart
+reactions.laugh: Laugh
+reactions.wow: Wow
 reactions.sad: Sad
 s.answers_closed: Answers closed…
 s.connecting: Connecting to session {pin}…

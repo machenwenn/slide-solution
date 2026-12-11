@@ -1,9 +1,10 @@
 // Live reactions (emoji feedback from participants during a session).
 // Data-driven on purpose: adding/removing a reaction = one entry here (and
 // one i18n label), the player bar, the projector strip and the animation all
-// render from REACTION_TYPES, so no UI code changes. MVP ships three.
+// render from REACTION_TYPES, so no UI code changes.
+// Order matters: it is the display order on the player bar and projector strip.
 
-export const REACTION_TYPES = ["thumbsup", "heart", "sad"] as const;
+export const REACTION_TYPES = ["thumbsup", "heart", "laugh", "wow", "sad"] as const;
 
 export type ReactionType = (typeof REACTION_TYPES)[number];
 
@@ -11,6 +12,8 @@ export type ReactionType = (typeof REACTION_TYPES)[number];
 export const REACTION_EMOJI: Record<ReactionType, string> = {
   thumbsup: "👍",
   heart: "❤️",
+  laugh: "😂",
+  wow: "😮",
   sad: "😢",
 };
 
@@ -23,8 +26,9 @@ export function isReactionType(value: unknown): value is ReactionType {
   );
 }
 
+/** Zeroed tally covering every declared reaction type (data-driven). */
 export function emptyReactionCounts(): ReactionCounts {
-  return { thumbsup: 0, heart: 0, sad: 0 };
+  return Object.fromEntries(REACTION_TYPES.map((t) => [t, 0])) as ReactionCounts;
 }
 
 /**

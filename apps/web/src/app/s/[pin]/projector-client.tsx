@@ -232,9 +232,10 @@ export default function ProjectorClient({ pin }: { pin: string }) {
 }
 
 // Live reaction strip for the projector: one emoji per reaction type with its
-// running total just below (hidden while zero — nothing displayed at launch),
-// and a floating burst animation above the emoji on every new reaction.
-// Data-driven from REACTION_TYPES: adding/removing a reaction needs no change here.
+// running total just below, and a floating burst animation above the emoji on
+// every new reaction. Data-driven from REACTION_TYPES: adding/removing a
+// reaction needs no change here. The count line always keeps its fixed height
+// (blank while zero — nothing displayed at launch) so the emojis never shift.
 function ReactionStrip({
   counts,
   bursts,
@@ -256,9 +257,11 @@ function ReactionStrip({
           <span className="text-2xl" role="img" aria-label={t(`reactions.${type}`)}>
             {REACTION_EMOJI[type]}
           </span>
-          {counts[type] > 0 && (
-            <span className="font-mono text-sm text-gray-300">{counts[type]}</span>
-          )}
+          {/* Fixed-height line: the total appears only above zero, but the
+              reserved space keeps every emoji at a fixed position. */}
+          <span className="h-5 font-mono text-sm leading-5 text-gray-300">
+            {counts[type] > 0 ? counts[type] : " "}
+          </span>
         </div>
       ))}
     </div>
