@@ -1,7 +1,8 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { TRPCClientError } from "@trpc/client";
 import {
   t,
   tPlural,
@@ -20,6 +21,7 @@ import {
 } from "@slide-solution/shared";
 import { getSlideComponents, UnknownSlide } from "@/components/slides";
 import { disconnectSocket, getSocket, rejoinTokenKey } from "@/lib/socket";
+import { trpc } from "@/lib/trpc";
 import { useServerCountdown } from "@/lib/use-server-countdown";
 import { useLocale } from "@slide-solution/ui";
 
@@ -38,6 +40,26 @@ function PlayPage() {
   const [answered, setAnswered] = useState(false);
   const [slideEvent, setSlideEvent] = useState<SlideEventPayload | null>(null);
   const [kicked, setKicked] = useState(false);
+  const utils = trpc.useUtils();
+  const pinChecked = useRef(false);
+
+  // Proactive PIN check: arriving at /play?pin=… on a session that does not
+  // exist (or has ended) shows the error right away, without pressing Join.
+  useEffect(() => {
+    const p = pin.trim();
+    if (pinChecked.current || p.length !== 6 || state) return;
+    pinChecked.current = true;
+    utils.sessions.check
+      .fetch({ pin: p })
+      .then((r) => {
+        if (r.status === "ended") setError(t("play.session_ended"));
+      })
+      .catch((e) => {
+        if (e instanceof TRPCClientError && e.data?.code === "NOT_FOUND") {
+          setError(t("play.session_not_found"));
+        }
+      });
+  }, [pin, state, utils]);
 
   useEffect(() => {
     const socket = getSocket();
@@ -72,7 +94,15 @@ function PlayPage() {
       const token = pin ? localStorage.getItem(rejoinTokenKey(pin)) : null;
       if (token) {
         socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { reconnectToken: token }, (ack: JoinAck) => {
-          if (ack.ok) setState(ack.state);
+          if (ack.ok) {
+            setState(ack.state);
+          } else if (ack.reason === "session_not_found" || ack.reason === "session_ended") {
+            // Stale token (session gone/ended): drop it and say so.
+            if (pin) localStorage.removeItem(rejoinTokenKey(pin));
+            setError(
+              t(ack.reason === "session_ended" ? "play.session_ended" : "play.session_not_found"),
+            );
+          }
         });
       }
     };

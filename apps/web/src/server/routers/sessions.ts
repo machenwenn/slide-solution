@@ -3,9 +3,38 @@ import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { buildSessionCsv, parseSlideData, pinPayloadSchema } from "@slide-solution/shared";
 import { prisma } from "../db";
-import { protectedProcedure, router } from "../trpc";
+import { getRateLimiter, RATE_LIMITS } from "../rate-limit";
+import { protectedProcedure, publicProcedure, router } from "../trpc";
 
 export const sessionsRouter = router({
+  /**
+   * Public existence check for the player join screen: arriving at
+   * /play?pin=… with an unknown PIN shows "session not found" immediately
+   * (the join ack already reveals the same information). Rate-limited with
+   * the join budgets (per PIN + global) so it cannot serve as a
+   * PIN-enumeration oracle. Returns the status of the most recent session
+   * with this PIN; NOT_FOUND when no session ever used it.
+   */
+  check: publicProcedure
+    .input(pinPayloadSchema)
+    .query(async ({ input }) => {
+      const limiter = await getRateLimiter();
+      const perPin = await limiter.check("join", input.pin, RATE_LIMITS.join.limit, RATE_LIMITS.join.windowMs);
+      const global = await limiter.check("joinGlobal", "global", RATE_LIMITS.joinGlobal.limit, RATE_LIMITS.joinGlobal.windowMs);
+      if (!perPin.allowed || !global.allowed) {
+        throw new TRPCError({ code: "TOO_MANY_REQUESTS", message: "Too many attempts, try again later" });
+      }
+      const session = await prisma.gameSession.findFirst({
+        where: { pin: input.pin },
+        orderBy: { id: "desc" },
+        select: { status: true },
+      });
+      if (!session) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Session not found" });
+      }
+      return { status: session.status };
+    }),
+
   /** Creates a lobby session for one of the caller's decks and returns its PIN. */
   create: protectedProcedure
     .input(z.object({ deckId: z.string().min(1) }))
