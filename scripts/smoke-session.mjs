@@ -265,6 +265,19 @@ async function main() {
     hostStates.map((s) => s.participants?.length),
   );
 
+  // --- reactions are refused during the lobby (UI hides them there) ---
+  const rLobby = await emitAck(p1s, "player:react", { type: "heart" });
+  check("reaction rejected during lobby", rLobby?.ok === false && rLobby?.reason === "lobby", rLobby);
+
+  const showP = waitForState(p1s, (s) => s.phase === "show");
+  const startRes = await emitAck(host, "host:start");
+  check("host:start ok", startRes?.ok === true);
+  const stShow = await showP;
+  check(
+    "players see show on slide 0 with timer",
+    stShow.slide?.id === slideId && stShow.phaseEndsAt !== null && stShow.slidesCount === 8,
+  );
+
   // --- reactions: broadcast + 0.1s anti-flood throttle per participant ---
   const reactionP = waitForEvent(p1s, "reaction");
   const rA = await emitAck(p1s, "player:react", { type: "heart" });
@@ -283,14 +296,6 @@ async function main() {
   const rBad = await emitAck(p1s, "player:react", { type: "clap" });
   check("unknown reaction type rejected", rBad?.ok === false && rBad?.reason === "invalid", rBad);
 
-  const showP = waitForState(p1s, (s) => s.phase === "show");
-  const startRes = await emitAck(host, "host:start");
-  check("host:start ok", startRes?.ok === true);
-  const stShow = await showP;
-  check(
-    "players see show on slide 0 with timer",
-    stShow.slide?.id === slideId && stShow.phaseEndsAt !== null && stShow.slidesCount === 8,
-  );
   check("correctIndex hidden during show", !("correctIndex" in (stShow.slide?.data ?? {})));
 
   const a1 = await emitAck(p1s, "player:answer", { slideId, payload: { optionIndex: 1 } });
