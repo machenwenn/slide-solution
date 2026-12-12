@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import {
   t,
   tPlural,
@@ -38,11 +38,6 @@ function PlayPage() {
   const [answered, setAnswered] = useState(false);
   const [slideEvent, setSlideEvent] = useState<SlideEventPayload | null>(null);
   const [kicked, setKicked] = useState(false);
-  // Mirrors `state` for use inside socket callbacks (auto-rejoin guard).
-  const stateRef = useRef<PlayerSnapshot | null>(null);
-  useEffect(() => {
-    stateRef.current = state;
-  }, [state]);
 
   useEffect(() => {
     const socket = getSocket();
@@ -64,24 +59,34 @@ function PlayPage() {
     socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
     socket.on(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
     socket.on(SOCKET_EVENTS.STATE_DIFF, onDiff);
-    // Kicked by the host: drop the rejoin token and leave the session.
+    // Kicked by the host: show the kicked message and drop the socket, but
+    // KEEP the session ID (reconnectToken) — the kick is intentional and shown
+    // to the player, yet a later visit via the same session ID rejoins the
+    // game with the same pseudo and score (the server clears kickedAt).
     const onKicked = () => {
-      if (pin) localStorage.removeItem(rejoinTokenKey(pin));
       setKicked(true);
       setState(null);
       disconnectSocket();
     };
     socket.on(SOCKET_EVENTS.KICKED, onKicked);
-    // Reconnect recovery: only when this page is already in a session (the
-    // socket dropped mid-game). On a fresh load the user must click Join —
-    // arriving with ?pin=… must not silently rejoin a past session.
+    // Reconnect recovery via the session ID: whenever this device holds a
+    // reconnectToken for this PIN (socket drop, browser closed, page refresh),
+    // rejoin automatically — the user never re-enters their pseudo; the server
+    // restores the same participant (pseudo, score, answers) into the session.
     const onConnect = () => {
       const token = pin ? localStorage.getItem(rejoinTokenKey(pin)) : null;
-      if (token && stateRef.current) {
-        socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { reconnectToken: token }, (ack: JoinAck) => {
-          if (ack.ok) setState(ack.state);
-        });
-      }
+      if (!token) return;
+      socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { reconnectToken: token }, (ack: JoinAck) => {
+        if (ack.ok) {
+          setKicked(false);
+          setState(ack.state);
+        } else {
+          // Unknown or ended-past-grace session: drop the stale session ID and
+          // fall back to the PIN/pseudo join form.
+          localStorage.removeItem(rejoinTokenKey(pin));
+          setState(null);
+        }
+      });
     };
     socket.on("connect", onConnect);
     if (socket.connected) onConnect();
@@ -108,7 +113,10 @@ function PlayPage() {
     setSlideEvent(null);
   }, [slideId]);
 
-  // Join happens ONLY on button click: no proactive check, no silent rejoin.
+  // Fresh join happens ONLY on button click. If this device already holds a
+  // session ID for this PIN, the click rejoins that identity (score, answers)
+  // instead of creating a duplicate participant with the same pseudo — the
+  // session ID is the identity rule, the pseudo is not.
   const join = () => {
     setError(null);
     const socket = getSocket();

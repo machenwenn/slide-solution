@@ -100,12 +100,20 @@ async function allow(scope: keyof typeof RATE_LIMITS, key: string): Promise<bool
   return rl.allowed;
 }
 
+/**
+ * Display roster: only participants currently connected and not kicked.
+ * Disconnected or kicked players disappear from the pseudo lists (host,
+ * projector) but stay in room.participants / Postgres, so the leaderboard,
+ * results and the CSV export keep everyone. A rejoin re-adds them here.
+ */
 function listParticipants(room: RoomRuntime) {
-  return [...room.participants.values()].map((p) => ({
-    id: p.id,
-    displayName: p.displayName,
-    kickedAt: p.kickedAt === null ? null : new Date(p.kickedAt).toISOString(),
-  }));
+  return [...room.participants.values()]
+    .filter((p) => p.socketId !== null && p.kickedAt === null)
+    .map((p) => ({
+      id: p.id,
+      displayName: p.displayName,
+      kickedAt: p.kickedAt === null ? null : new Date(p.kickedAt).toISOString(),
+    }));
 }
 
 /**
@@ -271,16 +279,19 @@ async function emitLeaderboard(io: Server, room: RoomRuntime): Promise<void> {
 /**
  * Wheel colors are server-authoritative: stored per slide in slideState and
  * broadcast with the state, so every screen renders the identical wheel.
- * Entering a spinner slide assigns them; every join/kick while the spinner
- * slide is current reshuffles ALL colors (adjacency-safe, see wheel.ts).
- * Kicked participants are excluded from the wheel (they stay in the roster).
+ * Entering a spinner slide assigns them; every join/kick/disconnect while the
+ * spinner slide is current reshuffles ALL colors (adjacency-safe, see wheel.ts).
+ * Kicked or disconnected participants are excluded from the wheel (they stay
+ * in the persisted roster, just not on screen).
  */
 function refreshWheelColors(room: RoomRuntime, reshuffle: boolean): void {
   const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
   if (!slide || slide.type !== "spinner") return;
   if (!reshuffle && SPINNER_COLORS_KEY in room.slideState) return;
   room.slideState[SPINNER_COLORS_KEY] = assignWheelColors(
-    [...room.participants.values()].filter((p) => p.kickedAt === null).map((p) => p.id),
+    [...room.participants.values()]
+      .filter((p) => p.socketId !== null && p.kickedAt === null)
+      .map((p) => p.id),
   );
 }
 
@@ -868,7 +879,14 @@ export function handleDisconnect(io: Server, socket: Socket): void {
   if (!room) return;
   if (d.role === "player" && d.participantId) {
     const p = room.participants.get(d.participantId);
-    if (p && p.socketId === socket.id) p.socketId = null;
+    if (p && p.socketId === socket.id) {
+      p.socketId = null;
+      // A websocket disconnect removes the player from the displayed roster
+      // (pseudo lists, spinner wheel) but never from the persisted session:
+      // rejoin via the reconnect token restores them with their score.
+      refreshWheelColors(room, true);
+      broadcastMembership(io, room);
+    }
     void prisma.participant
       .update({ where: { id: d.participantId }, data: { lastSeenAt: new Date() } })
       .catch(() => {});

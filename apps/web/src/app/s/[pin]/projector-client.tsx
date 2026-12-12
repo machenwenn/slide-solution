@@ -184,6 +184,11 @@ export default function ProjectorClient({ pin }: { pin: string }) {
           </a>
         </header>
       )}
+      {state.phase !== "ended" && (
+        <div className="flex justify-end border-b border-gray-800 bg-gray-900 px-4 py-1 text-sm text-gray-400">
+          {tPlural("s.connected", state.participants.length)}
+        </div>
+      )}
       <div className="flex flex-1 flex-col items-center justify-center p-4 text-center sm:p-8">
       {(state.phase === "show" || state.phase === "locked" || state.phase === "reveal") &&
         slide && (

@@ -162,14 +162,10 @@ export default function HostClient({ pin }: { pin: string }) {
                   key={p.id}
                   className="flex items-center justify-between rounded border px-3 py-1 text-sm"
                 >
-                  {/* Kicked players stay listed (the roster never shrinks); the
-                      kick is purely cosmetic: name greyed out, still re-kickable
-                      so kickedAt keeps the latest kick time. */}
-                  <span
-                    className={`truncate ${p.kickedAt !== null ? "text-gray-500 line-through" : ""}`}
-                  >
-                    {p.displayName}
-                  </span>
+                  {/* Only connected, non-kicked players are listed: a kick or a
+                      websocket disconnect removes the pseudo from this list
+                      (the persisted session/leaderboard/CSV keep it). */}
+                  <span className="truncate">{p.displayName}</span>
                   <button
                     type="button"
                     onClick={() => intent(SOCKET_EVENTS.HOST_KICK, { participantId: p.id })}

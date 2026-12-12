@@ -109,6 +109,8 @@ reactions.laugh: Rire
 reactions.wow: Étonné
 reactions.sad: Triste
 s.answers_closed: Réponses closes…
+s.connected_one: "{count} joueur connecté"
+s.connected_other: "{count} joueurs connectés"
 s.connecting: "Connexion à la session {pin}…"
 s.in_lobby_one: "{count} joueur dans le salon"
 s.in_lobby_other: "{count} joueurs dans le salon"
