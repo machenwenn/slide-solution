@@ -54,6 +54,17 @@ function waitForEvent(socket, event, timeoutMs = 5000, predicate = null) {
   });
 }
 
+// auth is rate limited per IP (10/min) and CI runs several smokes back to back
+// from one IP — on 429, wait out the window and retry.
+async function register(email) {
+  let r = await trpc("auth.register", { email, password: "password123" });
+  for (let attempt = 0; attempt < 3 && r.data?.user?.email !== email; attempt++) {
+    await new Promise((res) => setTimeout(res, 61_000));
+    r = await trpc("auth.register", { email, password: "password123" });
+  }
+  return r;
+}
+
 async function main() {
   // 0. partial unique index exists in the DB
   const idx = await prisma.$queryRawUnsafe(
@@ -65,9 +76,9 @@ async function main() {
 
   // 1. user + deck + quiz slide via tRPC
   const email = `smoke-pin-${Date.now()}@example.com`;
-  let r = await trpc("auth.register", { email, password: "password123" });
+  let r = await register(email);
   const cookie = r.cookie;
-  check("auth.register", r.data?.user?.email === email);
+  check("auth.register", r.data?.user?.email === email, r.error);
   r = await trpc("decks.create", { title: "PIN reuse deck" }, cookie);
   const deckId = r.data?.id;
   r = await trpc("decks.addSlide", { id: deckId, type: "quiz" }, cookie);

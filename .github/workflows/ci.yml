@@ -137,11 +137,13 @@ jobs:
           cat /tmp/server.log
           exit 1
 
-      - name: Realtime smoke test (full session flow over Socket.IO)
-        run: SMOKE_URL=http://localhost:3001 SMOKE_GRACE_MS=15000 node scripts/smoke-session.mjs
-
+      # Order matters: smoke-session deliberately exhausts the per-IP auth rate
+      # limit (10/min) at its end, so the other smokes must run BEFORE it.
       - name: Roster smoke test (kick mark, connected-only display, multi-window, CSV persistence)
         run: SMOKE_URL=http://localhost:3001 node scripts/smoke-roster.mjs
 
       - name: PIN reuse smoke test
         run: SMOKE_URL=http://localhost:3001 node scripts/smoke-pin-reuse.mjs
+
+      - name: Realtime smoke test (full session flow over Socket.IO)
+        run: SMOKE_URL=http://localhost:3001 SMOKE_GRACE_MS=15000 node scripts/smoke-session.mjs
