@@ -6,6 +6,7 @@ import {
   currentLocale,
   getActiveLocale,
   getActiveLocaleServer,
+  markLocaleHydrationComplete,
   setActiveLocale,
   subscribeLocale,
   type Locale,
@@ -23,6 +24,10 @@ export function useLocale(): Locale {
 export function LocaleProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     // After mount only: never read navigator/localStorage during render.
+    // Marking hydration complete first lets getActiveLocale() return the real
+    // locale from now on (during hydration it stays on the default locale so
+    // the client tree matches the server HTML).
+    markLocaleHydrationComplete();
     setActiveLocale(currentLocale());
   }, []);
   return <>{children}</>;

@@ -48,10 +48,23 @@ export function currentLocale(): Locale {
 // the LocaleProvider switches it to the detected locale after mount, and the
 // LocaleSwitcher changes it live without any page reload.
 let activeLocale: Locale = DEFAULT_LOCALE;
+// Client-only: false until the first mount effect ran. While hydration is in
+// progress, getActiveLocale() must return the default locale so t() in the
+// hydration render matches the (always default-locale) server HTML — even if a
+// stored locale exists. Without this, a stored "fr" leaks into the hydration
+// render and React reports "server rendered en / client rendered fr".
+let hydrationComplete = false;
 const localeListeners = new Set<() => void>();
 
 export function getActiveLocale(): Locale {
+  if (typeof window !== "undefined" && !hydrationComplete) return DEFAULT_LOCALE;
   return activeLocale;
+}
+
+/** Called once by the LocaleProvider mount effect: hydration is over, the real
+ *  (stored/detected) locale may now be applied and rendered. */
+export function markLocaleHydrationComplete(): void {
+  hydrationComplete = true;
 }
 
 /** Server snapshot for useSyncExternalStore: always the default locale. */
@@ -71,18 +84,6 @@ export function setActiveLocale(locale: Locale): void {
   if (locale === activeLocale) return;
   activeLocale = locale;
   for (const listener of [...localeListeners]) listener();
-}
-
-/**
- * SSR always renders in the default locale (the server never reads
- * localStorage/navigator), so on client-side navigation the active locale must
- * be reset to the default DURING the hydration render — otherwise t() calls in
- * client components would produce e.g. French text against English SSR HTML
- * and React would report a hydration mismatch. The real (stored/detected)
- * locale is re-applied after mount by the LocaleProvider effect.
- */
-export function resetActiveLocaleForHydration(): void {
-  activeLocale = DEFAULT_LOCALE;
 }
 
 /** Persists the locale choice (client-side only). */

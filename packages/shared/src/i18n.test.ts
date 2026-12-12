@@ -8,7 +8,6 @@ import {
   getActiveLocale,
   getActiveLocaleServer,
   isLocale,
-  resetActiveLocaleForHydration,
   setActiveLocale,
   subscribeLocale,
   t,
@@ -107,15 +106,6 @@ describe("reactive active locale (dynamic switch, hydration-safe)", () => {
     expect(getActiveLocaleServer()).toBe(DEFAULT_LOCALE);
     // t() without explicit locale must use the active locale, not navigator
     expect(t("play.join")).toBe(STRINGS.en["play.join"]);
-  });
-
-  it("resetActiveLocaleForHydration returns to the default locale (SSR parity)", () => {
-    setActiveLocale("fr");
-    expect(t("play.join")).toBe(STRINGS.fr["play.join"]);
-    resetActiveLocaleForHydration();
-    expect(getActiveLocale()).toBe(DEFAULT_LOCALE);
-    expect(t("play.join")).toBe(STRINGS.en["play.join"]);
-    setActiveLocale("en");
   });
 
   it("setActiveLocale switches t() output and notifies subscribers", () => {
