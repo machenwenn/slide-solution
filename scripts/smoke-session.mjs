@@ -302,10 +302,21 @@ async function main() {
   check("p1 correct answer accepted", a1?.ok === true);
   const a1dup = await emitAck(p1s, "player:answer", { slideId, payload: { optionIndex: 0 } });
   check("duplicate answer rejected", a1dup?.ok === false && a1dup?.reason === "duplicate");
-  const a2 = await emitAck(p2s, "player:answer", { slideId, payload: { optionIndex: 0 } });
-  check("p2 wrong answer accepted", a2?.ok === true);
+  // wrong-slide answer while still in "show" (after all answered, the slide
+  // auto-locks and the ack reason would be "locked" instead)
   const aBad = await emitAck(p2s, "player:answer", { slideId: "nope", payload: { optionIndex: 0 } });
   check("answer on wrong slide rejected", aBad?.ok === false && aBad?.reason === "wrong_slide");
+  const autoLockP = waitForState(p1s, (s) => s.phase === "locked");
+  const a2 = await emitAck(p2s, "player:answer", { slideId, payload: { optionIndex: 0 } });
+  check("p2 wrong answer accepted", a2?.ok === true);
+  const stLocked = await autoLockP;
+  check(
+    "quiz auto-locks when all participants answered (answeredCount 2/2, timer cleared)",
+    stLocked.phase === "locked" &&
+      stLocked.slideState?.answeredCount === 2 &&
+      stLocked.phaseEndsAt === null,
+    { phase: stLocked.phase, slideState: stLocked.slideState, phaseEndsAt: stLocked.phaseEndsAt },
+  );
 
   const resultsP = waitForEvent(p1s, "results");
   const rev = await emitAck(host, "host:reveal");

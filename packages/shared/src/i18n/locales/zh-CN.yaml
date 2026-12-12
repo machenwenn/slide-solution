@@ -109,6 +109,7 @@ reactions.laugh: 大笑
 reactions.wow: 惊讶
 reactions.sad: 难过
 s.answers_closed: 答案已关闭…
+s.answered_count: "已回答 {answered}/{total}"
 s.connected_one: "已连接 {count} 位参与者"
 s.connected_other: "已连接 {count} 位参与者"
 s.connecting: "正在连接活动 {pin}…"

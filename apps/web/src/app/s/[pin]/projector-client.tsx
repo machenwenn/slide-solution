@@ -166,6 +166,14 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   // participants can still join from the QR code or the link.
   return (
     <main className="relative flex min-h-screen flex-col">
+      {slide?.type === "quiz" && (state.phase === "show" || state.phase === "locked") && (
+        <div className="absolute left-4 top-16 z-10 rounded bg-gray-900/80 px-3 py-1 text-sm sm:top-20">
+          {t("s.answered_count", {
+            answered: Number(state.slideState?.answeredCount ?? 0),
+            total: state.participants.length,
+          })}
+        </div>
+      )}
       {state.phase !== "ended" && (
         <div className="absolute bottom-6 left-1/2 z-10 -translate-x-1/2">
           <ReactionStrip counts={reactionCounts} bursts={bursts} onBurstDone={removeBurst} />

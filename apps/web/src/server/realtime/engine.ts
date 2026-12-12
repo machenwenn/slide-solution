@@ -11,6 +11,7 @@ import {
   canReact,
   REACTION_MIN_INTERVAL_MS,
   reactPayloadSchema,
+  allParticipantsAnswered,
   canAcceptAnswer,
   canJoinSession,
   isEndedSessionViewable,
@@ -641,6 +642,23 @@ export async function handleAnswer(
     where: { id: d.participantId },
     data: { lastSeenAt: new Date() },
   });
+  // Live answered count for the current slide (projector badge "x/y answered"):
+  // kept in slideState so it resets automatically when the slide changes.
+  const answeredCount = m.size;
+  room.slideState = { ...room.slideState, answeredCount };
+  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
+    slideState: { ...room.slideState },
+    serverNow: Date.now(),
+  });
+  // Auto-lock a "once" slide (quiz) as soon as every participant has answered:
+  // no need to wait for the slide timer to run out.
+  if (
+    def.answerPolicy === "once" &&
+    room.phase === "show" &&
+    allParticipantsAnswered(room.participants.size, answeredCount)
+  ) {
+    await applyIntent(io, room, "lock");
+  }
   // Slide types with liveResults (poll / wordcloud / opentext) re-broadcast
   // the aggregate on each answer while the slide is shown.
   if (def.liveResults && room.slideIndex !== null) {

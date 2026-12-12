@@ -178,3 +178,12 @@ export function canAcceptAnswer(state: RoomState, slideId: string): boolean {
   if (state.phase !== "show") return false;
   return currentSlide(state)?.id === slideId;
 }
+
+/**
+ * True when every participant has answered the current slide. Used by the
+ * engine to auto-lock "once" slides (quiz) without waiting for the timer.
+ * A room with zero participants never auto-locks.
+ */
+export function allParticipantsAnswered(participantCount: number, answeredCount: number): boolean {
+  return participantCount > 0 && answeredCount >= participantCount;
+}

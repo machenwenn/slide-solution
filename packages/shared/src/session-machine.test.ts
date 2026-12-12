@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   applyHostIntent,
+  allParticipantsAnswered,
   canAcceptAnswer,
   currentSlide,
   type RoomState,
@@ -184,6 +185,16 @@ describe("canAcceptAnswer", () => {
     if (!locked.ok) throw new Error("lock failed");
     expect(canAcceptAnswer(locked.state, "s0")).toBe(false);
     expect(canAcceptAnswer(room(), "s0")).toBe(false);
+  });
+});
+
+describe("allParticipantsAnswered", () => {
+  it("true only when every participant answered (and the room is not empty)", () => {
+    expect(allParticipantsAnswered(0, 0)).toBe(false);
+    expect(allParticipantsAnswered(2, 1)).toBe(false);
+    expect(allParticipantsAnswered(2, 2)).toBe(true);
+    expect(allParticipantsAnswered(2, 3)).toBe(true);
+    expect(allParticipantsAnswered(1, 1)).toBe(true);
   });
 });
 

@@ -109,6 +109,7 @@ reactions.laugh: Lachen
 reactions.wow: Erstaunt
 reactions.sad: Traurig
 s.answers_closed: Antworten geschlossen…
+s.answered_count: "{answered}/{total} haben geantwortet"
 s.connected_one: "{count} Spieler verbunden"
 s.connected_other: "{count} Spieler verbunden"
 s.connecting: "Verbinde mit Session {pin}…"
