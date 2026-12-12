@@ -139,3 +139,9 @@ jobs:
 
       - name: Realtime smoke test (full session flow over Socket.IO)
         run: SMOKE_URL=http://localhost:3001 SMOKE_GRACE_MS=15000 node scripts/smoke-session.mjs
+
+      - name: Roster smoke test (kick mark, connected-only display, multi-window, CSV persistence)
+        run: SMOKE_URL=http://localhost:3001 node scripts/smoke-roster.mjs
+
+      - name: PIN reuse smoke test
+        run: SMOKE_URL=http://localhost:3001 node scripts/smoke-pin-reuse.mjs

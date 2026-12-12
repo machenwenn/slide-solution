@@ -108,7 +108,7 @@ async function allow(scope: keyof typeof RATE_LIMITS, key: string): Promise<bool
  */
 function listParticipants(room: RoomRuntime) {
   return [...room.participants.values()]
-    .filter((p) => p.socketId !== null && p.kickedAt === null)
+    .filter((p) => p.socketIds.size > 0 && p.kickedAt === null)
     .map((p) => ({
       id: p.id,
       displayName: p.displayName,
@@ -123,13 +123,12 @@ function listParticipants(room: RoomRuntime) {
  */
 function broadcastState(io: Server, room: RoomRuntime): void {
   const base = buildState(room);
-  const playerSocketIds = [...room.participants.values()]
-    .map((p) => p.socketId)
-    .filter((id): id is string => id !== null);
+  const playerSocketIds = [...room.participants.values()].flatMap((p) => [...p.socketIds]);
   io.to(roomName(room.pin)).except(playerSocketIds).emit(SOCKET_EVENTS.STATE, base);
   for (const p of room.participants.values()) {
-    if (p.socketId) {
-      io.to(p.socketId).emit(SOCKET_EVENTS.STATE, buildPlayerSnapshot(room, p.id));
+    // Every connected window/device of the participant gets its own snapshot.
+    for (const sid of p.socketIds) {
+      io.to(sid).emit(SOCKET_EVENTS.STATE, buildPlayerSnapshot(room, p.id));
     }
   }
 }
@@ -290,7 +289,7 @@ function refreshWheelColors(room: RoomRuntime, reshuffle: boolean): void {
   if (!reshuffle && SPINNER_COLORS_KEY in room.slideState) return;
   room.slideState[SPINNER_COLORS_KEY] = assignWheelColors(
     [...room.participants.values()]
-      .filter((p) => p.socketId !== null && p.kickedAt === null)
+      .filter((p) => p.socketIds.size > 0 && p.kickedAt === null)
       .map((p) => p.id),
   );
 }
@@ -380,7 +379,7 @@ export async function handleHostHello(
     cb?.({ ok: false, reason: "not_owner" });
     return;
   }
-  room.hostSocketId = socket.id;
+  room.hostSocketIds.add(socket.id);
   socket.data = { role: "host", pin: room.pin };
   await socket.join(roomName(room.pin));
   cb?.({ ok: true, state: buildState(room) });
@@ -466,7 +465,7 @@ export async function handlePlayerJoin(
     displayName: participant.displayName,
     score: participant.score,
     reconnectToken: participant.reconnectToken,
-    socketId: socket.id,
+    socketIds: new Set([socket.id]),
     lastReactAt: 0,
     kickedAt: null,
   };
@@ -520,7 +519,9 @@ export async function handlePlayerRejoin(
   }
   const existing = room.participants.get(participant.id);
   if (existing) {
-    existing.socketId = socket.id;
+    // Multi-window/multi-device: the same session ID may be online from
+    // several sockets at once — add this socket, keep the others.
+    existing.socketIds.add(socket.id);
     // Rejoining clears a previous kick: same participant, score preserved.
     existing.kickedAt = null;
   } else {
@@ -529,7 +530,7 @@ export async function handlePlayerRejoin(
       displayName: participant.displayName,
       score: participant.score,
       reconnectToken: participant.reconnectToken,
-      socketId: socket.id,
+      socketIds: new Set([socket.id]),
       lastReactAt: 0,
       kickedAt: null,
     });
@@ -734,7 +735,7 @@ export async function handleHostAction(
     cb?.({ ok: false, reason: parsed.success ? "session_not_found" : "invalid" });
     return;
   }
-  if (d.role !== "host" || room.hostSocketId !== socket.id) {
+  if (d.role !== "host" || !room.hostSocketIds.has(socket.id)) {
     cb?.({ ok: false, reason: "forbidden" });
     return;
   }
@@ -787,7 +788,7 @@ export async function handleHostIntent(
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }
-  if (d.role !== "host" || room.hostSocketId !== socket.id) {
+  if (d.role !== "host" || !room.hostSocketIds.has(socket.id)) {
     cb?.({ ok: false, reason: "forbidden" });
     return;
   }
@@ -812,12 +813,13 @@ async function kickParticipant(
   if (!participant) return undefined;
   const kickedAt = Date.now();
   participant.kickedAt = kickedAt;
-  const socketId = participant.socketId;
-  participant.socketId = null;
-  if (socketId) {
-    io.to(socketId).emit(SOCKET_EVENTS.KICKED);
-    void io.sockets.sockets.get(socketId)?.leave(roomName(room.pin));
+  // Detach EVERY connected window/device of the participant (same session ID
+  // may be online from several sockets): each receives `kicked`.
+  for (const sid of participant.socketIds) {
+    io.to(sid).emit(SOCKET_EVENTS.KICKED);
+    void io.sockets.sockets.get(sid)?.leave(roomName(room.pin));
   }
+  participant.socketIds.clear();
   await prisma.participant
     .update({
       where: { id: participant.id },
@@ -841,7 +843,7 @@ function hostModerationGuard(
   if (!parsed.success || !room) {
     return { error: parsed.success ? "session_not_found" : "invalid" };
   }
-  if (d.role !== "host" || room.hostSocketId !== socket.id) {
+  if (d.role !== "host" || !room.hostSocketIds.has(socket.id)) {
     return { error: "forbidden" };
   }
   return { room, participantId: parsed.data.participantId };
@@ -879,19 +881,22 @@ export function handleDisconnect(io: Server, socket: Socket): void {
   if (!room) return;
   if (d.role === "player" && d.participantId) {
     const p = room.participants.get(d.participantId);
-    if (p && p.socketId === socket.id) {
-      p.socketId = null;
-      // A websocket disconnect removes the player from the displayed roster
-      // (pseudo lists, spinner wheel) but never from the persisted session:
-      // rejoin via the reconnect token restores them with their score.
-      refreshWheelColors(room, true);
-      broadcastMembership(io, room);
+    if (p) {
+      // Multi-window: only remove THIS socket. The player leaves the displayed
+      // roster (pseudo lists, spinner wheel) when their LAST socket goes away,
+      // but never the persisted session — rejoin via the reconnect token
+      // restores them with their score.
+      p.socketIds.delete(socket.id);
+      if (p.socketIds.size === 0) {
+        refreshWheelColors(room, true);
+        broadcastMembership(io, room);
+      }
     }
     void prisma.participant
       .update({ where: { id: d.participantId }, data: { lastSeenAt: new Date() } })
       .catch(() => {});
   }
-  if (d.role === "host" && room.hostSocketId === socket.id) {
-    room.hostSocketId = null;
+  if (d.role === "host") {
+    room.hostSocketIds.delete(socket.id);
   }
 }

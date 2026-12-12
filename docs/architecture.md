@@ -53,6 +53,8 @@ Reconnect: the player's session ID is the `reconnectToken` (UUID, stored in `Par
 
 Roster vs persisted data: the broadcast `participants` list (host console, projector, lobby chips, spinner wheel) shows only CONNECTED, non-kicked players — a websocket disconnect or a `host:kick` removes the pseudo from those displays immediately. The persisted session (Postgres rows: participant, score, answers) is never reduced: the leaderboard, results and the CSV export always include everyone, and a rejoin (even after a kick, which clears `kickedAt`) puts the pseudo back on screen with its score intact.
 
+Multi-window: one participant (session ID) may be connected from SEVERAL sockets at once (several browser tabs/devices). The participant leaves the display roster only when its LAST socket disconnects (`socketIds` set per participant; same for the host's `hostSocketIds`). A kick detaches and notifies every socket of the participant.
+
 Timer: server-side only (Redis key with TTL, or in-process with periodic sync); clients display a countdown from timestamps broadcast in state, never from their own timer start.
 
 ## 5. Slide type system (plugin architecture)

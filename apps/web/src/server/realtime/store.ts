@@ -24,7 +24,12 @@ export interface RoomParticipant {
   displayName: string;
   score: number;
   reconnectToken: string;
-  socketId: string | null;
+  /**
+   * All currently connected sockets of this participant. A participant may be
+   * online from several windows/devices at once (same session ID): it stays
+   * "connected" until the LAST socket disconnects.
+   */
+  socketIds: Set<string>;
   /** Last accepted reaction timestamp (ms) — anti-flood throttle (0.1s min). */
   lastReactAt: number;
   /**
@@ -43,7 +48,8 @@ export interface CachedAnswer {
 export interface RoomRuntime extends RoomState {
   ownerId: string;
   slides: RuntimeSlide[];
-  hostSocketId: string | null;
+  /** All connected host sockets (the host may have several windows open). */
+  hostSocketIds: Set<string>;
   startedAt: number | null;
   participants: Map<string, RoomParticipant>;
   /** slideId -> participantId -> answer */
@@ -145,7 +151,7 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     slides,
     serverNow: Date.now(),
     phaseEndsAt: session.phaseEndsAt ? session.phaseEndsAt.getTime() : null,
-    hostSocketId: null,
+    hostSocketIds: new Set(),
     startedAt: session.startedAt ? session.startedAt.getTime() : null,
     participants: new Map(),
     answers: new Map(),
@@ -176,7 +182,7 @@ export async function recoverRooms(): Promise<number> {
           displayName: p.displayName,
           score: p.score,
           reconnectToken: p.reconnectToken,
-          socketId: null,
+          socketIds: new Set(),
           lastReactAt: 0,
           kickedAt: p.kickedAt?.getTime() ?? null,
         });
