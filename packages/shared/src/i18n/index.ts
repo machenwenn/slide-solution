@@ -73,6 +73,18 @@ export function setActiveLocale(locale: Locale): void {
   for (const listener of [...localeListeners]) listener();
 }
 
+/**
+ * SSR always renders in the default locale (the server never reads
+ * localStorage/navigator), so on client-side navigation the active locale must
+ * be reset to the default DURING the hydration render — otherwise t() calls in
+ * client components would produce e.g. French text against English SSR HTML
+ * and React would report a hydration mismatch. The real (stored/detected)
+ * locale is re-applied after mount by the LocaleProvider effect.
+ */
+export function resetActiveLocaleForHydration(): void {
+  activeLocale = DEFAULT_LOCALE;
+}
+
 /** Persists the locale choice (client-side only). */
 export function setLocale(locale: Locale): void {
   if (typeof window === "undefined") return;
