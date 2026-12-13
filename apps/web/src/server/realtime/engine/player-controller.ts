@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import type { Server, Socket } from "socket.io";
 import {
   SOCKET_EVENTS,
@@ -12,6 +12,7 @@ import { prisma } from "../../db";
 import { endedSessionGraceMs } from "../../ended-grace";
 import { MAX_PARTICIPANTS_PER_SESSION } from "../../rate-limit";
 import {
+  enqueue,
   getOrLoadRoom,
   getRoom,
   roomName,
@@ -105,6 +106,14 @@ export async function handlePlayerRejoin(
     cb?.({ ok: false, reason: "rate_limited" });
     return;
   }
+  // Per-TOKEN budget as well, keyed by hash so the raw bearer token never
+  // lands in a Redis key: a leaked token must not be brute-forceable at the
+  // same speed from many IPs.
+  const tokenHash = createHash("sha256").update(parsed.data.reconnectToken).digest("hex");
+  if (!(await allow("rejoinToken", tokenHash))) {
+    cb?.({ ok: false, reason: "rate_limited" });
+    return;
+  }
   const participant = await prisma.participant.findUnique({
     where: { reconnectToken: parsed.data.reconnectToken },
     include: { session: true },
@@ -125,39 +134,61 @@ export async function handlePlayerRejoin(
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }
-  const existing = room.participants.get(participant.id);
-  if (existing) {
-    // Multi-window/multi-device: the same session ID may be online from
-    // several sockets at once — add this socket, keep the others.
-    existing.socketIds.add(socket.id);
-    // Rejoining clears a previous kick: same participant, score preserved.
-    existing.kickedAt = null;
-  } else {
-    room.participants.set(participant.id, {
-      id: participant.id,
-      displayName: participant.displayName,
-      score: participant.score,
-      reconnectToken: participant.reconnectToken,
-      socketIds: new Set([socket.id]),
-      lastReactAt: 0,
-      kickedAt: null,
-    });
-  }
   socket.data = {
     role: "player",
     pin: room.pin,
     participantId: participant.id,
   };
   await socket.join(roomName(room.pin));
-  await prisma.participant.update({
-    where: { id: participant.id },
-    data: { lastSeenAt: new Date(), kickedAt: null },
+  // Attach + ROTATE the reconnect token, serialized per session: two rejoins
+  // racing with the same token must not both succeed — the first rotates, the
+  // second finds a stale (revoked) token and is rejected. On success the ack
+  // carries the NEW token; the old one no longer matches anything and is
+  // effectively revoked. Every rejoin is audited (rejoinCount / lastRejoinAt).
+  const rotated = await enqueue(room, async (): Promise<string | null> => {
+    const existing = room.participants.get(participant.id);
+    const currentToken = existing?.reconnectToken ?? participant.reconnectToken;
+    if (currentToken !== parsed.data.reconnectToken) return null;
+    const newToken = randomUUID();
+    await prisma.participant.update({
+      where: { id: participant.id },
+      data: {
+        reconnectToken: newToken,
+        rejoinCount: { increment: 1 },
+        lastRejoinAt: new Date(),
+        lastSeenAt: new Date(),
+        kickedAt: null,
+      },
+    });
+    if (existing) {
+      // Multi-window/multi-device: the same session ID may be online from
+      // several sockets at once — add this socket, keep the others.
+      existing.socketIds.add(socket.id);
+      existing.reconnectToken = newToken;
+      // Rejoining clears a previous kick: same participant, score preserved.
+      existing.kickedAt = null;
+    } else {
+      room.participants.set(participant.id, {
+        id: participant.id,
+        displayName: participant.displayName,
+        score: participant.score,
+        reconnectToken: newToken,
+        socketIds: new Set([socket.id]),
+        lastReactAt: 0,
+        kickedAt: null,
+      });
+    }
+    return newToken;
   });
+  if (rotated === null) {
+    cb?.({ ok: false, reason: "session_not_found" });
+    return;
+  }
   broadcastState(io, room);
   cb?.({
     ok: true,
     participantId: participant.id,
-    reconnectToken: participant.reconnectToken,
+    reconnectToken: rotated,
     state: buildPlayerSnapshot(room, participant.id),
   });
 }

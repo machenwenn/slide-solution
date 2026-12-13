@@ -126,7 +126,9 @@ async function main() {
   ack = await emitAck(winA, "player:join", { pin, displayName: "Alice" });
   check("player:join ok (Alice)", ack.ok === true, ack);
   const aliceId = ack.participantId;
-  const token = ack.reconnectToken;
+  // The server ROTATES the reconnect token on every rejoin: always use the
+  // latest one returned by the last ack (the previous one is revoked).
+  let token = ack.reconnectToken;
 
   const showP = waitForEvent(winA, "state", 8000, (s) => s.phase === "show");
   ack = await emitAck(host, "host:start");
@@ -171,6 +173,7 @@ async function main() {
   const winC = await connectSocket();
   ack = await emitAck(winC, "player:rejoin", { reconnectToken: token });
   check("rejoin after disconnect restores same participant", ack.ok === true && ack.participantId === aliceId && ack.state?.self?.score > 0, ack);
+  token = ack.reconnectToken;
   roster = await displayRoster(pin);
   check("rejoined Alice visible again in display roster", roster.some((p) => p.id === aliceId), roster);
 
@@ -190,10 +193,20 @@ async function main() {
   check("CSV keeps kicked player with kicked_at timestamp",
     !!aliceCsv2 && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(aliceCsv2[4] ?? ""), aliceCsv2);
 
-  // 8. kicked player rejoins via session ID -> mark cleared, back in roster
+  // 8. kicked player rejoins via session ID -> mark cleared, back in roster.
+  // The rejoin ROTATES the token: the previous one must be revoked.
+  const prevToken = token;
   const winD = await connectSocket();
   ack = await emitAck(winD, "player:rejoin", { reconnectToken: token });
   check("kicked player CAN rejoin via session ID (same participant, score kept)", ack.ok === true && ack.participantId === aliceId && ack.state?.self?.score > 0, ack);
+  token = ack.reconnectToken;
+  check("rejoin rotates the token", token !== prevToken, { prevToken, token });
+  const staleSocket = await connectSocket();
+  const staleAck = await emitAck(staleSocket, "player:rejoin", { reconnectToken: prevToken });
+  check("OLD token is revoked after rotation (rejoin rejected)", staleAck?.ok === false, staleAck);
+  staleSocket.close();
+  row = await prisma.participant.findUnique({ where: { id: aliceId } });
+  check("rejoin audited in DB (rejoinCount > 0, lastRejoinAt set)", !!row && row.rejoinCount > 0 && row.lastRejoinAt !== null, row && { rejoinCount: row.rejoinCount, lastRejoinAt: row.lastRejoinAt });
   roster = await displayRoster(pin);
   check("re-kicked-then-rejoined Alice visible again", roster.some((p) => p.id === aliceId), roster);
   row = await prisma.participant.findUnique({ where: { id: aliceId } });

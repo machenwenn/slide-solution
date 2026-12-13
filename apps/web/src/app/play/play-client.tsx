@@ -78,6 +78,9 @@ function PlayPage() {
       if (!token) return;
       socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { reconnectToken: token }, (ack: JoinAck) => {
         if (ack.ok) {
+          // The server rotates the token on every rejoin: persist the new one
+          // so the next reconnect uses it (the old token is revoked).
+          localStorage.setItem(rejoinTokenKey(ack.state.pin), ack.reconnectToken);
           setKicked(false);
           setState(ack.state);
         } else {

@@ -60,12 +60,19 @@ export async function getRateLimiter(): Promise<RateLimiter> {
   return limiter;
 }
 
-/** Client IP from request/socket headers: nginx sets X-Forwarded-For. */
+/**
+ * Client IP from request headers: nginx overwrites X-Forwarded-For with
+ * $remote_addr (deploy/nginx), so the header holds the address our proxy saw.
+ * Take the LAST entry anyway: in a proxy chain the rightmost value is the one
+ * added by the proxy closest to us, while client-supplied leading entries
+ * are spoofable.
+ */
 export function clientIpFromHeaders(headers: {
   get(name: string): string | null;
 }): string {
   const xff = headers.get("x-forwarded-for");
-  if (xff) return xff.split(",")[0]?.trim() ?? "unknown";
+  const parts = xff?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
+  if (parts.length > 0) return parts[parts.length - 1] ?? "unknown";
   return "unknown";
 }
 
@@ -78,6 +85,7 @@ export const RATE_LIMITS = {
   join: { limit: 300, windowMs: 60_000 }, // per PIN (blockbuster events: hundreds join at once)
   joinGlobal: { limit: 2_000, windowMs: 60_000 }, // across all PINs (anti-enumeration)
   rejoin: { limit: 60, windowMs: 60_000 }, // per IP (NAT-tolerant; rejoin is per device token)
+  rejoinToken: { limit: 20, windowMs: 60_000 }, // per token hash (bearer-token abuse, independent of IP)
   answer: { limit: 30, windowMs: 60_000 }, // per participant + session
   react: { limit: 20, windowMs: 10_000 }, // per participant + session (reactions can be spammy)
   hostHello: { limit: 30, windowMs: 60_000 }, // per IP
