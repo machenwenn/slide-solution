@@ -221,12 +221,13 @@ async function main() {
     );
 
     if (slide < SLIDES_TO_PLAY - 1) {
-      await emitAck(host, "host:next"); // reveal -> results
+      // From "reveal", a single host:next goes straight to the next slide's
+      // "show" — attach the waiter BEFORE emitting so the broadcast is caught.
       const nextShow = waitForState(
         sockets[0],
         (s) => s.phase === "show" && s.slideIndex === slide + 1,
       );
-      await emitAck(host, "host:next"); // results -> next show
+      await emitAck(host, "host:next");
       await nextShow;
     }
   }

@@ -145,6 +145,7 @@ async function main() {
   const winB = await connectSocket();
   ack = await emitAck(winB, "player:rejoin", { reconnectToken: token });
   check("second window rejoins with the SAME session ID (no new pseudo)", ack.ok === true && ack.participantId === aliceId, ack);
+  token = ack.reconnectToken; // rejoin rotates the token
   let roster = await displayRoster(pin);
   check("Alice visible in display roster", roster.some((p) => p.id === aliceId), roster);
 

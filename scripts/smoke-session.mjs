@@ -617,7 +617,8 @@ async function main() {
   // p1s was disconnected by the mid-game reconnect check: use a fresh socket
   // with Alice's token (an ack on a disconnected socket would never arrive).
   const p1c = await connectSocket();
-  const p1rejoinEnd = await emitAck(p1c, "player:rejoin", { reconnectToken: p1join.reconnectToken });
+  // the mid-game rejoin rotated the token: use the latest one from its ack
+  const p1rejoinEnd = await emitAck(p1c, "player:rejoin", { reconnectToken: rejoin.reconnectToken });
   check(
     "rejoin ok on ended session within grace (phase ended)",
     p1rejoinEnd?.ok === true && p1rejoinEnd?.state?.phase === "ended",
