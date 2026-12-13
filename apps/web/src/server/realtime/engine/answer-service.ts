@@ -1,0 +1,230 @@
+import type { Server, Socket } from "socket.io";
+import { Prisma } from "@prisma/client";
+import {
+  SOCKET_EVENTS,
+  REACTION_MIN_INTERVAL_MS,
+  allParticipantsAnswered,
+  answerPayloadSchema,
+  applyReaction,
+  canAcceptAnswer,
+  canReact,
+  getSlideDefinition,
+  reactPayloadSchema,
+  type AnswerAck,
+  type ReactAck,
+  type ReactionPayload,
+} from "@slide-solution/shared";
+import { prisma } from "../../db";
+import { enqueue, getRoom, roomName, type RoomRuntime } from "../store";
+import { allow, data, type Ack } from "./context";
+import { activeParticipantCount, emitResults } from "./broadcast-service";
+import { applyIntent } from "./session-engine";
+
+// Player input: answers (with the per-session serialized check-then-write and
+// the quiz auto-lock) and live reactions.
+
+export async function handleAnswer(
+  io: Server,
+  socket: Socket,
+  raw: unknown,
+  cb?: Ack<AnswerAck>,
+): Promise<void> {
+  const parsed = answerPayloadSchema.safeParse(raw);
+  if (!parsed.success) {
+    cb?.({ ok: false, reason: "invalid" });
+    return;
+  }
+  const d = data(socket);
+  const room = d.pin ? getRoom(d.pin) : undefined;
+  if (!room || d.role !== "player" || !d.participantId) {
+    cb?.({ ok: false, reason: "not_joined" });
+    return;
+  }
+  const participantId = d.participantId;
+  const participant = room.participants.get(participantId);
+  if (!participant) {
+    cb?.({ ok: false, reason: "not_joined" });
+    return;
+  }
+  // A kicked participant cannot answer until they rejoin (rejoin clears the mark).
+  if (participant.kickedAt !== null) {
+    cb?.({ ok: false, reason: "kicked" });
+    return;
+  }
+  // The socket must still be attached to the participant: a kick detaches the
+  // old sockets (socketIds cleared) without disconnecting them, so after a
+  // rejoin from another window a stale socket could otherwise answer again.
+  if (!participant.socketIds.has(socket.id)) {
+    cb?.({ ok: false, reason: "kicked" });
+    return;
+  }
+  if (!(await allow("answer", `${d.pin}:${participantId}`))) {
+    cb?.({ ok: false, reason: "rate_limited" });
+    return;
+  }
+  if (!canAcceptAnswer(room, parsed.data.slideId)) {
+    cb?.({ ok: false, reason: room.phase !== "show" ? "locked" : "wrong_slide" });
+    return;
+  }
+  const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
+  if (!slide) {
+    cb?.({ ok: false, reason: "wrong_slide" });
+    return;
+  }
+  const def = getSlideDefinition(slide.type);
+  if (!def || def.answerPolicy === "none" || !def.playerPayloadSchema) {
+    cb?.({ ok: false, reason: "invalid" });
+    return;
+  }
+  const payloadParsed = def.playerPayloadSchema.safeParse(parsed.data.payload);
+  if (!payloadParsed.success) {
+    cb?.({ ok: false, reason: "invalid" });
+    return;
+  }
+  // Check-then-write on the answer, serialized per session: two answers
+  // arriving almost simultaneously would both see "no existing answer" and
+  // race on the unique (participantId, slideId) constraint — the loser used
+  // to crash without ever acking. In the queue the second one cleanly sees
+  // the first and gets a "duplicate" ack.
+  const write = await enqueue(room, async (): Promise<{ status: "ok"; answeredCount: number } | { status: "duplicate" }> => {
+    const existing = room.answers.get(slide.id)?.get(participantId);
+    // Answer policy comes from the slide type definition: "once" (e.g. quiz)
+    // rejects duplicates; "replace" (poll / wordcloud / opentext) allows
+    // changing the answer while the slide is in "show".
+    if (existing && def.answerPolicy === "once") {
+      return { status: "duplicate" };
+    }
+    const receivedAt = Date.now();
+    if (existing) {
+      await prisma.answer.update({
+        where: { participantId_slideId: { participantId, slideId: slide.id } },
+        data: {
+          payload: payloadParsed.data as Prisma.InputJsonValue,
+          receivedAt: new Date(receivedAt),
+        },
+      });
+    } else {
+      await prisma.answer.create({
+        data: {
+          participantId,
+          slideId: slide.id,
+          payload: payloadParsed.data as Prisma.InputJsonValue,
+          receivedAt: new Date(receivedAt),
+        },
+      });
+    }
+    let m = room.answers.get(slide.id);
+    if (!m) {
+      m = new Map();
+      room.answers.set(slide.id, m);
+    }
+    m.set(participantId, { payload: payloadParsed.data, receivedAt });
+    return { status: "ok", answeredCount: m.size };
+  });
+  if (write.status === "duplicate") {
+    cb?.({ ok: false, reason: "duplicate" });
+    return;
+  }
+  await prisma.participant.update({
+    where: { id: participantId },
+    data: { lastSeenAt: new Date() },
+  });
+  // Live answered count for the current slide (projector badge "x/y answered"):
+  // kept in slideState so it resets automatically when the slide changes.
+  const answeredCount = write.answeredCount;
+  room.slideState = { ...room.slideState, answeredCount };
+  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
+    slideState: { ...room.slideState },
+    serverNow: Date.now(),
+  });
+  // Auto-lock a "once" slide (quiz) as soon as every CONNECTED, non-kicked
+  // participant has answered: no need to wait for the slide timer to run out.
+  // Disconnected/kicked players stay in the persisted roster but don't count.
+  if (
+    def.answerPolicy === "once" &&
+    room.phase === "show" &&
+    allParticipantsAnswered(activeParticipantCount(room), answeredCount)
+  ) {
+    await applyIntent(io, room, "lock");
+  }
+  // Slide types with liveResults (poll / wordcloud / opentext) re-broadcast
+  // the aggregate on each answer while the slide is shown.
+  if (def.liveResults && room.slideIndex !== null) {
+    await emitResults(io, room, room.slideIndex);
+  }
+  cb?.({ ok: true });
+}
+
+/**
+ * Live emoji reaction from a joined player. The server is the only counter
+ * (ADR 0004): it increments the tally and broadcasts the full counts to the
+ * room, so the projector can animate + display totals. Reactions are session-
+ * wide (not per slide) and accepted once the session has left the lobby,
+ * until the session ends.
+ */
+export async function handleReact(
+  io: Server,
+  socket: Socket,
+  raw: unknown,
+  cb?: Ack<ReactAck>,
+): Promise<void> {
+  const parsed = reactPayloadSchema.safeParse(raw);
+  if (!parsed.success) {
+    cb?.({ ok: false, reason: "invalid" });
+    return;
+  }
+  const d = data(socket);
+  const room = d.pin ? getRoom(d.pin) : undefined;
+  if (!room || d.role !== "player" || !d.participantId) {
+    cb?.({ ok: false, reason: "not_joined" });
+    return;
+  }
+  if (room.status === "ended") {
+    cb?.({ ok: false, reason: "session_ended" });
+    return;
+  }
+  // No reactions during the lobby: the UI hides them there, the server
+  // refuses them so tallies cannot accumulate invisibly.
+  if (room.phase === "lobby") {
+    cb?.({ ok: false, reason: "lobby" });
+    return;
+  }
+  const participant = room.participants.get(d.participantId);
+  if (!participant) {
+    cb?.({ ok: false, reason: "not_joined" });
+    return;
+  }
+  // A kicked participant cannot react until they rejoin (rejoin clears the mark).
+  if (participant.kickedAt !== null) {
+    cb?.({ ok: false, reason: "kicked" });
+    return;
+  }
+  // Same stale-socket guard as handleAnswer: the socket must still be
+  // attached to the participant (a kick detaches old sockets, a rejoin from
+  // another window must not re-authorize them).
+  if (!participant.socketIds.has(socket.id)) {
+    cb?.({ ok: false, reason: "kicked" });
+    return;
+  }
+  if (!(await allow("react", `${d.pin}:${d.participantId}`))) {
+    cb?.({ ok: false, reason: "rate_limited" });
+    return;
+  }
+  // Anti-flood: at most one reaction per 0.1s per participant.
+  const now = Date.now();
+  if (participant && !canReact(participant.lastReactAt, now, REACTION_MIN_INTERVAL_MS)) {
+    cb?.({ ok: false, reason: "rate_limited" });
+    return;
+  }
+  if (participant) participant.lastReactAt = now;
+  room.reactions = applyReaction(room.reactions, parsed.data.type);
+  await prisma.participant
+    .update({ where: { id: d.participantId }, data: { lastSeenAt: new Date() } })
+    .catch(() => {});
+  const payload: ReactionPayload = {
+    type: parsed.data.type,
+    counts: { ...room.reactions },
+  };
+  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.REACTION, payload);
+  cb?.({ ok: true });
+}

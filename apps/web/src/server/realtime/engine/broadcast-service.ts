@@ -1,0 +1,181 @@
+import type { Server } from "socket.io";
+import {
+  SOCKET_EVENTS,
+  SPINNER_COLORS_KEY,
+  assignWheelColors,
+  maskSlideData,
+  type PlayerSnapshot,
+  type PublicSlide,
+  type SessionState,
+} from "@slide-solution/shared";
+import { getSlideHandler } from "../slide-handlers";
+import { roomName, type RoomRuntime } from "../store";
+
+// Everything that turns room state into socket payloads and pushes them out:
+// state snapshots (generic + per-player), lobby updates, results,
+// leaderboard, and the spinner wheel colors. Pure broadcasting — no game
+// rules, no transitions (those live in session-engine.ts).
+
+/**
+ * Display roster: only participants currently connected and not kicked.
+ * Disconnected or kicked players disappear from the pseudo lists (host,
+ * projector) but stay in room.participants / Postgres, so the leaderboard,
+ * results and the CSV export keep everyone. A rejoin re-adds them here.
+ */
+function listParticipants(room: RoomRuntime) {
+  return [...room.participants.values()]
+    .filter((p) => p.socketIds.size > 0 && p.kickedAt === null)
+    .map((p) => ({
+      id: p.id,
+      displayName: p.displayName,
+      kickedAt: p.kickedAt === null ? null : new Date(p.kickedAt).toISOString(),
+    }));
+}
+
+/**
+ * Participants that must answer before a "once" slide auto-locks: currently
+ * connected and not kicked. Disconnected or kicked players stay in
+ * room.participants (persisted roster, leaderboard, CSV) but must not block
+ * the auto-lock — otherwise one player closing their phone would stall the
+ * quiz until the timer runs out.
+ */
+export function activeParticipantCount(room: RoomRuntime): number {
+  let n = 0;
+  for (const p of room.participants.values()) {
+    if (p.socketIds.size > 0 && p.kickedAt === null) n++;
+  }
+  return n;
+}
+
+/**
+ * Broadcasts the full current state to the room. Player sockets receive a
+ * personalized snapshot (with their own `self`: score, answeredSlideId);
+ * host/projector sockets receive the generic state.
+ */
+export function broadcastState(io: Server, room: RoomRuntime): void {
+  const base = buildState(room);
+  const playerSocketIds = [...room.participants.values()].flatMap((p) => [...p.socketIds]);
+  io.to(roomName(room.pin)).except(playerSocketIds).emit(SOCKET_EVENTS.STATE, base);
+  for (const p of room.participants.values()) {
+    // Every connected window/device of the participant gets its own snapshot.
+    for (const sid of p.socketIds) {
+      io.to(sid).emit(SOCKET_EVENTS.STATE, buildPlayerSnapshot(room, p.id));
+    }
+  }
+}
+
+/** Membership change: lobby_update + full state so every screen stays live. */
+export function broadcastMembership(io: Server, room: RoomRuntime): void {
+  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.LOBBY_UPDATE, {
+    participants: listParticipants(room),
+  });
+  broadcastState(io, room);
+}
+
+function publicSlide(room: RoomRuntime, index: number): PublicSlide | null {
+  const s = room.slides[index];
+  if (!s) return null;
+  return {
+    id: s.id,
+    position: s.position,
+    type: s.type,
+    title: s.data.title,
+    timerSeconds: s.timerSeconds,
+    imageUrl: s.imageUrl,
+    data: maskSlideData(s.data, room.phase),
+  };
+}
+
+export function buildState(room: RoomRuntime): SessionState {
+  return {
+    pin: room.pin,
+    status: room.status,
+    phase: room.phase,
+    serverNow: Date.now(),
+    phaseEndsAt: room.phaseEndsAt,
+    slideIndex: room.slideIndex,
+    slidesCount: room.slides.length,
+    slide: room.slideIndex === null ? null : publicSlide(room, room.slideIndex),
+    participants: listParticipants(room),
+    slideState: { ...room.slideState },
+    reactions: { ...room.reactions },
+  };
+}
+
+export function buildPlayerSnapshot(
+  room: RoomRuntime,
+  participantId: string,
+): PlayerSnapshot {
+  const p = room.participants.get(participantId);
+  // answeredSlideId refers to the *current* slide only: it tells the player
+  // UI whether they already answered the slide on screen (fresh per slide).
+  const current = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
+  const answeredSlideId =
+    current && p && room.answers.get(current.id)?.has(p.id) ? current.id : null;
+  return {
+    ...buildState(room),
+    self: {
+      participantId,
+      displayName: p?.displayName ?? "",
+      score: p?.score ?? 0,
+      answeredSlideId,
+    },
+  };
+}
+
+/**
+ * Builds the RESULTS payload via the current slide type's handler and
+ * broadcasts it. All type-specific logic (scoring, walls, aggregates) lives
+ * in server/realtime/slide-handlers/<type>.ts.
+ */
+export async function emitResults(
+  io: Server,
+  room: RoomRuntime,
+  slideIndex: number,
+  shownAt?: number,
+): Promise<void> {
+  const slide = room.slides[slideIndex];
+  if (!slide) return;
+  const handler = getSlideHandler(slide.type);
+  if (!handler) return;
+  const answerMap = room.answers.get(slide.id) ?? new Map();
+  const answers = [...answerMap.entries()].map(([participantId, a]) => ({
+    participantId,
+    payload: a.payload,
+    receivedAt: a.receivedAt,
+  }));
+  const payload = await handler.buildResults({ room, slide, slideIndex, answers, shownAt });
+  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.RESULTS, payload);
+}
+
+export async function emitLeaderboard(io: Server, room: RoomRuntime): Promise<void> {
+  const entries = [...room.participants.values()]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 10)
+    .map((p, i) => ({
+      rank: i + 1,
+      participantId: p.id,
+      displayName: p.displayName,
+      score: p.score,
+    }));
+  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.LEADERBOARD, { entries });
+}
+
+/**
+ * Wheel colors are server-authoritative: stored per slide in slideState and
+ * broadcast with the state, so every screen renders the identical wheel.
+ * Entering a spinner slide assigns them; every join/kick/disconnect while the
+ * spinner slide is current reshuffles ALL colors (adjacency-safe, see wheel.ts).
+ * Kicked or disconnected participants are excluded from the wheel (they stay
+ * in the persisted roster, just not on screen).
+ */
+export function refreshWheelColors(room: RoomRuntime, reshuffle: boolean): void {
+  const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
+  if (!slide || slide.type !== "spinner") return;
+  if (!reshuffle && SPINNER_COLORS_KEY in room.slideState) return;
+  room.slideState[SPINNER_COLORS_KEY] = assignWheelColors(
+    [...room.participants.values()]
+      .filter((p) => p.socketIds.size > 0 && p.kickedAt === null)
+      .map((p) => p.id),
+  );
+}

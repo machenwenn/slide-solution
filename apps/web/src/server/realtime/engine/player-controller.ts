@@ -1,0 +1,225 @@
+import { randomUUID } from "node:crypto";
+import type { Server, Socket } from "socket.io";
+import {
+  SOCKET_EVENTS,
+  canJoinSession,
+  isEndedSessionViewable,
+  joinPayloadSchema,
+  reconnectPayloadSchema,
+  type JoinAck,
+} from "@slide-solution/shared";
+import { prisma } from "../../db";
+import { endedSessionGraceMs } from "../../ended-grace";
+import { MAX_PARTICIPANTS_PER_SESSION } from "../../rate-limit";
+import {
+  getOrLoadRoom,
+  getRoom,
+  roomName,
+  type RoomParticipant,
+  type RoomRuntime,
+} from "../store";
+import { allow, data, socketIp, type Ack } from "./context";
+import {
+  broadcastMembership,
+  broadcastState,
+  buildPlayerSnapshot,
+  refreshWheelColors,
+} from "./broadcast-service";
+
+// Player membership lifecycle: join, rejoin via reconnect token, disconnect
+// bookkeeping, and the kick operation used by the host controller.
+
+export async function handlePlayerJoin(
+  io: Server,
+  socket: Socket,
+  raw: unknown,
+  cb?: Ack<JoinAck>,
+): Promise<void> {
+  const parsed = joinPayloadSchema.safeParse(raw);
+  if (!parsed.success) {
+    cb?.({ ok: false, reason: "invalid" });
+    return;
+  }
+  // Join is rate limited PER PIN (not per IP — venue Wi-Fi NATs share one IP)
+  // plus a global budget against distributed PIN enumeration.
+  if (
+    !(await allow("join", parsed.data.pin)) ||
+    !(await allow("joinGlobal", "global"))
+  ) {
+    cb?.({ ok: false, reason: "rate_limited" });
+    return;
+  }
+  // Join is allowed at any moment of the session (lobby or any live phase);
+  // only an ended session rejects it. getOrLoadRoom (not getRoom) so a join
+  // never fails just because the room is not materialized in memory yet.
+  const room = await getOrLoadRoom(parsed.data.pin);
+  if (!room || !canJoinSession(room.status)) {
+    cb?.({ ok: false, reason: "session_not_found" });
+    return;
+  }
+  if (room.participants.size >= MAX_PARTICIPANTS_PER_SESSION) {
+    cb?.({ ok: false, reason: "session_full" });
+    return;
+  }
+  const participant = await prisma.participant.create({
+    data: {
+      sessionId: room.sessionId,
+      displayName: parsed.data.displayName,
+      reconnectToken: randomUUID(),
+    },
+  });
+  const rp: RoomParticipant = {
+    id: participant.id,
+    displayName: participant.displayName,
+    score: participant.score,
+    reconnectToken: participant.reconnectToken,
+    socketIds: new Set([socket.id]),
+    lastReactAt: 0,
+    kickedAt: null,
+  };
+  room.participants.set(participant.id, rp);
+  socket.data = { role: "player", pin: room.pin, participantId: participant.id };
+  await socket.join(roomName(room.pin));
+  refreshWheelColors(room, true);
+  broadcastMembership(io, room);
+  cb?.({
+    ok: true,
+    participantId: participant.id,
+    reconnectToken: rp.reconnectToken,
+    state: buildPlayerSnapshot(room, participant.id),
+  });
+}
+
+export async function handlePlayerRejoin(
+  io: Server,
+  socket: Socket,
+  raw: unknown,
+  cb?: Ack<JoinAck>,
+): Promise<void> {
+  const parsed = reconnectPayloadSchema.safeParse(raw);
+  if (!parsed.success) {
+    cb?.({ ok: false, reason: "invalid" });
+    return;
+  }
+  if (!(await allow("rejoin", socketIp(socket)))) {
+    cb?.({ ok: false, reason: "rate_limited" });
+    return;
+  }
+  const participant = await prisma.participant.findUnique({
+    where: { reconnectToken: parsed.data.reconnectToken },
+    include: { session: true },
+  });
+  // New joins are refused once ended (canJoinSession), but a player who was in
+  // the session may rejoin within the grace window to see the thank-you screen.
+  const s = participant?.session;
+  const rejoinable =
+    s &&
+    (canJoinSession(s.status) ||
+      isEndedSessionViewable(s.endedAt?.getTime() ?? null, Date.now(), endedSessionGraceMs()));
+  if (!participant || !rejoinable) {
+    cb?.({ ok: false, reason: "session_not_found" });
+    return;
+  }
+  const room = await getOrLoadRoom(participant.session.pin);
+  if (!room) {
+    cb?.({ ok: false, reason: "session_not_found" });
+    return;
+  }
+  const existing = room.participants.get(participant.id);
+  if (existing) {
+    // Multi-window/multi-device: the same session ID may be online from
+    // several sockets at once — add this socket, keep the others.
+    existing.socketIds.add(socket.id);
+    // Rejoining clears a previous kick: same participant, score preserved.
+    existing.kickedAt = null;
+  } else {
+    room.participants.set(participant.id, {
+      id: participant.id,
+      displayName: participant.displayName,
+      score: participant.score,
+      reconnectToken: participant.reconnectToken,
+      socketIds: new Set([socket.id]),
+      lastReactAt: 0,
+      kickedAt: null,
+    });
+  }
+  socket.data = {
+    role: "player",
+    pin: room.pin,
+    participantId: participant.id,
+  };
+  await socket.join(roomName(room.pin));
+  await prisma.participant.update({
+    where: { id: participant.id },
+    data: { lastSeenAt: new Date(), kickedAt: null },
+  });
+  broadcastState(io, room);
+  cb?.({
+    ok: true,
+    participantId: participant.id,
+    reconnectToken: participant.reconnectToken,
+    state: buildPlayerSnapshot(room, participant.id),
+  });
+}
+
+/**
+ * Host kick: marks the participant as kicked (`kickedAt` = latest kick time,
+ * a re-kick overwrites it) and detaches their socket (`kicked` event + leave
+ * room), but the participant STAYS in the room and in Postgres — score and
+ * answers are preserved, so the roster never shrinks and the CSV export
+ * keeps every player. A kicked player may rejoin (rejoin clears `kickedAt`).
+ * Returns the kicked participant (undefined when the id is unknown).
+ */
+export async function kickParticipant(
+  io: Server,
+  room: RoomRuntime,
+  participantId: string,
+): Promise<RoomParticipant | undefined> {
+  const participant = room.participants.get(participantId);
+  if (!participant) return undefined;
+  const kickedAt = Date.now();
+  participant.kickedAt = kickedAt;
+  // Detach EVERY connected window/device of the participant (same session ID
+  // may be online from several sockets): each receives `kicked`.
+  for (const sid of participant.socketIds) {
+    io.to(sid).emit(SOCKET_EVENTS.KICKED);
+    void io.sockets.sockets.get(sid)?.leave(roomName(room.pin));
+  }
+  participant.socketIds.clear();
+  await prisma.participant
+    .update({
+      where: { id: participant.id },
+      data: { kickedAt: new Date(kickedAt), lastSeenAt: new Date() },
+    })
+    .catch(() => {});
+  refreshWheelColors(room, true);
+  broadcastMembership(io, room);
+  return participant;
+}
+
+export function handleDisconnect(io: Server, socket: Socket): void {
+  const d = data(socket);
+  if (!d.pin) return;
+  const room = getRoom(d.pin);
+  if (!room) return;
+  if (d.role === "player" && d.participantId) {
+    const p = room.participants.get(d.participantId);
+    if (p) {
+      // Multi-window: only remove THIS socket. The player leaves the displayed
+      // roster (pseudo lists, spinner wheel) when their LAST socket goes away,
+      // but never the persisted session — rejoin via the reconnect token
+      // restores them with their score.
+      p.socketIds.delete(socket.id);
+      if (p.socketIds.size === 0) {
+        refreshWheelColors(room, true);
+        broadcastMembership(io, room);
+      }
+    }
+    void prisma.participant
+      .update({ where: { id: d.participantId }, data: { lastSeenAt: new Date() } })
+      .catch(() => {});
+  }
+  if (d.role === "host") {
+    room.hostSocketIds.delete(socket.id);
+  }
+}
