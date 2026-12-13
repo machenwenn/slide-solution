@@ -146,7 +146,6 @@ async function main() {
   const bob2 = await connectSocket();
   ack = await emitAck(bob2, "player:join", { pin, displayName: "Bob" });
   check("kicked player CAN rejoin (kick is not a ban)", ack.ok === true, ack);
-  const bob2Id = ack.participantId;
 
   // 6. a non-host socket cannot kick
   ack = await emitAck(bob2, "host:kick", { participantId: aliceId });

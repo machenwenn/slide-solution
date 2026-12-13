@@ -8,7 +8,6 @@ import {
   normalizeAngle,
   SPIN_DURATION_MS,
   spinOffsetDeg,
-  t,
   tPlural,
   WHEEL_IDLE_DEG_PER_SEC,
   type WheelSegment,
@@ -207,6 +206,7 @@ export function SpinnerWheel({
         aria-label={tPlural("wheel.aria", segments.length)}
       />
       <span className="sr-only" data-testid="wheel-angle">
+        {/* eslint-disable-next-line react-hooks/refs -- test hook: exposes the live wheel angle to tests */}
         {normalizeAngle(angleRef.current)}
       </span>
     </div>

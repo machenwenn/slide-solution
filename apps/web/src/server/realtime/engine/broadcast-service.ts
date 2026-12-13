@@ -9,7 +9,7 @@ import {
   type SessionState,
 } from "@slide-solution/shared";
 import { getSlideHandler } from "../slide-handlers";
-import { roomName, type RoomRuntime } from "../store";
+import { roomName, type CachedAnswer, type RoomRuntime } from "../store";
 
 // Everything that turns room state into socket payloads and pushes them out:
 // state snapshots (generic + per-player), lobby updates, results,
@@ -138,7 +138,7 @@ export async function emitResults(
   if (!slide) return;
   const handler = getSlideHandler(slide.type);
   if (!handler) return;
-  const answerMap = room.answers.get(slide.id) ?? new Map();
+  const answerMap: Map<string, CachedAnswer> = room.answers.get(slide.id) ?? new Map<string, CachedAnswer>();
   const answers = [...answerMap.entries()].map(([participantId, a]) => ({
     participantId,
     payload: a.payload,
@@ -148,7 +148,7 @@ export async function emitResults(
   io.to(roomName(room.pin)).emit(SOCKET_EVENTS.RESULTS, payload);
 }
 
-export async function emitLeaderboard(io: Server, room: RoomRuntime): Promise<void> {
+export function emitLeaderboard(io: Server, room: RoomRuntime): void {
   const entries = [...room.participants.values()]
     .sort((a, b) => b.score - a.score)
     .slice(0, 10)

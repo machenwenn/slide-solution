@@ -78,7 +78,7 @@ describe("assignWheelColors", () => {
 
   it("never gives the same color to adjacent segments (cyclic)", () => {
     for (const seed of [1, 7, 42, 1337, 90210]) {
-      const ids = Array.from({ length: 8 }, (_, i) => "p" + i);
+      const ids = Array.from({ length: 8 }, (_, i) => `p${i}`);
       const map = assignWheelColors(ids, lcg(seed));
       const colors = ids.map((id) => map[id]);
       for (let i = 0; i < colors.length; i++) {
@@ -89,7 +89,7 @@ describe("assignWheelColors", () => {
   });
 
   it("stays adjacency-safe beyond the 12 base colors (golden-angle extras)", () => {
-    const ids = Array.from({ length: 30 }, (_, i) => "p" + i);
+    const ids = Array.from({ length: 30 }, (_, i) => `p${i}`);
     const map = assignWheelColors(ids, lcg(5));
     const colors = ids.map((id) => map[id]);
     expect(new Set(colors).size).toBe(30);

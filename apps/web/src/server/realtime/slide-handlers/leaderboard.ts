@@ -7,7 +7,7 @@ import { aggregateLeaderboard } from "@slide-solution/shared";
 import type { SlideHandler } from "./types";
 
 export const leaderboardHandler: SlideHandler = {
-  async buildResults({ slide }) {
-    return { slideId: slide.id, aggregate: aggregateLeaderboard() };
+  buildResults({ slide }) {
+    return Promise.resolve({ slideId: slide.id, aggregate: aggregateLeaderboard() });
   },
 };

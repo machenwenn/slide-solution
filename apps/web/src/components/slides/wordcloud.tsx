@@ -3,7 +3,6 @@
 import { useState } from "react";
 import {
   t,
-  type WordCloudAggregate,
   type WordCloudSlideData,
 } from "@slide-solution/shared";
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";

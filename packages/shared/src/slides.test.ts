@@ -210,7 +210,7 @@ describe("spinner slide type", () => {
     expect(parsed).toEqual({ type: "spinner", title: "Draw" });
     expect(() => parseSlideData({ type: "spinner" })).not.toThrow(); // title defaults to ""
     // unknown keys are stripped by zod (non-strict objects)
-    expect(parseSlideData({ type: "spinner", prompt: "x" } as never)).toEqual({
+    expect(parseSlideData({ type: "spinner", prompt: "x" })).toEqual({
       type: "spinner",
       title: "",
     });

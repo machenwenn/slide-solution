@@ -8,6 +8,7 @@
     "build": "pnpm -r --if-present build",
     "test": "pnpm -r --if-present test",
     "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "eslint .",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:studio": "prisma studio",
@@ -19,8 +20,11 @@
   },
   "devDependencies": {
     "@prisma/client": "^6.6.0",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "prisma": "^6.6.0",
     "typescript": "^5.8.3",
+    "typescript-eslint": "^8.75.0",
     "yaml": "^2.9.1"
   }
 }

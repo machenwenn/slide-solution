@@ -2,7 +2,6 @@
 
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import {
-  DEFAULT_LOCALE,
   currentLocale,
   getActiveLocale,
   getActiveLocaleServer,

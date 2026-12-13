@@ -45,14 +45,14 @@ export const openTextHandler: SlideHandler = {
     };
   },
   hostActions: {
-    highlight: async (payload) => {
+    highlight: (payload) => {
       const parsed = highlightActionSchema.safeParse(payload);
-      if (!parsed.success) return { ok: false, reason: "invalid" };
-      return {
+      if (!parsed.success) return Promise.resolve({ ok: false, reason: "invalid" } as const);
+      return Promise.resolve({
         ok: true,
         slideState: { highlightedAnswerId: parsed.data.answerId },
         refreshResults: true,
-      };
+      } as const);
     },
   },
 };

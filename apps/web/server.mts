@@ -33,7 +33,7 @@ async function main() {
   const io = attachRealtime(server);
   // Reap sessions that were never ended before recovering: a stale session
   // must not be rebuilt into memory just to be dropped again afterwards.
-  const reaped = await reapStaleSessions().catch((err) => {
+  const reaped = await reapStaleSessions().catch((err: unknown) => {
     console.error("[server] initial stale-session reap failed:", err);
     return -1;
   });

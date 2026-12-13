@@ -185,7 +185,7 @@ export default function HostClient({ pin }: { pin: string }) {
           {t("host.open_projector")}
         </Link>{" "}
         —{" "}
-        <button type="button" onClick={exportCsv} className="underline">
+        <button type="button" onClick={() => void exportCsv()} className="underline">
           {t("host.export_csv")}
         </button>
       </p>

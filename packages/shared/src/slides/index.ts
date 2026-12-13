@@ -7,6 +7,13 @@ import { quizDefinition, quizSlideDataObject } from "./quiz";
 import { spinnerDefinition, spinnerSlideDataObject } from "./spinner";
 import type { SlideTypeDefinition } from "./types";
 import { wordCloudDefinition, wordCloudSlideDataObject } from "./wordcloud";
+import type { LeaderboardAggregate } from "./leaderboard";
+import type { ContentAggregate } from "./content";
+import type { OpenTextAggregate } from "./opentext";
+import type { PollAggregate } from "./poll";
+import type { QuizAggregate } from "./quiz";
+import type { SpinnerAggregate } from "./spinner";
+import type { WordCloudAggregate } from "./wordcloud";
 
 // Registry of all slide types. This file is the single place that lists them:
 // adding a slide type = one module in this folder + one entry here (and one
@@ -60,13 +67,13 @@ export const slideDefinitions = {
 export type SlideDefinition = (typeof slideDefinitions)[keyof typeof slideDefinitions];
 
 export type SlideAggregate =
-  | import("./leaderboard").LeaderboardAggregate
-  | import("./quiz").QuizAggregate
-  | import("./content").ContentAggregate
-  | import("./poll").PollAggregate
-  | import("./wordcloud").WordCloudAggregate
-  | import("./opentext").OpenTextAggregate
-  | import("./spinner").SpinnerAggregate;
+  | LeaderboardAggregate
+  | QuizAggregate
+  | ContentAggregate
+  | PollAggregate
+  | WordCloudAggregate
+  | OpenTextAggregate
+  | SpinnerAggregate;
 
 /**
  * Looks up the declarative definition of a slide type by name.

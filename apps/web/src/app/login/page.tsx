@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState, type FormEvent } from "react";
+import { Suspense, useState, type SyntheticEvent } from "react";
 import { trpc } from "@/lib/trpc";
 
 import { t, APP_NAME } from "@slide-solution/shared";
@@ -40,7 +40,7 @@ function LoginForm() {
     onError: (err) => setError(err.message),
   });
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = (e: SyntheticEvent) => {
     e.preventDefault();
     setError(null);
     mutation.mutate({ email, password });

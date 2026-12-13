@@ -5,12 +5,12 @@ import {
 import type { SlideHandler } from "./types";
 
 export const wordCloudHandler: SlideHandler = {
-  async buildResults({ slide, answers }) {
-    return {
+  buildResults({ slide, answers }) {
+    return Promise.resolve({
       slideId: slide.id,
       aggregate: aggregateWordCloud(
         answers.map((a) => a.payload as WordCloudPlayerPayload),
       ),
-    };
+    });
   },
 };

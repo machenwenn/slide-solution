@@ -19,12 +19,12 @@ function excludedIds(room: RoomRuntime): string[] {
 }
 
 export const spinnerHandler: SlideHandler = {
-  async buildResults({ slide }) {
-    return { slideId: slide.id, aggregate: aggregateSpinner() };
+  buildResults({ slide }) {
+    return Promise.resolve({ slideId: slide.id, aggregate: aggregateSpinner() });
   },
   hostActions: {
-    spin: async (_payload, { room, slide }) => {
-      if (room.phase !== "show") return { ok: false, reason: "wrong_slide" };
+    spin: (_payload, { room, slide }) => {
+      if (room.phase !== "show") return Promise.resolve({ ok: false, reason: "wrong_slide" } as const);
       const excluded = new Set(excludedIds(room));
       const eligible = [...room.participants.values()].filter(
         (p) => !excluded.has(p.id),
@@ -33,7 +33,7 @@ export const spinnerHandler: SlideHandler = {
         eligible.map((p) => p.id),
         (min, max) => randomInt(min, max),
       );
-      if (!winnerId) return { ok: false, reason: "no_eligible" };
+      if (!winnerId) return Promise.resolve({ ok: false, reason: "no_eligible" } as const);
       const winner = room.participants.get(winnerId);
       const result: SpinResultPayload = {
         slideId: slide.id,
@@ -43,17 +43,17 @@ export const spinnerHandler: SlideHandler = {
         excludedIds: [...excluded],
         spunAt: Date.now(),
       };
-      return { ok: true, event: { name: "spin_result", data: result } };
+      return Promise.resolve({ ok: true, event: { name: "spin_result", data: result } } as const);
     },
-    spin_remove: async (payload, { room }) => {
+    spin_remove: (payload, { room }) => {
       const parsed = spinRemoveActionSchema.safeParse(payload);
-      if (!parsed.success) return { ok: false, reason: "invalid" };
+      if (!parsed.success) return Promise.resolve({ ok: false, reason: "invalid" } as const);
       if (!room.participants.has(parsed.data.participantId)) {
-        return { ok: false, reason: "not_found" };
+        return Promise.resolve({ ok: false, reason: "not_found" } as const);
       }
       const excluded = new Set(excludedIds(room));
       excluded.add(parsed.data.participantId);
-      return { ok: true, slideState: { [SPINNER_EXCLUDED_KEY]: [...excluded] } };
+      return Promise.resolve({ ok: true, slideState: { [SPINNER_EXCLUDED_KEY]: [...excluded] } } as const);
     },
   },
 };

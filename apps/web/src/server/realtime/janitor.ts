@@ -43,7 +43,7 @@ export async function reapStaleSessions(): Promise<number> {
 /** Runs reapStaleSessions() on an interval; unref'd so it never holds the process open. */
 export function startSessionJanitor(intervalMs: number = JANITOR_INTERVAL_MS): NodeJS.Timeout {
   const handle = setInterval(() => {
-    void reapStaleSessions().catch((err) => console.error("[janitor] reap failed:", err));
+    void reapStaleSessions().catch((err: unknown) => console.error("[janitor] reap failed:", err));
   }, intervalMs);
   handle.unref();
   return handle;

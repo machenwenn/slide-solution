@@ -25,16 +25,16 @@ export class MemoryWindowStore implements WindowStore {
 
   constructor(private maxEntries = 100_000) {}
 
-  async hit(key: string, windowMs: number, now: number): Promise<WindowHit> {
+  hit(key: string, windowMs: number, now: number): Promise<WindowHit> {
     const existing = this.entries.get(key);
     if (!existing || now >= existing.resetAt) {
       const fresh: WindowHit = { count: 1, resetAt: now + windowMs };
       this.entries.set(key, fresh);
       if (this.entries.size > this.maxEntries) this.sweep(now);
-      return fresh;
+      return Promise.resolve(fresh);
     }
     existing.count += 1;
-    return existing;
+    return Promise.resolve(existing);
   }
 
   /** Drops expired entries so the map cannot grow unbounded. */

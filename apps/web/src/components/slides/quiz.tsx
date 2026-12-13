@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { t, tPlural, type QuizAggregate, type QuizSlideData } from "@slide-solution/shared";
+import { t, tPlural, type QuizSlideData } from "@slide-solution/shared";
 import { EditorCommon, OptionsEditor, SlideEditorFrame, useSlideEditor } from "./editor";
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 

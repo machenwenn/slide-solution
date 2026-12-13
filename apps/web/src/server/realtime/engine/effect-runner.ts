@@ -27,7 +27,7 @@ export async function executeEffect(io: Server, room: RoomRuntime, effect: Effec
       await emitResults(io, room, effect.slideIndex, effect.shownAt);
       break;
     case "leaderboard":
-      await emitLeaderboard(io, room);
+      emitLeaderboard(io, room);
       break;
     case "timer":
       armRoomTimer(io, room, effect.endsAt);

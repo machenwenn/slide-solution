@@ -58,7 +58,7 @@ function excludedIdsOf(state: SlideViewProps["state"]): string[] {
 
 function useWheel(slide: SlideViewProps["slide"], slideEvent: SlideViewProps["slideEvent"], state: SlideViewProps["state"]) {
   const colorMap = colorMapOf(state);
-  const excludedIds = useMemo(() => excludedIdsOf(state), [state.slideState]);
+  const excludedIds = useMemo(() => excludedIdsOf(state), [state]);
   const segments = useMemo(
     () =>
       buildWheelSegments(activeWheelParticipants(state.participants, excludedIds), colorMap),

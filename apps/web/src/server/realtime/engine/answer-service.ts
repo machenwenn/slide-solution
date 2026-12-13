@@ -1,5 +1,5 @@
 import type { Server, Socket } from "socket.io";
-import { Prisma } from "@prisma/client";
+import { type Prisma } from "@prisma/client";
 import {
   SOCKET_EVENTS,
   REACTION_MIN_INTERVAL_MS,
@@ -15,7 +15,7 @@ import {
   type ReactionPayload,
 } from "@slide-solution/shared";
 import { prisma } from "../../db";
-import { enqueue, getRoom, roomName, type RoomRuntime } from "../store";
+import { enqueue, getRoom, roomName } from "../store";
 import { allow, data, type Ack } from "./context";
 import { activeParticipantCount, emitResults } from "./broadcast-service";
 import { applyIntent } from "./session-engine";

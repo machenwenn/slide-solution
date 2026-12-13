@@ -37,7 +37,7 @@ export function useSlideEditor(
     update.mutate({
       deckId,
       slideId: slide.id,
-      data: { ...data, title } as SlideData,
+      data: { ...data, title },
       timerSeconds: opts?.noTimer ? null : timer === "" ? null : Number(timer),
     });
   };

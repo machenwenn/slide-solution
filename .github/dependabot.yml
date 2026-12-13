@@ -1,0 +1,26 @@
+# Automated dependency update PRs (reviewed like code; CI runs the frozen
+# lockfile install, typecheck, strict lint, unit tests, vuln audit and the
+# external-call GFW audit on every PR, so updates are gated).
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      # Weekly on Mondays
+      interval: "weekly"
+    open-pull-requests-limit: 10
+    reviewers: []
+    labels:
+      - "dependencies"
+    # Group minor/patch updates of dev tooling to keep the PR list small;
+    # runtime dependencies of apps/web are updated individually for review.
+    groups:
+      dev-tooling:
+        dependency-type: "development"
+        patterns:
+          - "eslint*"
+          - "typescript-eslint"
+          - "vitest"
+          - "prisma"
+          - "@prisma/client"
+          - "typescript"

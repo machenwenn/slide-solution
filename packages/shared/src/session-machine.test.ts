@@ -138,7 +138,7 @@ describe("applyHostIntent", () => {
   });
 
   it("next on the last slide goes to the final leaderboard phase", () => {
-    let s = applyHostIntent(room({ phase: "reveal", status: "running", slideIndex: 1 }), "next", NOW);
+    const s = applyHostIntent(room({ phase: "reveal", status: "running", slideIndex: 1 }), "next", NOW);
     expect(s.ok).toBe(true);
     if (!s.ok) return;
     expect(s.state.phase).toBe("leaderboard");

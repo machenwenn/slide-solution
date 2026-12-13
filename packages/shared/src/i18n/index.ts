@@ -1,4 +1,4 @@
-import { LOCALES, TABLES, en, type Locale } from "./generated";
+import { LOCALES, TABLES, type en, type Locale } from "./generated";
 
 // i18n string layer. Locales are data: one YAML file per language in
 // ./locales/*.yaml, compiled to ./generated.ts by `pnpm i18n:gen` (the `yaml`

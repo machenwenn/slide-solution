@@ -88,7 +88,9 @@ describe("buildSessionCsv", () => {
     const bobAnswer = lines.find((l) => l.startsWith("answers,2,Poll,poll,Bob"));
     expect(aliceAnswer).toBe('answers,1,Q1,quiz,Alice,"{""optionIndex"":1}",850,2026-01-01T00:00:30.000Z');
     expect(bobAnswer).toBe('answers,2,Poll,poll,Bob,"{""optionIndex"":1}",0,2026-01-01T00:01:00.000Z');
-    expect(lines.indexOf(aliceAnswer!)).toBeLessThan(lines.indexOf(bobAnswer!));
+    expect(aliceAnswer).toBeDefined();
+    expect(bobAnswer).toBeDefined();
+    expect(lines.indexOf(aliceAnswer ?? "")).toBeLessThan(lines.indexOf(bobAnswer ?? ""));
   });
 
   it("handles unknown slide ids without crashing", () => {

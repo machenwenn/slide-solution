@@ -3,7 +3,7 @@
 import { t } from "@slide-solution/shared";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, type SyntheticEvent } from "react";
 import { trpc } from "@/lib/trpc";
 import { useLocale } from "@slide-solution/ui";
 
@@ -15,7 +15,7 @@ export function NewDeckButton() {
     onSuccess: (deck) => router.push(`/decks/${deck.id}`),
   });
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = (e: SyntheticEvent) => {
     e.preventDefault();
     const trimmed = title.trim();
     if (trimmed) create.mutate({ title: trimmed });
