@@ -71,7 +71,8 @@ pnpm db:studio                # web UI to inspect the database
 
 - The app listens on port **3001** (`PORT` env, default 3001; see `apps/web/server.mts` and `NEXT_PUBLIC_APP_URL` in `.env`); make sure nothing else uses it.
 - Sign in / register at http://localhost:3001/login, then manage decks at `/decks`.
-- Realtime smoke test against a running server: `SMOKE_URL=http://localhost:3001 node scripts/smoke-session.mjs`
+- Realtime smoke tests against a running server: `SMOKE_URL=http://localhost:3001 node scripts/smoke-roster.mjs` (and `smoke-pin-reuse.mjs`, `smoke-session.mjs`, `PLAYERS=200 node scripts/load-test.mjs`). Run `smoke-session.mjs` LAST: it deliberately exhausts the per-IP auth rate limit (10/min). The other smokes retry register on 429.
+- **Postgres is required locally** (no fallback — Prisma needs it). Redis is NOT: without `REDIS_URL` the rate limiter falls back to a per-process in-memory store (a warning is logged), which is enough for smokes. Install Redis locally only to exercise the Redis path. No Docker anywhere (ADR 0001): on Windows use the native PostgreSQL installer or WSL2 (`wsl --install` then `sudo apt install postgresql redis-server`), create the db with `sudo -u postgres psql -c "CREATE DATABASE slide_solution;"`, and point `DATABASE_URL` at it.
 - UI strings live in `packages/shared/src/i18n/locales/*.yaml` (one file per language); after editing them run `pnpm i18n:gen` and commit the regenerated `generated.ts` (`pnpm i18n:check` verifies freshness in CI)
 - Live room state is in-memory, mirrored to Postgres on every transition (`recoverRooms()` on boot); Redis is reserved for scale-out and rate limits.
 
