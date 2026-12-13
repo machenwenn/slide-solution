@@ -217,12 +217,27 @@ async function main() {
   check("CSV kicked_at empty again after rejoin", !!aliceCsv3 && aliceCsv3[4] === "", aliceCsv3);
 
   // 9. kick -> rejoin from a NEW socket: the OLD socket (winC, kicked in step
-  // 7, still connected at TCP level) must NOT be re-authorized. Move to the
-  // second slide so answers are accepted (phase "show").
-  const show2P = waitForEvent(winD, "state", 8000, (s) => s.phase === "show" && s.slideIndex === 1);
-  ack = await emitAck(host, "host:next");
-  check("host:next ok (second slide)", ack.ok === true, ack);
-  const st2 = await show2P;
+  // 7, still connected at TCP level) must NOT be re-authorized. Advance to the
+  // next QUIZ slide (addSlide auto-inserts a leaderboard after each quiz, so
+  // slide index 1 is a leaderboard, not the second quiz).
+  // Attach the waiter ONCE, then hop host:next until a quiz slide is shown
+  // (the waiter must not be re-attached per hop, and awaiting it inside the
+  // loop would deadlock before the next hop is emitted).
+  const showQuizP = waitForEvent(
+    winD, "state", 20000,
+    (s) => s.phase === "show" && s.slide?.type === "quiz" && s.slideIndex !== 0,
+  );
+  for (let hop = 0; hop < 4; hop++) {
+    ack = await emitAck(host, "host:next");
+    if (hop === 0) check("host:next ok (leaves the revealed quiz)", ack.ok === true, ack);
+    const reached = await Promise.race([
+      showQuizP.then(() => true),
+      new Promise((r) => setTimeout(() => r(false), 800)),
+    ]);
+    if (reached) break;
+  }
+  const st2 = await showQuizP;
+  check("reached a quiz slide in show phase", st2?.slide?.type === "quiz", st2?.slide);
   const staleAns = await emitAck(winC, "player:answer", { slideId: st2.slide.id, payload: { optionIndex: 1 } });
   check("STALE socket (kicked, then rejoin from another window) cannot answer",
     staleAns?.ok === false && staleAns?.reason === "kicked", staleAns);
