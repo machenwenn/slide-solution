@@ -16,6 +16,25 @@ export function attachRealtime(httpServer: HttpServer): Server {
     args.find((a) => typeof a === "function") as ((...a: unknown[]) => void) | undefined;
 
   io.on("connection", (socket: Socket) => {
+    // cors:{origin:false} does NOT stop cross-site WebSocket handshakes —
+    // WebSockets are not governed by the CORS mechanism. Browsers always send
+    // an Origin header on the upgrade request, so require it to match our own
+    // Host (or an explicitly configured extra origin) before accepting.
+    const origin = socket.handshake.headers.origin;
+    if (origin) {
+      const host = socket.handshake.headers.host;
+      let sameOrigin = false;
+      try {
+        sameOrigin = new URL(origin).host === host;
+      } catch {
+        sameOrigin = false;
+      }
+      const extraOrigin = process.env.SOCKET_ALLOWED_ORIGIN;
+      if (!sameOrigin && !(extraOrigin && origin === extraOrigin)) {
+        socket.disconnect(true);
+        return;
+      }
+    }
     socket.on(SOCKET_EVENTS.HOST_HELLO, (...args) =>
       void engine.handleHostHello(io, socket, args[0], ackOf(args)));
     socket.on(SOCKET_EVENTS.VIEWER_HELLO, (...args) =>

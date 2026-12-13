@@ -64,6 +64,13 @@ export interface RoomRuntime extends RoomState {
   slideState: Record<string, unknown>;
   /** Live reaction tallies (runtime-only, like answers); broadcast as SessionState.reactions. */
   reactions: ReactionCounts;
+  /**
+   * Per-session serialization queue: state transitions (applyIntent) and
+   * answer writes are chained through it so concurrently arriving events
+   * (host intent vs timer tick vs two simultaneous answers) cannot
+   * interleave their check-then-write sections.
+   */
+  serial: Promise<void>;
 }
 
 const PHASES: readonly SessionPhase[] = [
@@ -159,9 +166,24 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     timerHandle: null,
     slideState: {},
     reactions: emptyReactionCounts(),
+    serial: Promise.resolve(),
   };
   rooms.set(session.pin, room);
   return room;
+}
+
+/**
+ * Runs a task on the room's serialization queue: tasks execute one at a
+ * time, in arrival order. A rejected task never blocks the queue — the
+ * error propagates to the caller of enqueue, and the next task still runs.
+ */
+export function enqueue<T>(room: RoomRuntime, task: () => Promise<T>): Promise<T> {
+  const run = room.serial.then(task, task);
+  room.serial = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  return run;
 }
 
 /** Rebuilds all non-ended sessions from Postgres. Called once at boot. */

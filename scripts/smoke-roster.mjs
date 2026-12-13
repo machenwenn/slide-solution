@@ -100,10 +100,19 @@ async function main() {
   const slideId = r.data?.id;
   r = await trpc("decks.updateSlide", {
     deckId, slideId,
-    data: { type: "quiz", title: "Q", question: "2+2?", options: ["3", "4"], correctIndex: 1 },
+    data: { type: "quiz", title: "Q1", question: "2+2?", options: ["3", "4"], correctIndex: 1 },
     timerSeconds: 30,
   }, cookie);
-  check("deck with one quiz slide ready", !!deckId && !!slideId && !r.error, r.error);
+  // Second quiz slide: needed to test the stale-socket guard while a slide
+  // is still in "show" (after step 2 the session sits in "reveal").
+  r = await trpc("decks.addSlide", { id: deckId, type: "quiz" }, cookie);
+  const slideId2 = r.data?.id;
+  r = await trpc("decks.updateSlide", {
+    deckId, slideId: slideId2,
+    data: { type: "quiz", title: "Q2", question: "3+3?", options: ["5", "6"], correctIndex: 1 },
+    timerSeconds: 30,
+  }, cookie);
+  check("deck with two quiz slides ready", !!deckId && !!slideId && !!slideId2 && !r.error, r.error);
   r = await trpc("sessions.create", { deckId }, cookie);
   const pin = r.data?.pin;
   check("sessions.create returns 6-digit pin", !!pin && /^\d{6}$/.test(pin), r.error ?? pin);
@@ -192,6 +201,22 @@ async function main() {
   csv = await csvFor(pin, cookie);
   const aliceCsv3 = csv.split("\r\n").find((l) => l.startsWith("participants,Alice,"))?.split(",");
   check("CSV kicked_at empty again after rejoin", !!aliceCsv3 && aliceCsv3[4] === "", aliceCsv3);
+
+  // 9. kick -> rejoin from a NEW socket: the OLD socket (winC, kicked in step
+  // 7, still connected at TCP level) must NOT be re-authorized. Move to the
+  // second slide so answers are accepted (phase "show").
+  const show2P = waitForEvent(winD, "state", 8000, (s) => s.phase === "show" && s.slideIndex === 1);
+  ack = await emitAck(host, "host:next");
+  check("host:next ok (second slide)", ack.ok === true, ack);
+  const st2 = await show2P;
+  const staleAns = await emitAck(winC, "player:answer", { slideId: st2.slide.id, payload: { optionIndex: 1 } });
+  check("STALE socket (kicked, then rejoin from another window) cannot answer",
+    staleAns?.ok === false && staleAns?.reason === "kicked", staleAns);
+  const staleReact = await emitAck(winC, "player:react", { type: "thumbsup" });
+  check("STALE socket cannot react either",
+    staleReact?.ok === false && staleReact?.reason === "kicked", staleReact);
+  const freshAns = await emitAck(winD, "player:answer", { slideId: st2.slide.id, payload: { optionIndex: 1 } });
+  check("the NEW socket (winD) can still answer", freshAns?.ok === true, freshAns);
 
   ack = await emitAck(host, "host:end");
   check("host:end ok", ack.ok === true, ack);

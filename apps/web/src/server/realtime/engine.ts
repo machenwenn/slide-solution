@@ -43,7 +43,7 @@ import { getRateLimiter, MAX_PARTICIPANTS_PER_SESSION, RATE_LIMITS } from "../ra
 import { getSessionSecret } from "../session";
 import { SESSION_COOKIE, verifySessionToken } from "../session-token";
 import { getSlideHandler } from "./slide-handlers";
-import { getOrLoadRoom, getRoom, listRooms, removeRoom, roomName, type RoomParticipant, type RoomRuntime } from "./store";
+import { enqueue, getOrLoadRoom, getRoom, listRooms, removeRoom, roomName, type RoomParticipant, type RoomRuntime } from "./store";
 
 // Realtime engine: the only writer of room state (ADR 0004). Sockets emit
 // intents; the pure machine in @slide-solution/shared decides transitions;
@@ -87,9 +87,14 @@ async function hostUserIdFromSocket(socket: Socket): Promise<string | null> {
 }
 
 function socketIp(socket: Socket): string {
+  // deploy/nginx overwrites X-Forwarded-For with $remote_addr, so the header
+  // holds exactly the address our proxy saw. Still, take the LAST entry: in
+  // a proxy chain the rightmost value is the one added by the proxy closest
+  // to us, while client-supplied leading entries are spoofable.
   const xff = socket.handshake.headers["x-forwarded-for"];
   const raw = Array.isArray(xff) ? xff[0] : xff;
-  if (raw) return raw.split(",")[0]?.trim() ?? "unknown";
+  const parts = raw?.split(",").map((s) => s.trim()).filter(Boolean) ?? [];
+  if (parts.length > 0) return parts[parts.length - 1] ?? "unknown";
   return socket.handshake.address ?? "unknown";
 }
 
@@ -115,6 +120,21 @@ function listParticipants(room: RoomRuntime) {
       displayName: p.displayName,
       kickedAt: p.kickedAt === null ? null : new Date(p.kickedAt).toISOString(),
     }));
+}
+
+/**
+ * Participants that must answer before a "once" slide auto-locks: currently
+ * connected and not kicked. Disconnected or kicked players stay in
+ * room.participants (persisted roster, leaderboard, CSV) but must not block
+ * the auto-lock — otherwise one player closing their phone would stall the
+ * quiz until the timer runs out.
+ */
+function activeParticipantCount(room: RoomRuntime): number {
+  let n = 0;
+  for (const p of room.participants.values()) {
+    if (p.socketIds.size > 0 && p.kickedAt === null) n++;
+  }
+  return n;
 }
 
 /**
@@ -295,8 +315,21 @@ function refreshWheelColors(room: RoomRuntime, reshuffle: boolean): void {
   );
 }
 
-/** Applies a host intent to a room and executes the resulting effects. */
-export async function applyIntent(
+/**
+ * Applies a host intent to a room and executes the resulting effects.
+ * Serialized per session: host intents, timer ticks and the quiz auto-lock
+ * can fire concurrently — the queue keeps their check-then-write sections
+ * from interleaving (e.g. two transitions racing on the same phase).
+ */
+export function applyIntent(
+  io: Server,
+  room: RoomRuntime,
+  intent: HostIntent,
+): Promise<boolean> {
+  return enqueue(room, () => applyIntentNow(io, room, intent));
+}
+
+async function applyIntentNow(
   io: Server,
   room: RoomRuntime,
   intent: HostIntent,
@@ -572,7 +605,8 @@ export async function handleAnswer(
     cb?.({ ok: false, reason: "not_joined" });
     return;
   }
-  const participant = room.participants.get(d.participantId);
+  const participantId = d.participantId;
+  const participant = room.participants.get(participantId);
   if (!participant) {
     cb?.({ ok: false, reason: "not_joined" });
     return;
@@ -582,7 +616,14 @@ export async function handleAnswer(
     cb?.({ ok: false, reason: "kicked" });
     return;
   }
-  if (!(await allow("answer", `${d.pin}:${d.participantId}`))) {
+  // The socket must still be attached to the participant: a kick detaches the
+  // old sockets (socketIds cleared) without disconnecting them, so after a
+  // rejoin from another window a stale socket could otherwise answer again.
+  if (!participant.socketIds.has(socket.id)) {
+    cb?.({ ok: false, reason: "kicked" });
+    return;
+  }
+  if (!(await allow("answer", `${d.pin}:${participantId}`))) {
     cb?.({ ok: false, reason: "rate_limited" });
     return;
   }
@@ -605,57 +646,69 @@ export async function handleAnswer(
     cb?.({ ok: false, reason: "invalid" });
     return;
   }
-  const existing = room.answers.get(slide.id)?.get(d.participantId);
-  // Answer policy comes from the slide type definition: "once" (e.g. quiz)
-  // rejects duplicates; "replace" (poll / wordcloud / opentext) allows
-  // changing the answer while the slide is in "show".
-  if (existing && def.answerPolicy === "once") {
+  // Check-then-write on the answer, serialized per session: two answers
+  // arriving almost simultaneously would both see "no existing answer" and
+  // race on the unique (participantId, slideId) constraint — the loser used
+  // to crash without ever acking. In the queue the second one cleanly sees
+  // the first and gets a "duplicate" ack.
+  const write = await enqueue(room, async (): Promise<{ status: "ok"; answeredCount: number } | { status: "duplicate" }> => {
+    const existing = room.answers.get(slide.id)?.get(participantId);
+    // Answer policy comes from the slide type definition: "once" (e.g. quiz)
+    // rejects duplicates; "replace" (poll / wordcloud / opentext) allows
+    // changing the answer while the slide is in "show".
+    if (existing && def.answerPolicy === "once") {
+      return { status: "duplicate" };
+    }
+    const receivedAt = Date.now();
+    if (existing) {
+      await prisma.answer.update({
+        where: { participantId_slideId: { participantId, slideId: slide.id } },
+        data: {
+          payload: payloadParsed.data as Prisma.InputJsonValue,
+          receivedAt: new Date(receivedAt),
+        },
+      });
+    } else {
+      await prisma.answer.create({
+        data: {
+          participantId,
+          slideId: slide.id,
+          payload: payloadParsed.data as Prisma.InputJsonValue,
+          receivedAt: new Date(receivedAt),
+        },
+      });
+    }
+    let m = room.answers.get(slide.id);
+    if (!m) {
+      m = new Map();
+      room.answers.set(slide.id, m);
+    }
+    m.set(participantId, { payload: payloadParsed.data, receivedAt });
+    return { status: "ok", answeredCount: m.size };
+  });
+  if (write.status === "duplicate") {
     cb?.({ ok: false, reason: "duplicate" });
     return;
   }
-  const receivedAt = Date.now();
-  if (existing) {
-    await prisma.answer.update({
-      where: { participantId_slideId: { participantId: d.participantId, slideId: slide.id } },
-      data: {
-        payload: payloadParsed.data as Prisma.InputJsonValue,
-        receivedAt: new Date(receivedAt),
-      },
-    });
-  } else {
-    await prisma.answer.create({
-      data: {
-        participantId: d.participantId,
-        slideId: slide.id,
-        payload: payloadParsed.data as Prisma.InputJsonValue,
-        receivedAt: new Date(receivedAt),
-      },
-    });
-  }
-  let m = room.answers.get(slide.id);
-  if (!m) {
-    m = new Map();
-    room.answers.set(slide.id, m);
-  }
-  m.set(d.participantId, { payload: payloadParsed.data, receivedAt });
   await prisma.participant.update({
-    where: { id: d.participantId },
+    where: { id: participantId },
     data: { lastSeenAt: new Date() },
   });
   // Live answered count for the current slide (projector badge "x/y answered"):
   // kept in slideState so it resets automatically when the slide changes.
-  const answeredCount = m.size;
+  const answeredCount = write.answeredCount;
   room.slideState = { ...room.slideState, answeredCount };
   io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
     slideState: { ...room.slideState },
     serverNow: Date.now(),
   });
-  // Auto-lock a "once" slide (quiz) as soon as every participant has answered:
-  // no need to wait for the slide timer to run out.
+  // Auto-lock a "once" slide (quiz) as soon as every CONNECTED, non-kicked
+  // participant has answered: no need to wait for the slide timer to run out.
+  // Disconnected/kicked players stay in the persisted roster but don't count.
   if (
     def.answerPolicy === "once" &&
     room.phase === "show" &&
-    allParticipantsAnswered(room.participants.size, answeredCount)
+    allParticipantsAnswered(activeParticipantCount(room), answeredCount)
   ) {
     await applyIntent(io, room, "lock");
   }
@@ -708,6 +761,13 @@ export async function handleReact(
   }
   // A kicked participant cannot react until they rejoin (rejoin clears the mark).
   if (participant.kickedAt !== null) {
+    cb?.({ ok: false, reason: "kicked" });
+    return;
+  }
+  // Same stale-socket guard as handleAnswer: the socket must still be
+  // attached to the participant (a kick detaches old sockets, a rejoin from
+  // another window must not re-authorize them).
+  if (!participant.socketIds.has(socket.id)) {
     cb?.({ ok: false, reason: "kicked" });
     return;
   }
