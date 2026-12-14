@@ -90,6 +90,8 @@ model GameSession {
   startedAt         DateTime?
   endedAt           DateTime?
   participants      Participant[]
+
+  @@index([hostId])
 }
 
 model Participant {
