@@ -1,0 +1,280 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { Server, Socket } from "socket.io";
+
+// Mock the Prisma client: the engine modules import "../../db" from this
+// directory's parent, which resolves to the same module the mock replaces.
+vi.mock("../../db", () => ({
+  prisma: {
+    gameSession: {
+      findUnique: vi.fn(),
+      findFirst: vi.fn(),
+      update: vi.fn().mockResolvedValue({}),
+    },
+    participant: {
+      findUnique: vi.fn(),
+      create: vi.fn(),
+      update: vi.fn().mockResolvedValue({}),
+    },
+    answer: {
+      create: vi.fn().mockResolvedValue({}),
+      update: vi.fn().mockResolvedValue({}),
+    },
+    user: { findUnique: vi.fn() },
+  },
+}));
+
+import { prisma } from "../../db";
+
+// Typed view of the mocked prisma client (plain function properties, so
+// referencing a spy does not trip @typescript-eslint/unbound-method).
+const pm = prisma as unknown as {
+  gameSession: { findUnique: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+  participant: {
+    findUnique: ReturnType<typeof vi.fn>;
+    update: ReturnType<typeof vi.fn>;
+  };
+  answer: { create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+};
+import { emptyReactionCounts } from "@slide-solution/shared";
+import { createRoomFromSession, removeRoom, type RoomParticipant, type RoomRuntime } from "../store";
+import { applyIntent } from "./session-engine";
+import { handleAnswer } from "./answer-service";
+import { handleHostKick } from "./host-controller";
+import { handlePlayerRejoin } from "./player-controller";
+
+const PIN = "123456";
+const QUIZ_DATA = {
+  type: "quiz",
+  title: "Q",
+  question: "2+2?",
+  options: ["3", "4"],
+  correctIndex: 1,
+};
+
+function fakeIo(): Server {
+  const emit = vi.fn();
+  const roomEmitter = { emit, except: () => ({ emit }) };
+  return {
+    to: () => roomEmitter,
+    sockets: { sockets: new Map() },
+  } as unknown as Server;
+}
+
+function fakeSocket(id: string): { socket: Socket; join: ReturnType<typeof vi.fn> } {
+  const join = vi.fn().mockResolvedValue(undefined);
+  const socket = {
+    id,
+    data: {},
+    handshake: { headers: {}, address: "127.0.0.1" },
+    join,
+    leave: vi.fn(),
+  } as unknown as Socket;
+  return { socket, join };
+}
+
+type Ack = { ok: boolean; reason?: string; reconnectToken?: string };
+const ackOf = (cb: ReturnType<typeof vi.fn>): Ack | undefined =>
+  cb.mock.calls[0]?.[0] as Ack | undefined;
+
+async function makeRoom(): Promise<RoomRuntime> {
+  pm.gameSession.findUnique.mockResolvedValue({
+    id: "sess1",
+    pin: PIN,
+    deckId: "deck1",
+    status: "live",
+    phase: "show",
+    currentSlideIndex: 0,
+    phaseEndsAt: null,
+    startedAt: new Date(),
+    endedAt: null,
+    deck: {
+      ownerId: "user1",
+      slides: [
+        { id: "slide1", position: 0, type: "quiz", timerSeconds: 30, data: QUIZ_DATA, imageUrl: null },
+      ],
+    },
+  });
+  const room = await createRoomFromSession("sess1");
+  room.phase = "show";
+  room.slideIndex = 0;
+  room.slideShownAt = Date.now();
+  room.reactions = emptyReactionCounts();
+  return room;
+}
+
+function addParticipant(room: RoomRuntime, socketId: string, token = "tok-current"): RoomParticipant {
+  const p: RoomParticipant = {
+    id: "p1",
+    displayName: "Alice",
+    score: 0,
+    reconnectToken: token,
+    socketIds: new Set([socketId]),
+    lastReactAt: 0,
+    kickedAt: null,
+  };
+  room.participants.set(p.id, p);
+  return p;
+}
+
+function playerSocket(room: RoomRuntime, id: string) {
+  const { socket } = fakeSocket(id);
+  socket.data = { role: "player", pin: room.pin, participantId: "p1" };
+  return socket;
+}
+
+function hostSocket(room: RoomRuntime, id = "host1") {
+  const { socket } = fakeSocket(id);
+  socket.data = { role: "host", pin: room.pin };
+  room.hostSocketIds.add(id);
+  return socket;
+}
+
+const answerPayload = { slideId: "slide1", payload: { optionIndex: 1 } };
+
+beforeEach(() => {
+  removeRoom(PIN);
+  vi.clearAllMocks();
+  pm.participant.update.mockResolvedValue({});
+});
+
+describe("serialized authorization (per-session queue)", () => {
+  it("host:lock enqueued before player:answer rejects the answer as locked", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    addParticipant(room, "s1");
+    const s = playerSocket(room, "s1");
+
+    const lockP = applyIntent(io, room, "lock");
+    const cb = vi.fn();
+    const ansP = handleAnswer(io, s, answerPayload, cb);
+    await Promise.all([lockP, ansP]);
+
+    expect(await lockP).toBe(true);
+    expect(ackOf(cb)).toEqual({ ok: false, reason: "locked" });
+    expect(pm.answer.create).not.toHaveBeenCalled();
+    expect(room.answers.get("slide1")?.size ?? 0).toBe(0);
+  });
+
+  it("player:answer enqueued before host:lock is accepted", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    addParticipant(room, "s1");
+    const s = playerSocket(room, "s1");
+
+    const cb = vi.fn();
+    const ansP = handleAnswer(io, s, answerPayload, cb);
+    await ansP; // the answer's queue task runs to completion first
+    // The answer auto-locked the slide (sole active participant answered), so a
+    // further explicit lock is an invalid transition — expected.
+    const lockOk = await applyIntent(io, room, "lock");
+
+    expect(ackOf(cb)).toEqual({ ok: true });
+    expect(lockOk).toBe(false);
+    expect(room.phase).toBe("locked");
+    expect(room.answers.get("slide1")?.has("p1")).toBe(true);
+  });
+
+  it("host:kick enqueued before player:answer rejects the answer as kicked", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    addParticipant(room, "s1");
+    const s = playerSocket(room, "s1");
+    const host = hostSocket(room);
+
+    const kickCb = vi.fn();
+    const kickP = handleHostKick(io, host, { participantId: "p1" }, kickCb);
+    const ansCb = vi.fn();
+    const ansP = handleAnswer(io, s, answerPayload, ansCb);
+    await Promise.all([kickP, ansP]);
+
+    expect(ackOf(kickCb)).toEqual({ ok: true });
+    expect(ackOf(ansCb)).toEqual({ ok: false, reason: "kicked" });
+    expect(pm.answer.create).not.toHaveBeenCalled();
+  });
+
+  it("player:answer enqueued before host:kick is accepted", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    addParticipant(room, "s1");
+    const s = playerSocket(room, "s1");
+    const host = hostSocket(room);
+
+    const ansCb = vi.fn();
+    await handleAnswer(io, s, answerPayload, ansCb);
+    const kickCb = vi.fn();
+    await handleHostKick(io, host, { participantId: "p1" }, kickCb);
+
+    expect(ackOf(ansCb)).toEqual({ ok: true });
+    expect(ackOf(kickCb)).toEqual({ ok: true });
+    expect(room.answers.get("slide1")?.has("p1")).toBe(true);
+  });
+
+  it("two simultaneous answers on a once slide: one ok, one duplicate", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    addParticipant(room, "s1");
+    const s = playerSocket(room, "s1");
+
+    const cb1 = vi.fn();
+    const cb2 = vi.fn();
+    await Promise.all([
+      handleAnswer(io, s, answerPayload, cb1),
+      handleAnswer(io, s, answerPayload, cb2),
+    ]);
+
+    const acks = [ackOf(cb1), ackOf(cb2)];
+    expect(acks.filter((a) => a?.ok === true)).toHaveLength(1);
+    expect(acks.filter((a) => a?.ok === false && a?.reason === "duplicate")).toHaveLength(1);
+    expect(pm.answer.create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("rejoin validates the token BEFORE joining the room", () => {
+  function mockRejoinLookup(token: string) {
+    pm.participant.findUnique.mockResolvedValue({
+      id: "p1",
+      sessionId: "sess1",
+      displayName: "Alice",
+      score: 0,
+      reconnectToken: token,
+      kickedAt: null,
+      session: { pin: PIN, status: "live", endedAt: null },
+    });
+  }
+
+  it("stale (rotated) token: rejected, socket never joins the room, no role", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    addParticipant(room, "s1", "tok-current");
+    mockRejoinLookup("tok-current");
+    const { socket: s2, join } = fakeSocket("s2");
+
+    const cb = vi.fn();
+    await handlePlayerRejoin(io, s2, { reconnectToken: "tok-stale" }, cb);
+
+    expect(ackOf(cb)).toEqual({ ok: false, reason: "session_not_found" });
+    expect(join).not.toHaveBeenCalled();
+    expect((s2.data as { role?: string }).role).toBeUndefined();
+    expect(room.participants.get("p1")?.socketIds.has("s2")).toBe(false);
+  });
+
+  it("valid token: rotates, then joins the room and gets the player role", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    addParticipant(room, "s1", "tok-current");
+    mockRejoinLookup("tok-current");
+    const { socket: s2, join } = fakeSocket("s2");
+
+    const cb = vi.fn();
+    await handlePlayerRejoin(io, s2, { reconnectToken: "tok-current" }, cb);
+
+    const ack = ackOf(cb);
+    expect(ack?.ok).toBe(true);
+    expect(ack?.reconnectToken).toBeDefined();
+    expect(ack?.reconnectToken).not.toBe("tok-current"); // rotated
+    expect(join).toHaveBeenCalledWith(`session:${PIN}`);
+    expect((s2.data as { role?: string }).role).toBe("player");
+    expect(room.participants.get("p1")?.socketIds.has("s2")).toBe(true);
+    expect(room.participants.get("p1")?.reconnectToken).toBe(ack?.reconnectToken);
+  });
+});

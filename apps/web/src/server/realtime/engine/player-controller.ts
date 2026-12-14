@@ -78,7 +78,11 @@ export async function handlePlayerJoin(
     lastReactAt: 0,
     kickedAt: null,
   };
-  room.participants.set(participant.id, rp);
+  // Membership change, serialized on the session queue (vs concurrent kicks).
+  await enqueue(room, () => {
+    room.participants.set(participant.id, rp);
+    return Promise.resolve();
+  });
   socket.data = { role: "player", pin: room.pin, participantId: participant.id };
   await socket.join(roomName(room.pin));
   refreshWheelColors(room, true);
@@ -134,17 +138,14 @@ export async function handlePlayerRejoin(
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }
-  socket.data = {
-    role: "player",
-    pin: room.pin,
-    participantId: participant.id,
-  };
-  await socket.join(roomName(room.pin));
-  // Attach + ROTATE the reconnect token, serialized per session: two rejoins
-  // racing with the same token must not both succeed — the first rotates, the
-  // second finds a stale (revoked) token and is rejected. On success the ack
-  // carries the NEW token; the old one no longer matches anything and is
-  // effectively revoked. Every rejoin is audited (rejoinCount / lastRejoinAt).
+  // Validate + ROTATE the reconnect token FIRST, serialized per session: two
+  // rejoins racing with the same token must not both succeed — the first
+  // rotates, the second finds a stale (revoked) token and is rejected. Only on
+  // success does the socket get a role and join the room: a rejected rejoin
+  // must leave the socket with NO access to the session broadcasts. On
+  // success the ack carries the NEW token; the old one no longer matches
+  // anything and is effectively revoked. Every rejoin is audited
+  // (rejoinCount / lastRejoinAt).
   const rotated = await enqueue(room, async (): Promise<string | null> => {
     const existing = room.participants.get(participant.id);
     const currentToken = existing?.reconnectToken ?? participant.reconnectToken;
@@ -184,6 +185,13 @@ export async function handlePlayerRejoin(
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }
+  // Token validated and rotated: NOW the socket may join the room.
+  socket.data = {
+    role: "player",
+    pin: room.pin,
+    participantId: participant.id,
+  };
+  await socket.join(roomName(room.pin));
   broadcastState(io, room);
   cb?.({
     ok: true,
@@ -201,31 +209,36 @@ export async function handlePlayerRejoin(
  * keeps every player. A kicked player may rejoin (rejoin clears `kickedAt`).
  * Returns the kicked participant (undefined when the id is unknown).
  */
-export async function kickParticipant(
+export function kickParticipant(
   io: Server,
   room: RoomRuntime,
   participantId: string,
 ): Promise<RoomParticipant | undefined> {
-  const participant = room.participants.get(participantId);
-  if (!participant) return undefined;
-  const kickedAt = Date.now();
-  participant.kickedAt = kickedAt;
-  // Detach EVERY connected window/device of the participant (same session ID
-  // may be online from several sockets): each receives `kicked`.
-  for (const sid of participant.socketIds) {
-    io.to(sid).emit(SOCKET_EVENTS.KICKED);
-    void io.sockets.sockets.get(sid)?.leave(roomName(room.pin));
-  }
-  participant.socketIds.clear();
-  await prisma.participant
-    .update({
-      where: { id: participant.id },
-      data: { kickedAt: new Date(kickedAt), lastSeenAt: new Date() },
-    })
-    .catch(() => {});
-  refreshWheelColors(room, true);
-  broadcastMembership(io, room);
-  return participant;
+  // Serialized with answers/reactions/rejoins on the session queue: a kick
+  // enqueued while an answer is being validated must win — the answer's
+  // authorization checks re-run inside the queue, after the kick.
+  return enqueue(room, async () => {
+    const participant = room.participants.get(participantId);
+    if (!participant) return undefined;
+    const kickedAt = Date.now();
+    participant.kickedAt = kickedAt;
+    // Detach EVERY connected window/device of the participant (same session ID
+    // may be online from several sockets): each receives `kicked`.
+    for (const sid of participant.socketIds) {
+      io.to(sid).emit(SOCKET_EVENTS.KICKED);
+      void io.sockets.sockets.get(sid)?.leave(roomName(room.pin));
+    }
+    participant.socketIds.clear();
+    await prisma.participant
+      .update({
+        where: { id: participant.id },
+        data: { kickedAt: new Date(kickedAt), lastSeenAt: new Date() },
+      })
+      .catch(() => {});
+    refreshWheelColors(room, true);
+    broadcastMembership(io, room);
+    return participant;
+  });
 }
 
 export function handleDisconnect(io: Server, socket: Socket): void {
@@ -234,20 +247,25 @@ export function handleDisconnect(io: Server, socket: Socket): void {
   const room = getRoom(d.pin);
   if (!room) return;
   if (d.role === "player" && d.participantId) {
-    const p = room.participants.get(d.participantId);
-    if (p) {
-      // Multi-window: only remove THIS socket. The player leaves the displayed
-      // roster (pseudo lists, spinner wheel) when their LAST socket goes away,
-      // but never the persisted session — rejoin via the reconnect token
-      // restores them with their score.
-      p.socketIds.delete(socket.id);
-      if (p.socketIds.size === 0) {
-        refreshWheelColors(room, true);
-        broadcastMembership(io, room);
+    const participantId = d.participantId;
+    // Membership change, serialized with answers/kicks on the session queue.
+    void enqueue(room, () => {
+      const p = room.participants.get(participantId);
+      if (p) {
+        // Multi-window: only remove THIS socket. The player leaves the displayed
+        // roster (pseudo lists, spinner wheel) when their LAST socket goes away,
+        // but never the persisted session — rejoin via the reconnect token
+        // restores them with their score.
+        p.socketIds.delete(socket.id);
+        if (p.socketIds.size === 0) {
+          refreshWheelColors(room, true);
+          broadcastMembership(io, room);
+        }
       }
-    }
+      return Promise.resolve();
+    });
     void prisma.participant
-      .update({ where: { id: d.participantId }, data: { lastSeenAt: new Date() } })
+      .update({ where: { id: participantId }, data: { lastSeenAt: new Date() } })
       .catch(() => {});
   }
   if (d.role === "host") {

@@ -41,52 +41,55 @@ export async function handleAnswer(
     return;
   }
   const participantId = d.participantId;
-  const participant = room.participants.get(participantId);
-  if (!participant) {
-    cb?.({ ok: false, reason: "not_joined" });
-    return;
-  }
-  // A kicked participant cannot answer until they rejoin (rejoin clears the mark).
-  if (participant.kickedAt !== null) {
-    cb?.({ ok: false, reason: "kicked" });
-    return;
-  }
-  // The socket must still be attached to the participant: a kick detaches the
-  // old sockets (socketIds cleared) without disconnecting them, so after a
-  // rejoin from another window a stale socket could otherwise answer again.
-  if (!participant.socketIds.has(socket.id)) {
-    cb?.({ ok: false, reason: "kicked" });
-    return;
-  }
   if (!(await allow("answer", `${d.pin}:${participantId}`))) {
     cb?.({ ok: false, reason: "rate_limited" });
     return;
   }
-  if (!canAcceptAnswer(room, parsed.data.slideId)) {
-    cb?.({ ok: false, reason: room.phase !== "show" ? "locked" : "wrong_slide" });
-    return;
-  }
-  const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
-  if (!slide) {
-    cb?.({ ok: false, reason: "wrong_slide" });
-    return;
-  }
-  const def = getSlideDefinition(slide.type);
-  if (!def || def.answerPolicy === "none" || !def.playerPayloadSchema) {
-    cb?.({ ok: false, reason: "invalid" });
-    return;
-  }
-  const payloadParsed = def.playerPayloadSchema.safeParse(parsed.data.payload);
-  if (!payloadParsed.success) {
-    cb?.({ ok: false, reason: "invalid" });
-    return;
-  }
-  // Check-then-write on the answer, serialized per session: two answers
-  // arriving almost simultaneously would both see "no existing answer" and
-  // race on the unique (participantId, slideId) constraint — the loser used
-  // to crash without ever acking. In the queue the second one cleanly sees
-  // the first and gets a "duplicate" ack.
-  const write = await enqueue(room, async (): Promise<{ status: "ok"; answeredCount: number } | { status: "duplicate" }> => {
+  // Check-then-write on the answer, serialized per session. ALL room-state-
+  // dependent authorization checks run INSIDE the queue, at the moment the
+  // write actually executes: a host:lock or host:kick enqueued in between
+  // invalidates the answer instead of racing it. Two answers arriving almost
+  // simultaneously also cannot both see "no existing answer" — the loser
+  // cleanly gets a "duplicate" ack instead of crashing on the unique
+  // (participantId, slideId) constraint without an ack.
+  type AnswerResult =
+    | { status: "ok"; answeredCount: number; answerPolicy: string; liveResults: boolean; existing: boolean; slideId: string; payload: unknown; receivedAt: number }
+    | { status: "rejected"; reason: "not_joined" | "kicked" | "locked" | "wrong_slide" | "invalid" }
+    | { status: "duplicate" };
+  // The queue task is SYNCHRONOUS: it re-validates authorization at execution
+  // time and mutates only in-memory state (room.answers), so the critical
+  // section is atomic without serializing the Postgres write (which stays
+  // concurrent outside the queue; the unique constraint is the backstop).
+  const decide = (): AnswerResult => {
+    const participant = room.participants.get(participantId);
+    if (!participant) {
+      return { status: "rejected", reason: "not_joined" };
+    }
+    // A kicked participant cannot answer until they rejoin (rejoin clears the mark).
+    if (participant.kickedAt !== null) {
+      return { status: "rejected", reason: "kicked" };
+    }
+    // The socket must still be attached to the participant: a kick detaches the
+    // old sockets (socketIds cleared) without disconnecting them, so after a
+    // rejoin from another window a stale socket could otherwise answer again.
+    if (!participant.socketIds.has(socket.id)) {
+      return { status: "rejected", reason: "kicked" };
+    }
+    if (!canAcceptAnswer(room, parsed.data.slideId)) {
+      return { status: "rejected", reason: room.phase !== "show" ? "locked" : "wrong_slide" };
+    }
+    const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
+    if (!slide) {
+      return { status: "rejected", reason: "wrong_slide" };
+    }
+    const def = getSlideDefinition(slide.type);
+    if (!def || def.answerPolicy === "none" || !def.playerPayloadSchema) {
+      return { status: "rejected", reason: "invalid" };
+    }
+    const payloadParsed = def.playerPayloadSchema.safeParse(parsed.data.payload);
+    if (!payloadParsed.success) {
+      return { status: "rejected", reason: "invalid" };
+    }
     const existing = room.answers.get(slide.id)?.get(participantId);
     // Answer policy comes from the slide type definition: "once" (e.g. quiz)
     // rejects duplicates; "replace" (poll / wordcloud / opentext) allows
@@ -95,43 +98,52 @@ export async function handleAnswer(
       return { status: "duplicate" };
     }
     const receivedAt = Date.now();
-    if (existing) {
-      await prisma.answer.update({
-        where: { participantId_slideId: { participantId, slideId: slide.id } },
-        data: {
-          payload: payloadParsed.data as Prisma.InputJsonValue,
-          receivedAt: new Date(receivedAt),
-        },
-      });
-    } else {
-      await prisma.answer.create({
-        data: {
-          participantId,
-          slideId: slide.id,
-          payload: payloadParsed.data as Prisma.InputJsonValue,
-          receivedAt: new Date(receivedAt),
-        },
-      });
-    }
     let m = room.answers.get(slide.id);
     if (!m) {
       m = new Map();
       room.answers.set(slide.id, m);
     }
     m.set(participantId, { payload: payloadParsed.data, receivedAt });
-    return { status: "ok", answeredCount: m.size };
-  });
-  if (write.status === "duplicate") {
-    cb?.({ ok: false, reason: "duplicate" });
+    return {
+      status: "ok",
+      answeredCount: m.size,
+      answerPolicy: def.answerPolicy,
+      liveResults: def.liveResults,
+      existing: existing !== undefined,
+      slideId: slide.id,
+      payload: payloadParsed.data,
+      receivedAt,
+    };
+  };
+  const write = await enqueue(room, () => Promise.resolve(decide()));
+  if (write.status !== "ok") {
+    cb?.({ ok: false, reason: write.status === "duplicate" ? "duplicate" : write.reason });
     return;
   }
+  // Persist OUTSIDE the session queue: the in-memory decision above is
+  // already atomic, and concurrent writes must not be serialized (load).
+  if (write.existing) {
+    await prisma.answer.update({
+      where: { participantId_slideId: { participantId, slideId: write.slideId } },
+      data: { payload: write.payload as Prisma.InputJsonValue, receivedAt: new Date(write.receivedAt) },
+    });
+  } else {
+    await prisma.answer.create({
+      data: {
+        participantId,
+        slideId: write.slideId,
+        payload: write.payload as Prisma.InputJsonValue,
+        receivedAt: new Date(write.receivedAt),
+      },
+    });
+  }
+  const { answeredCount, answerPolicy, liveResults } = write;
   await prisma.participant.update({
     where: { id: participantId },
     data: { lastSeenAt: new Date() },
   });
   // Live answered count for the current slide (projector badge "x/y answered"):
   // kept in slideState so it resets automatically when the slide changes.
-  const answeredCount = write.answeredCount;
   room.slideState = { ...room.slideState, answeredCount };
   io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
     slideState: { ...room.slideState },
@@ -141,7 +153,7 @@ export async function handleAnswer(
   // participant has answered: no need to wait for the slide timer to run out.
   // Disconnected/kicked players stay in the persisted roster but don't count.
   if (
-    def.answerPolicy === "once" &&
+    answerPolicy === "once" &&
     room.phase === "show" &&
     allParticipantsAnswered(activeParticipantCount(room), answeredCount)
   ) {
@@ -149,7 +161,7 @@ export async function handleAnswer(
   }
   // Slide types with liveResults (poll / wordcloud / opentext) re-broadcast
   // the aggregate on each answer while the slide is shown.
-  if (def.liveResults && room.slideIndex !== null) {
+  if (liveResults && room.slideIndex !== null) {
     await emitResults(io, room, room.slideIndex);
   }
   cb?.({ ok: true });
@@ -179,47 +191,55 @@ export async function handleReact(
     cb?.({ ok: false, reason: "not_joined" });
     return;
   }
-  if (room.status === "ended") {
-    cb?.({ ok: false, reason: "session_ended" });
-    return;
-  }
-  // No reactions during the lobby: the UI hides them there, the server
-  // refuses them so tallies cannot accumulate invisibly.
-  if (room.phase === "lobby") {
-    cb?.({ ok: false, reason: "lobby" });
-    return;
-  }
-  const participant = room.participants.get(d.participantId);
-  if (!participant) {
-    cb?.({ ok: false, reason: "not_joined" });
-    return;
-  }
-  // A kicked participant cannot react until they rejoin (rejoin clears the mark).
-  if (participant.kickedAt !== null) {
-    cb?.({ ok: false, reason: "kicked" });
-    return;
-  }
-  // Same stale-socket guard as handleAnswer: the socket must still be
-  // attached to the participant (a kick detaches old sockets, a rejoin from
-  // another window must not re-authorize them).
-  if (!participant.socketIds.has(socket.id)) {
-    cb?.({ ok: false, reason: "kicked" });
-    return;
-  }
-  if (!(await allow("react", `${d.pin}:${d.participantId}`))) {
+  const participantId = d.participantId;
+  if (!(await allow("react", `${d.pin}:${participantId}`))) {
     cb?.({ ok: false, reason: "rate_limited" });
     return;
   }
-  // Anti-flood: at most one reaction per 0.1s per participant.
-  const now = Date.now();
-  if (participant && !canReact(participant.lastReactAt, now, REACTION_MIN_INTERVAL_MS)) {
-    cb?.({ ok: false, reason: "rate_limited" });
+  // As in handleAnswer, every room-state-dependent check runs INSIDE the
+  // session queue, at execution time (a kick/lock enqueued in between wins).
+  type ReactResult =
+    | { status: "ok" }
+    | { status: "rejected"; reason: "not_joined" | "session_ended" | "lobby" | "kicked" | "rate_limited" };
+  const check = (): ReactResult => {
+    if (room.status === "ended") {
+      return { status: "rejected", reason: "session_ended" };
+    }
+    // No reactions during the lobby: the UI hides them there, the server
+    // refuses them so tallies cannot accumulate invisibly.
+    if (room.phase === "lobby") {
+      return { status: "rejected", reason: "lobby" };
+    }
+    const participant = room.participants.get(participantId);
+    if (!participant) {
+      return { status: "rejected", reason: "not_joined" };
+    }
+    // A kicked participant cannot react until they rejoin (rejoin clears the mark).
+    if (participant.kickedAt !== null) {
+      return { status: "rejected", reason: "kicked" };
+    }
+    // Same stale-socket guard as handleAnswer: the socket must still be
+    // attached to the participant (a kick detaches old sockets, a rejoin from
+    // another window must not re-authorize them).
+    if (!participant.socketIds.has(socket.id)) {
+      return { status: "rejected", reason: "kicked" };
+    }
+    // Anti-flood: at most one reaction per 0.1s per participant.
+    const now = Date.now();
+    if (!canReact(participant.lastReactAt, now, REACTION_MIN_INTERVAL_MS)) {
+      return { status: "rejected", reason: "rate_limited" };
+    }
+    participant.lastReactAt = now;
+    room.reactions = applyReaction(room.reactions, parsed.data.type);
+    return { status: "ok" };
+  };
+  const result = await enqueue(room, () => Promise.resolve(check()));
+  if (result.status === "rejected") {
+    cb?.({ ok: false, reason: result.reason });
     return;
   }
-  if (participant) participant.lastReactAt = now;
-  room.reactions = applyReaction(room.reactions, parsed.data.type);
   await prisma.participant
-    .update({ where: { id: d.participantId }, data: { lastSeenAt: new Date() } })
+    .update({ where: { id: participantId }, data: { lastSeenAt: new Date() } })
     .catch(() => {});
   const payload: ReactionPayload = {
     type: parsed.data.type,

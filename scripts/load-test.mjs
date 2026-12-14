@@ -221,13 +221,21 @@ async function main() {
     );
 
     if (slide < SLIDES_TO_PLAY - 1) {
-      // From "reveal", a single host:next goes straight to the next slide's
-      // "show" — attach the waiter BEFORE emitting so the broadcast is caught.
+      // addSlide auto-inserts a leaderboard after each quiz, so the next quiz
+      // is not at slideIndex slide+1 — hop host:next until the shown slide is
+      // one of ours. Attach the waiter ONCE, before the first hop.
       const nextShow = waitForState(
         sockets[0],
-        (s) => s.phase === "show" && s.slideIndex === slide + 1,
+        (s) => s.phase === "show" && slideIds.includes(s.slide?.id),
       );
-      await emitAck(host, "host:next");
+      for (let hop = 0; hop < 4; hop++) {
+        await emitAck(host, "host:next");
+        const reached = await Promise.race([
+          nextShow.then(() => true),
+          new Promise((r) => setTimeout(() => r(false), 800)),
+        ]);
+        if (reached) break;
+      }
       await nextShow;
     }
   }
