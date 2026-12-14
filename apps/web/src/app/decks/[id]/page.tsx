@@ -136,14 +136,17 @@ export default function DeckEditorPage({
         </aside>
 
         <section className="flex min-w-0 flex-col gap-4">
-          {selected ? (
-            <>
-              <SlidePreview
-                slide={selected}
-                position={slides.findIndex((s) => s.id === selected.id) + 1}
-              />
+          {selected && (
+            <SlidePreview
+              slide={selected}
+              position={slides.findIndex((s) => s.id === selected.id) + 1}
+            />
+          )}
 
-              <div>
+          {/* The slide-type table is always visible: with an empty deck there
+              is no selected slide, and this table is the only way to add the
+              first one. */}
+          <div>
                 <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-400">
                   {t("editor.slide_types")}
                 </h2>
@@ -172,10 +175,10 @@ export default function DeckEditorPage({
                     ))}
                   </tbody>
                 </table>
-              </div>
+          </div>
 
-              <SlideEditor key={selected.id} deckId={id} slide={selected} />
-            </>
+          {selected ? (
+            <SlideEditor key={selected.id} deckId={id} slide={selected} />
           ) : (
             <p className="text-gray-400">{t("editor.select_slide")}</p>
           )}

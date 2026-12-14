@@ -39,6 +39,8 @@ editor.type: Type
 editor.untitled: (untitled)
 editor.up: Up
 home.my_decks: My decks
+home.profile: My profile
+home.register: Create an account
 home.sign_in: Sign in
 home.sign_in_hint: to manage your decks.
 home.sign_out: Sign out
@@ -74,9 +76,16 @@ login.back_home: Back to home
 login.email: Email
 login.password: Password (min 8 chars)
 login.submit_login: Sign in
-login.submit_register: Create account
-login.tab_login: Login
-login.tab_register: Register
+login.to_register: No account yet? Create one
+profile.email: "Account email: {email}"
+profile.my_decks: My decks
+profile.session_players_one: "{count} player"
+profile.session_players_other: "{count} players"
+profile.sessions_empty: No sessions launched yet.
+profile.sessions_title: My past sessions
+profile.title: My profile
+register.submit: Create account
+register.to_login: Already have an account? Sign in
 play.add: Add
 play.answer_submitted: Answer submitted.
 play.answers: Answers

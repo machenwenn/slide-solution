@@ -11,18 +11,29 @@
     "lint": "eslint .",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
+    "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "audit:external": "node scripts/audit-external-calls.mjs",
     "i18n:gen": "node scripts/i18n-gen.mjs",
     "i18n:check": "node scripts/i18n-gen.mjs --check",
     "load-test": "node scripts/load-test.mjs",
-    "smoke": "node scripts/smoke-session.mjs"
+    "smoke": "node scripts/smoke-session.mjs",
+    "e2e": "playwright test",
+    "e2e:ui": "playwright test --ui",
+    "e2e:install": "playwright install chromium"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
   },
   "devDependencies": {
+    "@playwright/test": "^1.57.0",
     "@prisma/client": "^6.6.0",
+    "@types/node": "^22.10.0",
+    "argon2": "^0.43.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "prisma": "^6.6.0",
+    "tsx": "^4.19.2",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.75.0",
     "yaml": "^2.9.1"

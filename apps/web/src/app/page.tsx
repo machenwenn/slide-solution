@@ -21,6 +21,12 @@ export default async function HomePage() {
             >
               {t("home.my_decks")}
             </Link>
+            <Link
+              href="/profile"
+              className="rounded border px-3 py-1"
+            >
+              {t("home.profile")}
+            </Link>
             <LogoutButton />
           </div>
         </div>
@@ -29,7 +35,10 @@ export default async function HomePage() {
           <Link href="/login" className="underline">
             {t("home.sign_in")}
           </Link>{" "}
-          {t("home.sign_in_hint")}
+          {t("home.sign_in_hint")}{" "}
+          <Link href="/register" className="underline">
+            {t("home.register")}
+          </Link>
         </p>
       )}
     </main>

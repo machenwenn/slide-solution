@@ -38,6 +38,8 @@ editor.type: 类型
 editor.untitled: （未命名）
 editor.up: 上移
 home.my_decks: 我的演示文稿
+home.profile: 我的资料
+home.register: 创建账号
 home.sign_in: 登录
 home.sign_in_hint: 以管理你的演示文稿。
 home.sign_out: 退出登录
@@ -73,9 +75,16 @@ login.back_home: 返回首页
 login.email: 邮箱
 login.password: 密码（至少 8 位）
 login.submit_login: 登录
-login.submit_register: 创建账号
-login.tab_login: 登录
-login.tab_register: 注册
+login.to_register: 还没有账号？创建一个
+profile.email: "账号邮箱：{email}"
+profile.my_decks: 我的演示文稿
+profile.session_players_one: "{count} 名玩家"
+profile.session_players_other: "{count} 名玩家"
+profile.sessions_empty: 尚未发起任何场次。
+profile.sessions_title: 我的历史场次
+profile.title: 我的资料
+register.submit: 创建账号
+register.to_login: 已有账号？去登录
 play.add: 添加
 play.answer_submitted: 答案已提交。
 play.answers: 答案
