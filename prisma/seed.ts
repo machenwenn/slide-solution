@@ -8,7 +8,8 @@ import argon2 from "argon2";
 const prisma = new PrismaClient();
 
 export const QA_EMAIL = "qa-tester@admin.com";
-export const QA_PASSWORD = "admin";
+// Must be >= 8 chars: the login/register API validates min length 8.
+export const QA_PASSWORD = "adminadmin";
 
 async function main() {
   const passwordHash = await argon2.hash(QA_PASSWORD);

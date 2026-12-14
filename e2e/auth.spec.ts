@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 // the E2E environment must run the seed first (the CI e2e job does).
 
 const QA_EMAIL = "qa-tester@admin.com";
+const QA_PASSWORD = "adminadmin";
 const SESSION_COOKIE = "slide_solution_session";
 
 function uniqueEmail(): string {
@@ -69,11 +70,9 @@ test("logout then a protected page redirects to /login", async ({ page }) => {
 });
 
 test("session cookie is httpOnly", async ({ page }) => {
-  // Note: the seeded QA account's password ("admin") is shorter than the
-  // min-8 input validation, so it cannot log in through the UI; use a fresh
-  // registration here — the cookie properties are the same.
-  await register(page, uniqueEmail(), "sup3r-secret");
-  await expect(page).toHaveURL(/\/profile$/);
+  // Log in with the seeded QA account (also proves the seed works end-to-end).
+  await login(page, QA_EMAIL, QA_PASSWORD);
+  await expect(page).toHaveURL(/\/$/);
   const cookie = (await page.context().cookies()).find((c) => c.name === SESSION_COOKIE);
   expect(cookie, "session cookie must be set after register/login").toBeDefined();
   expect(cookie?.httpOnly).toBe(true);
