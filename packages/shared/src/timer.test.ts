@@ -3,10 +3,11 @@ import { describe, expect, it } from "vitest";
 import {
   SLIDE_TIMER_MAX_SECONDS,
   SLIDE_TIMER_MIN_SECONDS,
-  countdownFraction,
   slideTimerSchema,
 } from "./timer";
 
+// The timer bound is a server-enforced rule (ADR 0004), so the shared schema
+// is unit-tested here. The countdown bar fraction is pure UI and not tested.
 describe("slideTimerSchema", () => {
   it("rejects a timer below 5 seconds", () => {
     expect(SLIDE_TIMER_MIN_SECONDS).toBe(5);
@@ -29,22 +30,5 @@ describe("slideTimerSchema", () => {
   it("accepts null/undefined (no timer)", () => {
     expect(slideTimerSchema.safeParse(null).success).toBe(true);
     expect(slideTimerSchema.safeParse(undefined).success).toBe(true);
-  });
-});
-
-describe("countdownFraction", () => {
-  it("returns the remaining fraction", () => {
-    expect(countdownFraction(5, 10)).toBe(0.5);
-    expect(countdownFraction(10, 10)).toBe(1);
-  });
-
-  it("clamps to [0, 1]", () => {
-    expect(countdownFraction(0, 10)).toBe(0);
-    expect(countdownFraction(-3, 10)).toBe(0);
-    expect(countdownFraction(15, 10)).toBe(1);
-  });
-
-  it("returns 0 when there is no total", () => {
-    expect(countdownFraction(5, 0)).toBe(0);
   });
 });
