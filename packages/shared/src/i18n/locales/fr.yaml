@@ -137,6 +137,7 @@ editor.saved: Enregistré
 host.csv_error: Échec de l'export CSV
 s.leaderboard: Classement
 s.thanks: Merci !
+s.timer_bar: Temps restant
 host.remove_from_wheel: "Retirer {name} de la roue"
 wheel.aria_one: "Roue avec {count} participant"
 wheel.aria_other: "Roue avec {count} participants"

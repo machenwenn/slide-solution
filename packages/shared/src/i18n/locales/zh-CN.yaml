@@ -137,6 +137,7 @@ editor.saved: 已保存
 host.csv_error: CSV 导出失败
 s.leaderboard: 排行榜
 s.thanks: 谢谢！
+s.timer_bar: 剩余时间
 host.remove_from_wheel: "将 {name} 移出转盘"
 wheel.aria_one: "包含 {count} 名参与者的转盘"
 wheel.aria_other: "包含 {count} 名参与者的转盘"

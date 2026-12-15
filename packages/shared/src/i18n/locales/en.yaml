@@ -138,6 +138,7 @@ editor.saved: Saved
 host.csv_error: CSV export failed
 s.leaderboard: Leaderboard
 s.thanks: Thank you!
+s.timer_bar: Time left
 host.remove_from_wheel: "Remove {name} from the wheel"
 wheel.aria_one: "Wheel with {count} participant"
 wheel.aria_other: "Wheel with {count} participants"

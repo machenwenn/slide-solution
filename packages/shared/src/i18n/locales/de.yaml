@@ -137,6 +137,7 @@ editor.saved: Gespeichert
 host.csv_error: CSV-Export fehlgeschlagen
 s.leaderboard: Bestenliste
 s.thanks: Danke!
+s.timer_bar: Verbleibende Zeit
 host.remove_from_wheel: "{name} vom Rad entfernen"
 wheel.aria_one: "Rad mit {count} Teilnehmer"
 wheel.aria_other: "Rad mit {count} Teilnehmern"

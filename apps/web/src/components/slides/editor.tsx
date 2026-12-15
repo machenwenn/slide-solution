@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { t, type SlideData } from "@slide-solution/shared";
+import { SLIDE_TIMER_MAX_SECONDS, SLIDE_TIMER_MIN_SECONDS, t, type SlideData } from "@slide-solution/shared";
 import { trpc } from "@/lib/trpc";
 import type { EditorSlide } from "./types";
 
@@ -95,6 +95,8 @@ export function EditorCommon({
           value={editor.timer}
           onChange={(e) => editor.setTimer(e.target.value)}
           inputMode="numeric"
+          min={SLIDE_TIMER_MIN_SECONDS}
+          max={SLIDE_TIMER_MAX_SECONDS}
           placeholder={t("editor.timer_placeholder")}
           className="w-32 rounded border px-2 py-1"
         />

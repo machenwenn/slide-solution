@@ -4,6 +4,7 @@ import Link from "next/link";
 import { use, useState } from "react";
 import { t, SLIDE_TYPES } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
+import { optionColor } from "@/components/slides/option-colors";
 import { StartLiveButton } from "@/components/start-live-button";
 import { trpc } from "@/lib/trpc";
 import { useLocale } from "@slide-solution/ui";
@@ -218,11 +219,10 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
               return (
                 <li
                   key={i}
-                  className={`rounded border px-2 py-1 ${
-                    isCorrect ? "border-green-500 text-green-400" : "border-gray-700"
-                  }`}
+                  className={`rounded border px-2 py-1 ${optionColor(i).box}`}
                 >
                   {option}
+                  {isCorrect && " ✓"}
                 </li>
               );
             })}

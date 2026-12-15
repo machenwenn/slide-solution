@@ -18,6 +18,7 @@ import {
   type SessionState,
   type SlideEventPayload,
   type ViewerHelloAck,
+  countdownFraction,
 } from "@slide-solution/shared";
 import { getSlideComponents, UnknownSlide } from "@/components/slides";
 import { disconnectSocket, getSocket } from "@/lib/socket";
@@ -166,6 +167,25 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   // participants can still join from the QR code or the link.
   return (
     <main className="relative flex min-h-screen flex-col">
+      {/* Countdown bar: shrinks with the server-derived remaining time while
+          the current slide has a timer (never a client-side clock). */}
+      {countdown !== null && slide?.timerSeconds != null && (
+        <div
+          className="fixed left-0 top-0 z-20 h-2 w-full bg-gray-800"
+          role="progressbar"
+          aria-label={t("s.timer_bar")}
+          aria-valuemin={0}
+          aria-valuemax={slide.timerSeconds}
+          aria-valuenow={countdown}
+        >
+          <div
+            className="h-full bg-indigo-500"
+            style={{
+              width: `${countdownFraction(countdown, slide.timerSeconds) * 100}%`,
+            }}
+          />
+        </div>
+      )}
       {slide?.type === "quiz" && (state.phase === "show" || state.phase === "locked") && (
         <div className="absolute left-4 top-16 z-10 rounded bg-gray-900/80 px-3 py-1 text-sm sm:top-20">
           {t("s.answered_count", {
