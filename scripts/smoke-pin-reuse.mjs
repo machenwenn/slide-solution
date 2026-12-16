@@ -78,6 +78,7 @@ async function main() {
   const email = `smoke-pin-${Date.now()}@example.com`;
   let r = await register(email);
   const cookie = r.cookie;
+  const userId = r.data?.user?.id;
   check("auth.register", r.data?.user?.email === email, r.error);
   r = await trpc("decks.create", { title: "PIN reuse deck" }, cookie);
   const deckId = r.data?.id;
@@ -93,16 +94,16 @@ async function main() {
   // 2. prove partial-index semantics at DB level: an ended session occupies
   // pin 999999; a NEW ACTIVE session may take the same pin, but two active
   // sessions may not share one.
-  await prisma.gameSession.create({ data: { deckId, pin: "999999", status: "ended", endedAt: new Date() } });
+  await prisma.gameSession.create({ data: { deckId, hostId: userId, pin: "999999", status: "ended", endedAt: new Date() } });
   let reuseOk = true, dupRejected = false;
   try {
     await prisma.$executeRawUnsafe(
-      `INSERT INTO "GameSession" ("id", "deckId", "pin", "status") VALUES ('smoke-act-1', '${deckId}', '999999', 'lobby')`,
+      `INSERT INTO "GameSession" ("id", "deckId", "hostId", "pin", "status") VALUES ('smoke-act-1', '${deckId}', '${userId}', '999999', 'lobby')`,
     );
   } catch { reuseOk = false; }
   try {
     await prisma.$executeRawUnsafe(
-      `INSERT INTO "GameSession" ("id", "deckId", "pin", "status") VALUES ('smoke-act-2', '${deckId}', '999999', 'lobby')`,
+      `INSERT INTO "GameSession" ("id", "deckId", "hostId", "pin", "status") VALUES ('smoke-act-2', '${deckId}', '${userId}', '999999', 'lobby')`,
     );
   } catch { dupRejected = true; }
   await prisma.$executeRawUnsafe(`DELETE FROM "GameSession" WHERE "id" IN ('smoke-act-1','smoke-act-2')`);
@@ -161,7 +162,7 @@ async function main() {
   let freed = true;
   try {
     await prisma.$executeRawUnsafe(
-      `INSERT INTO "GameSession" ("id", "deckId", "pin", "status") VALUES ('smoke-act-3', '${deckId}', '${pin}', 'lobby')`,
+      `INSERT INTO "GameSession" ("id", "deckId", "hostId", "pin", "status") VALUES ('smoke-act-3', '${deckId}', '${userId}', '${pin}', 'lobby')`,
     );
     await prisma.$executeRawUnsafe(`DELETE FROM "GameSession" WHERE "id" = 'smoke-act-3'`);
   } catch { freed = false; }
