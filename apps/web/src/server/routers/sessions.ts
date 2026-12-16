@@ -43,7 +43,7 @@ export const sessionsRouter = router({
       // Only the DB row is created here; the realtime process materializes
       // the in-memory room lazily on first socket hello (single module graph).
       const session = await prisma.gameSession.create({
-        data: { deckId: deck.id, pin },
+        data: { deckId: deck.id, hostId: ctx.user.id, pin },
       });
       return { sessionId: session.id, pin: session.pin };
     }),
@@ -126,4 +126,33 @@ export const sessionsRouter = router({
       });
       return { pin: session.pin, csv };
     }),
+
+  /** Session history of the logged-in host, for the /profile page:
+   *  most recent first, with the participant count per session. */
+  listMine: protectedProcedure.query(async ({ ctx }) => {
+    const sessions = await prisma.gameSession.findMany({
+      where: { hostId: ctx.user.id },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        pin: true,
+        status: true,
+        createdAt: true,
+        startedAt: true,
+        endedAt: true,
+        _count: { select: { participants: true } },
+      },
+    });
+    return {
+      sessions: sessions.map((s) => ({
+        id: s.id,
+        pin: s.pin,
+        status: s.status,
+        createdAt: s.createdAt,
+        startedAt: s.startedAt,
+        endedAt: s.endedAt,
+        participantCount: s._count.participants,
+      })),
+    };
+  }),
 });

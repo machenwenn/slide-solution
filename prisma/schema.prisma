@@ -18,11 +18,12 @@ enum SessionStatus {
 }
 
 model User {
-  id           String   @id @default(cuid())
-  email        String   @unique
-  passwordHash String
-  createdAt    DateTime @default(now())
-  decks        Deck[]
+  id             String        @id @default(cuid())
+  email          String        @unique
+  passwordHash   String
+  createdAt      DateTime      @default(now())
+  decks          Deck[]
+  hostedSessions GameSession[]
 }
 
 model Deck {
@@ -66,6 +67,11 @@ model GameSession {
   id                String        @id @default(cuid())
   deckId            String
   deck              Deck          @relation(fields: [deckId], references: [id])
+  // The account that launched the session: the only one allowed on /host/[pin]
+  // and the owner of the session list on /profile. Set at creation from the
+  // authenticated caller (the deck owner).
+  hostId            String
+  host              User          @relation(fields: [hostId], references: [id])
   // Join code, unique only among OPEN sessions: enforced by the partial unique
   // index "GameSession_pin_active_unique" (pin) WHERE status <> 'ended' — see
   // migrations. Prisma cannot express partial indexes, so there is no @unique
@@ -84,6 +90,8 @@ model GameSession {
   startedAt         DateTime?
   endedAt           DateTime?
   participants      Participant[]
+
+  @@index([hostId])
 }
 
 model Participant {

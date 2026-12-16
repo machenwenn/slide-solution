@@ -90,7 +90,9 @@ export const RATE_LIMITS = {
   react: { limit: 20, windowMs: 10_000 }, // per participant + session (reactions can be spammy)
   hostHello: { limit: 30, windowMs: 60_000 }, // per IP
   viewerHello: { limit: 60, windowMs: 60_000 }, // per IP (anti PIN-enumeration oracle)
-  auth: { limit: 10, windowMs: 60_000 }, // per IP (login/register)
+  // AUTH_RATE_LIMIT_MAX exists for the E2E suite only (all its calls come from
+  // 127.0.0.1 and would exhaust the production budget); default stays 10.
+  auth: { limit: Number(process.env.AUTH_RATE_LIMIT_MAX ?? 10), windowMs: 60_000 }, // per IP (login/register)
 } as const;
 
 /** Hard cap on participants per session; join is rejected with "session_full". */

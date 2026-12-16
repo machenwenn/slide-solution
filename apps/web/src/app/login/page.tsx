@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+
 import { useRouter, useSearchParams } from "next/navigation";
+
 import { Suspense, useState, type SyntheticEvent } from "react";
 import { trpc } from "@/lib/trpc";
 
 import { t, APP_NAME } from "@slide-solution/shared";
+
 import { useLocale } from "@slide-solution/ui";
 
 // Where to go after a successful auth: the ?next= param when it is a safe
@@ -27,12 +30,11 @@ function LoginForm() {
   useLocale();
   const router = useRouter();
   const next = safeNextParam(useSearchParams());
-  const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const mutation = trpc.auth[mode === "login" ? "login" : "register"].useMutation({
+  const mutation = trpc.auth.login.useMutation({
     onSuccess: () => {
       router.push(next);
       router.refresh();
@@ -49,20 +51,6 @@ function LoginForm() {
   return (
     <main className="mx-auto max-w-sm p-4 sm:p-8">
       <h1 className="text-2xl font-bold">{APP_NAME}</h1>
-      <div className="mt-4 flex gap-2">
-        {(["login", "register"] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setMode(m)}
-            className={`rounded border px-3 py-2 capitalize ${
-              mode === m ? "bg-gray-100 text-gray-900" : ""
-            }`}
-          >
-            {m === "login" ? t("login.tab_login") : t("login.tab_register")}
-          </button>
-        ))}
-      </div>
       <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3">
         <input
           type="email"
@@ -87,10 +75,15 @@ function LoginForm() {
           disabled={mutation.isPending}
           className="rounded bg-gray-100 px-3 py-3 text-gray-900 disabled:opacity-50"
         >
-          {mode === "login" ? t("login.submit_login") : t("login.submit_register")}
+          {t("login.submit_login")}
         </button>
       </form>
       <p className="mt-4 text-sm text-gray-400">
+        <Link href="/register" className="underline">
+          {t("login.to_register")}
+        </Link>
+      </p>
+      <p className="mt-2 text-sm text-gray-400">
         <Link href="/" className="underline">
           {t("login.back_home")}
         </Link>

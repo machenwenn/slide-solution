@@ -38,6 +38,8 @@ editor.type: Typ
 editor.untitled: (ohne Titel)
 editor.up: Nach oben
 home.my_decks: Meine Präsentationen
+home.profile: Mein Profil
+home.register: Konto erstellen
 home.sign_in: Anmelden
 home.sign_in_hint: um deine Präsentationen zu verwalten.
 home.sign_out: Abmelden
@@ -73,9 +75,16 @@ login.back_home: Zurück zur Startseite
 login.email: E-Mail
 login.password: Passwort (mind. 8 Zeichen)
 login.submit_login: Anmelden
-login.submit_register: Konto erstellen
-login.tab_login: Anmelden
-login.tab_register: Registrieren
+login.to_register: Noch kein Konto? Erstellen
+profile.email: "Konto-E-Mail: {email}"
+profile.my_decks: Meine Präsentationen
+profile.session_players_one: "{count} Spieler"
+profile.session_players_other: "{count} Spieler"
+profile.sessions_empty: Noch keine Sitzungen gestartet.
+profile.sessions_title: Meine früheren Sitzungen
+profile.title: Mein Profil
+register.submit: Konto erstellen
+register.to_login: Bereits ein Konto? Anmelden
 play.add: Hinzufügen
 play.answer_submitted: Antwort gesendet.
 play.answers: Antworten
@@ -128,6 +137,7 @@ editor.saved: Gespeichert
 host.csv_error: CSV-Export fehlgeschlagen
 s.leaderboard: Bestenliste
 s.thanks: Danke!
+s.timer_bar: Verbleibende Zeit
 host.remove_from_wheel: "{name} vom Rad entfernen"
 wheel.aria_one: "Rad mit {count} Teilnehmer"
 wheel.aria_other: "Rad mit {count} Teilnehmern"

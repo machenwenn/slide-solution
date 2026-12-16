@@ -1,0 +1,75 @@
+import { expect, type Browser, type Page } from "@playwright/test";
+
+// Shared flows for the E2E specs, one helper per user action, so each spec file
+// reads as its test case. English UI (default locale) is assumed.
+
+export function uniqueEmail(prefix = "qa"): string {
+  return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
+}
+
+export async function register(
+  page: Page,
+  email: string,
+  password = "sup3r-secret",
+): Promise<void> {
+  await page.goto("/register");
+  await page.getByPlaceholder("Email").fill(email);
+  await page.getByPlaceholder(/Password/).fill(password);
+  await page.getByRole("button", { name: "Create account", exact: true }).click();
+}
+
+export async function login(
+  page: Page,
+  email: string,
+  password: string,
+): Promise<void> {
+  await page.goto("/login");
+  await page.getByPlaceholder("Email").fill(email);
+  await page.getByPlaceholder(/Password/).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+}
+
+/** Registers a fresh host account and lands on /decks. Returns the page. */
+export async function registerHost(browser: Browser, prefix = "host"): Promise<Page> {
+  const host = await (await browser.newContext()).newPage();
+  await register(host, uniqueEmail(prefix));
+  await expect(host).toHaveURL(/\/profile$/);
+  await host.getByRole("link", { name: "My decks", exact: true }).click();
+  await expect(host).toHaveURL(/\/decks$/);
+  return host;
+}
+
+/** On /decks: creates a deck with one quiz slide (default data) and returns. */
+export async function createDeckWithQuiz(host: Page, title = "E2E deck"): Promise<void> {
+  await host.getByPlaceholder("New deck title").fill(title);
+  await host.getByRole("button", { name: "Create deck", exact: true }).click();
+  await expect(host).toHaveURL(/\/decks\/[^/]+$/);
+  await host
+    .locator("tr", { has: host.locator('td:text-is("quiz")') })
+    .getByRole("button", { name: "Add", exact: true })
+    .click();
+  await expect(host.locator("p").filter({ hasText: "New question" })).toBeVisible();
+}
+
+/** On a deck editor: starts a live session, returns the 6-digit PIN. */
+export async function startSession(host: Page): Promise<string> {
+  await host.getByRole("button", { name: "Start live session", exact: true }).click();
+  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  return new URL(host.url()).pathname.split("/").pop() ?? "";
+}
+
+/** Joins a session as a player from /play?pin=…; waits until the join form is
+ *  gone (lobby wait, or directly the live slide when joining late). */
+export async function joinPlayer(
+  browser: Browser,
+  pin: string,
+  name: string,
+): Promise<Page> {
+  const player = await (await browser.newContext()).newPage();
+  await player.goto(`/play?pin=${pin}`);
+  await player.getByPlaceholder("6-digit PIN").fill(pin);
+  await player.getByPlaceholder("Display name").fill(name);
+  await player.getByRole("button", { name: "Join", exact: true }).click();
+  await expect(player.getByPlaceholder("6-digit PIN")).toHaveCount(0);
+  return player;
+}

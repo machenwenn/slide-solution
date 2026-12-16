@@ -18,10 +18,11 @@ import {
   type SessionState,
   type SlideEventPayload,
   type ViewerHelloAck,
+  countdownFraction,
 } from "@slide-solution/shared";
 import { getSlideComponents, UnknownSlide } from "@/components/slides";
 import { disconnectSocket, getSocket } from "@/lib/socket";
-import { useServerCountdown } from "@/lib/use-server-countdown";
+import { useServerCountdown, useServerCountdownMs } from "@/lib/use-server-countdown";
 import { ReactionBurst, useLocale } from "@slide-solution/ui";
 
 // Projector / big-screen view: read-only, joins the room as a viewer.
@@ -93,6 +94,9 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   }, [pin]);
 
   const countdown = useServerCountdown(state);
+  // Millisecond-precision countdown so the time bar is continuously
+  // degressive, not stepped once per second.
+  const countdownMs = useServerCountdownMs(state);
 
   const removeBurst = (id: number) => {
     setBursts((prev) => prev.filter((b) => b.id !== id));
@@ -166,6 +170,25 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   // participants can still join from the QR code or the link.
   return (
     <main className="relative flex min-h-screen flex-col">
+      {/* Countdown bar: shrinks with the server-derived remaining time while
+          the current slide has a timer (never a client-side clock). */}
+      {countdownMs !== null && slide?.timerSeconds != null && (
+        <div
+          className="fixed left-0 top-0 z-20 h-2 w-full bg-gray-800"
+          role="progressbar"
+          aria-label={t("s.timer_bar")}
+          aria-valuemin={0}
+          aria-valuemax={slide.timerSeconds}
+          aria-valuenow={countdown ?? 0}
+        >
+          <div
+            className="h-full bg-indigo-500 transition-[width] duration-200 ease-linear"
+            style={{
+              width: `${countdownFraction(countdownMs / 1000, slide.timerSeconds) * 100}%`,
+            }}
+          />
+        </div>
+      )}
       {slide?.type === "quiz" && (state.phase === "show" || state.phase === "locked") && (
         <div className="absolute left-4 top-16 z-10 rounded bg-gray-900/80 px-3 py-1 text-sm sm:top-20">
           {t("s.answered_count", {

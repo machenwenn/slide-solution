@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { t, tPlural, type QuizSlideData } from "@slide-solution/shared";
 import { EditorCommon, OptionsEditor, SlideEditorFrame, useSlideEditor } from "./editor";
+import { optionColor } from "./option-colors";
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
 function QuizEditor({ deckId, slide }: SlideEditorProps) {
@@ -61,7 +62,7 @@ function QuizProjector({ slide, phase, results }: SlideViewProps) {
                 </div>
                 <div className="mt-1 h-4 rounded bg-gray-800">
                   <div
-                    className={`h-4 rounded ${isCorrect ? "bg-green-500" : "bg-blue-500"}`}
+                    className={`h-4 rounded ${optionColor(i).bar}`}
                     style={{ width: `${agg.total > 0 ? (count / agg.total) * 100 : 0}%` }}
                   />
                 </div>
@@ -77,7 +78,10 @@ function QuizProjector({ slide, phase, results }: SlideViewProps) {
       <h1 className="text-3xl font-bold sm:text-5xl">{slide.title || quiz.question}</h1>
       <div className="mt-8 grid w-full max-w-2xl grid-cols-2 gap-4">
         {quiz.options.map((opt, i) => (
-          <div key={i} className="rounded border px-4 py-6 text-lg sm:px-6 sm:py-8 sm:text-2xl">
+          <div
+            key={i}
+            className={`rounded border px-4 py-6 text-lg sm:px-6 sm:py-8 sm:text-2xl ${optionColor(i).box}`}
+          >
             {opt}
           </div>
         ))}
@@ -98,17 +102,16 @@ function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProp
             const count = agg.counts[i] ?? 0;
             const isCorrect = agg.correctIndex === i;
             return (
-              <div
-                key={i}
-                className={`rounded border p-3 ${isCorrect ? "border-green-500 bg-green-950" : ""}`}
-              >
+              <div key={i} className={`rounded border p-3 ${optionColor(i).box}`}>
                 <div className="flex justify-between">
-                  <span>{opt}</span>
-                  <span className="text-sm text-gray-400">{tPlural("play.votes", count)}</span>
+                  <span>
+                    {opt} {isCorrect && "✓"}
+                  </span>
+                  <span className="text-sm opacity-70">{tPlural("play.votes", count)}</span>
                 </div>
                 <div className="mt-1 h-2 rounded bg-gray-800">
                   <div
-                    className={`h-2 rounded ${isCorrect ? "bg-green-500" : "bg-gray-600"}`}
+                    className={`h-2 rounded ${optionColor(i).bar}`}
                     style={{ width: `${agg.total > 0 ? (count / agg.total) * 100 : 0}%` }}
                   />
                 </div>
@@ -130,7 +133,7 @@ function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProp
             type="button"
             disabled={answered}
             onClick={() => onAnswer?.({ optionIndex: i })}
-            className="rounded border px-4 py-4 text-left text-lg disabled:opacity-50"
+            className={`rounded border px-4 py-4 text-left text-lg disabled:opacity-50 ${optionColor(i).box}`}
           >
             {opt}
           </button>
@@ -143,7 +146,22 @@ function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProp
 
 function QuizHost({ slide }: SlideViewProps) {
   const quiz = slide.data as QuizSlideData;
-  return <p className="mt-1">{quiz.question}</p>;
+  return (
+    <div className="mt-1">
+      <p>{quiz.question}</p>
+      <ul className="mt-2 flex flex-col gap-1">
+        {quiz.options.map((opt, i) => (
+          <li
+            key={i}
+            className={`rounded border px-2 py-1 text-sm ${optionColor(i).box}`}
+          >
+            {opt}
+            {"correctIndex" in quiz && i === quiz.correctIndex && " ✓"}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 export const quizSlide: SlideComponents = {

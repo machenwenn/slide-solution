@@ -38,6 +38,8 @@ editor.type: Type
 editor.untitled: (sans titre)
 editor.up: Monter
 home.my_decks: Mes présentations
+home.profile: Mon profil
+home.register: Créer un compte
 home.sign_in: Se connecter
 home.sign_in_hint: pour gérer vos présentations.
 home.sign_out: Se déconnecter
@@ -73,9 +75,16 @@ login.back_home: Retour à l'accueil
 login.email: E-mail
 login.password: Mot de passe (min. 8 caractères)
 login.submit_login: Se connecter
-login.submit_register: Créer un compte
-login.tab_login: Connexion
-login.tab_register: Inscription
+login.to_register: Pas encore de compte ? Créez-en un
+profile.email: "E-mail du compte : {email}"
+profile.my_decks: Mes présentations
+profile.session_players_one: "{count} joueur"
+profile.session_players_other: "{count} joueurs"
+profile.sessions_empty: Aucune session lancée pour le moment.
+profile.sessions_title: Mes sessions passées
+profile.title: Mon profil
+register.submit: Créer un compte
+register.to_login: Déjà un compte ? Se connecter
 play.add: Ajouter
 play.answer_submitted: Réponse envoyée.
 play.answers: Réponses
@@ -128,6 +137,7 @@ editor.saved: Enregistré
 host.csv_error: Échec de l'export CSV
 s.leaderboard: Classement
 s.thanks: Merci !
+s.timer_bar: Temps restant
 host.remove_from_wheel: "Retirer {name} de la roue"
 wheel.aria_one: "Roue avec {count} participant"
 wheel.aria_other: "Roue avec {count} participants"
