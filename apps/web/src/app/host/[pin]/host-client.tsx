@@ -217,7 +217,10 @@ export default function HostClient({ pin }: { pin: string }) {
         )}
         {(state.phase === "show" || state.phase === "locked") && (
           <>
-            {state.phase === "show" && slide?.type === "quiz" && (
+            {/* Reveal must stay reachable in "locked" too: the engine auto-locks
+                a quiz slide once every connected player has answered, and the
+                state machine accepts reveal from show OR locked. */}
+            {slide?.type === "quiz" && (
               <button onClick={() => intent(SOCKET_EVENTS.HOST_REVEAL)} disabled={busy} className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50">
                 {t("host.reveal")}
               </button>

@@ -68,3 +68,48 @@ test("timer min 5, option colors on 4 surfaces, projector countdown bar", async 
   expect(remaining).toBeGreaterThanOrEqual(0);
   expect(remaining).toBeLessThanOrEqual(10);
 });
+
+test("quiz reveal stays reachable after all players answered (auto-lock)", async ({ browser }) => {
+  // Regression: the engine auto-locks a quiz slide once every connected player
+  // has answered; the host Reveal button must still be offered in "locked"
+  // (the state machine accepts reveal from show and locked).
+  const email = `ux2-${Date.now()}@example.com`;
+  const host = await (await browser.newContext()).newPage();
+  await host.goto("/register");
+  await host.getByPlaceholder("Email").fill(email);
+  await host.getByPlaceholder(/Password/).fill("sup3r-secret");
+  await host.getByRole("button", { name: "Create account", exact: true }).click();
+  await host.getByRole("link", { name: "My decks", exact: true }).click();
+  await host.getByPlaceholder("New deck title").fill("Reveal deck");
+  await host.getByRole("button", { name: "Create deck", exact: true }).click();
+  await host.locator("tr", { has: host.locator('td:text-is("quiz")') }).getByRole("button", { name: "Add", exact: true }).click();
+  await host.locator("p").filter({ hasText: "New question" }).waitFor();
+  await host.getByRole("button", { name: "Start live session", exact: true }).click();
+  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  const pin = new URL(host.url()).pathname.split("/").pop() ?? "";
+
+  async function joinPlayer(name: string) {
+    const p = await (await browser.newContext()).newPage();
+    await p.goto(`/play?pin=${pin}`);
+    await p.getByPlaceholder("6-digit PIN").fill(pin);
+    await p.getByPlaceholder("Display name").fill(name);
+    await p.getByRole("button", { name: "Join", exact: true }).click();
+    await p.getByText("Waiting for the host to start…").waitFor();
+    return p;
+  }
+  const p1 = await joinPlayer("Player One");
+  const p2 = await joinPlayer("Player Two");
+
+  await host.getByRole("button", { name: "Start", exact: true }).click();
+  await p1.locator("p").filter({ hasText: "New question" }).waitFor();
+  await p1.getByRole("button", { name: "Option 1", exact: true }).click();
+  await p2.getByRole("button", { name: "Option 2", exact: true }).click();
+  // Both answered -> the slide auto-locks; the Reveal button must still be there.
+  await expect(host.getByRole("button", { name: "Reveal", exact: true })).toBeVisible();
+  await host.getByRole("button", { name: "Reveal", exact: true }).click();
+  // Reveal phase: the player sees the per-option vote counts and the correct
+  // option is marked. (self.score only refreshes on the next state broadcast,
+  // so the score is asserted on the leaderboard in happy-path instead.)
+  await expect(p1.getByText("1 vote").first()).toBeVisible();
+  await expect(p1.getByText("Option 1 ✓")).toBeVisible();
+});
