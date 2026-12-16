@@ -1,5 +1,12 @@
 import { expect, test } from "@playwright/test";
 
+import {
+  createDeckWithQuiz,
+  joinPlayer,
+  registerHost,
+  startSession,
+} from "../support/test-utils";
+
 // UI/UX rules E2E: slide timer min 5s in the editor, the 4-color quiz option
 // palette (yellow/blue/green/red) on all four surfaces (deck preview, host,
 // projector, player), and the countdown bar on the projector.
@@ -7,23 +14,8 @@ import { expect, test } from "@playwright/test";
 // buttons (unit-tested in packages/shared/src/slides.test.ts).
 
 test("timer min 5, option colors on 4 surfaces, projector countdown bar", async ({ browser }) => {
-  const email = `ux-${Date.now()}@example.com`;
-
-  const host = await (await browser.newContext()).newPage();
-  await host.goto("/register");
-  await host.getByPlaceholder("Email").fill(email);
-  await host.getByPlaceholder(/Password/).fill("sup3r-secret");
-  await host.getByRole("button", { name: "Create account", exact: true }).click();
-  await expect(host).toHaveURL(/\/profile$/);
-  await host.getByRole("link", { name: "My decks", exact: true }).click();
-  await host.getByPlaceholder("New deck title").fill("UX deck");
-  await host.getByRole("button", { name: "Create deck", exact: true }).click();
-  await expect(host).toHaveURL(/\/decks\/[^/]+$/);
-  await host
-    .locator("tr", { has: host.locator('td:text-is("quiz")') })
-    .getByRole("button", { name: "Add", exact: true })
-    .click();
-  await expect(host.locator("p").filter({ hasText: "New question" })).toBeVisible();
+  const host = await registerHost(browser, "ux");
+  await createDeckWithQuiz(host, "UX deck");
 
   // --- Deck editor: timer input enforces min=5; preview option boxes are colored ---
   await expect(host.getByPlaceholder("none")).toHaveAttribute("min", "5");
@@ -33,16 +25,8 @@ test("timer min 5, option colors on 4 surfaces, projector countdown bar", async 
   await expect(previewOpt2).toHaveClass(/border-blue-500/);
 
   // --- Start a session, player joins ---
-  await host.getByRole("button", { name: "Start live session", exact: true }).click();
-  await expect(host).toHaveURL(/\/host\/\d{6}$/);
-  const pin = new URL(host.url()).pathname.split("/").pop() ?? "";
-
-  const player = await (await browser.newContext()).newPage();
-  await player.goto(`/play?pin=${pin}`);
-  await player.getByPlaceholder("6-digit PIN").fill(pin);
-  await player.getByPlaceholder("Display name").fill("UX Player");
-  await player.getByRole("button", { name: "Join", exact: true }).click();
-  await expect(player.getByText("Waiting for the host to start…")).toBeVisible();
+  const pin = await startSession(host);
+  const player = await joinPlayer(browser, pin, "UX Player");
 
   const projector = await (await browser.newContext()).newPage();
   await projector.goto(`/s/${pin}`);
@@ -73,32 +57,12 @@ test("quiz reveal stays reachable after all players answered (auto-lock)", async
   // Regression: the engine auto-locks a quiz slide once every connected player
   // has answered; the host Reveal button must still be offered in "locked"
   // (the state machine accepts reveal from show and locked).
-  const email = `ux2-${Date.now()}@example.com`;
-  const host = await (await browser.newContext()).newPage();
-  await host.goto("/register");
-  await host.getByPlaceholder("Email").fill(email);
-  await host.getByPlaceholder(/Password/).fill("sup3r-secret");
-  await host.getByRole("button", { name: "Create account", exact: true }).click();
-  await host.getByRole("link", { name: "My decks", exact: true }).click();
-  await host.getByPlaceholder("New deck title").fill("Reveal deck");
-  await host.getByRole("button", { name: "Create deck", exact: true }).click();
-  await host.locator("tr", { has: host.locator('td:text-is("quiz")') }).getByRole("button", { name: "Add", exact: true }).click();
-  await host.locator("p").filter({ hasText: "New question" }).waitFor();
-  await host.getByRole("button", { name: "Start live session", exact: true }).click();
-  await expect(host).toHaveURL(/\/host\/\d{6}$/);
-  const pin = new URL(host.url()).pathname.split("/").pop() ?? "";
+  const host = await registerHost(browser, "ux2");
+  await createDeckWithQuiz(host, "Reveal deck");
+  const pin = await startSession(host);
 
-  async function joinPlayer(name: string) {
-    const p = await (await browser.newContext()).newPage();
-    await p.goto(`/play?pin=${pin}`);
-    await p.getByPlaceholder("6-digit PIN").fill(pin);
-    await p.getByPlaceholder("Display name").fill(name);
-    await p.getByRole("button", { name: "Join", exact: true }).click();
-    await p.getByText("Waiting for the host to start…").waitFor();
-    return p;
-  }
-  const p1 = await joinPlayer("Player One");
-  const p2 = await joinPlayer("Player Two");
+  const p1 = await joinPlayer(browser, pin, "Player One");
+  const p2 = await joinPlayer(browser, pin, "Player Two");
 
   await host.getByRole("button", { name: "Start", exact: true }).click();
   await p1.locator("p").filter({ hasText: "New question" }).waitFor();

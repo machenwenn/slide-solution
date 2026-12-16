@@ -176,6 +176,9 @@ jobs:
       E2E_BASE_URL: http://localhost:3001
       # The server is started by a dedicated step below, not by Playwright.
       E2E_NO_WEBSERVER: "1"
+      # E2E auth calls all come from 127.0.0.1; relax the per-IP auth budget
+      # for the test server only (production default stays 10/min).
+      AUTH_RATE_LIMIT_MAX: "100"
     services:
       postgres:
         image: postgres:16

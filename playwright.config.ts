@@ -30,6 +30,9 @@ export default defineConfig({
           url: `${baseURL}/login`,
           reuseExistingServer: true,
           timeout: 180_000,
+          // The suite's auth calls all come from 127.0.0.1; relax the per-IP
+          // auth budget for the locally booted server (prod default stays 10).
+          env: { AUTH_RATE_LIMIT_MAX: "100" },
         },
       }),
 });
