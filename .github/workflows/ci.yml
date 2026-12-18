@@ -1,10 +1,12 @@
 name: CI
 
 on:
+  # CI (check / integration / e2e) runs on every branch and every PR;
+  # only deploy.yml is restricted to dev.
   push:
-    branches: [dev, main]
+    branches: ["**"]
   pull_request:
-    branches: [dev, main]
+    branches: ["**"]
   # Load test runs on demand only (heavy): Actions -> CI -> Run workflow.
   workflow_dispatch:
 
