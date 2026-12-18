@@ -19,6 +19,9 @@ vi.mock("../../db", () => ({
       create: vi.fn().mockResolvedValue({}),
       update: vi.fn().mockResolvedValue({}),
     },
+    reaction: {
+      create: vi.fn().mockResolvedValue({}),
+    },
     user: { findUnique: vi.fn() },
   },
 }));
@@ -34,11 +37,12 @@ const pm = prisma as unknown as {
     update: ReturnType<typeof vi.fn>;
   };
   answer: { create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
+  reaction: { create: ReturnType<typeof vi.fn> };
 };
 import { emptyReactionCounts } from "@slide-solution/shared";
 import { createRoomFromSession, removeRoom, type RoomParticipant, type RoomRuntime } from "../store";
 import { applyIntent } from "./session-engine";
-import { handleAnswer } from "./answer-service";
+import { handleAnswer, handleReact } from "./answer-service";
 import { handleHostKick } from "./host-controller";
 import { handlePlayerRejoin } from "./player-controller";
 
@@ -276,5 +280,56 @@ describe("rejoin validates the token BEFORE joining the room", () => {
     expect((s2.data as { role?: string }).role).toBe("player");
     expect(room.participants.get("p1")?.socketIds.has("s2")).toBe(true);
     expect(room.participants.get("p1")?.reconnectToken).toBe(ack?.reconnectToken);
+  });
+});
+
+describe("reaction persistence (Reaction rows for past-session totals)", () => {
+  it("accepted reaction increments the in-memory tally AND writes one Reaction row", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    addParticipant(room, "s1");
+    const s = playerSocket(room, "s1");
+
+    const cb = vi.fn();
+    await handleReact(io, s, { type: "thumbsup" }, cb);
+
+    expect(ackOf(cb)).toEqual({ ok: true });
+    expect(room.reactions.thumbsup).toBe(1);
+    expect(pm.reaction.create).toHaveBeenCalledTimes(1);
+    expect(pm.reaction.create).toHaveBeenCalledWith({
+      data: { sessionId: "sess1", participantId: "p1", type: "thumbsup" },
+    });
+  });
+
+  it("reaction during the lobby is rejected and nothing is persisted", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    room.phase = "lobby";
+    addParticipant(room, "s1");
+    const s = playerSocket(room, "s1");
+
+    const cb = vi.fn();
+    await handleReact(io, s, { type: "heart" }, cb);
+
+    expect(ackOf(cb)).toEqual({ ok: false, reason: "lobby" });
+    expect(pm.reaction.create).not.toHaveBeenCalled();
+    expect(room.reactions.heart).toBe(0);
+  });
+
+  it("anti-flood: a second reaction within 100ms is rejected and not persisted", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    addParticipant(room, "s1");
+    const s = playerSocket(room, "s1");
+
+    const cb1 = vi.fn();
+    await handleReact(io, s, { type: "wow" }, cb1);
+    const cb2 = vi.fn();
+    await handleReact(io, s, { type: "wow" }, cb2);
+
+    expect(ackOf(cb1)).toEqual({ ok: true });
+    expect(ackOf(cb2)).toEqual({ ok: false, reason: "rate_limited" });
+    expect(room.reactions.wow).toBe(1);
+    expect(pm.reaction.create).toHaveBeenCalledTimes(1);
   });
 });
