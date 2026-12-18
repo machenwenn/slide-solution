@@ -1,5 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 
+import { UserHeader } from "@/components/user-header";
+
 import { findOwnedSessionPageView, findSessionPageView } from "@/server/active-session";
 import { getSessionUser } from "@/server/session";
 
@@ -26,5 +28,10 @@ export default async function HostPage({
   if (!user) redirect(`/login?next=${encodeURIComponent(`/host/${pin}`)}`);
   const owned = await findOwnedSessionPageView(pin, user.id);
   if (!owned) notFound();
-  return <HostClient pin={pin} />;
+  return (
+    <>
+      <UserHeader />
+      <HostClient pin={pin} />
+    </>
+  );
 }

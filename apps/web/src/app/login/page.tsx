@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { Suspense, useState, type SyntheticEvent } from "react";
+import { FloatingLocaleSwitcher } from "@/components/floating-locale-switcher";
 import { trpc } from "@/lib/trpc";
 
 import { t, APP_NAME } from "@slide-solution/shared";
@@ -50,6 +51,7 @@ function LoginForm() {
 
   return (
     <main className="mx-auto max-w-sm p-4 sm:p-8">
+      <FloatingLocaleSwitcher />
       <h1 className="text-2xl font-bold">{APP_NAME}</h1>
       <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3">
         <input

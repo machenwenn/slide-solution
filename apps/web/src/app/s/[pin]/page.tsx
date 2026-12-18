@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 
+import { FloatingLocaleSwitcher } from "@/components/floating-locale-switcher";
+
 import { findSessionPageView } from "@/server/active-session";
 
 import ProjectorClient from "./projector-client";
@@ -18,5 +20,10 @@ export default async function ProjectorPage({
   const { pin } = await params;
   const session = await findSessionPageView(pin);
   if (!session) notFound();
-  return <ProjectorClient pin={pin} />;
+  return (
+    <>
+      <FloatingLocaleSwitcher />
+      <ProjectorClient pin={pin} />
+    </>
+  );
 }

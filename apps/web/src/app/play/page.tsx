@@ -1,3 +1,5 @@
+import { FloatingLocaleSwitcher } from "@/components/floating-locale-switcher";
+
 import PlayClient from "./play-client";
 
 // Server wrapper, force-dynamic: the page reads ?pin= via useSearchParams,
@@ -7,5 +9,10 @@ import PlayClient from "./play-client";
 export const dynamic = "force-dynamic";
 
 export default function PlayPage() {
-  return <PlayClient />;
+  return (
+    <>
+      <FloatingLocaleSwitcher />
+      <PlayClient />
+    </>
+  );
 }

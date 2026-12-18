@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
-import { LocaleSwitcher } from "@/components/locale-switcher";
 import { TRPCProvider } from "@/lib/trpc";
 
 import { LocaleProvider } from "@slide-solution/ui";
@@ -25,12 +24,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en">
       <body>
         <TRPCProvider>
-          <LocaleProvider>
-            <div className="fixed right-3 top-3 z-10">
-              <LocaleSwitcher />
-            </div>
-            {children}
-          </LocaleProvider>
+          <LocaleProvider>{children}</LocaleProvider>
         </TRPCProvider>
       </body>
     </html>

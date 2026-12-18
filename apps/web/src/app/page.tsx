@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FloatingLocaleSwitcher } from "@/components/floating-locale-switcher";
 import { LogoutButton } from "@/components/logout-button";
 import { getSessionUser } from "@/server/session";
 
@@ -10,6 +11,7 @@ export default async function HomePage() {
   const user = await getSessionUser();
   return (
     <main className="mx-auto max-w-2xl p-4 sm:p-8">
+      <FloatingLocaleSwitcher />
       <h1 className="text-2xl font-bold">{APP_NAME}</h1>
       {user ? (
         <div className="mt-4">
