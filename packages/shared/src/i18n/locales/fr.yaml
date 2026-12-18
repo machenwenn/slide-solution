@@ -43,7 +43,6 @@ home.register: Créer un compte
 home.sign_in: Se connecter
 home.sign_in_hint: pour gérer vos présentations.
 home.sign_out: Se déconnecter
-home.signed_in: "Connecté en tant que {email}"
 host.answers_header_one: "Réponse ({count}) — cliquez pour la mettre en évidence"
 host.answers_header_other: "Réponses ({count}) — cliquez pour mettre en évidence"
 host.cannot_host: "Impossible d'animer la session {pin} : {reason}"

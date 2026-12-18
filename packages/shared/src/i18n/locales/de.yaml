@@ -43,7 +43,6 @@ home.register: Konto erstellen
 home.sign_in: Anmelden
 home.sign_in_hint: um deine Präsentationen zu verwalten.
 home.sign_out: Abmelden
-home.signed_in: "Angemeldet als {email}"
 host.answers_header_one: "Antwort ({count}) — klicken zum Hervorheben"
 host.answers_header_other: "Antworten ({count}) — klicken zum Hervorheben"
 host.cannot_host: "Session {pin} kann nicht geleitet werden: {reason}"

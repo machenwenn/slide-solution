@@ -43,7 +43,6 @@ home.register: 创建账号
 home.sign_in: 登录
 home.sign_in_hint: 以管理你的演示文稿。
 home.sign_out: 退出登录
-home.signed_in: "已登录：{email}"
 host.answers_header_one: "答案（{count}）——点击高亮"
 host.answers_header_other: "答案（{count}）——点击高亮"
 host.cannot_host: "无法主持活动 {pin}：{reason}"

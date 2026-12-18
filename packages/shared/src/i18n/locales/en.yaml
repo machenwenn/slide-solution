@@ -44,7 +44,6 @@ home.register: Create an account
 home.sign_in: Sign in
 home.sign_in_hint: to manage your decks.
 home.sign_out: Sign out
-home.signed_in: Signed in as {email}
 host.answers_header_one: Answer ({count}) — click to highlight
 host.answers_header_other: Answers ({count}) — click to highlight
 host.cannot_host: "Cannot host session {pin}: {reason}"
