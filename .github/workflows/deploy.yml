@@ -1,10 +1,10 @@
 name: Deploy
 
-# Deploys to the VM on every push to main (a merged PR is a push).
+# Deploys to the VM on every push to dev.
 # The VM-side prerequisites are documented in docs/deployment.md §1c.
 on:
   push:
-    branches: [main]
+    branches: [dev]
   workflow_dispatch:
 
 permissions:
@@ -35,7 +35,7 @@ jobs:
           script: |
             set -euo pipefail
             cd /srv/slide-solution
-            APP_DIR=/srv/slide-solution BRANCH=main SERVICE_NAME=slide-solution bash scripts/deploy.sh
+            APP_DIR=/srv/slide-solution BRANCH=dev SERVICE_NAME=slide-solution bash scripts/deploy.sh
 
       - name: External health check
         run: |
