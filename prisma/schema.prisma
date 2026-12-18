@@ -90,6 +90,7 @@ model GameSession {
   startedAt         DateTime?
   endedAt           DateTime?
   participants      Participant[]
+  reactions         Reaction[]
 
   @@index([hostId])
 }
@@ -112,6 +113,7 @@ model Participant {
   // roster never shrinks and the CSV export keeps every player. Rejoin clears it.
   kickedAt       DateTime?
   answers        Answer[]
+  reactions      Reaction[]
 }
 
 model Answer {
@@ -125,4 +127,18 @@ model Answer {
   points        Int         @default(0)
 
   @@unique([participantId, slideId])
+}
+
+// One row per accepted live reaction, persisted so past sessions can show
+// per-emoji totals (see /profile). Written by the server only (ADR 0004).
+model Reaction {
+  id            String      @id @default(cuid())
+  sessionId     String
+  session       GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  participantId String
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  type          String
+  createdAt     DateTime    @default(now())
+
+  @@index([sessionId, type])
 }

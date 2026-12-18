@@ -12,6 +12,8 @@ decks.title: My decks
 editor.add: Add
 editor.add_option: Add option
 editor.add_slide: Add {type} slide
+editor.add_slide_button: Add slide
+editor.close: Close
 editor.body: Body
 editor.delete: Delete
 editor.down: Down
@@ -82,6 +84,7 @@ profile.session_players_one: "{count} player"
 profile.session_players_other: "{count} players"
 profile.sessions_empty: No sessions launched yet.
 profile.sessions_title: My past sessions
+profile.reactions: Reactions
 profile.title: My profile
 register.submit: Create account
 register.to_login: Already have an account? Sign in

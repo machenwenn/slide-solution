@@ -11,6 +11,8 @@ decks.title: Mes présentations
 editor.add: Ajouter
 editor.add_option: Ajouter une option
 editor.add_slide: "Ajouter une diapositive {type}"
+editor.add_slide_button: Ajouter une diapositive
+editor.close: Fermer
 editor.body: Corps du texte
 editor.delete: Supprimer
 editor.down: Descendre
@@ -81,6 +83,7 @@ profile.session_players_one: "{count} joueur"
 profile.session_players_other: "{count} joueurs"
 profile.sessions_empty: Aucune session lancée pour le moment.
 profile.sessions_title: Mes sessions passées
+profile.reactions: Réactions
 profile.title: Mon profil
 register.submit: Créer un compte
 register.to_login: Déjà un compte ? Se connecter

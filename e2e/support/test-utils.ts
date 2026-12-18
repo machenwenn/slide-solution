@@ -44,9 +44,10 @@ export async function createDeckWithQuiz(host: Page, title = "E2E deck"): Promis
   await host.getByPlaceholder("New deck title").fill(title);
   await host.getByRole("button", { name: "Create deck", exact: true }).click();
   await expect(host).toHaveURL(/\/decks\/[^/]+$/);
+  await host.getByRole("button", { name: "Add slide", exact: true }).click();
   await host
-    .locator("tr", { has: host.locator('td:text-is("quiz")') })
-    .getByRole("button", { name: "Add", exact: true })
+    .getByRole("dialog")
+    .getByRole("button", { name: "Add quiz slide", exact: true })
     .click();
   await expect(host.locator("p").filter({ hasText: "New question" })).toBeVisible();
 }

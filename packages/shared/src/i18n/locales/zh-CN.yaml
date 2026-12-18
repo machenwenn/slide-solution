@@ -11,6 +11,8 @@ decks.title: 我的演示文稿
 editor.add: 添加
 editor.add_option: 添加选项
 editor.add_slide: "添加 {type} 幻灯片"
+editor.add_slide_button: 添加幻灯片
+editor.close: 关闭
 editor.body: 正文
 editor.delete: 删除
 editor.down: 下移
@@ -81,6 +83,7 @@ profile.session_players_one: "{count} 名玩家"
 profile.session_players_other: "{count} 名玩家"
 profile.sessions_empty: 尚未发起任何场次。
 profile.sessions_title: 我的历史场次
+profile.reactions: 反应
 profile.title: 我的资料
 register.submit: 创建账号
 register.to_login: 已有账号？去登录

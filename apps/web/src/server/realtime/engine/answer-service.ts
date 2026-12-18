@@ -241,6 +241,13 @@ export async function handleReact(
   await prisma.participant
     .update({ where: { id: participantId }, data: { lastSeenAt: new Date() } })
     .catch(() => {});
+  // Persist the accepted reaction so past sessions can show per-emoji totals
+  // (see /profile). Best-effort: a failed write must not break the live tally.
+  await prisma.reaction
+    .create({
+      data: { sessionId: room.sessionId, participantId, type: parsed.data.type },
+    })
+    .catch(() => {});
   const payload: ReactionPayload = {
     type: parsed.data.type,
     counts: { ...room.reactions },
