@@ -31,9 +31,8 @@ jobs:
           host: ${{ secrets.VPS_SSH_HOST }}
           username: ${{ secrets.VPS_SSH_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          script_stop: true
           script: |
-            set -euo pipefail
+            set -eu
             cd /srv/slide-solution
             APP_DIR=/srv/slide-solution BRANCH=dev SERVICE_NAME=slide-solution bash scripts/deploy.sh
 
