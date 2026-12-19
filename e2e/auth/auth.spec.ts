@@ -81,3 +81,18 @@ test("logged-in non-owner gets a 404 on another account's host page", async ({ b
   expect(response?.status()).toBe(404);
   await expect(other.getByText("Page not found")).toBeVisible();
 });
+
+for (const [label, next, expected] of [
+  ["internal path", "/profile?tab=sessions#recent", "/profile?tab=sessions#recent"],
+  ["ambiguous path", "/folder/..//example.invalid", "/"],
+  ["backslash", "/\\example.invalid", "/"],
+] as const) {
+  test(`login redirect: ${label}`, async ({ page }) => {
+    await page.goto("/login?next=" + encodeURIComponent(next));
+    const destination = new URL(expected, page.url()).href;
+    await page.getByPlaceholder("Email").fill(QA_EMAIL);
+    await page.getByPlaceholder(/Password/).fill(QA_PASSWORD);
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+    await expect(page).toHaveURL(destination);
+  });
+}
