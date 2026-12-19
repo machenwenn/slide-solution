@@ -3,6 +3,10 @@ import { describe, expect, it } from "vitest";
 import { DECK_TITLE_MAX_LENGTH, deckTitleSchema } from "./deck";
 
 describe("deckTitleSchema", () => {
+  it("the deck title limit is 50 characters", () => {
+    expect(DECK_TITLE_MAX_LENGTH).toBe(50);
+  });
+
   it("accepts a normal title", () => {
     expect(deckTitleSchema.parse("My deck")).toBe("My deck");
   });

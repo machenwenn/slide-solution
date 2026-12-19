@@ -97,7 +97,7 @@ export default function DeckEditor({ id }: { id: string }) {
               type="button"
               onClick={startEditTitle}
               title={t("editor.title")}
-              className="truncate text-left text-xl font-bold hover:text-indigo-400"
+              className="block w-full truncate text-left text-xl font-bold hover:text-indigo-400"
             >
               {deck.title}
             </button>
