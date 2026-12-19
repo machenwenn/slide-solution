@@ -41,7 +41,7 @@ const pm = prisma as unknown as {
 };
 import { emptyReactionCounts } from "@slide-solution/shared";
 import { createRoomFromSession, removeRoom, type RoomParticipant, type RoomRuntime } from "../store";
-import { applyIntent } from "./session-engine";
+import { applyIntent, scheduleAnswerWrite } from "./session-engine";
 import { handleAnswer, handleReact } from "./answer-service";
 import { handleHostKick } from "./host-controller";
 import { handlePlayerRejoin } from "./player-controller";
@@ -331,5 +331,63 @@ describe("reaction persistence (Reaction rows for past-session totals)", () => {
     expect(ackOf(cb2)).toEqual({ ok: false, reason: "rate_limited" });
     expect(room.reactions.wow).toBe(1);
     expect(pm.reaction.create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("answer persistence", () => {
+  it("orders replacements without blocking another player and drains before lock", async () => {
+    const room = await makeRoom();
+    const io = fakeIo();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const events: string[] = [];
+    scheduleAnswerWrite(room, "p1", false, async () => {
+      await gate;
+      events.push("create");
+    });
+    scheduleAnswerWrite(room, "p1", false, () => {
+      events.push("update");
+      return Promise.resolve();
+    });
+    const other = scheduleAnswerWrite(room, "p2", false, () => Promise.resolve());
+    const lock = applyIntent(io, room, "lock");
+    expect(await other).toBe(true);
+    expect(events).toEqual([]);
+    expect(room.phase).toBe("show");
+    release();
+    expect(await lock).toBe(true);
+    expect(events).toEqual(["create", "update"]);
+  });
+
+  it("does not cache a failed insert or reject a retry as duplicate", async () => {
+    const room = await makeRoom();
+    const io = fakeIo();
+    addParticipant(room, "s1");
+    const socket = playerSocket(room, "s1");
+    const cb = vi.fn();
+    pm.answer.create.mockRejectedValueOnce(new Error("write failed"));
+    await handleAnswer(io, socket, answerPayload, cb);
+    expect(ackOf(cb)?.ok).toBe(false);
+    expect(room.answers.get("slide1")?.has("p1")).toBeFalsy();
+    const retry = vi.fn();
+    await handleAnswer(io, socket, answerPayload, retry);
+    expect(ackOf(retry)).toEqual({ ok: true });
+    expect(pm.answer.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not update or lock another slide after a delayed heartbeat", async () => {
+    const room = await makeRoom();
+    addParticipant(room, "s1");
+    pm.participant.update.mockImplementationOnce(() => {
+      room.slides.push({ ...room.slides[0]!, id: "slide2" });
+      room.slideIndex = 1;
+      room.slideState = {};
+      return Promise.resolve({});
+    });
+    const cb = vi.fn();
+    await handleAnswer(fakeIo(), playerSocket(room, "s1"), answerPayload, cb);
+    expect(ackOf(cb)).toEqual({ ok: true });
+    expect(room.slideState).toEqual({});
+    expect(room.phase).toBe("show");
   });
 });
