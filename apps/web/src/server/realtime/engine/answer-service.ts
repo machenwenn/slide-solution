@@ -18,7 +18,7 @@ import { prisma } from "../../db";
 import { enqueue, getRoom, roomName } from "../store";
 import { allow, data, type Ack } from "./context";
 import { activeParticipantCount, emitResults } from "./broadcast-service";
-import { applyIntent } from "./session-engine";
+import { applyIntent, scheduleAnswerWrite } from "./session-engine";
 
 // Player input: answers (with the per-session serialized check-then-write and
 // the quiz auto-lock) and live reactions.
@@ -53,13 +53,10 @@ export async function handleAnswer(
   // cleanly gets a "duplicate" ack instead of crashing on the unique
   // (participantId, slideId) constraint without an ack.
   type AnswerResult =
-    | { status: "ok"; answeredCount: number; answerPolicy: string; liveResults: boolean; existing: boolean; slideId: string; payload: unknown; receivedAt: number }
+    | { status: "ok"; pending: Promise<boolean>; once: boolean; liveResults: boolean; slideId: string }
     | { status: "rejected"; reason: "not_joined" | "kicked" | "locked" | "wrong_slide" | "invalid" }
     | { status: "duplicate" };
-  // The queue task is SYNCHRONOUS: it re-validates authorization at execution
-  // time and mutates only in-memory state (room.answers), so the critical
-  // section is atomic without serializing the Postgres write (which stays
-  // concurrent outside the queue; the unique constraint is the backstop).
+  // Reserve the write synchronously. Only published answers are visible to scoring.
   const decide = (): AnswerResult => {
     const participant = room.participants.get(participantId);
     if (!participant) {
@@ -98,71 +95,58 @@ export async function handleAnswer(
       return { status: "duplicate" };
     }
     const receivedAt = Date.now();
-    let m = room.answers.get(slide.id);
-    if (!m) {
-      m = new Map();
-      room.answers.set(slide.id, m);
-    }
-    m.set(participantId, { payload: payloadParsed.data, receivedAt });
-    return {
-      status: "ok",
-      answeredCount: m.size,
-      answerPolicy: def.answerPolicy,
-      liveResults: def.liveResults,
-      existing: existing !== undefined,
-      slideId: slide.id,
-      payload: payloadParsed.data,
-      receivedAt,
-    };
+    const slideId = slide.id;
+    const once = def.answerPolicy === "once";
+    const pending = scheduleAnswerWrite(room, JSON.stringify([slideId, participantId]), once, async () => {
+      const data = { payload: payloadParsed.data as Prisma.InputJsonValue, receivedAt: new Date(receivedAt) };
+      // A previous replacement may have succeeded or failed since admission.
+      if (room.answers.get(slideId)?.has(participantId)) {
+        await prisma.answer.update({ where: { participantId_slideId: { participantId, slideId } }, data });
+      } else {
+        await prisma.answer.create({ data: { participantId, slideId, ...data } });
+      }
+      let answers = room.answers.get(slideId);
+      if (!answers) {
+        answers = new Map();
+        room.answers.set(slideId, answers);
+      }
+      answers.set(participantId, { payload: payloadParsed.data, receivedAt });
+    });
+    if (!pending) return { status: "duplicate" };
+    return { status: "ok", pending, once, liveResults: def.liveResults, slideId };
   };
   const write = await enqueue(room, () => Promise.resolve(decide()));
   if (write.status !== "ok") {
     cb?.({ ok: false, reason: write.status === "duplicate" ? "duplicate" : write.reason });
     return;
   }
-  // Persist OUTSIDE the session queue: the in-memory decision above is
-  // already atomic, and concurrent writes must not be serialized (load).
-  if (write.existing) {
-    await prisma.answer.update({
-      where: { participantId_slideId: { participantId, slideId: write.slideId } },
-      data: { payload: write.payload as Prisma.InputJsonValue, receivedAt: new Date(write.receivedAt) },
-    });
-  } else {
-    await prisma.answer.create({
-      data: {
-        participantId,
-        slideId: write.slideId,
-        payload: write.payload as Prisma.InputJsonValue,
-        receivedAt: new Date(write.receivedAt),
-      },
-    });
+  if (!(await write.pending)) {
+    // Use the existing negative acknowledgement so the player can retry.
+    cb?.({ ok: false, reason: "invalid" });
+    return;
   }
-  const { answeredCount, answerPolicy, liveResults } = write;
   await prisma.participant.update({
     where: { id: participantId },
     data: { lastSeenAt: new Date() },
-  });
-  // Live answered count for the current slide (projector badge "x/y answered"):
-  // kept in slideState so it resets automatically when the slide changes.
-  room.slideState = { ...room.slideState, answeredCount };
-  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
-    slideState: { ...room.slideState },
-    serverNow: Date.now(),
-  });
-  // Auto-lock a "once" slide (quiz) as soon as every CONNECTED, non-kicked
-  // participant has answered: no need to wait for the slide timer to run out.
-  // Disconnected/kicked players stay in the persisted roster but don't count.
-  if (
-    answerPolicy === "once" &&
-    room.phase === "show" &&
-    allParticipantsAnswered(activeParticipantCount(room), answeredCount)
-  ) {
-    await applyIntent(io, room, "lock");
-  }
-  // Slide types with liveResults (poll / wordcloud / opentext) re-broadcast
-  // the aggregate on each answer while the slide is shown.
-  if (liveResults && room.slideIndex !== null) {
-    await emitResults(io, room, room.slideIndex);
+  }).catch((error: unknown) => console.error("Participant heartbeat failed", error));
+
+  const current = () => room.phase === "show" && room.slideIndex !== null &&
+    room.slides[room.slideIndex]?.id === write.slideId;
+  const complete = () => current() && allParticipantsAnswered(
+    activeParticipantCount(room), room.answers.get(write.slideId)?.size ?? 0,
+  );
+  if (current()) {
+    const answeredCount = room.answers.get(write.slideId)?.size ?? 0;
+    room.slideState = { ...room.slideState, answeredCount };
+    io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
+      slideState: { ...room.slideState },
+      serverNow: Date.now(),
+    });
+    // Check again inside the queue in case the host advanced in the meantime.
+    if (write.once && complete()) await applyIntent(io, room, "lock", complete);
+    if (write.liveResults && room.slideIndex !== null) {
+      await emitResults(io, room, room.slideIndex);
+    }
   }
   cb?.({ ok: true });
 }
