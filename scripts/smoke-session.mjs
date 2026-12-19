@@ -278,7 +278,7 @@ async function main() {
     stShow.slide?.id === slideId && stShow.phaseEndsAt !== null && stShow.slidesCount === 8,
   );
 
-  // --- reactions: broadcast + 0.1s anti-flood throttle per participant ---
+  // --- reactions: broadcast + 0.5s anti-flood throttle per participant ---
   const reactionP = waitForEvent(p1s, "reaction");
   const rA = await emitAck(p1s, "player:react", { type: "heart" });
   check("first reaction accepted", rA?.ok === true, rA);
@@ -289,10 +289,10 @@ async function main() {
     reactionEv,
   );
   const rB = await emitAck(p1s, "player:react", { type: "thumbsup" });
-  check("immediate second reaction rejected (0.1s min interval)", rB?.ok === false && rB?.reason === "rate_limited", rB);
-  await new Promise((res) => setTimeout(res, 150));
+  check("immediate second reaction rejected (0.5s min interval)", rB?.ok === false && rB?.reason === "rate_limited", rB);
+  await new Promise((res) => setTimeout(res, 600));
   const rC = await emitAck(p1s, "player:react", { type: "thumbsup" });
-  check("reaction accepted again after 0.1s", rC?.ok === true, rC);
+  check("reaction accepted again after 0.5s", rC?.ok === true, rC);
   const rBad = await emitAck(p1s, "player:react", { type: "clap" });
   check("unknown reaction type rejected", rBad?.ok === false && rBad?.reason === "invalid", rBad);
 

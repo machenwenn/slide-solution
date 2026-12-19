@@ -43,12 +43,12 @@ describe("reactions", () => {
     expect(isReactionType(42)).toBe(false);
   });
 
-  it("throttles reactions to one per 0.1s per participant", () => {
-    expect(REACTION_MIN_INTERVAL_MS).toBe(100);
+  it("throttles reactions to one per 0.5s per participant", () => {
+    expect(REACTION_MIN_INTERVAL_MS).toBe(500);
     const t0 = 1_000_000;
     expect(canReact(0, t0)).toBe(true); // never reacted
-    expect(canReact(t0, t0 + 99)).toBe(false); // too fast
-    expect(canReact(t0, t0 + 100)).toBe(true); // exactly 0.1s later: ok
+    expect(canReact(t0, t0 + 499)).toBe(false); // too fast
+    expect(canReact(t0, t0 + 500)).toBe(true); // exactly 0.5s later: ok
     expect(canReact(t0, t0 + 5000)).toBe(true);
   });
 });
