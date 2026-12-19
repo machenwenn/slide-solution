@@ -1,17 +1,19 @@
 name: CI
 
 on:
-  # CI (check / integration / e2e) runs on every branch and every PR;
-  # only deploy.yml is restricted to dev.
+  # All four checks run on every branch and pull request.
   push:
     branches: ["**"]
   pull_request:
     branches: ["**"]
-  # Load test runs on demand only (heavy): Actions -> CI -> Run workflow.
   workflow_dispatch:
+    inputs:
+      deploy:
+        description: Deploy dev after all checks pass
+        type: boolean
+        default: false
 
-# No secrets are used anywhere in this workflow; the default token is only
-# needed to read the repo.
+# Only the deployment job receives VM secrets.
 permissions:
   contents: read
 
@@ -72,8 +74,7 @@ jobs:
         run: pnpm build
 
   # Full-stack integration: real Postgres + Redis, migrations applied, server
-  # booted, end-to-end realtime smoke test. The 200-player load test stays a
-  # manual check on the production VM (docs/deployment.md §6).
+  # booted, end-to-end realtime smoke test.
   integration:
     runs-on: ubuntu-latest
     env:
@@ -250,7 +251,7 @@ jobs:
       - name: Run E2E suite
         run: pnpm e2e
 
-  # Load test (manual, workflow_dispatch): boots the app against real
+  # Load test: boots the app against real
   # Postgres + Redis and drives PLAYERS concurrent participants through
   # join -> answer -> reveal. Success criteria: docs/PRD.md §9 (200 players).
   load-test:
@@ -326,3 +327,16 @@ jobs:
 
       - name: Load test (200 players)
         run: SMOKE_URL=http://localhost:3001 PLAYERS=200 node scripts/load-test.mjs
+
+  deploy:
+    needs: [check, integration, e2e, load-test]
+    if: >-
+      success() && github.ref == 'refs/heads/dev' &&
+      (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy))
+    uses: ./.github/workflows/deploy.yml
+    secrets:
+      VPS_SSH_HOST: ${{ secrets.VPS_SSH_HOST }}
+      VPS_SSH_USER: ${{ secrets.VPS_SSH_USER }}
+      VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+      VPS_PUBLIC_URL: ${{ secrets.VPS_PUBLIC_URL }}
+      VPS_SSH_HOST_KEY: ${{ secrets.VPS_SSH_HOST_KEY }}

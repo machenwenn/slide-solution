@@ -21,7 +21,13 @@ cd "$APP_DIR"
 
 echo "==> pull ($BRANCH)"
 git fetch origin
-git reset --hard "origin/$BRANCH"
+target=$(git rev-parse --verify "refs/remotes/origin/$BRANCH^{commit}")
+# CI supplies the exact tested commit. Manual VM runs default to the fetched tip.
+if [[ -n "${DEPLOY_SHA:-}" && "$DEPLOY_SHA" != "$target" ]]; then
+  echo "Refusing stale deployment: expected $DEPLOY_SHA, origin/$BRANCH is $target" >&2
+  exit 1
+fi
+git reset --hard "$target"
 
 echo "==> install (registry=$REGISTRY)"
 pnpm config set registry "$REGISTRY"
