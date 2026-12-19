@@ -33,7 +33,7 @@ function LeaderboardTable({ leaderboard, compact = false }: { leaderboard: Slide
           <span>
             {e.rank}. {e.displayName}
           </span>
-          <span className="font-mono">{e.score}</span>
+          <span data-testid="leaderboard-score" className="font-mono">{e.score}</span>
         </li>
       ))}
     </ol>
