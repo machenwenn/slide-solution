@@ -42,7 +42,8 @@ test("host + player + projector full session flow", async ({ browser }) => {
   // --- Host: next → the leaderboard auto-inserted after the quiz shows the score ---
   await host.getByRole("button", { name: "Next", exact: true }).click();
   await expect(player.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
-  await expect(player.locator("li").filter({ hasText: "E2E Player" })).toContainText(/[1-9]/);
+  const row = player.locator("li").filter({ hasText: "E2E Player" });
+  await expect(row.getByTestId("leaderboard-score")).toHaveText(/^[1-9]\d*$/);
 
   // --- Host: end; both sides show the ended state ---
   await host.getByRole("button", { name: "End now", exact: true }).click();
