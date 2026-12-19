@@ -4,6 +4,34 @@ import { enqueue, type RoomRuntime } from "../store";
 import { refreshWheelColors } from "./broadcast-service";
 import { executeEffect } from "./effect-runner";
 
+// Register inside enqueue, but never await a write there. Each key has its
+// own tail so unrelated players can persist concurrently. Writes must never
+// wait on the room queue: transitions below drain these tails before scoring.
+const writes = new WeakMap<RoomRuntime, Map<string, Promise<boolean>>>();
+
+export function scheduleAnswerWrite(
+  room: RoomRuntime,
+  key: string,
+  once: boolean,
+  persist: () => Promise<void>,
+): Promise<boolean> | null {
+  const tails = writes.get(room) ?? new Map<string, Promise<boolean>>();
+  writes.set(room, tails);
+  const previous = tails.get(key);
+  if (once && previous) return null;
+  const pending = (previous ?? Promise.resolve(true))
+    .then(persist)
+    .then(() => true, (error: unknown) => {
+      console.error("Answer persistence failed", error);
+      return false;
+    })
+    .finally(() => {
+      if (tails.get(key) === pending) tails.delete(key);
+    });
+  tails.set(key, pending);
+  return pending;
+}
+
 // The session engine: the only writer of room state (ADR 0004). Sockets emit
 // intents; the pure machine in @slide-solution/shared decides transitions;
 // this module applies the resulting state and executes the effects.
@@ -18,8 +46,14 @@ export function applyIntent(
   io: Server,
   room: RoomRuntime,
   intent: HostIntent,
+  guard?: () => boolean,
 ): Promise<boolean> {
-  return enqueue(room, () => applyIntentNow(io, room, intent));
+  return enqueue(room, async () => {
+    const tails = writes.get(room);
+    if (tails?.size) await Promise.all(tails.values());
+    if (guard && !guard()) return false;
+    return applyIntentNow(io, room, intent);
+  });
 }
 
 async function applyIntentNow(
