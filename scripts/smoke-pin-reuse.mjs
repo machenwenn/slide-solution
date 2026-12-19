@@ -115,6 +115,24 @@ async function main() {
   const pin = r.data?.pin;
   check("sessions.create succeeds with occupied PIN history", !!pin && !r.error, r.error);
 
+  // Simulate a deck transfer after launch. The session host must not change.
+  const other = await register("transfer-" + Date.now() + "@example.com");
+  const ownerId = other.data?.user?.id;
+  if (!ownerId || !other.cookie) throw new Error("Missing second account");
+  await prisma.deck.update({ where: { id: deckId }, data: { ownerId } });
+  const input = encodeURIComponent(JSON.stringify({ "0": { json: { pin } } }));
+  for (const endpoint of ["sessions.getByPin", "sessions.exportCsv"]) {
+    const url = BASE + "/api/trpc/" + endpoint + "?batch=1&input=" + input;
+    const allowed = await fetch(url, { headers: { cookie } });
+    const denied = await fetch(url, { headers: { cookie: other.cookie } });
+    check(endpoint + " allows original host", allowed.status === 200, allowed.status);
+    check(endpoint + " hides session from new deck owner", denied.status === 404, denied.status);
+  }
+  const nonHost = await connectSocket({ cookie: other.cookie });
+  const deniedHello = await emitAck(nonHost, "host:hello", { pin });
+  check("new deck owner cannot host", deniedHello.reason === "not_owner", deniedHello);
+  nonHost.disconnect();
+
   // 4. engine flow on the reused PIN: host hello, join, start, answer, next
   const host = await connectSocket({ cookie });
   let ack = await emitAck(host, "host:hello", { pin });

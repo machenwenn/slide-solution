@@ -13,21 +13,23 @@ import { endedSessionGraceMs } from "./ended-grace";
  * - PINs are unique only among OPEN sessions (partial unique index), and an
  *   open session is always the most recent one for its PIN.
  */
-export async function findSessionPageView(pin: string) {
+export async function findSessionPageView(pin: string, requiredHostId?: string) {
   if (!/^\d{6}$/.test(pin)) return null;
   const session = await prisma.gameSession.findFirst({
     where: { pin },
     orderBy: { id: "desc" },
-    select: { id: true, pin: true, status: true, endedAt: true },
+    select: { id: true, hostId: true, pin: true, status: true, endedAt: true },
   });
-  if (!session) return null;
+  // Resolve the current PIN before checking ownership, even during the grace period.
+  if (!session || (requiredHostId !== undefined && session.hostId !== requiredHostId)) return null;
   if (
     session.status === ("ended" as SessionStatus) &&
     !isEndedSessionViewable(session.endedAt?.getTime() ?? null, Date.now(), endedSessionGraceMs())
   ) {
     return null;
   }
-  return session;
+  const { id, status, endedAt } = session;
+  return { id, pin, status, endedAt };
 }
 
 /**
@@ -35,19 +37,6 @@ export async function findSessionPageView(pin: string) {
  * Used by /host/[pin] so a logged-in non-owner gets the same 404 as an
  * unknown PIN (no session-existence leak).
  */
-export async function findOwnedSessionPageView(pin: string, userId: string) {
-  if (!/^\d{6}$/.test(pin)) return null;
-  const session = await prisma.gameSession.findFirst({
-    where: { pin, hostId: userId },
-    orderBy: { id: "desc" },
-    select: { id: true, pin: true, status: true, endedAt: true },
-  });
-  if (!session) return null;
-  if (
-    session.status === ("ended" as SessionStatus) &&
-    !isEndedSessionViewable(session.endedAt?.getTime() ?? null, Date.now(), endedSessionGraceMs())
-  ) {
-    return null;
-  }
-  return session;
+export function findOwnedSessionPageView(pin: string, userId: string) {
+  return findSessionPageView(pin, userId);
 }

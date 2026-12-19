@@ -46,6 +46,7 @@ export interface CachedAnswer {
 }
 
 export interface RoomRuntime extends RoomState {
+  /** Session host, independent of the current deck owner. */
   ownerId: string;
   slides: RuntimeSlide[];
   /** All connected host sockets (the host may have several windows open). */
@@ -151,7 +152,7 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     pin: session.pin,
     sessionId: session.id,
     deckId: session.deckId,
-    ownerId: session.deck.ownerId,
+    ownerId: session.hostId,
     status: session.status,
     phase,
     slideIndex: session.currentSlideIndex,
