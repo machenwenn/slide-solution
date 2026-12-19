@@ -167,6 +167,7 @@ async function main() {
   const answerLat = [];
   let answerOk = 0;
   let answerTotal = 0;
+  let resultsTotal = 0;
   // attach the state listener BEFORE the intent that triggers the broadcast
   const firstShow = waitForState(
     sockets[0],
@@ -204,17 +205,24 @@ async function main() {
         (s) =>
           new Promise((res) => {
             if (!s) return res();
-            const to = setTimeout(res, THRESHOLDS.resultsAllMs);
-            s.once("results", () => {
-              clearTimeout(to);
+            const onResults = (payload) => {
+              if (payload?.slideId !== slideIds[slide]) return;
+              clearTimeout(timer);
+              s.off("results", onResults);
               resultsReceived++;
               res();
-            });
+            };
+            const timer = setTimeout(() => {
+              s.off("results", onResults);
+              res();
+            }, THRESHOLDS.resultsAllMs);
+            s.on("results", onResults);
           }),
       ),
     );
     await emitAck(host, "host:reveal");
     await resultsP;
+    resultsTotal += resultsReceived;
     const resultsWall = Date.now() - tReveal;
     console.log(
       `slide ${slide}: answers ok=${answerOk}/${answerTotal} results received=${resultsReceived}/${PLAYERS} reveal wall=${resultsWall}ms`,
@@ -226,7 +234,7 @@ async function main() {
       // one of ours. Attach the waiter ONCE, before the first hop.
       const nextShow = waitForState(
         sockets[0],
-        (s) => s.phase === "show" && slideIds.includes(s.slide?.id),
+        (s) => s.phase === "show" && s.slide?.id === slideIds[slide + 1],
       );
       for (let hop = 0; hop < 4; hop++) {
         await emitAck(host, "host:next");
@@ -248,12 +256,16 @@ async function main() {
   host.disconnect();
   sockets.forEach((s) => s?.disconnect());
 
+  const expected = PLAYERS * SLIDES_TO_PLAY;
   const failed =
+    answerTotal !== expected ||
+    answerOk !== expected ||
+    resultsTotal !== expected ||
     joinOk < THRESHOLDS.minJoinSuccess ||
     joinStats.p95 > THRESHOLDS.joinP95Ms ||
     answerStats.p95 > THRESHOLDS.answerP95Ms;
 
-  console.log(JSON.stringify({ joinStats, answerStats, joinOk, answerOk, thresholds: THRESHOLDS }, null, 2));
+  console.log(JSON.stringify({ joinStats, answerStats, joinOk, answerOk, answerTotal, resultsTotal, expected, thresholds: THRESHOLDS }, null, 2));
   console.log(failed ? "LOAD TEST FAILED (thresholds exceeded)" : "LOAD TEST PASSED");
   process.exit(failed ? 1 : 0);
 }
