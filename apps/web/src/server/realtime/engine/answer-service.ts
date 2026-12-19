@@ -224,7 +224,7 @@ export async function handleReact(
     if (!participant.socketIds.has(socket.id)) {
       return { status: "rejected", reason: "kicked" };
     }
-    // Anti-flood: at most one reaction per 0.1s per participant.
+    // Anti-flood: at most one reaction per 0.5s per participant.
     const now = Date.now();
     if (!canReact(participant.lastReactAt, now, REACTION_MIN_INTERVAL_MS)) {
       return { status: "rejected", reason: "rate_limited" };

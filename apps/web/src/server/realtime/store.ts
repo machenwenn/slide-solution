@@ -30,7 +30,7 @@ export interface RoomParticipant {
    * "connected" until the LAST socket disconnects.
    */
   socketIds: Set<string>;
-  /** Last accepted reaction timestamp (ms) — anti-flood throttle (0.1s min). */
+  /** Last accepted reaction timestamp (ms) — anti-flood throttle (0.5s min). */
   lastReactAt: number;
   /**
    * Last host:kick time (ms epoch), null when not currently kicked. Kick never
