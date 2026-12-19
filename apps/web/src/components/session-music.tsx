@@ -10,9 +10,15 @@ import { musicForPhase, type SessionPhase } from "@slide-solution/shared";
 // Playback starts automatically as soon as the projector is displayed; if the
 // browser's autoplay policy blocks the initial play(), it retries on the
 // first interaction — still automatic, there is no host-side toggle.
-export function SessionMusic({ phase }: { phase: SessionPhase }) {
+export function SessionMusic({
+  phase,
+  slideType,
+}: {
+  phase: SessionPhase;
+  slideType: string | null;
+}) {
   const audioRef = useRef<HTMLAudioElement>(null);
-  const track = musicForPhase(phase);
+  const track = musicForPhase(phase, slideType);
   const trackUrl = track?.url ?? null;
   const trackLoop = track?.loop ?? false;
 

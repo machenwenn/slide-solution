@@ -18,11 +18,28 @@ describe("musicForPhase", () => {
     expect(musicForPhase("reveal")).toEqual({ url: SESSION_AUDIO.reveal, loop: false });
   });
 
-  it("loops the victory track on the leaderboard", () => {
+  it("loops the victory track on the final leaderboard phase", () => {
     expect(musicForPhase("leaderboard")).toEqual({
       url: SESSION_AUDIO.leaderboard,
       loop: true,
     });
+  });
+
+  it("loops the victory track on a leaderboard slide shown mid-deck (phase show)", () => {
+    expect(musicForPhase("show", "leaderboard")).toEqual({
+      url: SESSION_AUDIO.leaderboard,
+      loop: true,
+    });
+    expect(musicForPhase("locked", "leaderboard")).toEqual({
+      url: SESSION_AUDIO.leaderboard,
+      loop: true,
+    });
+  });
+
+  it("ignores the slide type outside show/locked (e.g. reveal jingle on a quiz)", () => {
+    expect(musicForPhase("reveal", "quiz")).toEqual({ url: SESSION_AUDIO.reveal, loop: false });
+    expect(musicForPhase("show", "quiz")).toEqual({ url: SESSION_AUDIO.slide, loop: true });
+    expect(musicForPhase("lobby", "leaderboard")).toEqual({ url: SESSION_AUDIO.lobby, loop: true });
   });
 
   it("is silent once the session has ended", () => {

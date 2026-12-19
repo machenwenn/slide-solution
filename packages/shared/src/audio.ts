@@ -21,12 +21,20 @@ export interface MusicForPhase {
 }
 
 /**
- * Pure mapping from the server-authoritative session phase to the track the
+ * Pure mapping from the server-authoritative session state to the track the
  * projector should play. Clients never decide when music plays; they only
- * render this mapping from the broadcast phase. Returns null when the phase
- * is silent (ended).
+ * render this mapping from the broadcast phase and current slide.
+ * A leaderboard slide shown mid-deck (phase "show") displays the ranking, so
+ * it gets the victory track just like the final "leaderboard" phase.
+ * Returns null when the state is silent (ended).
  */
-export function musicForPhase(phase: SessionPhase): MusicForPhase | null {
+export function musicForPhase(
+  phase: SessionPhase,
+  slideType: string | null = null,
+): MusicForPhase | null {
+  if (slideType === "leaderboard" && (phase === "show" || phase === "locked")) {
+    return { url: SESSION_AUDIO.leaderboard, loop: true };
+  }
   switch (phase) {
     case "lobby":
       return { url: SESSION_AUDIO.lobby, loop: true };

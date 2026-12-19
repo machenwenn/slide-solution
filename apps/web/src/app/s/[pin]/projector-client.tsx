@@ -134,7 +134,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   if (state.phase === "lobby") {
     return (
       <main className="relative flex min-h-screen w-full">
-        <SessionMusic phase={state.phase} />
+        <SessionMusic phase={state.phase} slideType={state.slide?.type ?? null} />
         <aside className="flex w-1/5 min-w-48 flex-col items-center justify-center gap-4 border-r border-gray-800 bg-gray-900 p-6">
           {joinUrl && (
             <>
@@ -173,7 +173,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   // participants can still join from the QR code or the link.
   return (
     <main className="relative flex min-h-screen flex-col">
-      <SessionMusic phase={state.phase} />
+      <SessionMusic phase={state.phase} slideType={state.slide?.type ?? null} />
       {/* Countdown bar: shrinks with the server-derived remaining time while
           the current slide has a timer (never a client-side clock). */}
       {countdownMs !== null && slide?.timerSeconds != null && (
