@@ -20,6 +20,8 @@ import {
   type ViewerHelloAck,
   countdownFraction,
 } from "@slide-solution/shared";
+import { SessionMusic } from "@/components/session-music";
+
 import { getSlideComponents, UnknownSlide } from "@/components/slides";
 import { disconnectSocket, getSocket } from "@/lib/socket";
 import { useServerCountdown, useServerCountdownMs } from "@/lib/use-server-countdown";
@@ -132,6 +134,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   if (state.phase === "lobby") {
     return (
       <main className="relative flex min-h-screen w-full">
+        <SessionMusic phase={state.phase} />
         <aside className="flex w-1/5 min-w-48 flex-col items-center justify-center gap-4 border-r border-gray-800 bg-gray-900 p-6">
           {joinUrl && (
             <>
@@ -170,6 +173,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   // participants can still join from the QR code or the link.
   return (
     <main className="relative flex min-h-screen flex-col">
+      <SessionMusic phase={state.phase} />
       {/* Countdown bar: shrinks with the server-derived remaining time while
           the current slide has a timer (never a client-side clock). */}
       {countdownMs !== null && slide?.timerSeconds != null && (

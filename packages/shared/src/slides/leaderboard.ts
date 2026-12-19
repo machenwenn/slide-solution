@@ -41,4 +41,5 @@ export const leaderboardDefinition: SlideTypeDefinition<
   answerPolicy: "none",
   liveResults: false,
   revealOnAdvance: false,
+  revealsAnswer: false,
 };

@@ -79,4 +79,5 @@ export const spinnerDefinition: SlideTypeDefinition<
   answerPolicy: "none",
   liveResults: false,
   revealOnAdvance: false,
+  revealsAnswer: false,
 };

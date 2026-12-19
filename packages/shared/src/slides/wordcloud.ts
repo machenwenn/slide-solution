@@ -63,4 +63,5 @@ export const wordCloudDefinition: SlideTypeDefinition<
   answerPolicy: "replace",
   liveResults: true,
   revealOnAdvance: false,
+  revealsAnswer: false,
 };
