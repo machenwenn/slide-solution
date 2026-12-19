@@ -58,6 +58,16 @@ sudo visudo -c   # sanity-check the sudoers syntax
 The deploy workflow (`.github/workflows/deploy.yml`) runs the same script over
 SSH unattended and relies on this rule.
 
+The workflow also requires these repository secrets (Settings → Secrets and
+variables → Actions): `VPS_SSH_HOST`, `VPS_SSH_USER`, `VPS_SSH_KEY`,
+`VPS_PUBLIC_URL`, and `VPS_SSH_HOST_KEY` — the VM's SSH **host key**, pinned
+into `known_hosts` before connecting so a MITM presenting a different key is
+rejected. Get it out-of-band from a trusted machine:
+
+```bash
+ssh-keyscan -t ed25519 <VPS_SSH_HOST>   # paste the line as the VPS_SSH_HOST_KEY secret
+```
+
 ## 2. App service
 
 ```bash
