@@ -48,7 +48,7 @@ export const sessionsRouter = router({
       return { sessionId: session.id, pin: session.pin };
     }),
 
-  /** Host view of a session: session row + deck + typed slides. Owner only. */
+  /** Host view of a session: session row + deck + typed slides. Session host only. */
   getByPin: protectedProcedure
     .input(pinPayloadSchema)
     .query(async ({ ctx, input }) => {
@@ -59,7 +59,7 @@ export const sessionsRouter = router({
         orderBy: { id: "desc" },
         include: { deck: { include: { slides: { orderBy: { position: "asc" } } } } },
       });
-      if (!session || session.deck.ownerId !== ctx.user.id) {
+      if (!session || session.hostId !== ctx.user.id) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Session not found" });
       }
       return {
@@ -83,7 +83,7 @@ export const sessionsRouter = router({
       };
     }),
 
-  /** CSV export of a session (participants + answers). Owner only. */
+  /** CSV export of a session (participants + answers). Session host only. */
   exportCsv: protectedProcedure
     .input(pinPayloadSchema)
     .query(async ({ ctx, input }) => {
@@ -95,7 +95,7 @@ export const sessionsRouter = router({
           participants: { include: { answers: true } },
         },
       });
-      if (!session || session.deck.ownerId !== ctx.user.id) {
+      if (!session || session.hostId !== ctx.user.id) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Session not found" });
       }
       const csv = buildSessionCsv({
