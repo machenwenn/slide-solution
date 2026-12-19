@@ -16,7 +16,17 @@ import { useLocale } from "@slide-solution/ui";
 // internal path (starts with a single "/"), otherwise the home page.
 function safeNextParam(searchParams: URLSearchParams): string {
   const next = searchParams.get("next") ?? "";
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  if (!next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return "/";
+  if (Array.from(next).some((char) => char.charCodeAt(0) < 32)) return "/";
+  try {
+    // Use a fixed origin for parsing during both server rendering and hydration.
+    const origin = "https://local.invalid";
+    const url = new URL(next, origin);
+    if (url.origin !== origin || url.pathname.startsWith("//")) return "/";
+    return url.pathname + url.search + url.hash;
+  } catch {
+    return "/";
+  }
 }
 
 export default function LoginPage() {
