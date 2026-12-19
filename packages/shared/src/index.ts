@@ -3,6 +3,8 @@ export * from "./constants";
 
 export * from "./csv";
 
+export * from "./deck";
+
 export * from "./i18n";
 
 export * from "./rate-limit";

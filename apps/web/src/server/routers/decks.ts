@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   DEFAULT_SLIDE_TIMER_SECONDS,
   SLIDE_TYPES,
+  deckTitleSchema,
   getSlideDefinition,
   parseSlideData,
   slideDataSchema,
@@ -14,7 +15,9 @@ import { prisma } from "../db";
 import { protectedProcedure, router } from "../trpc";
 
 const idSchema = z.object({ id: z.string().min(1) });
-const titleSchema = z.string().trim().min(1).max(200);
+// Title bounds come from packages/shared (deckTitleSchema) so the editor UI
+// and this API enforce the same rule.
+const titleSchema = deckTitleSchema;
 // Timer bounds (5..300s, null = none) live in packages/shared so the editor
 // UI and this API enforce exactly the same rule.
 const timerSchema = slideTimerSchema;

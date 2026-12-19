@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { t, SLIDE_TYPES } from "@slide-solution/shared";
+import { DECK_TITLE_MAX_LENGTH, t, SLIDE_TYPES } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { optionColor } from "@/components/slides/option-colors";
 import { trpc } from "@/lib/trpc";
@@ -88,6 +88,7 @@ export default function DeckEditor({ id }: { id: string }) {
               value={titleDraft}
               onChange={(e) => setTitleDraft(e.target.value)}
               onBlur={saveTitle}
+              maxLength={DECK_TITLE_MAX_LENGTH}
               aria-label={t("editor.title")}
               className="w-full rounded border border-gray-700 bg-gray-900 px-2 py-1 text-xl font-bold"
             />

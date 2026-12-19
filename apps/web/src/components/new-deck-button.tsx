@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "@slide-solution/shared";
+import { DECK_TITLE_MAX_LENGTH, t } from "@slide-solution/shared";
 
 import { useRouter } from "next/navigation";
 import { useState, type SyntheticEvent } from "react";
@@ -26,6 +26,7 @@ export function NewDeckButton() {
       <input
         value={title}
         onChange={(e) => setTitle(e.target.value)}
+        maxLength={DECK_TITLE_MAX_LENGTH}
         placeholder={t("decks.new_placeholder")}
         className="rounded border px-3 py-1"
       />
