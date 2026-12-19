@@ -17,9 +17,13 @@ WorkingDirectory=/srv/slide-solution/apps/web
 EnvironmentFile=/srv/slide-solution/.env
 Environment=NODE_ENV=production
 Environment=PORT=3001
+# Bind IPv4 loopback explicitly: without this the server resolves "localhost",
+# which can be ::1 on some systems while nginx proxies to 127.0.0.1 (502).
+Environment=HOSTNAME=127.0.0.1
 # tsx runs the custom server (server.mts) which embeds Next.js + Socket.IO.
-# Replace with the absolute path of pnpm on your VM.
-ExecStart=/usr/local/bin/pnpm exec tsx server.mts
+# NodeSource + corepack installs pnpm at /usr/bin/pnpm; adjust if installed
+# elsewhere (nvm-based installs live under the user's home).
+ExecStart=/usr/bin/pnpm exec tsx server.mts
 Restart=always
 RestartSec=2
 # Hardening (MVP level)

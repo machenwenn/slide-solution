@@ -19,8 +19,54 @@ sudo apt update && sudo apt install -y postgresql redis-server nginx certbot pyt
 sudo -u postgres psql -c "CREATE DATABASE \"slide-solution\";"
 # create the app user, clone the repo:
 sudo useradd -m slide && sudo mkdir -p /srv/slide-solution && sudo chown slide /srv/slide-solution
-git clone <repo> /srv/slide-solution   # as slide, on branch main
+git clone <repo> /srv/slide-solution   # as slide; use branch dev on test VMs, main on prod
 cp /srv/slide-solution/.env.example /srv/slide-solution/.env   # fill DATABASE_URL, REDIS_URL, SESSION_SECRET, NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_APP_NAME
+```
+
+Notes for VM images with preinstalled app stacks (one-click marketplace images):
+
+- They usually ship Docker with a proxy already bound on ports 80/443. Stop and
+  remove those containers before starting the native nginx, or nginx fails to
+  bind (`docker compose ls` then `docker compose down` in the listed directory).
+- A provider-assigned hostname (e.g. `vps-xxxx.vps.ovh.ca`) already resolves to
+  the VM and works as `YOUR_DOMAIN` for nginx and the Let's Encrypt HTTP-01
+  challenge; no DNS record or custom domain is required for a test VM.
+
+## 1b. Database ownership (PostgreSQL 15+)
+
+Since PostgreSQL 15, a user cannot create tables in the `public` schema of a
+database it does not own, so `prisma migrate deploy` fails with
+`permission denied for schema public`. After creating the database and the app
+user, make the user the database owner:
+
+```bash
+sudo -u postgres psql -c 'CREATE USER slide WITH PASSWORD '"'"'<password>'"'"';'
+sudo -u postgres psql -c 'ALTER DATABASE "slide-solution" OWNER TO slide;'
+```
+
+## 1c. Passwordless restart for the app user (also required by CI)
+
+`deploy.sh` runs `sudo systemctl restart slide-solution`. The `slide` user has
+no password, so grant it that single command without a prompt:
+
+```bash
+echo 'slide ALL=(root) NOPASSWD: /usr/bin/systemctl restart slide-solution' | sudo tee /etc/sudoers.d/slide-solution
+sudo chmod 440 /etc/sudoers.d/slide-solution
+sudo visudo -c   # sanity-check the sudoers syntax
+```
+
+The deploy workflow (`.github/workflows/deploy.yml`) runs the same script over
+SSH unattended and relies on this rule.
+
+The workflow requires these repository secrets (Settings → Secrets and
+variables → Actions): `VPS_SSH_HOST`, `VPS_SSH_USER`, `VPS_SSH_KEY`,
+`VPS_PUBLIC_URL`. Before connecting, it records the VM's SSH host key in
+`known_hosts` (anti-MITM): via `ssh-keyscan $VPS_SSH_HOST` (trust-on-first-use),
+or pinned strictly if you also set `VPS_SSH_HOST_KEY` to the host key obtained
+out-of-band from a trusted machine:
+
+```bash
+ssh-keyscan -t ed25519 <VPS_SSH_HOST>   # optional: paste as the VPS_SSH_HOST_KEY secret
 ```
 
 ## 2. App service
@@ -51,6 +97,7 @@ headers and `X-Forwarded-For` (the app's rate limiter relies on it).
 ```bash
 cd /srv/slide-solution
 sudo -u slide APP_DIR=/srv/slide-solution BRANCH=main scripts/deploy.sh
+# test VMs: BRANCH=dev (any uncommitted local changes are reset)
 ```
 
 `deploy.sh` = pull → `pnpm install --frozen-lockfile` → `prisma migrate deploy`

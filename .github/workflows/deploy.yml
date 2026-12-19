@@ -1,0 +1,73 @@
+name: Deploy
+
+# Deploys to the VM on every push to dev.
+# The VM-side prerequisites are documented in docs/deployment.md §1c.
+on:
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Required repository secrets (Settings -> Secrets and variables -> Actions):
+#   VPS_SSH_HOST  hostname or IP of the VM
+#   VPS_SSH_USER  the app user on the VM (e.g. slide)
+#   VPS_SSH_KEY   private SSH key dedicated to CI (public key in the user's authorized_keys)
+#   VPS_PUBLIC_URL  public origin of the app, e.g. https://vps-xxxx.vps.ovh.ca
+# Optional hardening:
+#   VPS_SSH_HOST_KEY  the VM's SSH host key, pinned strictly against MITM when set
+#                     (get it out-of-band: `ssh-keyscan -t ed25519 <VPS_SSH_HOST>`).
+#                     When unset, the workflow falls back to ssh-keyscan TOFU.
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      # Establish the VM host key in known_hosts before any SSH connection:
+      # without this, the first connection would trust whatever key the server
+      # presents (MITM risk). Strict pin when VPS_SSH_HOST_KEY is set, otherwise
+      # trust-on-first-use via ssh-keyscan of VPS_SSH_HOST.
+      - name: Record the VM SSH host key (anti-MITM)
+        env:
+          VPS_SSH_HOST: ${{ secrets.VPS_SSH_HOST }}
+          VPS_SSH_HOST_KEY: ${{ secrets.VPS_SSH_HOST_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          if [ -n "$VPS_SSH_HOST_KEY" ]; then
+            printf '%s\n' "$VPS_SSH_HOST_KEY" > ~/.ssh/known_hosts
+            echo "host key pinned from VPS_SSH_HOST_KEY secret"
+          else
+            ssh-keyscan -t ed25519 "$VPS_SSH_HOST" >> ~/.ssh/known_hosts
+            echo "TOFU: scanned host key of $VPS_SSH_HOST (set VPS_SSH_HOST_KEY to pin strictly)"
+          fi
+          chmod 600 ~/.ssh/known_hosts
+
+      # Pinned to a commit SHA like the CI workflow (tag in comment).
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2 # v1.2.5
+        with:
+          host: ${{ secrets.VPS_SSH_HOST }}
+          username: ${{ secrets.VPS_SSH_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            set -eu
+            cd /srv/slide-solution
+            APP_DIR=/srv/slide-solution BRANCH=dev SERVICE_NAME=slide-solution bash scripts/deploy.sh
+
+      - name: External health check
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf --max-time 5 "${{ secrets.VPS_PUBLIC_URL }}/login"; then
+              echo "external health check OK"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "external health check FAILED"
+          exit 1
