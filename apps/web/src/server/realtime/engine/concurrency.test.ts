@@ -341,11 +341,11 @@ describe("answer persistence", () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => { release = resolve; });
     const events: string[] = [];
-    scheduleAnswerWrite(room, "p1", false, async () => {
+    const create = scheduleAnswerWrite(room, "p1", false, async () => {
       await gate;
       events.push("create");
     });
-    scheduleAnswerWrite(room, "p1", false, () => {
+    const update = scheduleAnswerWrite(room, "p1", false, () => {
       events.push("update");
       return Promise.resolve();
     });
@@ -357,6 +357,7 @@ describe("answer persistence", () => {
     release();
     expect(await lock).toBe(true);
     expect(events).toEqual(["create", "update"]);
+    expect(await Promise.all([create, update])).toEqual([true, true]);
   });
 
   it("does not cache a failed insert or reject a retry as duplicate", async () => {
@@ -379,7 +380,9 @@ describe("answer persistence", () => {
     const room = await makeRoom();
     addParticipant(room, "s1");
     pm.participant.update.mockImplementationOnce(() => {
-      room.slides.push({ ...room.slides[0]!, id: "slide2" });
+      const first = room.slides[0];
+      if (!first) throw new Error("Missing quiz fixture");
+      room.slides.push({ ...first, id: "slide2" });
       room.slideIndex = 1;
       room.slideState = {};
       return Promise.resolve({});
