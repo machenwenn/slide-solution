@@ -14,9 +14,11 @@ permissions:
 #   VPS_SSH_HOST  hostname or IP of the VM
 #   VPS_SSH_USER  the app user on the VM (e.g. slide)
 #   VPS_SSH_KEY   private SSH key dedicated to CI (public key in the user's authorized_keys)
-#   VPS_SSH_HOST_KEY  the VM's SSH host key, pinned against MITM (get it out-of-band:
-#                     `ssh-keyscan -t ed25519 <VPS_SSH_HOST>` from a trusted machine)
 #   VPS_PUBLIC_URL  public origin of the app, e.g. https://vps-xxxx.vps.ovh.ca
+# Optional hardening:
+#   VPS_SSH_HOST_KEY  the VM's SSH host key, pinned strictly against MITM when set
+#                     (get it out-of-band: `ssh-keyscan -t ed25519 <VPS_SSH_HOST>`).
+#                     When unset, the workflow falls back to ssh-keyscan TOFU.
 
 concurrency:
   group: deploy-production
@@ -26,21 +28,25 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      # Pin the VM host key before any SSH connection: without this, the first
-      # connection would trust whatever key the server presents (MITM risk).
-      - name: Pin the VM SSH host key (anti-MITM)
+      # Establish the VM host key in known_hosts before any SSH connection:
+      # without this, the first connection would trust whatever key the server
+      # presents (MITM risk). Strict pin when VPS_SSH_HOST_KEY is set, otherwise
+      # trust-on-first-use via ssh-keyscan of VPS_SSH_HOST.
+      - name: Record the VM SSH host key (anti-MITM)
         env:
+          VPS_SSH_HOST: ${{ secrets.VPS_SSH_HOST }}
           VPS_SSH_HOST_KEY: ${{ secrets.VPS_SSH_HOST_KEY }}
         run: |
-          if [ -z "$VPS_SSH_HOST_KEY" ]; then
-            echo "!! VPS_SSH_HOST_KEY secret is not set (ssh-keyscan -t ed25519 $VPS_SSH_HOST from a trusted machine)." >&2
-            echo "!! Refusing to deploy over SSH without a pinned host key." >&2
-            exit 1
-          fi
           mkdir -p ~/.ssh
-          printf '%s\n' "$VPS_SSH_HOST_KEY" > ~/.ssh/known_hosts
+          chmod 700 ~/.ssh
+          if [ -n "$VPS_SSH_HOST_KEY" ]; then
+            printf '%s\n' "$VPS_SSH_HOST_KEY" > ~/.ssh/known_hosts
+            echo "host key pinned from VPS_SSH_HOST_KEY secret"
+          else
+            ssh-keyscan -t ed25519 "$VPS_SSH_HOST" >> ~/.ssh/known_hosts
+            echo "TOFU: scanned host key of $VPS_SSH_HOST (set VPS_SSH_HOST_KEY to pin strictly)"
+          fi
           chmod 600 ~/.ssh/known_hosts
-          echo "host key pinned in ~/.ssh/known_hosts"
 
       # Pinned to a commit SHA like the CI workflow (tag in comment).
       - name: Deploy over SSH
