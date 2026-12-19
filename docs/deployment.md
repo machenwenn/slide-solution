@@ -56,7 +56,16 @@ sudo visudo -c   # sanity-check the sudoers syntax
 ```
 
 The deploy workflow (`.github/workflows/deploy.yml`) runs the same script over
-SSH unattended and relies on this rule.
+SSH unattended and relies on this rule. On a push to `dev`, CI calls it only
+when check, integration, e2e and load-test all pass. Pull requests and other
+branches never deploy. To request a manual deployment, run **Actions → CI →
+Run workflow** on `dev` and enable **Deploy dev after all checks pass**.
+Leaving the option off runs checks only.
+
+The VM reads the deployment script from the tested SHA and verifies that the
+fetched tip of `dev` still matches before resetting the checkout. If a newer
+push supersedes a run, the stale deployment fails before installation. Check
+the latest commit's CI run instead of retrying the obsolete one.
 
 The workflow requires these repository secrets (Settings → Secrets and
 variables → Actions): `VPS_SSH_HOST`, `VPS_SSH_USER`, `VPS_SSH_KEY`,
