@@ -1,26 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { computeQuizReveal } from "./reveal";
-import type { QuizSlideData } from "./slides";
+import { computePickAnswerReveal } from "./reveal";
+import type { PickAnswerSlideData } from "./slides";
 
 const SHOWN_AT = 1_000_000;
 
-const quiz: QuizSlideData = {
-  type: "quiz",
+const pickAnswer: PickAnswerSlideData = {
+  type: "pickanswer",
   title: "Q",
   question: "2+2?",
   options: ["3", "4"],
   correctIndex: 1,
 };
 
-describe("computeQuizReveal", () => {
+describe("computePickAnswerReveal", () => {
   it("scores correct answers with speed bonus and aggregates counts", () => {
-    const reveal = computeQuizReveal({
+    const reveal = computePickAnswerReveal({
       answers: [
         { participantId: "p1", optionIndex: 1, receivedAt: SHOWN_AT + 5_000 }, // 25s left of 30s
         { participantId: "p2", optionIndex: 1, receivedAt: SHOWN_AT + 30_000 }, // deadline
         { participantId: "p3", optionIndex: 0, receivedAt: SHOWN_AT + 1_000 }, // wrong
       ],
-      data: quiz,
+      data: pickAnswer,
       slideShownAt: SHOWN_AT,
       timerSeconds: 30,
     });
@@ -33,9 +33,9 @@ describe("computeQuizReveal", () => {
   });
 
   it("untimed quiz: correct = base only", () => {
-    const reveal = computeQuizReveal({
+    const reveal = computePickAnswerReveal({
       answers: [{ participantId: "p1", optionIndex: 1, receivedAt: SHOWN_AT + 999_999 }],
-      data: quiz,
+      data: pickAnswer,
       slideShownAt: SHOWN_AT,
       timerSeconds: null,
     });
@@ -43,9 +43,9 @@ describe("computeQuizReveal", () => {
   });
 
   it("no answers: zero counts and empty points", () => {
-    const reveal = computeQuizReveal({
+    const reveal = computePickAnswerReveal({
       answers: [],
-      data: quiz,
+      data: pickAnswer,
       slideShownAt: SHOWN_AT,
       timerSeconds: 30,
     });

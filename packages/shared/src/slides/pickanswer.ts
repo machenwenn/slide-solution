@@ -4,31 +4,32 @@ import type { SlideTypeDefinition } from "./types";
 
 const titleField = z.string().trim().max(200).default("");
 
-export const quizSlideDataObject = z.object({
-  type: z.literal("quiz"),
+export const pickAnswerSlideDataObject = z.object({
+  type: z.literal("pickanswer"),
   title: titleField,
   question: z.string().trim().min(1).max(500),
   options: z.array(z.string().trim().min(1).max(200)).min(2).max(4),
   correctIndex: z.number().int().min(0),
 });
-export type QuizSlideData = z.infer<typeof quizSlideDataObject>;
+export type PickAnswerSlideData = z.infer<typeof pickAnswerSlideDataObject>;
 
-export const quizPlayerPayloadSchema = z.object({
+export const pickAnswerPlayerPayloadSchema = z.object({
   optionIndex: z.number().int().min(0),
 });
-export type QuizPlayerPayload = z.infer<typeof quizPlayerPayloadSchema>;
+export type PickAnswerPlayerPayload = z.infer<typeof pickAnswerPlayerPayloadSchema>;
 
-export interface QuizAggregate {
-  type: "quiz";
+export interface PickAnswerAggregate {
+  type: "pickanswer",
+
   counts: number[];
   total: number;
   correctIndex: number;
 }
 
-export function aggregateQuiz(
-  payloads: QuizPlayerPayload[],
-  data: QuizSlideData,
-): QuizAggregate {
+export function aggregatePickAnswer(
+  payloads: PickAnswerPlayerPayload[],
+  data: PickAnswerSlideData,
+): PickAnswerAggregate {
   const counts = data.options.map(() => 0);
   for (const p of payloads) {
     const idx = p.optionIndex;
@@ -36,7 +37,7 @@ export function aggregateQuiz(
       counts[idx] = (counts[idx] ?? 0) + 1;
     }
   }
-  return { type: "quiz", counts, total: payloads.length, correctIndex: data.correctIndex };
+  return { type: "pickanswer", counts, total: payloads.length, correctIndex: data.correctIndex };
 }
 
 const REVEALED_PHASES: readonly SessionPhase[] = [
@@ -45,17 +46,18 @@ const REVEALED_PHASES: readonly SessionPhase[] = [
   "ended",
 ];
 
-export const quizDefinition: SlideTypeDefinition<
-  QuizSlideData,
-  QuizPlayerPayload,
-  QuizAggregate
+export const pickAnswerDefinition: SlideTypeDefinition<
+  PickAnswerSlideData,
+  PickAnswerPlayerPayload,
+  PickAnswerAggregate
 > = {
-  type: "quiz",
-  dataSchema: quizSlideDataObject,
-  playerPayloadSchema: quizPlayerPayloadSchema,
-  aggregate: aggregateQuiz,
+  type: "pickanswer",
+  category: "quiz",
+  dataSchema: pickAnswerSlideDataObject,
+  playerPayloadSchema: pickAnswerPlayerPayloadSchema,
+  aggregate: aggregatePickAnswer,
   defaultData: () => ({
-    type: "quiz",
+    type: "pickanswer",
     title: "",
     question: "New question",
     options: ["Option 1", "Option 2"],

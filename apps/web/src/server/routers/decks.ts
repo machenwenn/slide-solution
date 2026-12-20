@@ -6,6 +6,7 @@ import {
   SLIDE_TYPES,
   deckTitleSchema,
   getSlideDefinition,
+  isQuizCategory,
   parseSlideData,
   slideDataSchema,
   slideTimerSchema,
@@ -116,9 +117,10 @@ export const decksRouter = router({
           timerSeconds,
         },
       });
-      // Every quiz slide automatically gets a leaderboard slide right after it
-      // in the panel (the user can freely delete it or add more).
-      if (input.type === "quiz") {
+      // Every quiz-category slide (scored question type) automatically gets a
+      // leaderboard slide right after it in the panel (the user can freely
+      // delete it or add more).
+      if (isQuizCategory(input.type)) {
         await prisma.slide.create({
           data: {
             deckId: deck.id,

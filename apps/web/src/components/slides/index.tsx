@@ -2,11 +2,19 @@
 
 import type { PublicSlide } from "@slide-solution/shared";
 
+import { correctOrderSlide } from "./correctorder";
+
 import { leaderboardSlide } from "./leaderboard";
+
+import { matchPairsSlide } from "./matchpairs";
 import { contentSlide } from "./content";
 import { openTextSlide } from "./opentext";
 import { pollSlide } from "./poll";
-import { quizSlide } from "./quiz";
+import { pickAnswerSlide } from "./pickanswer";
+
+import { shortAnswerSlide } from "./shortanswer";
+
+import { trueFalseSlide } from "./truefalse";
 import { spinnerSlide } from "./spinner";
 import type { SlideComponents } from "./types";
 import { wordCloudSlide } from "./wordcloud";
@@ -17,13 +25,17 @@ import { wordCloudSlide } from "./wordcloud";
 // type = one module in this folder + one entry here. See docs/architecture.md §5.
 
 export const slideComponents: Record<string, SlideComponents> = {
-  quiz: quizSlide,
+  pickanswer: pickAnswerSlide,
   leaderboard: leaderboardSlide,
   content: contentSlide,
   poll: pollSlide,
   wordcloud: wordCloudSlide,
   opentext: openTextSlide,
   spinner: spinnerSlide,
+  truefalse: trueFalseSlide,
+  shortanswer: shortAnswerSlide,
+  correctorder: correctOrderSlide,
+  matchpairs: matchPairsSlide,
 };
 
 export function getSlideComponents(type: string): SlideComponents | undefined {

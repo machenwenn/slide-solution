@@ -61,3 +61,18 @@ export function AnswerWall({
     </ul>
   );
 }
+
+/**
+ * Random display order for drag & drop lists (correctorder, matchpairs).
+ * Client-side only and display-only: the submitted payload still refers to
+ * the server-masked indexes, so a per-participant shuffle changes what each
+ * player SEES, never how answers are checked. Math.random is fine here.
+ */
+export function shuffleIndexes(length: number): number[] {
+  const a = Array.from({ length }, (_, i) => i);
+  for (let i = length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j] as number, a[i] as number];
+  }
+  return a;
+}

@@ -13,7 +13,20 @@ editor.add: Add
 editor.add_option: Add option
 editor.add_slide: Add {type} slide
 editor.add_slide_button: Add slide
+editor.add_answer: Add answer
+editor.add_statement: Add statement
+editor.accepted_answers: Accepted answers (1–20; matching ignores case)
+editor.correct_answer: Correct answer
+editor.answer_true: "True"
+editor.answer_false: "False"
+editor.statements: Statements (2–10, listed in the correct order)
+editor.pairs: Pairs (2–10, prompt + answer)
+editor.add_pair: Add pair
+editor.answer: Answer
 editor.close: Close
+editor.group_quiz: Quiz
+editor.group_content: Content
+editor.group_interactive: Interactive / icebreaker
 editor.body: Body
 editor.delete: Delete
 editor.down: Down
@@ -38,7 +51,6 @@ editor.timer: Duration (seconds)
 editor.timer_hint: Required. Enter a whole number from 5 to 300 seconds (5 minutes).
 editor.title: Title
 editor.type: Type
-editor.untitled: (untitled)
 editor.up: Up
 home.my_decks: My decks
 home.profile: My profile
@@ -71,7 +83,6 @@ host.status_line_one: "Phase: {phase} — slide {current}/{total} — {count} pl
 host.status_line_other: "Phase: {phase} — slide {current}/{total} — {count} players"
 host.time_left: — {count}s left
 host.title: Host console — PIN {pin}
-host.untitled: (untitled)
 host.winner: "Winner: {name}"
 login.back_home: Back to home
 login.email: Email
@@ -90,6 +101,13 @@ register.submit: Create account
 register.to_login: Already have an account? Sign in
 play.add: Add
 play.answer_submitted: Answer submitted.
+play.true: "True"
+play.false: "False"
+play.answer_placeholder: Your answer…
+play.drag_hint: Drag the statements into the correct order, then submit.
+play.match_hint: Drag each answer onto the matching prompt, then submit.
+play.correct_count_one: "{count} correct answer"
+play.correct_count_other: "{count} correct answers"
 play.answers: Answers
 play.change_vote: You can change your vote until answers close.
 play.join: Join

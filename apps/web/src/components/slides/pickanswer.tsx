@@ -1,22 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { t, tPlural, type QuizSlideData } from "@slide-solution/shared";
+import { t, tPlural, type PickAnswerSlideData } from "@slide-solution/shared";
 import { EditorCommon, OptionsEditor, SlideEditorFrame, useSlideEditor } from "./editor";
 import { optionColor } from "./option-colors";
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
 function QuizEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
-  const data = slide.data as QuizSlideData;
+  const data = slide.data as PickAnswerSlideData;
   const [question, setQuestion] = useState(data.question);
   const [options, setOptions] = useState<string[]>([...data.options]);
   const [correctIndex, setCorrectIndex] = useState(data.correctIndex);
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon
+        showTitle={false}
         editor={editor}
-        onSave={() => editor.save({ type: "quiz", question, options, correctIndex })}
+        onSave={() => editor.save({ type: "pickanswer", question, options, correctIndex })}
       >
         <label className="flex flex-col gap-1 text-sm">
           {t("editor.question")}
@@ -42,8 +43,8 @@ function QuizEditor({ deckId, slide }: SlideEditorProps) {
 }
 
 function QuizProjector({ slide, phase, results }: SlideViewProps) {
-  const quiz = slide.data as QuizSlideData;
-  const agg = results?.aggregate?.type === "quiz" ? results.aggregate : null;
+  const quiz = slide.data as PickAnswerSlideData;
+  const agg = results?.aggregate?.type === "pickanswer" ? results.aggregate : null;
   if (phase === "reveal" && agg) {
     return (
       <>
@@ -91,8 +92,8 @@ function QuizProjector({ slide, phase, results }: SlideViewProps) {
 }
 
 function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProps) {
-  const quiz = slide.data as QuizSlideData;
-  const agg = results?.aggregate?.type === "quiz" ? results.aggregate : null;
+  const quiz = slide.data as PickAnswerSlideData;
+  const agg = results?.aggregate?.type === "pickanswer" ? results.aggregate : null;
   if (phase === "reveal" && agg) {
     return (
       <div className="mt-6">
@@ -145,7 +146,7 @@ function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProp
 }
 
 function QuizHost({ slide }: SlideViewProps) {
-  const quiz = slide.data as QuizSlideData;
+  const quiz = slide.data as PickAnswerSlideData;
   return (
     <div className="mt-1">
       <p>{quiz.question}</p>
@@ -164,7 +165,7 @@ function QuizHost({ slide }: SlideViewProps) {
   );
 }
 
-export const quizSlide: SlideComponents = {
+export const pickAnswerSlide: SlideComponents = {
   editor: QuizEditor,
   projector: QuizProjector,
   player: QuizPlayer,

@@ -12,7 +12,20 @@ editor.add: Hinzufügen
 editor.add_option: Option hinzufügen
 editor.add_slide: "{type}-Folie hinzufügen"
 editor.add_slide_button: Folie hinzufügen
+editor.add_answer: Antwort hinzufügen
+editor.add_statement: Aussage hinzufügen
+editor.accepted_answers: Akzeptierte Antworten (1–20; Groß-/Kleinschreibung egal)
+editor.correct_answer: Richtige Antwort
+editor.answer_true: Wahr
+editor.answer_false: Falsch
+editor.statements: Aussagen (2–10, in der richtigen Reihenfolge)
+editor.pairs: Paare (2–10, Frage + Antwort)
+editor.add_pair: Paar hinzufügen
+editor.answer: Antwort
 editor.close: Schließen
+editor.group_quiz: Quiz
+editor.group_content: Inhalt
+editor.group_interactive: Interaktiv / Icebreaker
 editor.body: Text
 editor.delete: Löschen
 editor.down: Nach unten
@@ -37,7 +50,6 @@ editor.timer: Dauer (Sekunden)
 editor.timer_hint: Pflichtfeld. Ganze Zahl von 5 bis 300 Sekunden (5 Minuten) eingeben.
 editor.title: Titel
 editor.type: Typ
-editor.untitled: (ohne Titel)
 editor.up: Nach oben
 home.my_decks: Meine Präsentationen
 home.profile: Mein Profil
@@ -70,7 +82,6 @@ host.status_line_one: "Phase: {phase} — Folie {current}/{total} — {count} Sp
 host.status_line_other: "Phase: {phase} — Folie {current}/{total} — {count} Spieler"
 host.time_left: "— noch {count} s"
 host.title: "Moderator-Konsole — PIN {pin}"
-host.untitled: (ohne Titel)
 host.winner: "Gewinner: {name}"
 login.back_home: Zurück zur Startseite
 login.email: E-Mail
@@ -89,6 +100,13 @@ register.submit: Konto erstellen
 register.to_login: Bereits ein Konto? Anmelden
 play.add: Hinzufügen
 play.answer_submitted: Antwort gesendet.
+play.true: Wahr
+play.false: Falsch
+play.answer_placeholder: Deine Antwort…
+play.drag_hint: Ziehe die Aussagen in die richtige Reihenfolge und sende ab.
+play.match_hint: Ziehe jede Antwort auf die passende Frage und sende ab.
+play.correct_count_one: "{count} richtige Antwort"
+play.correct_count_other: "{count} richtige Antworten"
 play.answers: Antworten
 play.change_vote: Du kannst deine Stimme ändern, bis die Antworten geschlossen sind.
 play.join: Beitreten

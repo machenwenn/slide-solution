@@ -1,27 +1,27 @@
 import { computeQuizScore } from "./scoring";
-import { aggregateQuiz, type QuizAggregate, type QuizSlideData } from "./slides";
+import { aggregatePickAnswer, type PickAnswerAggregate, type PickAnswerSlideData } from "./slides";
 
 // Server-side reveal computation for quiz slides (ADR 0004): scoring and
 // aggregation are pure functions here, executed by the server at reveal time.
 
-export interface QuizAnswerRecord {
+export interface PickAnswerAnswerRecord {
   participantId: string;
   optionIndex: number;
   receivedAt: number;
 }
 
-export interface QuizReveal {
-  aggregate: QuizAggregate;
+export interface PickAnswerReveal {
+  aggregate: PickAnswerAggregate;
   /** points per participant, denormalized onto Answer.points by the server */
   points: Record<string, number>;
 }
 
-export function computeQuizReveal(args: {
-  answers: QuizAnswerRecord[];
-  data: QuizSlideData;
+export function computePickAnswerReveal(args: {
+  answers: PickAnswerAnswerRecord[];
+  data: PickAnswerSlideData;
   slideShownAt: number;
   timerSeconds: number | null;
-}): QuizReveal {
+}): PickAnswerReveal {
   const points: Record<string, number> = {};
   for (const a of args.answers) {
     points[a.participantId] = computeQuizScore({
@@ -31,7 +31,7 @@ export function computeQuizReveal(args: {
       timerSeconds: args.timerSeconds,
     });
   }
-  const aggregate = aggregateQuiz(
+  const aggregate = aggregatePickAnswer(
     args.answers.map((a) => ({ optionIndex: a.optionIndex })),
     args.data,
   );

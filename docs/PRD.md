@@ -18,29 +18,33 @@ AhaSlides-category product, positioned for the China market gap: existing Chines
 2. Host starts a live session: the system generates a PIN and a join URL; the projector view shows a QR code.
 3. Participants join with PIN (or QR), pick a display name; host sees the lobby fill up in realtime.
 4. Host advances slides; participants interact; results aggregate live on the projector.
-5. Session ends: podium / summary for quiz slides; results exportable. Participants see a thank-you screen.
+5. Session ends: podium / summary for quiz-category (question) slides; results exportable. Participants see a thank-you screen.
 
 ## 4. Slide types (MVP)
 
-All slides share: title, optional image (self-hosted upload), position in deck, per-slide settings.
+All slides share: optional image (self-hosted upload), position in deck, per-slide settings (timer 5–300 s). Non-question slides have a title; question slides (quiz category) use the question text as their label — no separate title field.
 
 | Type | Participant interaction | Live aggregate on projector | Notes |
 |---|---|---|---|
-| **Quiz (MCQ)** | pick one of 2–4 answers, timed | answer distribution, correct answer reveal, leaderboard | score = correctness + speed bonus; server-computed |
+| **Pick answer (MCQ)**| | pick one of 2–4 answers, timed | answer distribution, correct answer reveal, leaderboard | score = correctness + speed bonus; server-computed |
 | **Poll (single choice)** | pick one option | bar chart, vote count | no scoring, no timer required |
 | **Word cloud** | submit 1–3 words | word cloud, live growing | client-side render; profanity-agnostic for MVP, length limit only |
 | **Open text** | free text answer | wall of answers (newest first, capped display) | host can highlight an answer |
+| **True/False** | tap True or False, timed | true/false distribution, correct answer reveal | scored like quiz |
+| **Short answer** | type a word, timed | accepted answers + correct count at reveal | scored like quiz; 1–20 accepted answers per slide (matched case-insensitively), editable in the deck |
+| **Correct order** | drag & drop 2–10 statements into the correct order, timed | correct order + correct count at reveal | scored like quiz; statements are authored in the correct order in the deck, served shuffled to players (per-participant display order) |
+| **Match pairs** | drag each answer onto the matching prompt (2–10 pairs), timed | correct pairs + per-pair match count at reveal | scored like quiz (only a fully correct matching scores); pairs authored in the deck, answers served shuffled per participant |
 | **Content** | none | static text + image | used for titles, instructions, section breaks |
 | **Spinner wheel** | none (spectators) | wheel of participant names; host presses "spin", an animation ends on one randomly chosen participant | names appear live as participants join; the winner is selected server-side (random draw) and only the animation runs client-side; host can remove the winner from future spins on this slide (e.g. to draw several distinct people) |
 
 Timer per slide optional (5–300 s), set by host; host can always advance manually.
 
-## 5. Scoring (quiz slides only)
+## 5. Scoring (question slides: pickanswer, true/false, short answer, correct order, match pairs)
 
 - Correct answer: base 500 points + speed bonus up to 500, linear on remaining time.
 - Wrong or no answer: 0.
 - Computed by the server at answer-reveal time; identical formula lives in `packages/shared` as a pure function with unit tests.
-- Leaderboard shown after each quiz slide (top 10, with the current player's own rank always visible on the player device) and a final podium.
+- Leaderboard shown after each question slide (top 10, with the current player's own rank always visible on the player device) and a final podium.
 
 ## 6. Accounts and access (MVP)
 

@@ -24,7 +24,8 @@ export interface WordCloudEntry {
 }
 
 export interface WordCloudAggregate {
-  type: "wordcloud";
+  type: "wordcloud",
+
   entries: WordCloudEntry[];
 }
 
@@ -51,6 +52,7 @@ export const wordCloudDefinition: SlideTypeDefinition<
   WordCloudAggregate
 > = {
   type: "wordcloud",
+  category: "interactive",
   dataSchema: wordCloudSlideDataObject,
   playerPayloadSchema: wordCloudPlayerPayloadSchema,
   aggregate: aggregateWordCloud,

@@ -1,7 +1,7 @@
 import {
-  computeQuizReveal,
-  type QuizPlayerPayload,
-  type QuizSlideData,
+  computePickAnswerReveal,
+  type PickAnswerPlayerPayload,
+  type PickAnswerSlideData,
 } from "@slide-solution/shared";
 import { prisma } from "../../db";
 import type { SlideHandler } from "./types";
@@ -9,15 +9,15 @@ import type { SlideHandler } from "./types";
 // Quiz: the only scored slide type. Scoring happens here, server-side, at
 // reveal time (ADR 0004); the pure formula lives in packages/shared.
 
-export const quizHandler: SlideHandler = {
+export const pickAnswerHandler: SlideHandler = {
   async buildResults({ room, slide, answers, shownAt }) {
-    const data = slide.data as QuizSlideData;
+    const data = slide.data as PickAnswerSlideData;
     const records = answers.map((a) => ({
       participantId: a.participantId,
-      optionIndex: (a.payload as QuizPlayerPayload).optionIndex,
+      optionIndex: (a.payload as PickAnswerPlayerPayload).optionIndex,
       receivedAt: a.receivedAt,
     }));
-    const reveal = computeQuizReveal({
+    const reveal = computePickAnswerReveal({
       answers: records,
       data,
       // For a leaving slide (reveal on advance into an "answer" slide) the

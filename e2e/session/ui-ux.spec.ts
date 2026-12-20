@@ -42,7 +42,7 @@ test("timer min 5, option colors on 4 surfaces, projector countdown bar", async 
   const projector = await (await browser.newContext()).newPage();
   await projector.goto(`/s/${pin}`);
 
-  // --- Host starts: quiz slide with default 10s timer goes live ---
+  // --- Host starts: pickanswer slide with default 10s timer goes live ---
   await host.getByRole("button", { name: "Start", exact: true }).click();
   await expect(player.locator("p").filter({ hasText: "New question" })).toBeVisible();
 
@@ -64,8 +64,8 @@ test("timer min 5, option colors on 4 surfaces, projector countdown bar", async 
   expect(remaining).toBeLessThanOrEqual(10);
 });
 
-test("quiz reveal stays reachable after all players answered (auto-lock)", async ({ browser }) => {
-  // Regression: the engine auto-locks a quiz slide once every connected player
+test("pickanswer reveal stays reachable after all players answered (auto-lock)", async ({ browser }) => {
+  // Regression: the engine auto-locks a pickanswer slide once every connected player
   // has answered; the host Reveal button must still be offered in "locked"
   // (the state machine accepts reveal from show and locked).
   const host = await registerHost(browser, "ux2");

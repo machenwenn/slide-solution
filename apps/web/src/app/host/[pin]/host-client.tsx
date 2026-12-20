@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
+  getSlideDefinition,
+  isQuizCategory,
+  slideDisplayTitle,
   t,
   tPlural,
   SOCKET_EVENTS,
@@ -131,6 +134,9 @@ export default function HostClient({ pin }: { pin: string }) {
   const slide = state.slide;
   const slideData = slide?.data as SlideData | undefined;
   const slideComponents = slide ? getSlideComponents(slide.type) : undefined;
+  // Reveal is offered on any slide type whose definition declares an answer
+  // to reveal (revealsAnswer: quiz, truefalse, shortanswer, correctorder).
+  const canReveal = slide ? (getSlideDefinition(slide.type)?.revealsAnswer ?? false) : false;
 
   return (
     <main className="mx-auto max-w-2xl p-4 sm:p-8">
@@ -182,7 +188,7 @@ export default function HostClient({ pin }: { pin: string }) {
       {slide && (
         <div className="mt-4 rounded border p-4">
           <p className="text-sm text-gray-400 capitalize">{t("host.slide_type", { type: slide.type })}</p>
-          <p className="text-lg font-semibold">{slideData?.title || t("host.untitled")}</p>
+          <p className="text-lg font-semibold">{slideData ? slideDisplayTitle(slideData) : null}</p>
           {slideComponents && (
             <slideComponents.host
               slide={slide}
@@ -204,9 +210,12 @@ export default function HostClient({ pin }: { pin: string }) {
             {t("host.start")}
           </button>
         )}
-        {(state.phase === "locked" || (state.phase === "show" && slide?.type !== "quiz")) && (
+        {(state.phase === "locked" || (state.phase === "show" && !(slide && isQuizCategory(slide.type)))) && (
           <>
-            {state.phase === "locked" && slide?.type === "quiz" && (
+            {/* On a quiz-category slide in "show", wait for the full roster or
+                the deadline (auto-lock) before offering reveal/next. Reveal is
+                offered on any slide type whose definition sets revealsAnswer. */}
+            {state.phase === "locked" && canReveal && (
               <button onClick={() => intent(SOCKET_EVENTS.HOST_REVEAL)} disabled={busy} className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50">
                 {t("host.reveal")}
               </button>

@@ -12,7 +12,20 @@ editor.add: Ajouter
 editor.add_option: Ajouter une option
 editor.add_slide: "Ajouter une diapositive {type}"
 editor.add_slide_button: Ajouter une diapositive
+editor.add_answer: Ajouter une réponse
+editor.add_statement: Ajouter un énoncé
+editor.accepted_answers: Réponses acceptées (1–20 ; insensible à la casse)
+editor.correct_answer: Bonne réponse
+editor.answer_true: Vrai
+editor.answer_false: Faux
+editor.statements: Énoncés (2–10, dans le bon ordre)
+editor.pairs: Paires (2–10, invite + réponse)
+editor.add_pair: Ajouter une paire
+editor.answer: Réponse
 editor.close: Fermer
+editor.group_quiz: Quiz
+editor.group_content: Contenu
+editor.group_interactive: Interactif / brise-glace
 editor.body: Corps du texte
 editor.delete: Supprimer
 editor.down: Descendre
@@ -37,7 +50,6 @@ editor.timer: Durée (secondes)
 editor.timer_hint: Durée obligatoire. Saisissez un nombre entier de 5 à 300 secondes (5 minutes).
 editor.title: Titre
 editor.type: Type
-editor.untitled: (sans titre)
 editor.up: Monter
 home.my_decks: Mes présentations
 home.profile: Mon profil
@@ -70,7 +82,6 @@ host.status_line_one: "Phase : {phase} — diapositive {current}/{total} — {co
 host.status_line_other: "Phase : {phase} — diapositive {current}/{total} — {count} joueurs"
 host.time_left: "— encore {count} s"
 host.title: "Console d'animation — PIN {pin}"
-host.untitled: (sans titre)
 host.winner: "Gagnant : {name}"
 login.back_home: Retour à l'accueil
 login.email: E-mail
@@ -89,6 +100,13 @@ register.submit: Créer un compte
 register.to_login: Déjà un compte ? Se connecter
 play.add: Ajouter
 play.answer_submitted: Réponse envoyée.
+play.true: Vrai
+play.false: Faux
+play.answer_placeholder: Votre réponse…
+play.drag_hint: Glissez les énoncés dans le bon ordre, puis envoyez.
+play.match_hint: Glissez chaque réponse sur l'invite correspondante, puis envoyez.
+play.correct_count_one: "{count} bonne réponse"
+play.correct_count_other: "{count} bonnes réponses"
 play.answers: Réponses
 play.change_vote: Vous pouvez changer votre vote tant que les réponses sont ouvertes.
 play.join: Rejoindre

@@ -21,7 +21,8 @@ export type LeaderboardSlideData = z.infer<typeof leaderboardSlideDataObject>;
 export type LeaderboardPlayerPayload = null;
 
 export interface LeaderboardAggregate {
-  type: "leaderboard";
+  type: "leaderboard",
+
 }
 
 export function aggregateLeaderboard(): LeaderboardAggregate {
@@ -34,6 +35,7 @@ export const leaderboardDefinition: SlideTypeDefinition<
   LeaderboardAggregate
 > = {
   type: "leaderboard",
+  category: "interactive",
   dataSchema: leaderboardSlideDataObject,
   playerPayloadSchema: null,
   aggregate: () => aggregateLeaderboard(),

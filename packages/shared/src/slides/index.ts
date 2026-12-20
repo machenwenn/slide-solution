@@ -1,17 +1,33 @@
 import { z } from "zod";
+import { correctOrderDefinition, correctOrderSlideDataObject } from "./correctorder";
+
+import { matchPairsDefinition, matchPairsSlideDataObject } from "./matchpairs";
+
 import { leaderboardDefinition, leaderboardSlideDataObject } from "./leaderboard";
 import { contentDefinition, contentSlideDataObject } from "./content";
 import { openTextDefinition, openTextSlideDataObject } from "./opentext";
+
+import { shortAnswerDefinition, shortAnswerSlideDataObject } from "./shortanswer";
+
+import { trueFalseDefinition, trueFalseSlideDataObject } from "./truefalse";
 import { pollDefinition, pollSlideDataObject } from "./poll";
-import { quizDefinition, quizSlideDataObject } from "./quiz";
+import { pickAnswerDefinition, pickAnswerSlideDataObject } from "./pickanswer";
 import { spinnerDefinition, spinnerSlideDataObject } from "./spinner";
-import type { SlideTypeDefinition } from "./types";
+import type { SlideCategory, SlideTypeDefinition } from "./types";
 import { wordCloudDefinition, wordCloudSlideDataObject } from "./wordcloud";
+import type { CorrectOrderAggregate } from "./correctorder";
+
+import type { MatchPairsAggregate } from "./matchpairs";
+
 import type { LeaderboardAggregate } from "./leaderboard";
 import type { ContentAggregate } from "./content";
 import type { OpenTextAggregate } from "./opentext";
 import type { PollAggregate } from "./poll";
-import type { QuizAggregate } from "./quiz";
+import type { PickAnswerAggregate } from "./pickanswer";
+
+import type { ShortAnswerAggregate } from "./shortanswer";
+
+import type { TrueFalseAggregate } from "./truefalse";
 import type { SpinnerAggregate } from "./spinner";
 import type { WordCloudAggregate } from "./wordcloud";
 
@@ -20,28 +36,36 @@ import type { WordCloudAggregate } from "./wordcloud";
 // server handler + one UI component set, see docs/architecture.md §5).
 
 export const SLIDE_TYPES = [
-  "quiz",
+  "pickanswer",
   "leaderboard",
   "content",
   "poll",
   "wordcloud",
   "opentext",
   "spinner",
+  "truefalse",
+  "shortanswer",
+  "correctorder",
+  "matchpairs",
 ] as const;
 export type SlideTypeName = (typeof SLIDE_TYPES)[number];
 
 export const slideDataSchema = z
   .discriminatedUnion("type", [
-    quizSlideDataObject,
+    pickAnswerSlideDataObject,
     leaderboardSlideDataObject,
     contentSlideDataObject,
     pollSlideDataObject,
     wordCloudSlideDataObject,
     openTextSlideDataObject,
     spinnerSlideDataObject,
+    trueFalseSlideDataObject,
+    shortAnswerSlideDataObject,
+    correctOrderSlideDataObject,
+    matchPairsSlideDataObject,
   ])
   .superRefine((data, ctx) => {
-    if (data.type === "quiz" && data.correctIndex >= data.options.length) {
+    if (data.type === "pickanswer" && data.correctIndex >= data.options.length) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["correctIndex"],
@@ -56,24 +80,32 @@ export function parseSlideData(input: unknown): SlideData {
 }
 
 export const slideDefinitions = {
-  quiz: quizDefinition,
+  pickanswer: pickAnswerDefinition,
   leaderboard: leaderboardDefinition,
   content: contentDefinition,
   poll: pollDefinition,
   wordcloud: wordCloudDefinition,
   opentext: openTextDefinition,
   spinner: spinnerDefinition,
+  truefalse: trueFalseDefinition,
+  shortanswer: shortAnswerDefinition,
+  correctorder: correctOrderDefinition,
+  matchpairs: matchPairsDefinition,
 } as const;
 export type SlideDefinition = (typeof slideDefinitions)[keyof typeof slideDefinitions];
 
 export type SlideAggregate =
   | LeaderboardAggregate
-  | QuizAggregate
+  | PickAnswerAggregate
   | ContentAggregate
   | PollAggregate
   | WordCloudAggregate
   | OpenTextAggregate
-  | SpinnerAggregate;
+  | SpinnerAggregate
+  | TrueFalseAggregate
+  | ShortAnswerAggregate
+  | CorrectOrderAggregate
+  | MatchPairsAggregate;
 
 /**
  * Looks up the declarative definition of a slide type by name.
@@ -88,11 +120,49 @@ export function getSlideDefinition(
   ];
 }
 
+/** Deck-editor group of a slide type ("quiz" | "content" | "interactive"). */
+export function slideCategory(type: string): SlideCategory | undefined {
+  return getSlideDefinition(type)?.category;
+}
+
+/**
+ * True for scored question slides (pickanswer, truefalse, shortanswer,
+ * correctorder, matchpairs...): they auto-insert a leaderboard slide after
+ * them and share the question-only editor layout.
+ */
+export function isQuizCategory(type: string): boolean {
+  return slideCategory(type) === "quiz";
+}
+
+/**
+ * Human-readable label for a slide in lists and panels. Question slides carry
+ * no title (the question is the content), so fall back to question, then
+ * prompt, then the first line of the body, then the type name — never an
+ * "(untitled)" placeholder.
+ */
+export function slideDisplayTitle(data: SlideData): string {
+  if (data.title) return data.title;
+  if ("question" in data && data.question) return data.question;
+  if ("prompt" in data && data.prompt) return data.prompt;
+  if ("body" in data && data.body) return data.body.split("\n")[0] ?? data.type;
+  return data.type;
+}
+
 export * from "./types";
 export * from "./leaderboard";
-export * from "./quiz";
+export * from "./pickanswer";
 export * from "./content";
 export * from "./poll";
 export * from "./wordcloud";
 export * from "./opentext";
 export * from "./spinner";
+
+export * from "./truefalse";
+
+export * from "./shortanswer";
+
+export * from "./correctorder";
+
+export * from "./matchpairs";
+
+export * from "./shuffle";

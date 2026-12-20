@@ -12,7 +12,20 @@ editor.add: 添加
 editor.add_option: 添加选项
 editor.add_slide: "添加 {type} 幻灯片"
 editor.add_slide_button: 添加幻灯片
+editor.add_answer: 添加答案
+editor.add_statement: 添加陈述
+editor.accepted_answers: 可接受的答案（1–20；不区分大小写）
+editor.correct_answer: 正确答案
+editor.answer_true: 正确
+editor.answer_false: 错误
+editor.statements: 陈述（2–10，按正确顺序排列）
+editor.pairs: 配对（2–10，提示 + 答案）
+editor.add_pair: 添加配对
+editor.answer: 答案
 editor.close: 关闭
+editor.group_quiz: 测验
+editor.group_content: 内容
+editor.group_interactive: 互动 / 破冰
 editor.body: 正文
 editor.delete: 删除
 editor.down: 下移
@@ -37,7 +50,6 @@ editor.timer: 时长（秒）
 editor.timer_hint: 必填。请输入 5 至 300 秒（5 分钟）之间的整数。
 editor.title: 标题
 editor.type: 类型
-editor.untitled: （未命名）
 editor.up: 上移
 home.my_decks: 我的演示文稿
 home.profile: 我的资料
@@ -70,7 +82,6 @@ host.status_line_one: "阶段：{phase} — 幻灯片 {current}/{total} — {cou
 host.status_line_other: "阶段：{phase} — 幻灯片 {current}/{total} — {count} 位参与者"
 host.time_left: "— 剩余 {count} 秒"
 host.title: "主持人控制台 — PIN {pin}"
-host.untitled: （未命名）
 host.winner: "获奖者：{name}"
 login.back_home: 返回首页
 login.email: 邮箱
@@ -89,6 +100,13 @@ register.submit: 创建账号
 register.to_login: 已有账号？去登录
 play.add: 添加
 play.answer_submitted: 答案已提交。
+play.true: 正确
+play.false: 错误
+play.answer_placeholder: 你的答案…
+play.drag_hint: 拖动陈述到正确顺序，然后提交。
+play.match_hint: 将每个答案拖到对应的提示上，然后提交。
+play.correct_count_one: "{count} 人答对"
+play.correct_count_other: "{count} 人答对"
 play.answers: 答案
 play.change_vote: 在答案关闭前，你可以修改投票。
 play.join: 加入

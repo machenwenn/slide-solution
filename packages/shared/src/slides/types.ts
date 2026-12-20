@@ -11,13 +11,22 @@ import type { SessionPhase } from "../session";
 export type AnswerPolicy =
   /** no player input at all (content, spinner) */
   | "none"
-  /** one answer per participant, no replacement (quiz) */
+  /** one answer per participant, no replacement (pickanswer) */
   | "once"
   /** the answer may be replaced until the slide locks (poll, word cloud, open text) */
   | "replace";
 
+/**
+ * Deck-editor grouping. "quiz" = scored question slides (they auto-insert a
+ * leaderboard slide after them and share the question-only editor layout);
+ * "content" = static slides; "interactive" = live participation without an
+ * answer key (icebreakers).
+ */
+export type SlideCategory = "quiz" | "content" | "interactive";
+
 export interface SlideTypeDefinition<D = unknown, P = unknown, A = unknown> {
   type: string;
+  category: SlideCategory;
   /** Zod schema for the authoring data (stored in Slide.data). Input is unknown: schemas may use defaults. */
   dataSchema: z.ZodType<D, z.ZodTypeDef, unknown>;
   /** Zod schema for the player payload, or null when the type accepts no input. */

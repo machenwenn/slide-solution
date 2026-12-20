@@ -66,6 +66,7 @@ Slide types are plugins in three layers; **the game engine, the socket contract 
 ```ts
 interface SlideTypeDefinition<D, P, A> {
   type: string;
+  category: "quiz" | "content" | "interactive"; // deck-editor grouping; "quiz" = scored question slides (auto-insert a leaderboard slide after them)
   dataSchema: ZodSchema<D>;            // authoring data (stored in Slide.data)
   playerPayloadSchema: ZodSchema<P> | null; // participant input; null = none
   aggregate(payloads: P[], data: D): A;     // pure server-side reducer
@@ -108,7 +109,7 @@ Pages (`/decks/[id]`, `/s/[pin]`, `/play`, `/host/[pin]`) only look up `getSlide
 3. `apps/web/src/components/slides/<type>.tsx` — the four components; register in the component `index.tsx`.
 4. Unit tests for the aggregate / scoring rules and the state-machine flags (Vitest).
 
-No change to `engine.ts`, `socket.ts`, `session-machine.ts`, or any page. MVP types: quiz, content, poll, wordcloud, opentext, spinner.
+No change to `engine.ts`, `socket.ts`, `session-machine.ts`, or any page. Types: pickanswer, content, poll, wordcloud, opentext, spinner, truefalse, shortanswer, correctorder, matchpairs. Each definition also declares a `category` ("quiz" | "content" | "interactive") used for the deck-editor grouping; the quiz-category slides (all scored question types) auto-insert a leaderboard slide after them and are scored with the quiz formula at reveal time (`revealsAnswer` + `revealOnAdvance`).
 
 ## 6. Deployment
 

@@ -3,6 +3,7 @@ import {
   SOCKET_EVENTS,
   SPINNER_COLORS_KEY,
   assignWheelColors,
+  isQuizCategory,
   maskSlideData,
   type PlayerSnapshot,
   type PublicSlide,
@@ -85,7 +86,7 @@ export function buildState(room: RoomRuntime): SessionState {
     participants: listParticipants(room),
     slideState: {
       ...room.slideState,
-      ...(current?.type === "quiz"
+      ...(current && isQuizCategory(current.type)
         ? { answeredCount: room.answers.get(current.id)?.size ?? 0 }
         : {}),
     },

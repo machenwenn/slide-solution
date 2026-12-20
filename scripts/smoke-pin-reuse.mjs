@@ -82,11 +82,11 @@ async function main() {
   check("auth.register", r.data?.user?.email === email, r.error);
   r = await trpc("decks.create", { title: "PIN reuse deck" }, cookie);
   const deckId = r.data?.id;
-  r = await trpc("decks.addSlide", { id: deckId, type: "quiz" }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer" }, cookie);
   const slideId = r.data?.id;
   r = await trpc("decks.updateSlide", {
     deckId, slideId,
-    data: { type: "quiz", title: "Q", question: "2+2?", options: ["3", "4"], correctIndex: 1 },
+    data: { type: "pickanswer", title: "Q", question: "2+2?", options: ["3", "4"], correctIndex: 1 },
     timerSeconds: 30,
   }, cookie);
   check("deck with one quiz slide ready", !!deckId && !!slideId && !r.error, r.error);

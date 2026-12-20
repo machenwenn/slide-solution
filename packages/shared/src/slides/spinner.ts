@@ -14,7 +14,8 @@ export type SpinnerSlideData = z.infer<typeof spinnerSlideDataObject>;
 export type SpinnerPlayerPayload = null;
 
 export interface SpinnerAggregate {
-  type: "spinner";
+  type: "spinner",
+
 }
 
 export function aggregateSpinner(): SpinnerAggregate {
@@ -71,6 +72,7 @@ export const spinnerDefinition: SlideTypeDefinition<
   SpinnerAggregate
 > = {
   type: "spinner",
+  category: "interactive",
   dataSchema: spinnerSlideDataObject,
   // Spectators: no player payload accepted on this slide type.
   playerPayloadSchema: null,

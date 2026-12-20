@@ -1,16 +1,32 @@
 import { describe, expect, it } from "vitest";
 import {
+  aggregateCorrectOrder,
   aggregateOpenText,
   aggregatePoll,
-  aggregateQuiz,
+  aggregatePickAnswer,
+  aggregateShortAnswer,
+  aggregateTrueFalse,
   aggregateWordCloud,
+  correctOrderDisplayPermutation,
+  correctOrderPlayerPayloadSchema,
   getSlideDefinition,
+  isAcceptedShortAnswer,
+  isCorrectMatchPairs,
+  isCorrectOrder,
+  isQuizCategory,
+  matchPairsAnswerPermutation,
+  matchPairsPlayerPayloadSchema,
+  aggregateMatchPairs,
   parseSlideData,
+  slideCategory,
+  slideDisplayTitle,
   pollPlayerPayloadSchema,
+  shortAnswerPlayerPayloadSchema,
+  trueFalsePlayerPayloadSchema,
   wordCloudPlayerPayloadSchema,
   openTextPlayerPayloadSchema,
   pickSpinnerWinner,
-  quizPlayerPayloadSchema,
+  pickAnswerPlayerPayloadSchema,
   slideDefinitions,
   SLIDE_TYPES,
 } from "./slides";
@@ -18,19 +34,19 @@ import {
 describe("slideDataSchema", () => {
   it("accepts a valid quiz slide", () => {
     const parsed = parseSlideData({
-      type: "quiz",
+      type: "pickanswer",
       title: "Q1",
       question: "2+2?",
       options: ["3", "4"],
       correctIndex: 1,
     });
-    expect(parsed.type).toBe("quiz");
+    expect(parsed.type).toBe("pickanswer");
   });
 
   it("rejects a correctIndex outside the options", () => {
     expect(() =>
       parseSlideData({
-        type: "quiz",
+        type: "pickanswer",
         title: "",
         question: "2+2?",
         options: ["3", "4"],
@@ -40,7 +56,7 @@ describe("slideDataSchema", () => {
   });
 
   it("rejects quiz slides with fewer than 2 or more than 4 options", () => {
-    const base = { type: "quiz", title: "", question: "q", correctIndex: 0 };
+    const base = { type: "pickanswer", title: "", question: "q", correctIndex: 0 };
     expect(() => parseSlideData({ ...base, options: ["a"] })).toThrow();
     expect(() =>
       parseSlideData({ ...base, options: ["a", "b", "c", "d", "e"] }),
@@ -86,9 +102,9 @@ describe("slideDataSchema", () => {
   });
 });
 
-describe("aggregateQuiz", () => {
+describe("aggregatePickAnswer", () => {
   const data = {
-    type: "quiz" as const,
+    type: "pickanswer" as const,
     title: "",
     question: "2+2?",
     options: ["3", "4", "5"],
@@ -96,7 +112,7 @@ describe("aggregateQuiz", () => {
   };
 
   it("counts votes per option", () => {
-    const agg = aggregateQuiz(
+    const agg = aggregatePickAnswer(
       [
         { optionIndex: 0 },
         { optionIndex: 1 },
@@ -105,17 +121,17 @@ describe("aggregateQuiz", () => {
       ],
       data,
     );
-    expect(agg).toEqual({ type: "quiz", counts: [1, 2, 1], total: 4, correctIndex: 1 });
+    expect(agg).toEqual({ type: "pickanswer", counts: [1, 2, 1], total: 4, correctIndex: 1 });
   });
 
   it("ignores out-of-range option indexes", () => {
-    const agg = aggregateQuiz([{ optionIndex: 99 }, { optionIndex: 0 }], data);
+    const agg = aggregatePickAnswer([{ optionIndex: 99 }, { optionIndex: 0 }], data);
     expect(agg.counts).toEqual([1, 0, 0]);
     expect(agg.total).toBe(2);
   });
 
   it("handles zero submissions", () => {
-    const agg = aggregateQuiz([], data);
+    const agg = aggregatePickAnswer([], data);
     expect(agg.counts).toEqual([0, 0, 0]);
     expect(agg.total).toBe(0);
   });
@@ -169,9 +185,9 @@ describe("aggregateOpenText", () => {
 
 describe("player payload schemas", () => {
   it("validates quiz payloads", () => {
-    expect(quizPlayerPayloadSchema.parse({ optionIndex: 2 })).toEqual({ optionIndex: 2 });
-    expect(() => quizPlayerPayloadSchema.parse({ optionIndex: -1 })).toThrow();
-    expect(() => quizPlayerPayloadSchema.parse({ optionIndex: 1.5 })).toThrow();
+    expect(pickAnswerPlayerPayloadSchema.parse({ optionIndex: 2 })).toEqual({ optionIndex: 2 });
+    expect(() => pickAnswerPlayerPayloadSchema.parse({ optionIndex: -1 })).toThrow();
+    expect(() => pickAnswerPlayerPayloadSchema.parse({ optionIndex: 1.5 })).toThrow();
   });
 
   it("validates poll payloads", () => {
@@ -253,8 +269,35 @@ describe("slideDefinitions registry (declarative behavioral flags)", () => {
     expect(getSlideDefinition("video")).toBeUndefined();
   });
 
+  it("every type declares a valid category; quiz category = scored question types", () => {
+    const quizTypes: string[] = [];
+    for (const type of SLIDE_TYPES) {
+      const category = slideCategory(type);
+      expect(["quiz", "content", "interactive"]).toContain(category);
+      if (category === "quiz") quizTypes.push(type);
+    }
+    expect(quizTypes.sort()).toEqual(["correctorder", "matchpairs", "pickanswer", "shortanswer", "truefalse"]);
+    expect(isQuizCategory("pickanswer")).toBe(true);
+    expect(isQuizCategory("poll")).toBe(false);
+    expect(isQuizCategory("video")).toBe(false);
+    expect(slideCategory("content")).toBe("content");
+  });
+
+  it("slideDisplayTitle falls back to question/prompt/body/type, never empty", () => {
+    expect(
+      slideDisplayTitle({ type: "pickanswer", title: "", question: "2+2?", options: ["3", "4"], correctIndex: 1 }),
+    ).toBe("2+2?");
+    expect(slideDisplayTitle({ type: "pickanswer", title: "My title", question: "2+2?", options: ["3", "4"], correctIndex: 1 })).toBe("My title");
+    expect(slideDisplayTitle({ type: "wordcloud", title: "", prompt: "One word?" })).toBe("One word?");
+    expect(slideDisplayTitle({ type: "content", title: "", body: "line1\nline2" })).toBe("line1");
+    expect(slideDisplayTitle({ type: "spinner", title: "" })).toBe("spinner");
+    expect(
+      slideDisplayTitle({ type: "truefalse", title: "", question: "Sky?", correctAnswer: true }),
+    ).toBe("Sky?");
+  });
+
   it("quiz: once-only answers, no live results, scores on advance, defaults validate", () => {
-    const def = slideDefinitions.quiz;
+    const def = slideDefinitions.pickanswer;
     expect(def.answerPolicy).toBe("once");
     expect(def.liveResults).toBe(false);
     expect(def.revealOnAdvance).toBe(true);
@@ -289,5 +332,282 @@ describe("slideDefinitions registry (declarative behavioral flags)", () => {
       const def = slideDefinitions[type];
       expect(() => parseSlideData(def.defaultData())).not.toThrow();
     }
+  });
+});
+
+describe("truefalse slide type", () => {
+  const data = {
+    type: "truefalse" as const,
+    title: "TF",
+    question: "The sky is blue?",
+    correctAnswer: true,
+  };
+
+  it("accepts valid data and rejects a missing/invalid correctAnswer", () => {
+    expect(parseSlideData(data).type).toBe("truefalse");
+    expect(() =>
+      parseSlideData({ type: "truefalse", title: "", question: "q" }),
+    ).toThrow();
+    expect(() =>
+      parseSlideData({ type: "truefalse", title: "", question: "q", correctAnswer: "yes" }),
+    ).toThrow();
+  });
+
+  it("validates the player payload (boolean answer)", () => {
+    expect(trueFalsePlayerPayloadSchema.parse({ answer: false })).toEqual({ answer: false });
+    expect(() => trueFalsePlayerPayloadSchema.parse({ answer: "true" })).toThrow();
+    expect(() => trueFalsePlayerPayloadSchema.parse({})).toThrow();
+  });
+
+  it("aggregate counts true/false and carries the correct answer", () => {
+    const agg = aggregateTrueFalse([{ answer: true }, { answer: false }, { answer: true }], data);
+    expect(agg).toEqual({ type: "truefalse", trueCount: 2, falseCount: 1, total: 3, correctAnswer: true });
+  });
+
+  it("flags: once-only answers, results on advance, revealable; mask hides correctAnswer pre-reveal", () => {
+    const def = slideDefinitions.truefalse;
+    expect(def.answerPolicy).toBe("once");
+    expect(def.liveResults).toBe(false);
+    expect(def.revealOnAdvance).toBe(true);
+    expect(def.revealsAnswer).toBe(true);
+    const masked = def.mask?.(data, "show") as Record<string, unknown>;
+    expect("correctAnswer" in masked).toBe(false);
+    expect(masked.question).toBe(data.question);
+    const revealed = def.mask?.(data, "reveal") as Record<string, unknown>;
+    expect(revealed.correctAnswer).toBe(true);
+  });
+});
+
+describe("shortanswer slide type", () => {
+  const data = {
+    type: "shortanswer" as const,
+    title: "SA",
+    question: "Capital of France?",
+    acceptedAnswers: ["Paris", "paris "],
+  };
+
+  it("accepts 1-20 accepted answers and rejects bounds violations", () => {
+    expect(parseSlideData(data).type).toBe("shortanswer");
+    expect(() =>
+      parseSlideData({ type: "shortanswer", title: "", question: "q", acceptedAnswers: [] }),
+    ).toThrow();
+    expect(() =>
+      parseSlideData({
+        type: "shortanswer",
+        title: "",
+        question: "q",
+        acceptedAnswers: Array.from({ length: 21 }, (_, i) => `a${i}`),
+      }),
+    ).toThrow();
+    expect(() =>
+      parseSlideData({ type: "shortanswer", title: "", question: "q", acceptedAnswers: ["  "] }),
+    ).toThrow();
+  });
+
+  it("validates the player payload (1-100 chars)", () => {
+    expect(shortAnswerPlayerPayloadSchema.parse({ text: "Paris" }).text).toBe("Paris");
+    expect(() => shortAnswerPlayerPayloadSchema.parse({ text: "" })).toThrow();
+    expect(() => shortAnswerPlayerPayloadSchema.parse({ text: "x".repeat(101) })).toThrow();
+  });
+
+  it("isAcceptedShortAnswer matches case-insensitively, trimmed, whitespace-collapsed", () => {
+    expect(isAcceptedShortAnswer("Paris", data.acceptedAnswers)).toBe(true);
+    expect(isAcceptedShortAnswer("  PARIS ", data.acceptedAnswers)).toBe(true);
+    expect(isAcceptedShortAnswer("paris", data.acceptedAnswers)).toBe(true);
+    expect(isAcceptedShortAnswer("Lyon", data.acceptedAnswers)).toBe(false);
+    expect(isAcceptedShortAnswer("New   York", ["new york"])).toBe(true);
+  });
+
+  it("aggregate counts correct submissions", () => {
+    const agg = aggregateShortAnswer(
+      [{ text: "Paris" }, { text: "Lyon" }, { text: "PARIS" }],
+      data,
+    );
+    expect(agg).toEqual({ type: "shortanswer", total: 3, correctCount: 2 });
+  });
+
+  it("flags: once-only, revealable; mask hides acceptedAnswers until reveal", () => {
+    const def = slideDefinitions.shortanswer;
+    expect(def.answerPolicy).toBe("once");
+    expect(def.revealOnAdvance).toBe(true);
+    expect(def.revealsAnswer).toBe(true);
+    const masked = def.mask?.(data, "show") as Record<string, unknown>;
+    expect("acceptedAnswers" in masked).toBe(false);
+    const revealed = def.mask?.(data, "leaderboard") as Record<string, unknown>;
+    expect(revealed.acceptedAnswers).toEqual(data.acceptedAnswers);
+  });
+});
+
+describe("correctorder slide type", () => {
+  const data = {
+    type: "correctorder" as const,
+    title: "CO",
+    question: "Order the steps",
+    statements: ["first", "second", "third"],
+  };
+
+  it("accepts 2-10 statements and rejects bounds violations", () => {
+    expect(parseSlideData(data).type).toBe("correctorder");
+    expect(() =>
+      parseSlideData({ type: "correctorder", title: "", question: "q", statements: ["only"] }),
+    ).toThrow();
+    expect(() =>
+      parseSlideData({
+        type: "correctorder",
+        title: "",
+        question: "q",
+        statements: Array.from({ length: 11 }, (_, i) => `s${i}`),
+      }),
+    ).toThrow();
+  });
+
+  it("validates the player payload (no duplicate indexes)", () => {
+    expect(correctOrderPlayerPayloadSchema.parse({ order: [2, 0, 1] }).order).toEqual([2, 0, 1]);
+    expect(() => correctOrderPlayerPayloadSchema.parse({ order: [0, 0, 1] })).toThrow();
+    expect(() => correctOrderPlayerPayloadSchema.parse({ order: [-1, 1] })).toThrow();
+    expect(() => correctOrderPlayerPayloadSchema.parse({})).toThrow();
+  });
+
+  it("display permutation is deterministic, a real permutation, never the identity for n>=2", () => {
+    for (const n of [2, 3, 5, 10]) {
+      const perm = correctOrderDisplayPermutation(n);
+      expect([...perm].sort((a, b) => a - b)).toEqual(Array.from({ length: n }, (_, i) => i));
+      expect(perm).toEqual(correctOrderDisplayPermutation(n));
+      expect(perm.some((v, i) => v !== i)).toBe(true);
+    }
+  });
+
+  it("isCorrectOrder accepts exactly the arrangement reproducing the configured order", () => {
+    const n = data.statements.length;
+    const perm = correctOrderDisplayPermutation(n);
+    // order[k] = display index whose configured index is k (inverse permutation)
+    const correctOrder = perm.map((_, k) => perm.indexOf(k));
+    expect(isCorrectOrder(correctOrder, n)).toBe(true);
+    // the raw identity is NOT correct pre-reveal (the display is shuffled)
+    expect(isCorrectOrder([0, 1, 2], n)).toBe(false);
+    // wrong arrangement
+    const wrong = [...correctOrder];
+    [wrong[0], wrong[1]] = [wrong[1] as number, wrong[0] as number];
+    expect(isCorrectOrder(wrong, n)).toBe(false);
+    // invalid permutations are incorrect, not crashes
+    expect(isCorrectOrder([0, 1], n)).toBe(false);
+    expect(isCorrectOrder([0, 1, 1], n)).toBe(false);
+    expect(isCorrectOrder([0, 1, 99], n)).toBe(false);
+  });
+
+  it("aggregate counts correct orders and exposes the configured order", () => {
+    const n = data.statements.length;
+    const perm = correctOrderDisplayPermutation(n);
+    const correctOrder = perm.map((_, k) => perm.indexOf(k));
+    const agg = aggregateCorrectOrder(
+      [{ order: correctOrder }, { order: [0, 1, 2] }, { order: correctOrder }],
+      data,
+    );
+    expect(agg).toEqual({ type: "correctorder", total: 3, correctCount: 2, correctOrder: [0, 1, 2] });
+  });
+
+  it("flags: once-only, revealable; mask shuffles statements pre-reveal, original at reveal", () => {
+    const def = slideDefinitions.correctorder;
+    expect(def.answerPolicy).toBe("once");
+    expect(def.revealOnAdvance).toBe(true);
+    expect(def.revealsAnswer).toBe(true);
+    const masked = def.mask?.(data, "show") as { statements: string[] };
+    // same statements, but not in the configured (answer) order
+    expect([...masked.statements].sort()).toEqual([...data.statements].sort());
+    expect(masked.statements).not.toEqual(data.statements);
+    const revealed = def.mask?.(data, "reveal") as { statements: string[] };
+    expect(revealed.statements).toEqual(data.statements);
+  });
+});
+
+describe("matchpairs slide type", () => {
+  const data = {
+    type: "matchpairs" as const,
+    title: "MP",
+    question: "Match them",
+    pairs: [
+      { prompt: "France", answer: "Paris" },
+      { prompt: "Japan", answer: "Tokyo" },
+      { prompt: "Italy", answer: "Rome" },
+    ],
+  };
+
+  it("accepts 2-10 pairs and rejects bounds violations", () => {
+    expect(parseSlideData(data).type).toBe("matchpairs");
+    expect(() =>
+      parseSlideData({ type: "matchpairs", title: "", question: "q", pairs: [{ prompt: "a", answer: "b" }] }),
+    ).toThrow();
+    expect(() =>
+      parseSlideData({
+        type: "matchpairs",
+        title: "",
+        question: "q",
+        pairs: Array.from({ length: 11 }, (_, i) => ({ prompt: `p${i}`, answer: `a${i}` })),
+      }),
+    ).toThrow();
+    expect(() =>
+      parseSlideData({ type: "matchpairs", title: "", question: "q", pairs: [{ prompt: "", answer: "b" }, { prompt: "p", answer: "a" }] }),
+    ).toThrow();
+  });
+
+  it("validates the player payload (non-negative int matches)", () => {
+    expect(matchPairsPlayerPayloadSchema.parse({ matches: [2, 0, 1] }).matches).toEqual([2, 0, 1]);
+    expect(() => matchPairsPlayerPayloadSchema.parse({ matches: [-1, 0] })).toThrow();
+    expect(() => matchPairsPlayerPayloadSchema.parse({ matches: [] })).toThrow();
+    expect(() => matchPairsPlayerPayloadSchema.parse({})).toThrow();
+  });
+
+  it("answer permutation is deterministic, a real permutation, never the identity for n>=2", () => {
+    for (const n of [2, 3, 10]) {
+      const perm = matchPairsAnswerPermutation(n);
+      expect([...perm].sort((a, b) => a - b)).toEqual(Array.from({ length: n }, (_, i) => i));
+      expect(perm).toEqual(matchPairsAnswerPermutation(n));
+      expect(perm.some((v, i) => v !== i)).toBe(true);
+    }
+  });
+
+  it("isCorrectMatchPairs accepts exactly the correct matching", () => {
+    const n = data.pairs.length;
+    const perm = matchPairsAnswerPermutation(n);
+    // masked answer i belongs to pair perm[i]: dropping it on prompt perm[i] is correct
+    const correct = perm.map((p) => p);
+    expect(isCorrectMatchPairs(correct, n)).toBe(true);
+    // identity is not correct (the served list is shuffled)
+    expect(isCorrectMatchPairs([0, 1, 2], n)).toBe(false);
+    // one wrong placement
+    const wrong = [...correct];
+    [wrong[0], wrong[1]] = [wrong[1] as number, wrong[0] as number];
+    expect(isCorrectMatchPairs(wrong, n)).toBe(false);
+    // malformed payloads are incorrect, not crashes
+    expect(isCorrectMatchPairs([0, 1], n)).toBe(false);
+    expect(isCorrectMatchPairs([0, 0, 2], n)).toBe(false);
+    expect(isCorrectMatchPairs([0, 1, 99], n)).toBe(false);
+  });
+
+  it("aggregate counts fully-correct players and per-pair matches", () => {
+    const n = data.pairs.length;
+    const perm = matchPairsAnswerPermutation(n);
+    const correct = perm.map((p) => p);
+    const agg = aggregateMatchPairs([{ matches: correct }, { matches: [0, 1, 2] }, { matches: correct }], data);
+    expect(agg.type).toBe("matchpairs");
+    expect(agg.total).toBe(3);
+    expect(agg.correctCount).toBe(2);
+    expect(agg.pairCounts).toEqual([2, 2, 2]);
+  });
+
+  it("flags: quiz category, once-only, revealable; mask splits prompts/answers pre-reveal, pairs at reveal", () => {
+    const def = slideDefinitions.matchpairs;
+    expect(def.category).toBe("quiz");
+    expect(def.answerPolicy).toBe("once");
+    expect(def.revealOnAdvance).toBe(true);
+    expect(def.revealsAnswer).toBe(true);
+    const masked = def.mask?.(data, "show") as { prompts: string[]; answers: string[] };
+    expect(masked.prompts).toEqual(data.pairs.map((p) => p.prompt));
+    // same answers, but shuffled: the alignment is not recoverable from the payload
+    expect([...masked.answers].sort()).toEqual(data.pairs.map((p) => p.answer).sort());
+    expect(masked.answers).not.toEqual(data.pairs.map((p) => p.answer));
+    expect("pairs" in masked).toBe(false);
+    const revealed = def.mask?.(data, "reveal") as { pairs: unknown };
+    expect(revealed.pairs).toEqual(data.pairs);
   });
 });

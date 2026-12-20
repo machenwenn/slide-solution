@@ -37,8 +37,8 @@ describe("musicForPhase", () => {
   });
 
   it("ignores the slide type outside show/locked (e.g. reveal jingle on a quiz)", () => {
-    expect(musicForPhase("reveal", "quiz")).toEqual({ url: SESSION_AUDIO.reveal, loop: false });
-    expect(musicForPhase("show", "quiz")).toEqual({ url: SESSION_AUDIO.slide, loop: true });
+    expect(musicForPhase("reveal", "pickanswer")).toEqual({ url: SESSION_AUDIO.reveal, loop: false });
+    expect(musicForPhase("show", "pickanswer")).toEqual({ url: SESSION_AUDIO.slide, loop: true });
     expect(musicForPhase("lobby", "leaderboard")).toEqual({ url: SESSION_AUDIO.lobby, loop: true });
   });
 

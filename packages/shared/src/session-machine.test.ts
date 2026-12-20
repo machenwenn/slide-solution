@@ -18,7 +18,7 @@ function room(overrides: Partial<RoomState> = {}): RoomState {
     phase: "lobby",
     slideIndex: null,
     slides: [
-      { id: "s0", position: 0, type: "quiz", timerSeconds: 30 },
+      { id: "s0", position: 0, type: "pickanswer", timerSeconds: 30 },
       { id: "s1", position: 1, type: "content", timerSeconds: null },
     ],
     serverNow: NOW,
@@ -81,6 +81,42 @@ describe("applyHostIntent", () => {
     expect(applyHostIntent(onContent, "reveal", NOW).ok).toBe(false);
   });
 
+  it("reveal is accepted on all question types with revealsAnswer (quiz category)", () => {
+    for (const type of ["pickanswer", "truefalse", "shortanswer", "correctorder", "matchpairs"]) {
+      const onSlide = room({
+        status: "running",
+        phase: "show",
+        slideIndex: 0,
+        slides: [{ id: "s0", position: 0, type, timerSeconds: 30 }],
+        phaseEndsAt: null,
+      });
+      const r = applyHostIntent(onSlide, "reveal", NOW);
+      expect(r.ok).toBe(true);
+      if (r.ok) {
+        expect(r.state.phase).toBe("reveal");
+        expect(r.effects).toContainEqual({ type: "results", slideIndex: 0 });
+      }
+    }
+  });
+
+  it("next from show emits results on question types (quiz category) with revealOnAdvance", () => {
+    for (const type of ["pickanswer", "truefalse", "shortanswer", "correctorder", "matchpairs"]) {
+      const onSlide = room({
+        status: "running",
+        phase: "show",
+        slideIndex: 0,
+        slides: [
+          { id: "s0", position: 0, type, timerSeconds: 30 },
+          { id: "s1", position: 1, type: "content", timerSeconds: null },
+        ],
+        phaseEndsAt: null,
+      });
+      const r = applyHostIntent(onSlide, "next", NOW + 1000);
+      expect(r.ok).toBe(true);
+      if (r.ok) expect(r.effects).toContainEqual({ type: "results", slideIndex: 0 });
+    }
+  });
+
   it("next: reveal -> straight to the next slide show (no results phase)", () => {
     let s = applyHostIntent(room(), "start", NOW);
     if (!s.ok) throw new Error("start failed");
@@ -102,7 +138,7 @@ describe("applyHostIntent", () => {
       slideIndex: 0,
       phaseEndsAt: null,
       slides: [
-        { id: "s0", position: 0, type: "quiz", timerSeconds: 30 },
+        { id: "s0", position: 0, type: "pickanswer", timerSeconds: 30 },
         { id: "s1", position: 1, type: "leaderboard", timerSeconds: null },
         { id: "s2", position: 2, type: "content", timerSeconds: null },
       ],
@@ -124,7 +160,7 @@ describe("applyHostIntent", () => {
       slideIndex: 1,
       phaseEndsAt: null,
       slides: [
-        { id: "s0", position: 0, type: "quiz", timerSeconds: 30 },
+        { id: "s0", position: 0, type: "pickanswer", timerSeconds: 30 },
         { id: "s1", position: 1, type: "leaderboard", timerSeconds: null },
         { id: "s2", position: 2, type: "content", timerSeconds: null },
       ],
