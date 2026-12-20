@@ -79,28 +79,28 @@ model SessionSlide {
 }
 
 model GameSession {
-  id                String        @id @default(cuid())
+  id                String         @id @default(cuid())
   deckId            String?
-  deck              Deck?         @relation(fields: [deckId], references: [id], onDelete: SetNull)
+  deck              Deck?          @relation(fields: [deckId], references: [id], onDelete: SetNull)
   // Filled by the snapshot triggers in the session insert transaction.
-  deckTitle         String        @default("")
+  deckTitle         String         @default("")
   slides            SessionSlide[]
   // The account that launched the session: the only one allowed on /host/[pin]
   // and the owner of the session list on /profile. Set at creation from the
   // authenticated caller (the deck owner).
   hostId            String
-  host              User          @relation(fields: [hostId], references: [id])
+  host              User           @relation(fields: [hostId], references: [id])
   // Join code, unique only among OPEN sessions: enforced by the partial unique
   // index "GameSession_pin_active_unique" (pin) WHERE status <> 'ended' — see
   // migrations. Prisma cannot express partial indexes, so there is no @unique
   // here; all pin lookups must use findFirst and scope status explicitly.
   pin               String
-  status            SessionStatus @default(lobby)
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @default(now()) @updatedAt
+  status            SessionStatus  @default(lobby)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @default(now()) @updatedAt
   // Live state mirror, persisted at every transition so a process restart
   // can rebuild the room from Postgres (full live state is in memory/Redis).
-  phase             String        @default("lobby")
+  phase             String         @default("lobby")
   currentSlideIndex Int?
   // Persisted so a restart can re-arm the slide timer instead of leaving a
   // timed slide stuck in "show" forever (see recoverRooms / resumeRoomTimers).
@@ -135,16 +135,16 @@ model Participant {
 }
 
 model Answer {
-  id            String      @id @default(cuid())
+  id            String       @id @default(cuid())
   participantId String
-  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  participant   Participant  @relation(fields: [participantId], references: [id], onDelete: Cascade)
   slideId       String
   // Derived from the participant by a database trigger, including legacy writes.
   sessionId     String       @default("")
   slide         SessionSlide @relation(fields: [sessionId, slideId], references: [sessionId, id], onDelete: Cascade)
   payload       Json
-  receivedAt    DateTime    @default(now())
-  points        Int         @default(0)
+  receivedAt    DateTime     @default(now())
+  points        Int          @default(0)
 
   @@unique([participantId, slideId])
 }
