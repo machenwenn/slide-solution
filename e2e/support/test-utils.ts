@@ -1,4 +1,4 @@
-import { expect, type Browser, type Page } from "@playwright/test";
+import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 
 // Shared flows for the E2E specs, one helper per user action, so each spec file
 // reads as its test case. English UI (default locale) is assumed.
@@ -86,7 +86,7 @@ export async function joinPlayer(
 
 /** Stepped mouse drag (dnd-kit PointerSensor activates after 8px of movement;
  *  a single-jump dragTo is flaky with it, so move in steps like a real hand). */
-export async function mouseDrag(page: Page, from: import("@playwright/test").Locator, to: import("@playwright/test").Locator): Promise<void> {
+export async function mouseDrag(page: Page, from: Locator, to: Locator): Promise<void> {
   await from.scrollIntoViewIfNeeded();
   await to.scrollIntoViewIfNeeded();
   const fb = await from.boundingBox();
