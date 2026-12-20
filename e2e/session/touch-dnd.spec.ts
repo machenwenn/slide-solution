@@ -79,6 +79,17 @@ async function quickFlick(page: Page, from: Locator, dy: number): Promise<void> 
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
+
+/** Reveal + advance to the leaderboard and require a POSITIVE score — proves
+ *  the submitted payload (not just the visual placement) was correct. */
+async function expectPositiveScore(host: Page, player: Page): Promise<void> {
+  await host.getByRole("button", { name: "Reveal", exact: true }).click();
+  await host.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(player.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
+  const row = player.locator("li").filter({ hasText: "Touch Player" });
+  await expect(row.getByTestId("leaderboard-score")).toHaveText(/^[1-9]\d*$/);
+}
+
 test("correctorder: real touch drag reorders statements, then submit works", async ({ browser }) => {
   const host = await registerHost(browser, "cot");
   await createDeckWithSlide(host, "correctorder", "CO touch deck");
@@ -100,7 +111,8 @@ test("correctorder: real touch drag reorders statements, then submit works", asy
   await expect(player.locator("ol li").first()).toContainText("Statement 1");
 
   await player.getByRole("button", { name: "Submit", exact: true }).click();
-  await expect(player.getByText(/Answer submitted\.|Answers are closed\./)).toBeVisible();
+  await expect(player.getByText(/Answer submitted\./)).toBeVisible();
+  await expectPositiveScore(host, player);
 });
 
 test("matchpairs: real touch drag places each answer on its prompt", async ({ browser }) => {
@@ -129,7 +141,8 @@ test("matchpairs: real touch drag places each answer on its prompt", async ({ br
   await expect(player.locator("li", { hasText: "Prompt 2" })).toContainText("Answer 2");
 
   await player.getByRole("button", { name: "Submit", exact: true }).click();
-  await expect(player.getByText(/Answer submitted\.|Answers are closed\./)).toBeVisible();
+  await expect(player.getByText(/Answer submitted\./)).toBeVisible();
+  await expectPositiveScore(host, player);
 });
 
 test("touch: a quick swipe scrolls the page instead of starting a drag", async ({ browser }) => {

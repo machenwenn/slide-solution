@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { pointerWithin, useDraggable, useDroppable } from "@dnd-kit/core";
 import {
@@ -165,12 +165,18 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
   const [answerOrder] = useState(() => shuffleIndexes(n));
   // matches[maskedAnswerIndex] = prompt index it is placed on
   const [matches, setMatches] = useState<(number | null)[]>(() => Array.from({ length: n }, () => null));
+  // Source of truth for the submit payload: dnd-kit keeps its document
+  // listeners ~50ms after the drop, so a Submit click right after mouseup can
+  // race the state update — read the ref, always in sync.
+  const matchesRef = useRef<(number | null)[]>(Array.from({ length: n }, () => null));
   // Tap-to-place stays as the accessible alternative to the real drag&drop
   // (dnd-kit: PointerSensor mouse, TouchSensor hold-to-drag on touch).
   const [selected, setSelected] = useState<number | null>(null);
   const placeOn = (promptIndex: number, from: number) => {
     if (answered) return;
-    setMatches((prev) => placeMatch(prev, from, promptIndex));
+    const next = placeMatch(matchesRef.current, from, promptIndex);
+    matchesRef.current = next;
+    setMatches(next);
     setSelected(null);
   };
   const tapAnswer = (maskedIndex: number) => {
@@ -183,7 +189,9 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
   };
   const unplace = (maskedIndex: number) => {
     if (answered) return;
-    setMatches((prev) => prev.map((m, i) => (i === maskedIndex ? null : m)));
+    const next = matchesRef.current.map((m, i) => (i === maskedIndex ? null : m));
+    matchesRef.current = next;
+    setMatches(next);
   };
   const complete = n > 0 && matches.every((m) => m !== null);
   if (phase === "reveal" && agg) {
@@ -271,7 +279,7 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
       <button
         type="button"
         disabled={answered || !complete}
-        onClick={() => onAnswer?.({ matches: matches.map((m) => m ?? 0) })}
+        onClick={() => onAnswer?.({ matches: matchesRef.current.map((m) => m ?? 0) })}
         className="mt-4 rounded bg-gray-100 px-3 py-3 text-gray-900 disabled:opacity-50"
       >
         {t("play.submit")}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -156,6 +156,9 @@ function CorrectOrderPlayer({ slide, onAnswer, answered }: SlideViewProps) {
   // and is submitted as the payload.
   const statements = statementsOf(slide);
   const [order, setOrder] = useState<number[]>(() => shuffleIndexes(statements.length));
+  // Ref mirrors `order` synchronously so the Submit payload never races the
+  // last drop (dnd-kit keeps document listeners ~50ms after mouseup).
+  const orderRef = useRef<number[]>(order);
   // Tap-to-move and up/down buttons remain as accessible alternatives to the
   // real drag&drop (dnd-kit: PointerSensor mouse, TouchSensor hold-to-drag,
   // KeyboardSensor arrows).
@@ -170,12 +173,12 @@ function CorrectOrderPlayer({ slide, onAnswer, answered }: SlideViewProps) {
       setSelected(null);
       return;
     }
-    setOrder((prev) => moveItem(prev, selected, position));
+    const next = moveItem(orderRef.current, selected, position); orderRef.current = next; setOrder(next);
     setSelected(null);
   };
   const moveBy = (position: number, dir: -1 | 1) => {
     if (answered) return;
-    setOrder((prev) => moveItem(prev, position, position + dir));
+    const next = moveItem(orderRef.current, position, position + dir); orderRef.current = next; setOrder(next);
   };
   return (
     <div className="mt-6">
@@ -188,7 +191,7 @@ function CorrectOrderPlayer({ slide, onAnswer, answered }: SlideViewProps) {
           if (!over || active.id === over.id) return;
           const from = order.indexOf(Number(active.id));
           const to = order.indexOf(Number(over.id));
-          if (from >= 0 && to >= 0) setOrder((prev) => moveItem(prev, from, to));
+          if (from >= 0 && to >= 0) { const next = moveItem(orderRef.current, from, to); orderRef.current = next; setOrder(next); }
         }}
         overlay={(id) => <DragOverlayCard>{statements[Number(id)]}</DragOverlayCard>}
       >
@@ -213,7 +216,7 @@ function CorrectOrderPlayer({ slide, onAnswer, answered }: SlideViewProps) {
       <button
         type="button"
         disabled={answered}
-        onClick={() => onAnswer?.({ order })}
+        onClick={() => onAnswer?.({ order: orderRef.current })}
         className="mt-4 rounded bg-gray-100 px-3 py-3 text-gray-900 disabled:opacity-50"
       >
         {t("play.submit")}
