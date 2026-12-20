@@ -17,7 +17,7 @@ import {
 import { prisma } from "../../db";
 import { enqueue, getRoom, roomName } from "../store";
 import { allow, data, type Ack } from "./context";
-import { activeParticipantCount, emitResults } from "./broadcast-service";
+import { emitResults } from "./broadcast-service";
 import { applyIntent, scheduleAnswerWrite } from "./session-engine";
 
 // Player input: answers (with the per-session serialized check-then-write and
@@ -71,6 +71,10 @@ export async function handleAnswer(
     // rejoin from another window a stale socket could otherwise answer again.
     if (!participant.socketIds.has(socket.id)) {
       return { status: "rejected", reason: "kicked" };
+    }
+    // Enforce the deadline even before a delayed timer callback reaches the queue.
+    if (room.phaseEndsAt !== null && Date.now() >= room.phaseEndsAt) {
+      return { status: "rejected", reason: "locked" };
     }
     if (!canAcceptAnswer(room, parsed.data.slideId)) {
       return { status: "rejected", reason: room.phase !== "show" ? "locked" : "wrong_slide" };
@@ -132,12 +136,13 @@ export async function handleAnswer(
 
   const current = () => room.phase === "show" && room.slideIndex !== null &&
     room.slides[room.slideIndex]?.id === write.slideId;
+  // A disconnect does not withdraw a participant. Answers are keyed by participant ID.
   const complete = () => current() && allParticipantsAnswered(
-    activeParticipantCount(room), room.answers.get(write.slideId)?.size ?? 0,
+    room.participants.size, room.answers.get(write.slideId)?.size ?? 0,
   );
   if (current()) {
     const answeredCount = room.answers.get(write.slideId)?.size ?? 0;
-    room.slideState = { ...room.slideState, answeredCount };
+    room.slideState = { ...room.slideState, answeredCount, registeredCount: room.participants.size };
     io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
       slideState: { ...room.slideState },
       serverNow: Date.now(),
