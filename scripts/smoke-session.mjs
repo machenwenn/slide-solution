@@ -362,8 +362,15 @@ async function main() {
     stShow2.self !== undefined && stShow2.self?.answeredSlideId === null,
     stShow2.self,
   );
+  const deadlineLock = waitForState(p1s, (s) => s.phase === "locked" && s.slideIndex === 2, 15000);
   const a3 = await emitAck(p1s, "player:answer", { slideId: slide2Id, payload: { optionIndex: 1 } });
   check("answer accepted on question 2", a3?.ok === true, a3);
+  for (const event of ["host:reveal", "host:next"]) {
+    const early = await emitAck(host, event);
+    check(event + " rejected while voting is open", early?.ok === false, early);
+  }
+  const expired = await deadlineLock;
+  check("deadline closes Q2 without a full vote", expired.phaseEndsAt === null && expired.slideState.answeredCount === 1);
   const results2P = waitForEvent(p1s, "results");
   const rev2 = await emitAck(host, "host:reveal");
   check("host:reveal on Q2 ok", rev2?.ok === true, rev2);
@@ -677,7 +684,15 @@ async function main() {
   ghost.on("results", (x) => ghostResults.push(x));
   const showOt2P = waitForState(ghost, (s) => s.phase === "show" && s.slideIndex === 6);
   await emitAck(host2, "host:start");
-  for (let i = 0; i < 6; i++) await emitAck(host2, "host:next"); // -> show opentext (index 6)
+  for (let i = 0; i < 6; i++) {
+    if (i === 0 || i === 2) {
+      const vote = await emitAck(ghost, "player:answer", {
+        slideId: i === 0 ? slideId : slide2Id, payload: { optionIndex: 0 },
+      });
+      check("ghost answers quiz before advancing", vote?.ok === true, vote);
+    }
+    await emitAck(host2, "host:next");
+  } // -> show opentext (index 6)
   await showOt2P;
   const ghostAns = await emitAck(ghost, "player:answer", {
     slideId: textId,
