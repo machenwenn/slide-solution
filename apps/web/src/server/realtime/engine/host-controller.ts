@@ -4,6 +4,7 @@ import {
   hostActionPayloadSchema,
   hostKickPayloadSchema,
   isEndedSessionViewable,
+  isQuizCategory,
   pinPayloadSchema,
   type HostActionAck,
   type HostIntent,
@@ -173,7 +174,9 @@ export async function handleHostIntent(
     if (intent === "lock" || intent === "tick") return false;
     if (intent === "reveal") return room.phase === "locked";
     if (intent === "next" && room.phase === "show" && room.slideIndex !== null) {
-      return room.slides[room.slideIndex]?.type !== "quiz";
+      // A quiz-category question stays open until the full roster answered or
+      // the timer ran out: Next cannot skip it while voting is open.
+      return !isQuizCategory(room.slides[room.slideIndex]?.type ?? "");
     }
     return true;
   });
