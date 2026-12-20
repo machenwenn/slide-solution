@@ -225,17 +225,28 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
       >
         <div className="mt-4 grid grid-cols-2 gap-3">
           <ul className="flex flex-col gap-2">
-            {answerOrder.map((maskedIndex) => (
-              <DraggableAnswer
-                key={maskedIndex}
-                id={maskedIndex}
-                text={answers[maskedIndex] ?? ""}
-                placed={matches[maskedIndex] !== null}
-                selected={selected === maskedIndex}
-                disabled={answered}
-                onTap={() => tapAnswer(maskedIndex)}
-              />
-            ))}
+            {answerOrder.map((maskedIndex) =>
+              matches[maskedIndex] !== null ? (
+                // placed: plain static card (the draggable instance lives on
+                // the prompt it was dropped on — duplicate ids would corrupt
+                // dnd-kit's registry)
+                <li
+                  key={maskedIndex}
+                  className="rounded border px-3 py-3 text-left opacity-30"
+                >
+                  {answers[maskedIndex] ?? ""}
+                </li>
+              ) : (
+                <DraggableAnswer
+                  key={maskedIndex}
+                  id={maskedIndex}
+                  text={answers[maskedIndex] ?? ""}
+                  selected={selected === maskedIndex}
+                  disabled={answered}
+                  onTap={() => tapAnswer(maskedIndex)}
+                />
+              ),
+            )}
           </ul>
           <ul className="flex flex-col gap-2">
             {prompts.map((prompt, promptIndex) => {
@@ -275,34 +286,32 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
 function DraggableAnswer({
   id,
   text,
-  placed,
   selected,
   disabled,
   onTap,
 }: {
   id: number;
   text: string;
-  placed: boolean;
   selected: boolean;
   disabled?: boolean;
   onTap: () => void;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
     id: `a${id}`,
-    disabled: disabled || placed,
+    disabled,
   });
   return (
     <li
       ref={setNodeRef}
       className={`rounded border px-3 py-3 text-left ${
-        placed ? "opacity-30" : ""
-      } ${selected ? "border-indigo-400 bg-gray-800" : ""} ${isDragging ? "opacity-40" : ""}`}
+        selected ? "border-indigo-400 bg-gray-800" : ""
+      } ${isDragging ? "opacity-40" : ""}`}
     >
       <button
         type="button"
         {...attributes}
         {...listeners}
-        disabled={disabled || placed}
+        disabled={disabled}
         onClick={onTap}
         className="block w-full cursor-move touch-none text-left"
       >
