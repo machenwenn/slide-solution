@@ -3,7 +3,7 @@ import {
   aggregateCorrectOrder,
   aggregateOpenText,
   aggregatePoll,
-  aggregateQuiz,
+  aggregatePickAnswer,
   aggregateShortAnswer,
   aggregateTrueFalse,
   aggregateWordCloud,
@@ -19,7 +19,7 @@ import {
   wordCloudPlayerPayloadSchema,
   openTextPlayerPayloadSchema,
   pickSpinnerWinner,
-  quizPlayerPayloadSchema,
+  pickAnswerPlayerPayloadSchema,
   slideDefinitions,
   SLIDE_TYPES,
 } from "./slides";
@@ -27,19 +27,19 @@ import {
 describe("slideDataSchema", () => {
   it("accepts a valid quiz slide", () => {
     const parsed = parseSlideData({
-      type: "quiz",
+      type: "pickanswer",
       title: "Q1",
       question: "2+2?",
       options: ["3", "4"],
       correctIndex: 1,
     });
-    expect(parsed.type).toBe("quiz");
+    expect(parsed.type).toBe("pickanswer");
   });
 
   it("rejects a correctIndex outside the options", () => {
     expect(() =>
       parseSlideData({
-        type: "quiz",
+        type: "pickanswer",
         title: "",
         question: "2+2?",
         options: ["3", "4"],
@@ -49,7 +49,7 @@ describe("slideDataSchema", () => {
   });
 
   it("rejects quiz slides with fewer than 2 or more than 4 options", () => {
-    const base = { type: "quiz", title: "", question: "q", correctIndex: 0 };
+    const base = { type: "pickanswer", title: "", question: "q", correctIndex: 0 };
     expect(() => parseSlideData({ ...base, options: ["a"] })).toThrow();
     expect(() =>
       parseSlideData({ ...base, options: ["a", "b", "c", "d", "e"] }),
@@ -95,9 +95,9 @@ describe("slideDataSchema", () => {
   });
 });
 
-describe("aggregateQuiz", () => {
+describe("aggregatePickAnswer", () => {
   const data = {
-    type: "quiz" as const,
+    type: "pickanswer" as const,
     title: "",
     question: "2+2?",
     options: ["3", "4", "5"],
@@ -105,7 +105,7 @@ describe("aggregateQuiz", () => {
   };
 
   it("counts votes per option", () => {
-    const agg = aggregateQuiz(
+    const agg = aggregatePickAnswer(
       [
         { optionIndex: 0 },
         { optionIndex: 1 },
@@ -114,17 +114,17 @@ describe("aggregateQuiz", () => {
       ],
       data,
     );
-    expect(agg).toEqual({ type: "quiz", counts: [1, 2, 1], total: 4, correctIndex: 1 });
+    expect(agg).toEqual({ type: "pickanswer", counts: [1, 2, 1], total: 4, correctIndex: 1 });
   });
 
   it("ignores out-of-range option indexes", () => {
-    const agg = aggregateQuiz([{ optionIndex: 99 }, { optionIndex: 0 }], data);
+    const agg = aggregatePickAnswer([{ optionIndex: 99 }, { optionIndex: 0 }], data);
     expect(agg.counts).toEqual([1, 0, 0]);
     expect(agg.total).toBe(2);
   });
 
   it("handles zero submissions", () => {
-    const agg = aggregateQuiz([], data);
+    const agg = aggregatePickAnswer([], data);
     expect(agg.counts).toEqual([0, 0, 0]);
     expect(agg.total).toBe(0);
   });
@@ -178,9 +178,9 @@ describe("aggregateOpenText", () => {
 
 describe("player payload schemas", () => {
   it("validates quiz payloads", () => {
-    expect(quizPlayerPayloadSchema.parse({ optionIndex: 2 })).toEqual({ optionIndex: 2 });
-    expect(() => quizPlayerPayloadSchema.parse({ optionIndex: -1 })).toThrow();
-    expect(() => quizPlayerPayloadSchema.parse({ optionIndex: 1.5 })).toThrow();
+    expect(pickAnswerPlayerPayloadSchema.parse({ optionIndex: 2 })).toEqual({ optionIndex: 2 });
+    expect(() => pickAnswerPlayerPayloadSchema.parse({ optionIndex: -1 })).toThrow();
+    expect(() => pickAnswerPlayerPayloadSchema.parse({ optionIndex: 1.5 })).toThrow();
   });
 
   it("validates poll payloads", () => {
@@ -263,7 +263,7 @@ describe("slideDefinitions registry (declarative behavioral flags)", () => {
   });
 
   it("quiz: once-only answers, no live results, scores on advance, defaults validate", () => {
-    const def = slideDefinitions.quiz;
+    const def = slideDefinitions.pickanswer;
     expect(def.answerPolicy).toBe("once");
     expect(def.liveResults).toBe(false);
     expect(def.revealOnAdvance).toBe(true);

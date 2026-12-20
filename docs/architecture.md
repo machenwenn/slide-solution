@@ -108,7 +108,7 @@ Pages (`/decks/[id]`, `/s/[pin]`, `/play`, `/host/[pin]`) only look up `getSlide
 3. `apps/web/src/components/slides/<type>.tsx` — the four components; register in the component `index.tsx`.
 4. Unit tests for the aggregate / scoring rules and the state-machine flags (Vitest).
 
-No change to `engine.ts`, `socket.ts`, `session-machine.ts`, or any page. Types: quiz, content, poll, wordcloud, opentext, spinner, truefalse, shortanswer, correctorder (the last three are scored question types: `revealsAnswer` + `revealOnAdvance`, scored with the quiz formula at reveal time).
+No change to `engine.ts`, `socket.ts`, `session-machine.ts`, or any page. Types: pickanswer, content, poll, wordcloud, opentext, spinner, truefalse, shortanswer, correctorder (the last three are scored question types: `revealsAnswer` + `revealOnAdvance`, scored with the quiz formula at reveal time).
 
 ## 6. Deployment
 

@@ -9,7 +9,7 @@ import { shortAnswerDefinition, shortAnswerSlideDataObject } from "./shortanswer
 
 import { trueFalseDefinition, trueFalseSlideDataObject } from "./truefalse";
 import { pollDefinition, pollSlideDataObject } from "./poll";
-import { quizDefinition, quizSlideDataObject } from "./quiz";
+import { pickAnswerDefinition, pickAnswerSlideDataObject } from "./pickanswer";
 import { spinnerDefinition, spinnerSlideDataObject } from "./spinner";
 import type { SlideTypeDefinition } from "./types";
 import { wordCloudDefinition, wordCloudSlideDataObject } from "./wordcloud";
@@ -19,7 +19,7 @@ import type { LeaderboardAggregate } from "./leaderboard";
 import type { ContentAggregate } from "./content";
 import type { OpenTextAggregate } from "./opentext";
 import type { PollAggregate } from "./poll";
-import type { QuizAggregate } from "./quiz";
+import type { PickAnswerAggregate } from "./pickanswer";
 
 import type { ShortAnswerAggregate } from "./shortanswer";
 
@@ -32,7 +32,7 @@ import type { WordCloudAggregate } from "./wordcloud";
 // server handler + one UI component set, see docs/architecture.md §5).
 
 export const SLIDE_TYPES = [
-  "quiz",
+  "pickanswer",
   "leaderboard",
   "content",
   "poll",
@@ -47,7 +47,7 @@ export type SlideTypeName = (typeof SLIDE_TYPES)[number];
 
 export const slideDataSchema = z
   .discriminatedUnion("type", [
-    quizSlideDataObject,
+    pickAnswerSlideDataObject,
     leaderboardSlideDataObject,
     contentSlideDataObject,
     pollSlideDataObject,
@@ -59,7 +59,7 @@ export const slideDataSchema = z
     correctOrderSlideDataObject,
   ])
   .superRefine((data, ctx) => {
-    if (data.type === "quiz" && data.correctIndex >= data.options.length) {
+    if (data.type === "pickanswer" && data.correctIndex >= data.options.length) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["correctIndex"],
@@ -74,7 +74,7 @@ export function parseSlideData(input: unknown): SlideData {
 }
 
 export const slideDefinitions = {
-  quiz: quizDefinition,
+  pickanswer: pickAnswerDefinition,
   leaderboard: leaderboardDefinition,
   content: contentDefinition,
   poll: pollDefinition,
@@ -89,7 +89,7 @@ export type SlideDefinition = (typeof slideDefinitions)[keyof typeof slideDefini
 
 export type SlideAggregate =
   | LeaderboardAggregate
-  | QuizAggregate
+  | PickAnswerAggregate
   | ContentAggregate
   | PollAggregate
   | WordCloudAggregate
@@ -114,7 +114,7 @@ export function getSlideDefinition(
 
 export * from "./types";
 export * from "./leaderboard";
-export * from "./quiz";
+export * from "./pickanswer";
 export * from "./content";
 export * from "./poll";
 export * from "./wordcloud";

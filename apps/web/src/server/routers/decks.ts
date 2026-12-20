@@ -118,7 +118,7 @@ export const decksRouter = router({
       });
       // Every quiz slide automatically gets a leaderboard slide right after it
       // in the panel (the user can freely delete it or add more).
-      if (input.type === "quiz") {
+      if (input.type === "pickanswer") {
         await prisma.slide.create({
           data: {
             deckId: deck.id,

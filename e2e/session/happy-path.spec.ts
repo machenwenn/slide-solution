@@ -3,12 +3,12 @@ import { expect, test } from "@playwright/test";
 import { createDeckWithQuiz, joinPlayer, registerHost, startSession } from "../support/test-utils";
 
 // Full happy path (English UI, default locale): host registers, builds a deck
-// with a quiz slide, launches a session; a player joins by PIN and answers;
+// with a pickanswer slide, launches a session; a player joins by PIN and answers;
 // the projector shows QR + live state; the host ends the session.
 // Rejoin/kick/late-join live in lifecycle.spec.ts.
 
 test("host + player + projector full session flow", async ({ browser }) => {
-  // --- Host: register (auto-login → /profile), create deck + quiz slide ---
+  // --- Host: register (auto-login → /profile), create deck + pickanswer slide ---
   const host = await registerHost(browser);
   await createDeckWithQuiz(host);
 
@@ -39,7 +39,7 @@ test("host + player + projector full session flow", async ({ browser }) => {
   await player.getByRole("button", { name: "Option 1", exact: true }).click();
   await expect(player.getByText(/Answer submitted\.|Answers are closed\./)).toBeVisible();
 
-  // --- Host: next → the leaderboard auto-inserted after the quiz shows the score ---
+  // --- Host: next → the leaderboard auto-inserted after the pickanswer shows the score ---
   await host.getByRole("button", { name: "Next", exact: true }).click();
   await expect(player.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
   const row = player.locator("li").filter({ hasText: "E2E Player" });

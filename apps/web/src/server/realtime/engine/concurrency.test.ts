@@ -47,8 +47,8 @@ import { handleHostKick } from "./host-controller";
 import { handlePlayerRejoin } from "./player-controller";
 
 const PIN = "123456";
-const QUIZ_DATA = {
-  type: "quiz",
+const PICK_ANSWER_DATA = {
+  type: "pickanswer",
   title: "Q",
   question: "2+2?",
   options: ["3", "4"],
@@ -94,7 +94,7 @@ async function makeRoom(): Promise<RoomRuntime> {
     hostId: "user1",
     deckTitle: "Original deck",
     slides: [
-      { id: "slide1", position: 0, type: "quiz", timerSeconds: 30, data: QUIZ_DATA, imageUrl: null },
+      { id: "slide1", position: 0, type: "pickanswer", timerSeconds: 30, data: PICK_ANSWER_DATA, imageUrl: null },
     ],
   });
   const room = await createRoomFromSession("sess1");

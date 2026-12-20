@@ -18,7 +18,7 @@ function room(overrides: Partial<RoomState> = {}): RoomState {
     phase: "lobby",
     slideIndex: null,
     slides: [
-      { id: "s0", position: 0, type: "quiz", timerSeconds: 30 },
+      { id: "s0", position: 0, type: "pickanswer", timerSeconds: 30 },
       { id: "s1", position: 1, type: "content", timerSeconds: null },
     ],
     serverNow: NOW,
@@ -82,7 +82,7 @@ describe("applyHostIntent", () => {
   });
 
   it("reveal is accepted on all question types with revealsAnswer (quiz, truefalse, shortanswer, correctorder)", () => {
-    for (const type of ["quiz", "truefalse", "shortanswer", "correctorder"]) {
+    for (const type of ["pickanswer", "truefalse", "shortanswer", "correctorder"]) {
       const onSlide = room({
         status: "running",
         phase: "show",
@@ -100,7 +100,7 @@ describe("applyHostIntent", () => {
   });
 
   it("next from show emits results on question types with revealOnAdvance", () => {
-    for (const type of ["quiz", "truefalse", "shortanswer", "correctorder"]) {
+    for (const type of ["pickanswer", "truefalse", "shortanswer", "correctorder"]) {
       const onSlide = room({
         status: "running",
         phase: "show",
@@ -138,7 +138,7 @@ describe("applyHostIntent", () => {
       slideIndex: 0,
       phaseEndsAt: null,
       slides: [
-        { id: "s0", position: 0, type: "quiz", timerSeconds: 30 },
+        { id: "s0", position: 0, type: "pickanswer", timerSeconds: 30 },
         { id: "s1", position: 1, type: "leaderboard", timerSeconds: null },
         { id: "s2", position: 2, type: "content", timerSeconds: null },
       ],
@@ -160,7 +160,7 @@ describe("applyHostIntent", () => {
       slideIndex: 1,
       phaseEndsAt: null,
       slides: [
-        { id: "s0", position: 0, type: "quiz", timerSeconds: 30 },
+        { id: "s0", position: 0, type: "pickanswer", timerSeconds: 30 },
         { id: "s1", position: 1, type: "leaderboard", timerSeconds: null },
         { id: "s2", position: 2, type: "content", timerSeconds: null },
       ],

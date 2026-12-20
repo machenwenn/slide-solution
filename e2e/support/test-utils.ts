@@ -39,7 +39,7 @@ export async function registerHost(browser: Browser, prefix = "host"): Promise<P
   return host;
 }
 
-/** On /decks: creates a deck with one quiz slide (default data) and returns. */
+/** On /decks: creates a deck with one pickanswer slide (default data) and returns. */
 export async function createDeckWithQuiz(host: Page, title = "E2E deck"): Promise<void> {
   await host.getByPlaceholder("New deck title").fill(title);
   await host.getByRole("button", { name: "Create deck", exact: true }).click();
@@ -47,7 +47,7 @@ export async function createDeckWithQuiz(host: Page, title = "E2E deck"): Promis
   await host.getByRole("button", { name: "Add slide", exact: true }).click();
   await host
     .getByRole("dialog")
-    .getByRole("button", { name: "Add quiz slide", exact: true })
+    .getByRole("button", { name: "Add pickanswer slide", exact: true })
     .click();
   await expect(host.locator("p").filter({ hasText: "New question" })).toBeVisible();
 }

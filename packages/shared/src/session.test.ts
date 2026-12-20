@@ -8,10 +8,10 @@ import {
   maskSlideData,
   RUNNING_STALE_MS,
 } from "./session";
-import type { QuizSlideData, ContentSlideData } from "./slides";
+import type { PickAnswerSlideData, ContentSlideData } from "./slides";
 
-const quiz: QuizSlideData = {
-  type: "quiz",
+const pickAnswer: PickAnswerSlideData = {
+  type: "pickanswer",
   title: "Q1",
   question: "2+2?",
   options: ["3", "4"],
@@ -23,7 +23,7 @@ const content: ContentSlideData = { type: "content", title: "Intro", body: "hell
 describe("maskSlideData", () => {
   it("hides correctIndex before the reveal", () => {
     for (const phase of ["lobby", "show", "locked"] as const) {
-      const masked = maskSlideData(quiz, phase) as Record<string, unknown>;
+      const masked = maskSlideData(pickAnswer, phase) as Record<string, unknown>;
       expect(masked).not.toHaveProperty("correctIndex");
       expect(masked.options).toEqual(["3", "4"]);
     }
@@ -31,7 +31,7 @@ describe("maskSlideData", () => {
 
   it("reveals correctIndex from the reveal phase on", () => {
     for (const phase of ["reveal", "leaderboard", "ended"] as const) {
-      const masked = maskSlideData(quiz, phase) as Record<string, unknown>;
+      const masked = maskSlideData(pickAnswer, phase) as Record<string, unknown>;
       expect(masked.correctIndex).toBe(1);
     }
   });

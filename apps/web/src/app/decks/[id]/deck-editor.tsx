@@ -312,7 +312,7 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
           <p className="text-sm text-gray-400">{t("editor.options")}</p>
           <ul className="mt-1 flex flex-col gap-1">
             {d.options.map((option, i) => {
-              const isCorrect = d.type === "quiz" && i === d.correctIndex;
+              const isCorrect = d.type === "pickanswer" && i === d.correctIndex;
               return (
                 <li
                   key={i}

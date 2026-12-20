@@ -4,7 +4,7 @@ import { leaderboardHandler } from "./leaderboard";
 import { contentHandler } from "./content";
 import { openTextHandler } from "./opentext";
 import { pollHandler } from "./poll";
-import { quizHandler } from "./quiz";
+import { pickAnswerHandler } from "./pickanswer";
 
 import { shortAnswerHandler } from "./shortanswer";
 
@@ -19,7 +19,7 @@ import { wordCloudHandler } from "./wordcloud";
 // a room loads), so getSlideHandler may return undefined and callers skip.
 
 const handlers: Record<string, SlideHandler> = {
-  quiz: quizHandler,
+  pickanswer: pickAnswerHandler,
   leaderboard: leaderboardHandler,
   content: contentHandler,
   poll: pollHandler,

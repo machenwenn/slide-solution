@@ -26,7 +26,7 @@ All slides share: title, optional image (self-hosted upload), position in deck, 
 
 | Type | Participant interaction | Live aggregate on projector | Notes |
 |---|---|---|---|
-| **Quiz (MCQ)** | pick one of 2–4 answers, timed | answer distribution, correct answer reveal, leaderboard | score = correctness + speed bonus; server-computed |
+| **Pick answer (MCQ)**| | pick one of 2–4 answers, timed | answer distribution, correct answer reveal, leaderboard | score = correctness + speed bonus; server-computed |
 | **Poll (single choice)** | pick one option | bar chart, vote count | no scoring, no timer required |
 | **Word cloud** | submit 1–3 words | word cloud, live growing | client-side render; profanity-agnostic for MVP, length limit only |
 | **Open text** | free text answer | wall of answers (newest first, capped display) | host can highlight an answer |
@@ -38,7 +38,7 @@ All slides share: title, optional image (self-hosted upload), position in deck, 
 
 Timer per slide optional (5–300 s), set by host; host can always advance manually.
 
-## 5. Scoring (question slides: quiz, true/false, short answer, correct order)
+## 5. Scoring (question slides: pickanswer, true/false, short answer, correct order)
 
 - Correct answer: base 500 points + speed bonus up to 500, linear on remaining time.
 - Wrong or no answer: 0.

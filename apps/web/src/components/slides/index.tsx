@@ -8,7 +8,7 @@ import { leaderboardSlide } from "./leaderboard";
 import { contentSlide } from "./content";
 import { openTextSlide } from "./opentext";
 import { pollSlide } from "./poll";
-import { quizSlide } from "./quiz";
+import { pickAnswerSlide } from "./pickanswer";
 
 import { shortAnswerSlide } from "./shortanswer";
 
@@ -23,7 +23,7 @@ import { wordCloudSlide } from "./wordcloud";
 // type = one module in this folder + one entry here. See docs/architecture.md §5.
 
 export const slideComponents: Record<string, SlideComponents> = {
-  quiz: quizSlide,
+  pickanswer: pickAnswerSlide,
   leaderboard: leaderboardSlide,
   content: contentSlide,
   poll: pollSlide,

@@ -21,7 +21,7 @@ describe("buildSessionCsv", () => {
     deckTitle: "Demo, deck",
     exportedAt: "2026-01-01T00:00:00.000Z",
     slides: [
-      { id: "s1", position: 1, title: "Q1", type: "quiz" },
+      { id: "s1", position: 1, title: "Q1", type: "pickanswer" },
       { id: "s2", position: 2, title: "Poll", type: "poll" },
     ],
     participants: [
@@ -84,9 +84,9 @@ describe("buildSessionCsv", () => {
   it("lists answers sorted by receivedAt with joined slide info", () => {
     const csv = buildSessionCsv(input);
     const lines = csv.split("\r\n");
-    const aliceAnswer = lines.find((l) => l.startsWith("answers,1,Q1,quiz,Alice"));
+    const aliceAnswer = lines.find((l) => l.startsWith("answers,1,Q1,pickanswer,Alice"));
     const bobAnswer = lines.find((l) => l.startsWith("answers,2,Poll,poll,Bob"));
-    expect(aliceAnswer).toBe('answers,1,Q1,quiz,Alice,"{""optionIndex"":1}",850,2026-01-01T00:00:30.000Z');
+    expect(aliceAnswer).toBe('answers,1,Q1,pickanswer,Alice,"{""optionIndex"":1}",850,2026-01-01T00:00:30.000Z');
     expect(bobAnswer).toBe('answers,2,Poll,poll,Bob,"{""optionIndex"":1}",0,2026-01-01T00:01:00.000Z');
     expect(aliceAnswer).toBeDefined();
     expect(bobAnswer).toBeDefined();
