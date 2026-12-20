@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { createDeckWithQuiz, joinPlayer, registerHost, startSession } from "../support/test-utils";
 
 // Session lifecycle E2E: the reconnect path (rejoin after reload via the
-// reconnectToken in localStorage — ADR 0006), host:kick, and late join.
+// reconnectToken in localStorage — ADR 0006), quiz voting, and late join.
 
 test("player rejoin after reload restores the same identity", async ({ browser }) => {
   const host = await registerHost(browser, "life");
@@ -23,22 +23,30 @@ test("player rejoin after reload restores the same identity", async ({ browser }
   await expect(player.getByPlaceholder("6-digit PIN")).toHaveCount(0);
 });
 
-test("host kick shows the kicked message; a later reload rejoins", async ({ browser }) => {
+test("disconnected voters still count and can rejoin before reveal", async ({ browser }) => {
   const host = await registerHost(browser, "life");
   await createDeckWithQuiz(host);
   const pin = await startSession(host);
-  const player = await joinPlayer(browser, pin, "Kicked Player");
-
+  const alice = await joinPlayer(browser, pin, "Alice");
+  const bob = await joinPlayer(browser, pin, "Bob");
+  const reveal = host.getByRole("button", { name: "Reveal", exact: true });
+  await expect(host.getByText("Bob", { exact: true })).toBeVisible();
+  await expect(host.getByRole("button", { name: "Kick", exact: true })).toHaveCount(0);
   await host.getByRole("button", { name: "Start", exact: true }).click();
-  await expect(player.locator("p").filter({ hasText: "New question" })).toBeVisible();
-
-  await host.getByRole("button", { name: "Kick", exact: true }).click();
-  await expect(player.getByText("You were removed from the session by the host.")).toBeVisible();
-
-  // The kick is a mark, not a deletion: rejoining with the same token clears
-  // it and restores the participant (same pseudo, roster intact).
-  await player.reload();
-  await expect(player.getByText("playing as Kicked Player")).toBeVisible();
+  await expect(bob.getByText("New question")).toBeVisible();
+  const url = bob.url();
+  await bob.goto("about:blank");
+  await expect(host.getByText("Bob", { exact: true })).toHaveCount(0);
+  await alice.getByRole("button", { name: "Option 1", exact: true }).click();
+  await expect(alice.getByText("Answer submitted.")).toBeVisible();
+  await expect(reveal).toHaveCount(0);
+  await expect(host.getByRole("button", { name: /^(Lock|Next)$/ })).toHaveCount(0);
+  await bob.goto(url);
+  await bob.getByRole("button", { name: "Option 2", exact: true }).click();
+  await expect(reveal).toBeVisible();
+  await expect(alice.getByText("Answers are closed.")).toBeVisible();
+  await reveal.click();
+  await expect(host.getByText(/Phase: reveal/)).toBeVisible();
 });
 
 test("late join during a running slide can still answer", async ({ browser }) => {
