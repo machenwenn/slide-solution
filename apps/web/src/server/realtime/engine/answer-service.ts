@@ -142,7 +142,7 @@ export async function handleAnswer(
   );
   if (current()) {
     const answeredCount = room.answers.get(write.slideId)?.size ?? 0;
-    room.slideState = { ...room.slideState, answeredCount, registeredCount: room.participants.size };
+    room.slideState = { ...room.slideState, answeredCount };
     io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
       slideState: { ...room.slideState },
       serverNow: Date.now(),
