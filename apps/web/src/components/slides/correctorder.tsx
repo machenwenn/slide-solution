@@ -13,6 +13,8 @@ import {
 
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 
+import { shuffleIndexes } from "./shared";
+
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
 function CorrectOrderEditor({ deckId, slide }: SlideEditorProps) {
@@ -144,10 +146,12 @@ function CorrectOrderProjector({ slide, phase, results }: SlideViewProps) {
 
 function CorrectOrderPlayer({ slide, onAnswer, answered }: SlideViewProps) {
   const co = slide.data as CorrectOrderSlideData;
-  // Statements arrive shuffled by the server mask; `order` tracks the display
-  // indexes in the player's current arrangement and is submitted as the payload.
+  // Statements arrive shuffled by the server mask; on top of that, each
+  // participant gets a random display order (client-side, display-only).
+  // `order` tracks masked display indexes in the player's current arrangement
+  // and is submitted as the payload.
   const statements = statementsOf(slide);
-  const [order, setOrder] = useState<number[]>(() => statements.map((_, i) => i));
+  const [order, setOrder] = useState<number[]>(() => shuffleIndexes(statements.length));
   const dragPosition = useRef<number | null>(null);
   const dropAt = (target: number) => {
     const from = dragPosition.current;
