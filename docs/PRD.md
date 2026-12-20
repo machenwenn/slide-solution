@@ -18,11 +18,11 @@ AhaSlides-category product, positioned for the China market gap: existing Chines
 2. Host starts a live session: the system generates a PIN and a join URL; the projector view shows a QR code.
 3. Participants join with PIN (or QR), pick a display name; host sees the lobby fill up in realtime.
 4. Host advances slides; participants interact; results aggregate live on the projector.
-5. Session ends: podium / summary for quiz slides; results exportable. Participants see a thank-you screen.
+5. Session ends: podium / summary for quiz-category (question) slides; results exportable. Participants see a thank-you screen.
 
 ## 4. Slide types (MVP)
 
-All slides share: title, optional image (self-hosted upload), position in deck, per-slide settings.
+All slides share: optional image (self-hosted upload), position in deck, per-slide settings (timer 5–300 s). Non-question slides have a title; question slides (quiz category) use the question text as their label — no separate title field.
 
 | Type | Participant interaction | Live aggregate on projector | Notes |
 |---|---|---|---|
