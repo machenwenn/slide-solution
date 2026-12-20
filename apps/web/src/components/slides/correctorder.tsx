@@ -264,7 +264,7 @@ function SortableRow({
         {...listeners}
         disabled={answered}
         onClick={onTap}
-        className="block w-full cursor-move text-left"
+        className="block w-full cursor-move touch-none text-left"
       >
         <span className="mr-2 font-bold">{position + 1}.</span>
         {statement}

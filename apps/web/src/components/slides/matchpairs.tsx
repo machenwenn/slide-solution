@@ -2,13 +2,7 @@
 
 import { useState } from "react";
 
-import {
-  closestCenter,
-  pointerWithin,
-  useDraggable,
-  useDroppable,
-  type CollisionDetection,
-} from "@dnd-kit/core";
+import { pointerWithin, useDraggable, useDroppable } from "@dnd-kit/core";
 import {
   MATCH_PAIRS_MAX_PAIRS,
   MATCH_PAIRS_MIN_PAIRS,
@@ -219,7 +213,7 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
       <h1 className="text-xl font-bold">{mp.question}</h1>
       <p className="mt-1 text-sm text-gray-400">{t("play.match_hint")}</p>
       <DndKit
-        collisionDetection={matchPairsCollision}
+        collisionDetection={pointerWithin}
         onDragEnd={(e) => {
           const { active, over } = e;
           if (!over || typeof over.id !== "string" || !over.id.startsWith("p")) return;
@@ -276,14 +270,6 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
   );
 }
 
-// With a DragOverlay the original draggable node does not move, so
-// closestCenter would measure from the origin: use the pointer position
-// first (which droppable is under the finger), falling back to closestCenter.
-const matchPairsCollision: CollisionDetection = (args) => {
-  const within = pointerWithin(args);
-  return within.length > 0 ? within : closestCenter(args);
-};
-
 // A draggable answer card (left column). Drag listeners sit on the button, so
 // a plain tap still selects it (accessible alternative).
 function DraggableAnswer({
@@ -318,7 +304,7 @@ function DraggableAnswer({
         {...listeners}
         disabled={disabled || placed}
         onClick={onTap}
-        className="block w-full cursor-move text-left"
+        className="block w-full cursor-move touch-none text-left"
       >
         {text}
       </button>
@@ -400,7 +386,7 @@ function DraggablePlacedAnswer({
       {...listeners}
       disabled={disabled}
       onClick={onTap}
-      className={`mt-1 block cursor-move rounded bg-gray-800 px-2 py-1 text-sm ${
+      className={`mt-1 block cursor-move touch-none rounded bg-gray-800 px-2 py-1 text-sm ${
         isDragging ? "opacity-40" : ""
       }`}
     >
