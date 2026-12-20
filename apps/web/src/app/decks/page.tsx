@@ -1,6 +1,7 @@
 import { t, tPlural } from "@slide-solution/shared";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Badge, Card, Panel } from "@slide-solution/ui";
 import { DeleteDeckButton, NewDeckButton } from "@/components/new-deck-button";
 import { UserHeader } from "@/components/user-header";
 import { prisma } from "@/server/db";
@@ -8,6 +9,9 @@ import { getSessionUser } from "@/server/session";
 
 export const dynamic = "force-dynamic";
 
+// Decks library: workspace view — light canvas, card grid (1/2/3 columns by
+// breakpoint), one card per deck with title link, slide-count badge, last
+// update date and a delete action. See DESIGN.md §1 (workspace environment).
 export default async function DecksPage() {
   const user = await getSessionUser();
   if (!user) redirect("/login");
@@ -19,30 +23,45 @@ export default async function DecksPage() {
   return (
     <>
       <UserHeader />
-      <main className="mx-auto max-w-2xl p-4 sm:p-8">
-        <h1 className="text-2xl font-bold">{t("decks.title")}</h1>
-        <div className="mt-4">
-          <NewDeckButton />
-        </div>
-        <ul className="mt-4 flex flex-col gap-2">
-          {decks.length === 0 && (
-            <li className="text-gray-400">{t("decks.empty")}</li>
+      <main className="min-h-screen bg-canvas text-ink">
+        <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h1 className="text-3xl font-bold">{t("decks.title")}</h1>
+            <NewDeckButton />
+          </div>
+          {decks.length === 0 ? (
+            <Panel className="mt-8 text-center">
+              <p className="text-ink-muted">{t("decks.empty")}</p>
+            </Panel>
+          ) : (
+            <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {decks.map((deck) => (
+                <li key={deck.id}>
+                  <Card className="flex h-full flex-col gap-3 transition-shadow duration-normal hover:shadow-raised">
+                    <Link
+                      href={`/decks/${deck.id}`}
+                      aria-label={`${t("decks.open")} “${deck.title}”`}
+                      className="text-lg font-semibold text-ink transition-colors duration-fast hover:text-primary"
+                    >
+                      {deck.title}
+                    </Link>
+                    <div className="mt-auto flex items-center justify-between gap-2">
+                      <Badge tone="primary">
+                        {tPlural("decks.slides_count", deck._count.slides)}
+                      </Badge>
+                      <span className="text-sm text-ink-muted">
+                        {t("decks.created", {
+                          date: deck.createdAt.toISOString().slice(0, 10),
+                        })}
+                      </span>
+                      <DeleteDeckButton id={deck.id} title={deck.title} />
+                    </div>
+                  </Card>
+                </li>
+              ))}
+            </ul>
           )}
-          {decks.map((deck) => (
-            <li
-              key={deck.id}
-              className="flex items-center justify-between rounded border p-3"
-            >
-              <Link href={`/decks/${deck.id}`} className="underline">
-                {deck.title}
-              </Link>
-              <span className="text-sm text-gray-400">
-                {tPlural("decks.slides_count", deck._count.slides)}
-              </span>
-              <DeleteDeckButton id={deck.id} title={deck.title} />
-            </li>
-          ))}
-        </ul>
+        </div>
       </main>
     </>
   );
