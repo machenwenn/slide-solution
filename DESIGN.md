@@ -1,0 +1,147 @@
+# DESIGN.md — Slide Solution design system
+
+Single source of truth for the visual identity. **Every agent touching any UI
+must read this file first** (referenced from `AGENTS.md`). Base reference:
+the Quizlet design system (Refero), adapted into our own identity. Stack
+remains React 19 / Next.js / **Tailwind CSS v3** — tokens are CSS custom
+properties exposed through `tailwind.config.ts`; do NOT migrate to Tailwind v4
+during the redesign.
+
+## 1. Philosophy
+
+"Quizlet to work, AhaSlides to present, Kahoot to play." Calm and professional
+in the workspace, playful and high-contrast on stage. Three environments, one
+design system:
+
+| Environment | Look | Screens |
+|---|---|---|
+| **Workspace** | light, clean, professional | home, decks, editor, profile |
+| **Player** | light, colorful, touch-first | join, answering |
+| **Stage** | dark, immersive, high contrast (`data-theme="stage"`) | projector, lobby, leaderboard |
+
+## 2. Palette (semantic tokens)
+
+Defined as RGB triplets in `globals.css :root`, switched per environment.
+
+| Token | Workspace | Stage (`data-theme="stage"`) | Use |
+|---|---|---|---|
+| `--color-canvas` | `#F6F7FB` | `#10132B` | page background |
+| `--color-surface` | `#FFFFFF` | `#1B2044` | cards, panels |
+| `--color-surface-muted` | `#EEF0F8` | `#282F59` | secondary zones |
+| `--color-ink` | `#282E3E` | `#FFFFFF` | primary text |
+| `--color-ink-muted` | `#586380` | `#C4CAE6` | secondary text |
+| `--color-line` | `#D9DDE8` | dark variant | **decorative only** (1.36:1) |
+| `--color-line-strong` | `#75809A` | `#75809A` | functional borders |
+| `--color-primary` | `#4255FF` | `#94A0FF` | primary action, links |
+| `--color-primary-hover` / `-active` | `#3345DB` / `#2838BB` | lighter | button states |
+| `--color-primary-soft` | `#EDEFFF` | `#282F59` | selection, tints |
+| `--color-success` | `#157347` | — | validation |
+| `--color-danger` | `#C52D46` | — | errors, delete |
+| `--color-warning` | `#915500` | — | warnings |
+
+Contrast: `#4255FF` on white ≈ 5.28:1 (OK for text). `#D9DDE8` on white is
+1.36:1 — never use it for a functional border, only decoration.
+
+**Answer colors (fixed order, never change across editor/preview/host/
+projector/player):** A `#F5B82E` triangle, B `#3973E8` diamond, C `#20A678`
+circle, D `#E95069` square (light variants for fills). Polls with >4 options
+extend with letters E–H. Every answer is identifiable by letter + shape +
+color; color alone never signals correctness.
+
+## 3. Typography
+
+**DM Sans** (self-hosted woff2 in `apps/web/public/fonts/`, `@font-face` in
+`globals.css`, latin subset only — CJK falls back to PingFang SC / Hiragino /
+Microsoft YaHei). Never load fonts from a remote host. Tabular figures for
+scores, PINs and timers (`font-variant-numeric: tabular-nums`).
+
+| Role | Size | Weight |
+|---|---:|---:|
+| caption | 12px | 500 |
+| body-sm | 14px | 400 |
+| body | 16px | 400 |
+| button | 16px | 600 |
+| card title | 18px | 600 |
+| subtitle | 22px | 600 |
+| page title | 32px | 700 |
+| hero | 48–64px | 700 |
+| projector question | 40–72px (`clamp()`) | 700 |
+| projector PIN | 80–144px (`clamp()`) | 700 |
+
+## 4. Spacing, radii, shadows
+
+Spacing scale (4px base): `4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 / 48 / 64 / 80`.
+8px icon↔text, 12px between linked controls, 16px list items, 24px card
+padding, 32–48px between sections, ≥16px mobile side margins.
+
+Radii: controls 12px, cards 16px, hero cards 24px, **primary buttons = pill
+(9999px)**, inputs 12px. Shadows: `--shadow-card`, `--shadow-raised` only,
+never stacked.
+
+## 5. Components (in `packages/ui`)
+
+Build incrementally; components stay free of Socket.IO/Prisma/business logic.
+
+- Actions: `Button` (variants primary/secondary/outline/ghost/destructive/
+  success/icon; sizes sm 36 / md 44 / lg 52px; mobile primary ≥ 56px; states
+  normal/hover/active/focus-visible/disabled/loading — loading keeps its size),
+  `IconButton`.
+- Forms: `Input`, `Textarea`, `Field`, `Select`.
+- Structure: `Card`, `Panel`, `PageHeader`. Navigation: `Sidebar`, `Tabs`,
+  `DropdownMenu`. Feedback: `Toast`, `Alert`, `Badge`, `Skeleton`. Windows:
+  `Dialog`, `ConfirmDialog`, `Drawer`. Presentation: `SlideCanvas`,
+  `AnswerCard`, `Timer`. Participants: `Avatar`, `ParticipantChip`,
+  `ParticipantCount`. Results: `ResultBar`, `ScoreDisplay`, `LeaderboardRow`.
+
+## 6. Projector ("stage") rules
+
+Dark theme via `[data-theme="stage"]` on the projector root. PIN is always
+rendered plainly — never scrambled/decrypted animation (late joiners must read
+it instantly). The countdown is always server-synced — no `CountUp` on the
+timer. Background effects (Aurora, DotGrid…) only on lobby/podium, tested on
+modest hardware; pause decorative effects when the tab is hidden; respect
+`prefers-reduced-motion`.
+
+## 7. Player rules
+
+Touch-first: every drag&drop interaction must have a tap alternative and a
+keyboard alternative (see `matchpairs` / `correctorder`). Tactile targets ≥
+44px. No heavy WebGL on phones. Never show success before the server ack; no
+double submit while a request is in flight.
+
+## 8. Animations
+
+Prefer `transform` + `opacity`; never delay a business action for an animation.
+Durations: press 80ms, hover 120ms, select 150ms, menu 180ms, modal 220ms,
+panel 200ms, participant join 250ms, slide change 250–350ms, results reveal
+600–900ms, score 700–1000ms, final celebration 1.5–2.5s. A reconnect during a
+reveal must not replay a fake score attribution. React Bits is allowed
+selectively (FadeContent, AnimatedContent, CountUp for scores, AnimatedList
+for leaderboard/lobby, ClickSpark for reactions) — CSS first when equivalent.
+
+## 9. Accessibility & i18n
+
+WCAG 2.2 AA: text contrast ≥ 4.5:1, visible keyboard focus, full keyboard
+navigation, focus trap + restore in modals, `aria-live` for key info, no
+hover-only content, no color-only information, `prefers-reduced-motion`
+honored, drag&drop alternatives. All UI copy goes through the i18n locale
+tables (`en`, `fr`, `de`, `zh-CN`) — never hardcoded strings.
+
+## 10. Performance constraints
+
+Zero runtime external calls (fonts, CDN, analytics) — enforced by
+`pnpm audit:external`. Player critical path stays light; lobby with 200
+participants must not jank; cap simultaneous reaction animations; keep the
+1×200 and 5×40 load tests green. Dynamic-import heavy effects; never add a
+Socket.IO message for a purely local animation.
+
+## 11. Do / Don't
+
+- DO use the semantic tokens (`bg-surface`, `text-ink`, `rounded-card`…), not
+  raw hex.
+- DO keep one saturated accent (primary) per screen.
+- DON'T scramble the PIN, animate the countdown with CountUp, or put heavy
+  animated backgrounds on the player.
+- DON'T change answer colors' order anywhere.
+- DON'T modify scores, lock/reveal rules, timer limits (5–300s), snapshots, or
+  the Socket.IO protocol without prior validation.

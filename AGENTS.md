@@ -33,6 +33,7 @@ A live interaction platform (AhaSlides category): a host presents mixed interact
 
 ## Patterns to respect
 
+- **UI/design:** read `DESIGN.md` (repo root) before touching any screen or component; all visual work must follow its tokens, components and per-environment rules.
 - **Game loop:** see `docs/architecture.md` §Realtime protocol before touching anything in the game engine.
 - **Reconnection:** players reconnecting mid-question must recover their score and current slide from the server on `reconnect`. Test this path.
 - **Scoring:** quiz score = correctness + speed bonus, computed server-side only; algorithm in `packages/shared` as a pure function, so it is testable and identical everywhere.

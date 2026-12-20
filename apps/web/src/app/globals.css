@@ -2,12 +2,89 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Self-hosted fonts will be added under public/fonts/ and @font-face'd here.
-   Until then, a system font stack only: zero external requests (GFW compliance). */
+/* ---- Self-hosted fonts (GFW compliance: woff2 served from our own origin,
+   never a remote stylesheet). DM Sans latin subset; CJK falls back to system. */
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/dm-sans-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("/fonts/dm-sans-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("/fonts/dm-sans-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/dm-sans-latin-700-normal.woff2") format("woff2");
+}
+
+/* ---- Design tokens (see DESIGN.md). RGB triplets consumed by Tailwind via
+   rgb(var(--color-*) / <alpha-value>). [data-theme="stage"] is the dark,
+   high-contrast variant used on the projector. */
+:root {
+  --color-canvas: 246 247 251; /* #F6F7FB */
+  --color-surface: 255 255 255; /* #FFFFFF */
+  --color-surface-muted: 238 240 248; /* #EEF0F8 */
+  --color-ink: 40 46 62; /* #282E3E */
+  --color-ink-muted: 88 99 128; /* #586380 */
+  --color-line: 217 221 232; /* #D9DDE8 decorative only (1.36:1) */
+  --color-line-strong: 117 128 154; /* #75809A functional borders */
+  --color-primary: 66 85 255; /* #4255FF */
+  --color-primary-hover: 51 69 219; /* #3345DB */
+  --color-primary-active: 40 56 187; /* #2838BB */
+  --color-primary-soft: 237 239 255; /* #EDEFFF */
+  --color-success: 21 115 71; /* #157347 */
+  --color-danger: 197 45 70; /* #C52D46 */
+  --color-warning: 145 85 0; /* #915500 */
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 9999px;
+
+  --shadow-card: 0 2px 8px rgb(40 46 62 / 8%);
+  --shadow-raised: 0 8px 24px rgb(40 46 62 / 12%);
+
+  --duration-fast: 120ms;
+  --duration-normal: 200ms;
+  --duration-slow: 350ms;
+}
+
+/* Stage (projector) theme: dark blue night, high contrast, light accents. */
+[data-theme="stage"] {
+  --color-canvas: 16 19 43; /* #10132B */
+  --color-surface: 27 32 68; /* #1B2044 */
+  --color-surface-muted: 40 47 89; /* #282F59 */
+  --color-ink: 255 255 255;
+  --color-ink-muted: 196 202 230; /* #C4CAE6 */
+  --color-line: 64 72 110;
+  --color-line-strong: 117 128 154;
+  --color-primary: 148 160 255; /* #94A0FF */
+  --color-primary-hover: 168 178 255;
+  --color-primary-active: 196 202 255;
+  --color-primary-soft: 40 47 89;
+}
+
 @layer base {
   body {
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-      "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB",
+    font-family: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
+      Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB",
       "Microsoft YaHei", sans-serif;
     @apply bg-gray-950 text-gray-100 antialiased;
   }
@@ -37,4 +114,11 @@
 
 .animate-reaction-float {
   animation: reaction-float 1.4s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-reaction-float {
+    animation: none;
+    opacity: 0;
+  }
 }
