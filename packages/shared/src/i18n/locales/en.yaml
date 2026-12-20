@@ -6,9 +6,11 @@ decks.create: Create deck
 decks.empty: No decks yet — create one above.
 decks.new_placeholder: New deck title
 decks.not_found: Deck not found
+decks.open: Open
 decks.slides_count_one: "{count} slide"
 decks.slides_count_other: "{count} slides"
 decks.title: My decks
+decks.created: "Created {date}"
 editor.add: Add
 editor.add_option: Add option
 editor.add_slide: Add {type} slide

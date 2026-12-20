@@ -5,7 +5,7 @@ import { DECK_TITLE_MAX_LENGTH, t } from "@slide-solution/shared";
 import { useRouter } from "next/navigation";
 import { useState, type SyntheticEvent } from "react";
 import { trpc } from "@/lib/trpc";
-import { useLocale } from "@slide-solution/ui";
+import { Button, Input, useLocale } from "@slide-solution/ui";
 
 export function NewDeckButton() {
   useLocale();
@@ -23,20 +23,17 @@ export function NewDeckButton() {
 
   return (
     <form onSubmit={onSubmit} className="flex gap-2">
-      <input
+      <Input
         value={title}
         onChange={(e) => setTitle(e.target.value)}
         maxLength={DECK_TITLE_MAX_LENGTH}
         placeholder={t("decks.new_placeholder")}
-        className="rounded border px-3 py-1"
+        aria-label={t("decks.new_placeholder")}
+        className="w-56"
       />
-      <button
-        type="submit"
-        disabled={create.isPending || !title.trim()}
-        className="rounded bg-gray-100 px-3 py-1 text-gray-900 disabled:opacity-50"
-      >
+      <Button type="submit" loading={create.isPending} disabled={!title.trim()}>
         {t("decks.create")}
-      </button>
+      </Button>
     </form>
   );
 }
@@ -48,9 +45,11 @@ export function DeleteDeckButton({ id, title }: { id: string; title: string }) {
   const label = t("editor.delete") + " “" + title + "”";
   return (
     <div>
-      <button
+      <Button
         type="button"
-        className="rounded px-2 py-1 text-sm text-red-600 disabled:opacity-50"
+        variant="ghost"
+        size="sm"
+        className="text-danger hover:bg-danger/10 hover:text-danger"
         aria-label={label}
         disabled={remove.isPending || remove.isSuccess}
         onClick={() => {
@@ -58,8 +57,12 @@ export function DeleteDeckButton({ id, title }: { id: string; title: string }) {
         }}
       >
         {t("editor.delete")}
-      </button>
-      {remove.error && <p role="alert">{remove.error.message}</p>}
+      </Button>
+      {remove.error && (
+        <p role="alert" className="text-sm text-danger">
+          {remove.error.message}
+        </p>
+      )}
     </div>
   );
 }

@@ -5,9 +5,11 @@ decks.create: Präsentation erstellen
 decks.empty: Noch keine Präsentationen — oben eine erstellen.
 decks.new_placeholder: Titel der neuen Präsentation
 decks.not_found: Präsentation nicht gefunden
+decks.open: Öffnen
 decks.slides_count_one: "{count} Folie"
 decks.slides_count_other: "{count} Folien"
 decks.title: Meine Präsentationen
+decks.created: "Erstellt am {date}"
 editor.add: Hinzufügen
 editor.add_option: Option hinzufügen
 editor.add_slide: "{type}-Folie hinzufügen"

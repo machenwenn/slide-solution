@@ -62,21 +62,21 @@ export function LocaleSwitcher() {
         aria-label={t("app.language")}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 rounded border border-gray-700 bg-gray-900 px-2 py-1 text-sm hover:bg-gray-800"
+        className="flex items-center gap-1.5 rounded-control border border-line-strong bg-surface px-2 py-1 text-sm text-ink transition-colors duration-fast hover:bg-surface-muted"
       >
         <GlobeIcon />
         <span>{LABELS[locale] ?? locale}</span>
       </button>
       {open && (
-        <ul className="absolute right-0 z-20 mt-1 w-40 rounded border border-gray-700 bg-gray-900 py-1 text-sm shadow-lg shadow-black/50">
+        <ul className="absolute right-0 z-20 mt-1 w-40 rounded-control border border-line bg-surface py-1 text-sm shadow-raised">
           {LOCALES.map((l) => (
             <li key={l}>
               <button
                 type="button"
                 onClick={() => choose(l)}
                 aria-current={l === locale}
-                className={`block w-full px-3 py-1.5 text-left hover:bg-gray-800 ${
-                  l === locale ? "text-indigo-400" : ""
+                className={`block w-full px-3 py-1.5 text-left text-ink transition-colors duration-fast hover:bg-surface-muted ${
+                  l === locale ? "font-semibold text-primary" : ""
                 }`}
               >
                 {LABELS[l] ?? l}

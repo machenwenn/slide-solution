@@ -20,7 +20,7 @@ export function LogoutButton() {
       type="button"
       onClick={() => logout.mutate()}
       disabled={logout.isPending}
-      className="rounded border px-3 py-1 text-sm disabled:opacity-50"
+      className="rounded-control border border-line-strong px-3 py-1 text-sm text-ink transition-colors duration-fast hover:bg-surface-muted disabled:opacity-50"
     >
       {t("home.sign_out")}
     </button>

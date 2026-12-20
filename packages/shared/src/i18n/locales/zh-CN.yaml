@@ -5,9 +5,11 @@ decks.create: 创建演示文稿
 decks.empty: 还没有演示文稿——请在上方创建一个。
 decks.new_placeholder: 新演示文稿标题
 decks.not_found: 未找到演示文稿
+decks.open: 打开
 decks.slides_count_one: "{count} 张幻灯片"
 decks.slides_count_other: "{count} 张幻灯片"
 decks.title: 我的演示文稿
+decks.created: 创建于 {date}
 editor.add: 添加
 editor.add_option: 添加选项
 editor.add_slide: "添加 {type} 幻灯片"
