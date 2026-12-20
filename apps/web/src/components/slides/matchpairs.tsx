@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 
+import { useDraggable, useDroppable } from "@dnd-kit/core";
 import {
   MATCH_PAIRS_MAX_PAIRS,
   MATCH_PAIRS_MIN_PAIRS,
@@ -12,6 +13,7 @@ import {
   type MatchPairsAggregate,
   type MatchPairsSlideData,
 } from "@slide-solution/shared";
+import { DndKit, DragOverlayCard } from "@slide-solution/ui";
 
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 
@@ -161,23 +163,15 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
   // Per-participant random display order of the answers (left column); the
   // payload still uses the server-masked answer indexes.
   const [answerOrder] = useState(() => shuffleIndexes(n));
-  // matches[maskedAnswerIndex] = prompt index it was placed on
+  // matches[maskedAnswerIndex] = prompt index it is placed on
   const [matches, setMatches] = useState<(number | null)[]>(() => Array.from({ length: n }, () => null));
-  const dragAnswer = useRef<number | null>(null);
-  // Tap-to-place fallback (touch devices have no HTML5 drag): tap an answer,
-  // then tap a prompt. `selected` is the armed answer.
+  // Tap-to-place stays as the accessible alternative to the real drag&drop
+  // (dnd-kit: PointerSensor mouse, TouchSensor hold-to-drag on touch).
   const [selected, setSelected] = useState<number | null>(null);
-  const [hoverPrompt, setHoverPrompt] = useState<number | null>(null);
   const placeOn = (promptIndex: number, from: number) => {
     if (answered) return;
     setMatches((prev) => placeMatch(prev, from, promptIndex));
     setSelected(null);
-  };
-  const dropOn = (promptIndex: number) => {
-    const from = dragAnswer.current;
-    dragAnswer.current = null;
-    if (from === null) return;
-    placeOn(promptIndex, from);
   };
   const tapAnswer = (maskedIndex: number) => {
     if (answered || matches[maskedIndex] !== null) return;
@@ -186,6 +180,10 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
   const tapPrompt = (promptIndex: number) => {
     if (selected === null) return;
     placeOn(promptIndex, selected);
+  };
+  const unplace = (maskedIndex: number) => {
+    if (answered) return;
+    setMatches((prev) => prev.map((m, i) => (i === maskedIndex ? null : m)));
   };
   const complete = n > 0 && matches.every((m) => m !== null);
   if (phase === "reveal" && agg) {
@@ -214,87 +212,50 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
     <div className="mt-6">
       <h1 className="text-xl font-bold">{mp.question}</h1>
       <p className="mt-1 text-sm text-gray-400">{t("play.match_hint")}</p>
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <ul className="flex flex-col gap-2">
-          {answerOrder.map((maskedIndex) => {
-            const placed = matches[maskedIndex] !== null;
-            const isSelected = selected === maskedIndex;
-            return (
-              <li
+      <DndKit
+        onDragEnd={(e) => {
+          const { active, over } = e;
+          if (!over || typeof over.id !== "string" || !over.id.startsWith("p")) return;
+          const from = Number(String(active.id).slice(1));
+          if (Number.isNaN(from)) return;
+          placeOn(Number(over.id.slice(1)), from);
+        }}
+        overlay={(id) => <DragOverlayCard>{answers[Number(String(id).slice(1))]}</DragOverlayCard>}
+      >
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <ul className="flex flex-col gap-2">
+            {answerOrder.map((maskedIndex) => (
+              <DraggableAnswer
                 key={maskedIndex}
-                draggable={!answered && !placed}
-                onDragStart={() => {
-                  dragAnswer.current = maskedIndex;
-                }}
-                className={`rounded border px-3 py-3 text-left ${
-                  placed ? "opacity-30" : "cursor-move"
-                } ${isSelected ? "border-indigo-400 bg-gray-800" : ""}`}
-              >
-                <button
-                  type="button"
-                  disabled={answered || placed}
-                  onClick={() => tapAnswer(maskedIndex)}
-                  className="block w-full text-left"
-                >
-                  {answers[maskedIndex]}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-        <ul className="flex flex-col gap-2">
-          {prompts.map((prompt, promptIndex) => {
-            const placedIndex = placedOn(promptIndex);
-            const highlight =
-              selected !== null || hoverPrompt === promptIndex;
-            return (
-              <li
-                key={promptIndex}
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setHoverPrompt(promptIndex);
-                }}
-                onDragLeave={() => setHoverPrompt((p) => (p === promptIndex ? null : p))}
-                onDrop={() => {
-                  setHoverPrompt(null);
-                  dropOn(promptIndex);
-                }}
-                className={`min-h-12 rounded border border-dashed px-3 py-2 text-left ${
-                  highlight ? "border-indigo-400 bg-gray-800/60" : ""
-                }`}
-              >
-                <button
-                  type="button"
+                id={maskedIndex}
+                text={answers[maskedIndex] ?? ""}
+                placed={matches[maskedIndex] !== null}
+                selected={selected === maskedIndex}
+                disabled={answered}
+                onTap={() => tapAnswer(maskedIndex)}
+              />
+            ))}
+          </ul>
+          <ul className="flex flex-col gap-2">
+            {prompts.map((prompt, promptIndex) => {
+              const placedIndex = placedOn(promptIndex);
+              return (
+                <DroppablePrompt
+                  key={promptIndex}
+                  id={promptIndex}
+                  prompt={prompt}
+                  placedAnswer={placedIndex >= 0 ? answers[placedIndex] ?? null : null}
+                  placedIndex={placedIndex}
                   disabled={answered}
-                  onClick={() => tapPrompt(promptIndex)}
-                  className="block w-full text-left"
-                >
-                  <div className="font-semibold">{prompt}</div>
-                </button>
-                {placedIndex >= 0 && (
-                  <button
-                    type="button"
-                    disabled={answered}
-                    draggable={!answered}
-                    onDragStart={() => {
-                      dragAnswer.current = placedIndex;
-                    }}
-                    onClick={() => {
-                      // tap a placed answer to send it back to the pool
-                      setMatches((prev) =>
-                        prev.map((m, i) => (i === placedIndex ? null : m)),
-                      );
-                    }}
-                    className="mt-1 block cursor-move rounded bg-gray-800 px-2 py-1 text-sm"
-                  >
-                    {answers[placedIndex]}
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+                  armed={selected !== null}
+                  onTapPrompt={() => tapPrompt(promptIndex)}
+                  onTapPlaced={() => placedIndex >= 0 && unplace(placedIndex)}
+                />
+              );
+            })}
+          </ul>
+        </div>
+      </DndKit>
       <button
         type="button"
         disabled={answered || !complete}
@@ -305,6 +266,131 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
       </button>
       {answered && <p className="mt-3 text-green-400">{t("play.answer_submitted")}</p>}
     </div>
+  );
+}
+
+// A draggable answer card (left column). Drag listeners sit on the button, so
+// a plain tap still selects it (accessible alternative).
+function DraggableAnswer({
+  id,
+  text,
+  placed,
+  selected,
+  disabled,
+  onTap,
+}: {
+  id: number;
+  text: string;
+  placed: boolean;
+  selected: boolean;
+  disabled?: boolean;
+  onTap: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `a${id}`,
+    disabled: disabled || placed,
+  });
+  return (
+    <li
+      ref={setNodeRef}
+      className={`rounded border px-3 py-3 text-left ${
+        placed ? "opacity-30" : ""
+      } ${selected ? "border-indigo-400 bg-gray-800" : ""} ${isDragging ? "opacity-40" : ""}`}
+    >
+      <button
+        type="button"
+        {...attributes}
+        {...listeners}
+        disabled={disabled || placed}
+        onClick={onTap}
+        className="block w-full cursor-move text-left"
+      >
+        {text}
+      </button>
+    </li>
+  );
+}
+
+// A droppable prompt (right column): highlights while a dragged answer hovers
+// it (the visual drop destination), and accepts tap-to-place.
+function DroppablePrompt({
+  id,
+  prompt,
+  placedAnswer,
+  placedIndex,
+  disabled,
+  armed,
+  onTapPrompt,
+  onTapPlaced,
+}: {
+  id: number;
+  prompt: string;
+  placedAnswer: string | null;
+  placedIndex: number;
+  disabled?: boolean;
+  armed: boolean;
+  onTapPrompt: () => void;
+  onTapPlaced: () => void;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: `p${id}` });
+  const highlight = armed || isOver;
+  return (
+    <li
+      ref={setNodeRef}
+      className={`min-h-12 rounded border border-dashed px-3 py-2 text-left ${
+        highlight ? "border-indigo-400 bg-gray-800/60" : ""
+      }`}
+    >
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onTapPrompt}
+        className="block w-full text-left"
+      >
+        <div className="font-semibold">{prompt}</div>
+      </button>
+      {placedAnswer !== null && (
+        <DraggablePlacedAnswer
+          id={placedIndex}
+          text={placedAnswer}
+          disabled={disabled}
+          onTap={onTapPlaced}
+        />
+      )}
+    </li>
+  );
+}
+
+// A placed answer can be dragged again (to move it) or tapped to unplace it.
+function DraggablePlacedAnswer({
+  id,
+  text,
+  disabled,
+  onTap,
+}: {
+  id: number;
+  text: string;
+  disabled?: boolean;
+  onTap: () => void;
+}) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: `a${id}`,
+    disabled,
+  });
+  return (
+    <button
+      type="button"
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      disabled={disabled}
+      onClick={onTap}
+      className={`mt-1 block cursor-move rounded bg-gray-800 px-2 py-1 text-sm ${
+        isDragging ? "opacity-40" : ""
+      }`}
+    >
+      {text}
+    </button>
   );
 }
 

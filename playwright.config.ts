@@ -1,4 +1,4 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 
 // E2E suite (post-MVP): auth flows + full happy path against a running app.
 // The app server is NOT managed here by default in CI: the CI e2e job builds
@@ -21,7 +21,18 @@ export default defineConfig({
     baseURL,
     trace: "on-first-retry",
   },
-  projects: [{ name: "chromium", use: { browserName: "chromium" } }],
+  projects: [
+    // Desktop suite (mouse drag&drop path via dnd-kit PointerSensor).
+    {
+      name: "chromium",
+      use: { browserName: "chromium" },
+      testIgnore: "**/touch-dnd.spec.ts",
+    },
+    // Mobile emulation for the real touch drag&drop suite (CDP touch events):
+    // Pixel 7 = Android, iPhone 13 = iOS (both Chromium engine + hasTouch).
+    { name: "android", use: { ...devices["Pixel 7"] }, testMatch: "**/touch-dnd.spec.ts" },
+    { name: "ios", use: { ...devices["iPhone 13"] }, testMatch: "**/touch-dnd.spec.ts" },
+  ],
   ...(process.env.E2E_NO_WEBSERVER
     ? {}
     : {
