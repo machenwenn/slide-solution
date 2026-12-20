@@ -47,7 +47,6 @@ model Slide {
   timerSeconds Int?
   imageId      String?
   image        Media?   @relation(fields: [imageId], references: [id], onDelete: SetNull)
-  answers      Answer[]
 
   @@unique([deckId, position])
 }
@@ -63,10 +62,29 @@ model Media {
   slides      Slide[]
 }
 
+// The original slide ID is stable on the wire and scoped to a single run.
+model SessionSlide {
+  sessionId    String
+  session      GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  id           String
+  position     Int
+  type         String
+  data         Json
+  timerSeconds Int?
+  imageId      String?
+  answers      Answer[]
+
+  @@id([sessionId, id])
+  @@unique([sessionId, position])
+}
+
 model GameSession {
   id                String        @id @default(cuid())
-  deckId            String
-  deck              Deck          @relation(fields: [deckId], references: [id])
+  deckId            String?
+  deck              Deck?         @relation(fields: [deckId], references: [id], onDelete: SetNull)
+  // Filled by the snapshot triggers in the session insert transaction.
+  deckTitle         String        @default("")
+  slides            SessionSlide[]
   // The account that launched the session: the only one allowed on /host/[pin]
   // and the owner of the session list on /profile. Set at creation from the
   // authenticated caller (the deck owner).
@@ -121,7 +139,9 @@ model Answer {
   participantId String
   participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
   slideId       String
-  slide         Slide       @relation(fields: [slideId], references: [id], onDelete: Cascade)
+  // Derived from the participant by a database trigger, including legacy writes.
+  sessionId     String       @default("")
+  slide         SessionSlide @relation(fields: [sessionId, slideId], references: [sessionId, id], onDelete: Cascade)
   payload       Json
   receivedAt    DateTime    @default(now())
   points        Int         @default(0)
