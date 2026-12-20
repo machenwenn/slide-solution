@@ -127,6 +127,9 @@ test("matchpairs: player drags each answer onto the matching prompt", async ({ b
   // are the drop targets. Drag by visible text so the shuffle is irrelevant.
   await mouseDrag(player, player.locator("li", { hasText: "Answer 1" }), player.locator("li", { hasText: "Prompt 1" }));
   await mouseDrag(player, player.locator("li", { hasText: "Answer 2" }), player.locator("li", { hasText: "Prompt 2" }));
+  // debug: placement must be visible before submit
+  await expect(player.locator("li", { hasText: "Prompt 1" }).first()).toContainText("Answer 1");
+  await expect(player.locator("li", { hasText: "Prompt 2" }).first()).toContainText("Answer 2");
   await player.getByRole("button", { name: "Submit", exact: true }).click();
   await expect(player.getByText(/Answer submitted\.|Answers are closed\./)).toBeVisible();
 
