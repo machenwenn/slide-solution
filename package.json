@@ -17,6 +17,7 @@
     "i18n:gen": "node scripts/i18n-gen.mjs",
     "i18n:check": "node scripts/i18n-gen.mjs --check",
     "load-test": "node scripts/load-test.mjs",
+    "load-test:multisession": "node scripts/load-test-multisession.mjs",
     "smoke": "node scripts/smoke-session.mjs",
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
