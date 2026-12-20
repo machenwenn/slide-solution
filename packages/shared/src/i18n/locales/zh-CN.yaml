@@ -19,6 +19,9 @@ editor.correct_answer: 正确答案
 editor.answer_true: 正确
 editor.answer_false: 错误
 editor.statements: 陈述（2–10，按正确顺序排列）
+editor.pairs: 配对（2–10，提示 + 答案）
+editor.add_pair: 添加配对
+editor.answer: 答案
 editor.close: 关闭
 editor.group_quiz: 测验
 editor.group_content: 内容
@@ -103,6 +106,7 @@ play.true: 正确
 play.false: 错误
 play.answer_placeholder: 你的答案…
 play.drag_hint: 拖动陈述到正确顺序，然后提交。
+play.match_hint: 将每个答案拖到对应的提示上，然后提交。
 play.correct_count_one: "{count} 人答对"
 play.correct_count_other: "{count} 人答对"
 play.answers: 答案

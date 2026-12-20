@@ -11,8 +11,12 @@ import {
   correctOrderPlayerPayloadSchema,
   getSlideDefinition,
   isAcceptedShortAnswer,
+  isCorrectMatchPairs,
   isCorrectOrder,
   isQuizCategory,
+  matchPairsAnswerPermutation,
+  matchPairsPlayerPayloadSchema,
+  aggregateMatchPairs,
   parseSlideData,
   slideCategory,
   pollPlayerPayloadSchema,
@@ -271,7 +275,7 @@ describe("slideDefinitions registry (declarative behavioral flags)", () => {
       expect(["quiz", "content", "interactive"]).toContain(category);
       if (category === "quiz") quizTypes.push(type);
     }
-    expect(quizTypes.sort()).toEqual(["correctorder", "pickanswer", "shortanswer", "truefalse"]);
+    expect(quizTypes.sort()).toEqual(["correctorder", "matchpairs", "pickanswer", "shortanswer", "truefalse"]);
     expect(isQuizCategory("pickanswer")).toBe(true);
     expect(isQuizCategory("poll")).toBe(false);
     expect(isQuizCategory("video")).toBe(false);
@@ -499,5 +503,97 @@ describe("correctorder slide type", () => {
     expect(masked.statements).not.toEqual(data.statements);
     const revealed = def.mask?.(data, "reveal") as { statements: string[] };
     expect(revealed.statements).toEqual(data.statements);
+  });
+});
+
+describe("matchpairs slide type", () => {
+  const data = {
+    type: "matchpairs" as const,
+    title: "MP",
+    question: "Match them",
+    pairs: [
+      { prompt: "France", answer: "Paris" },
+      { prompt: "Japan", answer: "Tokyo" },
+      { prompt: "Italy", answer: "Rome" },
+    ],
+  };
+
+  it("accepts 2-10 pairs and rejects bounds violations", () => {
+    expect(parseSlideData(data).type).toBe("matchpairs");
+    expect(() =>
+      parseSlideData({ type: "matchpairs", title: "", question: "q", pairs: [{ prompt: "a", answer: "b" }] }),
+    ).toThrow();
+    expect(() =>
+      parseSlideData({
+        type: "matchpairs",
+        title: "",
+        question: "q",
+        pairs: Array.from({ length: 11 }, (_, i) => ({ prompt: `p${i}`, answer: `a${i}` })),
+      }),
+    ).toThrow();
+    expect(() =>
+      parseSlideData({ type: "matchpairs", title: "", question: "q", pairs: [{ prompt: "", answer: "b" }, { prompt: "p", answer: "a" }] }),
+    ).toThrow();
+  });
+
+  it("validates the player payload (non-negative int matches)", () => {
+    expect(matchPairsPlayerPayloadSchema.parse({ matches: [2, 0, 1] }).matches).toEqual([2, 0, 1]);
+    expect(() => matchPairsPlayerPayloadSchema.parse({ matches: [-1, 0] })).toThrow();
+    expect(() => matchPairsPlayerPayloadSchema.parse({ matches: [] })).toThrow();
+    expect(() => matchPairsPlayerPayloadSchema.parse({})).toThrow();
+  });
+
+  it("answer permutation is deterministic, a real permutation, never the identity for n>=2", () => {
+    for (const n of [2, 3, 10]) {
+      const perm = matchPairsAnswerPermutation(n);
+      expect([...perm].sort((a, b) => a - b)).toEqual(Array.from({ length: n }, (_, i) => i));
+      expect(perm).toEqual(matchPairsAnswerPermutation(n));
+      expect(perm.some((v, i) => v !== i)).toBe(true);
+    }
+  });
+
+  it("isCorrectMatchPairs accepts exactly the correct matching", () => {
+    const n = data.pairs.length;
+    const perm = matchPairsAnswerPermutation(n);
+    // masked answer i belongs to pair perm[i]: dropping it on prompt perm[i] is correct
+    const correct = perm.map((p) => p);
+    expect(isCorrectMatchPairs(correct, n)).toBe(true);
+    // identity is not correct (the served list is shuffled)
+    expect(isCorrectMatchPairs([0, 1, 2], n)).toBe(false);
+    // one wrong placement
+    const wrong = [...correct];
+    [wrong[0], wrong[1]] = [wrong[1] as number, wrong[0] as number];
+    expect(isCorrectMatchPairs(wrong, n)).toBe(false);
+    // malformed payloads are incorrect, not crashes
+    expect(isCorrectMatchPairs([0, 1], n)).toBe(false);
+    expect(isCorrectMatchPairs([0, 0, 2], n)).toBe(false);
+    expect(isCorrectMatchPairs([0, 1, 99], n)).toBe(false);
+  });
+
+  it("aggregate counts fully-correct players and per-pair matches", () => {
+    const n = data.pairs.length;
+    const perm = matchPairsAnswerPermutation(n);
+    const correct = perm.map((p) => p);
+    const agg = aggregateMatchPairs([{ matches: correct }, { matches: [0, 1, 2] }, { matches: correct }], data);
+    expect(agg.type).toBe("matchpairs");
+    expect(agg.total).toBe(3);
+    expect(agg.correctCount).toBe(2);
+    expect(agg.pairCounts).toEqual([2, 2, 2]);
+  });
+
+  it("flags: quiz category, once-only, revealable; mask splits prompts/answers pre-reveal, pairs at reveal", () => {
+    const def = slideDefinitions.matchpairs;
+    expect(def.category).toBe("quiz");
+    expect(def.answerPolicy).toBe("once");
+    expect(def.revealOnAdvance).toBe(true);
+    expect(def.revealsAnswer).toBe(true);
+    const masked = def.mask?.(data, "show") as { prompts: string[]; answers: string[] };
+    expect(masked.prompts).toEqual(data.pairs.map((p) => p.prompt));
+    // same answers, but shuffled: the alignment is not recoverable from the payload
+    expect([...masked.answers].sort()).toEqual(data.pairs.map((p) => p.answer).sort());
+    expect(masked.answers).not.toEqual(data.pairs.map((p) => p.answer));
+    expect("pairs" in masked).toBe(false);
+    const revealed = def.mask?.(data, "reveal") as { pairs: unknown };
+    expect(revealed.pairs).toEqual(data.pairs);
   });
 });

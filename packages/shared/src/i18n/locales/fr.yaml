@@ -19,6 +19,9 @@ editor.correct_answer: Bonne réponse
 editor.answer_true: Vrai
 editor.answer_false: Faux
 editor.statements: Énoncés (2–10, dans le bon ordre)
+editor.pairs: Paires (2–10, invite + réponse)
+editor.add_pair: Ajouter une paire
+editor.answer: Réponse
 editor.close: Fermer
 editor.group_quiz: Quiz
 editor.group_content: Contenu
@@ -103,6 +106,7 @@ play.true: Vrai
 play.false: Faux
 play.answer_placeholder: Votre réponse…
 play.drag_hint: Glissez les énoncés dans le bon ordre, puis envoyez.
+play.match_hint: Glissez chaque réponse sur l'invite correspondante, puis envoyez.
 play.correct_count_one: "{count} bonne réponse"
 play.correct_count_other: "{count} bonnes réponses"
 play.answers: Réponses

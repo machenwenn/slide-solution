@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import type { SessionPhase } from "../session";
 
+import { deterministicShufflePermutation } from "./shuffle";
+
 import type { SlideTypeDefinition } from "./types";
 
 const titleField = z.string().trim().max(200).default("");
@@ -55,33 +57,13 @@ export type CorrectOrderPlayerPayload = z.infer<typeof correctOrderPlayerPayload
  */
 const DISPLAY_SHUFFLE_SEED = 0x9e3779b9;
 
-/** Deterministic PRNG (mulberry32) — pure, no Math.random. */
-function mulberry32(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 /**
  * Display permutation: displayPermutation[p] = configured index of the
  * statement shown at display position p. Deterministic; never the identity
  * for length >= 2, so the correct order is never visible pre-reveal.
  */
 export function correctOrderDisplayPermutation(length: number): number[] {
-  const perm = Array.from({ length }, (_, i) => i);
-  const rand = mulberry32(DISPLAY_SHUFFLE_SEED);
-  for (let i = length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [perm[i], perm[j]] = [perm[j] as number, perm[i] as number];
-  }
-  if (length >= 2 && perm.every((v, i) => v === i)) {
-    [perm[0], perm[1]] = [perm[1] as number, perm[0] as number];
-  }
-  return perm;
+  return deterministicShufflePermutation(length, DISPLAY_SHUFFLE_SEED);
 }
 
 /**

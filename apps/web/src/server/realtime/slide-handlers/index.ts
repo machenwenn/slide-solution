@@ -1,6 +1,8 @@
 import { correctOrderHandler } from "./correctorder";
 
 import { leaderboardHandler } from "./leaderboard";
+
+import { matchPairsHandler } from "./matchpairs";
 import { contentHandler } from "./content";
 import { openTextHandler } from "./opentext";
 import { pollHandler } from "./poll";
@@ -29,6 +31,7 @@ const handlers: Record<string, SlideHandler> = {
   truefalse: trueFalseHandler,
   shortanswer: shortAnswerHandler,
   correctorder: correctOrderHandler,
+  matchpairs: matchPairsHandler,
 };
 
 export function getSlideHandler(type: string): SlideHandler | undefined {

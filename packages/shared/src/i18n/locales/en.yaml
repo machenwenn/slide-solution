@@ -20,6 +20,9 @@ editor.correct_answer: Correct answer
 editor.answer_true: "True"
 editor.answer_false: "False"
 editor.statements: Statements (2–10, listed in the correct order)
+editor.pairs: Pairs (2–10, prompt + answer)
+editor.add_pair: Add pair
+editor.answer: Answer
 editor.close: Close
 editor.group_quiz: Quiz
 editor.group_content: Content
@@ -104,6 +107,7 @@ play.true: "True"
 play.false: "False"
 play.answer_placeholder: Your answer…
 play.drag_hint: Drag the statements into the correct order, then submit.
+play.match_hint: Drag each answer onto the matching prompt, then submit.
 play.correct_count_one: "{count} correct answer"
 play.correct_count_other: "{count} correct answers"
 play.answers: Answers

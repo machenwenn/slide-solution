@@ -5,6 +5,8 @@ import type { PublicSlide } from "@slide-solution/shared";
 import { correctOrderSlide } from "./correctorder";
 
 import { leaderboardSlide } from "./leaderboard";
+
+import { matchPairsSlide } from "./matchpairs";
 import { contentSlide } from "./content";
 import { openTextSlide } from "./opentext";
 import { pollSlide } from "./poll";
@@ -33,6 +35,7 @@ export const slideComponents: Record<string, SlideComponents> = {
   truefalse: trueFalseSlide,
   shortanswer: shortAnswerSlide,
   correctorder: correctOrderSlide,
+  matchpairs: matchPairsSlide,
 };
 
 export function getSlideComponents(type: string): SlideComponents | undefined {

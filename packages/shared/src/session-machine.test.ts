@@ -81,8 +81,8 @@ describe("applyHostIntent", () => {
     expect(applyHostIntent(onContent, "reveal", NOW).ok).toBe(false);
   });
 
-  it("reveal is accepted on all question types with revealsAnswer (quiz, truefalse, shortanswer, correctorder)", () => {
-    for (const type of ["pickanswer", "truefalse", "shortanswer", "correctorder"]) {
+  it("reveal is accepted on all question types with revealsAnswer (quiz category)", () => {
+    for (const type of ["pickanswer", "truefalse", "shortanswer", "correctorder", "matchpairs"]) {
       const onSlide = room({
         status: "running",
         phase: "show",
@@ -99,8 +99,8 @@ describe("applyHostIntent", () => {
     }
   });
 
-  it("next from show emits results on question types with revealOnAdvance", () => {
-    for (const type of ["pickanswer", "truefalse", "shortanswer", "correctorder"]) {
+  it("next from show emits results on question types (quiz category) with revealOnAdvance", () => {
+    for (const type of ["pickanswer", "truefalse", "shortanswer", "correctorder", "matchpairs"]) {
       const onSlide = room({
         status: "running",
         phase: "show",

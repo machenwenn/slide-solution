@@ -19,6 +19,9 @@ editor.correct_answer: Richtige Antwort
 editor.answer_true: Wahr
 editor.answer_false: Falsch
 editor.statements: Aussagen (2–10, in der richtigen Reihenfolge)
+editor.pairs: Paare (2–10, Frage + Antwort)
+editor.add_pair: Paar hinzufügen
+editor.answer: Antwort
 editor.close: Schließen
 editor.group_quiz: Quiz
 editor.group_content: Inhalt
@@ -103,6 +106,7 @@ play.true: Wahr
 play.false: Falsch
 play.answer_placeholder: Deine Antwort…
 play.drag_hint: Ziehe die Aussagen in die richtige Reihenfolge und sende ab.
+play.match_hint: Ziehe jede Antwort auf die passende Frage und sende ab.
 play.correct_count_one: "{count} richtige Antwort"
 play.correct_count_other: "{count} richtige Antworten"
 play.answers: Antworten

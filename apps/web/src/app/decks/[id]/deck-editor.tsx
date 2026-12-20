@@ -322,6 +322,20 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
           </ol>
         </div>
       )}
+      {"pairs" in d && (
+        <div className="mt-2">
+          <p className="text-sm text-gray-400">{t("editor.pairs")}</p>
+          <ul className="mt-1 flex flex-col gap-1">
+            {d.pairs.map((pair, i) => (
+              <li key={i} className="rounded border px-2 py-1">
+                <span className="font-semibold">{pair.prompt}</span>
+                <span className="mx-1 text-gray-400">→</span>
+                <span>{pair.answer}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {"acceptedAnswers" in d && (
         <div className="mt-2">
           <p className="text-sm text-gray-400">{t("editor.accepted_answers")}</p>

@@ -32,13 +32,14 @@ All slides share: title, optional image (self-hosted upload), position in deck, 
 | **Open text** | free text answer | wall of answers (newest first, capped display) | host can highlight an answer |
 | **True/False** | tap True or False, timed | true/false distribution, correct answer reveal | scored like quiz |
 | **Short answer** | type a word, timed | accepted answers + correct count at reveal | scored like quiz; 1–20 accepted answers per slide (matched case-insensitively), editable in the deck |
-| **Correct order** | drag & drop 2–10 statements into the correct order, timed | correct order + correct count at reveal | scored like quiz; statements are authored in the correct order in the deck, served shuffled to players |
+| **Correct order** | drag & drop 2–10 statements into the correct order, timed | correct order + correct count at reveal | scored like quiz; statements are authored in the correct order in the deck, served shuffled to players (per-participant display order) |
+| **Match pairs** | drag each answer onto the matching prompt (2–10 pairs), timed | correct pairs + per-pair match count at reveal | scored like quiz (only a fully correct matching scores); pairs authored in the deck, answers served shuffled per participant |
 | **Content** | none | static text + image | used for titles, instructions, section breaks |
 | **Spinner wheel** | none (spectators) | wheel of participant names; host presses "spin", an animation ends on one randomly chosen participant | names appear live as participants join; the winner is selected server-side (random draw) and only the animation runs client-side; host can remove the winner from future spins on this slide (e.g. to draw several distinct people) |
 
 Timer per slide optional (5–300 s), set by host; host can always advance manually.
 
-## 5. Scoring (question slides: pickanswer, true/false, short answer, correct order)
+## 5. Scoring (question slides: pickanswer, true/false, short answer, correct order, match pairs)
 
 - Correct answer: base 500 points + speed bonus up to 500, linear on remaining time.
 - Wrong or no answer: 0.

@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { correctOrderDefinition, correctOrderSlideDataObject } from "./correctorder";
 
+import { matchPairsDefinition, matchPairsSlideDataObject } from "./matchpairs";
+
 import { leaderboardDefinition, leaderboardSlideDataObject } from "./leaderboard";
 import { contentDefinition, contentSlideDataObject } from "./content";
 import { openTextDefinition, openTextSlideDataObject } from "./opentext";
@@ -14,6 +16,8 @@ import { spinnerDefinition, spinnerSlideDataObject } from "./spinner";
 import type { SlideCategory, SlideTypeDefinition } from "./types";
 import { wordCloudDefinition, wordCloudSlideDataObject } from "./wordcloud";
 import type { CorrectOrderAggregate } from "./correctorder";
+
+import type { MatchPairsAggregate } from "./matchpairs";
 
 import type { LeaderboardAggregate } from "./leaderboard";
 import type { ContentAggregate } from "./content";
@@ -42,6 +46,7 @@ export const SLIDE_TYPES = [
   "truefalse",
   "shortanswer",
   "correctorder",
+  "matchpairs",
 ] as const;
 export type SlideTypeName = (typeof SLIDE_TYPES)[number];
 
@@ -57,6 +62,7 @@ export const slideDataSchema = z
     trueFalseSlideDataObject,
     shortAnswerSlideDataObject,
     correctOrderSlideDataObject,
+    matchPairsSlideDataObject,
   ])
   .superRefine((data, ctx) => {
     if (data.type === "pickanswer" && data.correctIndex >= data.options.length) {
@@ -84,6 +90,7 @@ export const slideDefinitions = {
   truefalse: trueFalseDefinition,
   shortanswer: shortAnswerDefinition,
   correctorder: correctOrderDefinition,
+  matchpairs: matchPairsDefinition,
 } as const;
 export type SlideDefinition = (typeof slideDefinitions)[keyof typeof slideDefinitions];
 
@@ -97,7 +104,8 @@ export type SlideAggregate =
   | SpinnerAggregate
   | TrueFalseAggregate
   | ShortAnswerAggregate
-  | CorrectOrderAggregate;
+  | CorrectOrderAggregate
+  | MatchPairsAggregate;
 
 /**
  * Looks up the declarative definition of a slide type by name.
@@ -140,3 +148,7 @@ export * from "./truefalse";
 export * from "./shortanswer";
 
 export * from "./correctorder";
+
+export * from "./matchpairs";
+
+export * from "./shuffle";
