@@ -1,7 +1,8 @@
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
-  DEFAULT_SLIDE_TIMER_SECONDS,
+  effectiveSlideTimer,
+  hasSlideTimer,
   SLIDE_TYPES,
   deckTitleSchema,
   getSlideDefinition,
@@ -18,9 +19,6 @@ const idSchema = z.object({ id: z.string().min(1) });
 // Title bounds come from packages/shared (deckTitleSchema) so the editor UI
 // and this API enforce the same rule.
 const titleSchema = deckTitleSchema;
-// Timer bounds (5..300s, null = none) live in packages/shared so the editor
-// UI and this API enforce exactly the same rule.
-const timerSchema = slideTimerSchema;
 
 // Default authoring data comes from the slide type's own definition
 // (SlideTypeDefinition.defaultData); no per-type switch here.
@@ -108,11 +106,7 @@ export const decksRouter = router({
     .mutation(async ({ ctx, input }) => {
       const deck = await ownedDeck(ctx.user.id, input.id);
       const count = await prisma.slide.count({ where: { deckId: deck.id } });
-      // Timer-less slide types (spinner, leaderboard) get no default timer.
-      const timerSeconds =
-        input.type === "spinner" || input.type === "leaderboard"
-          ? null
-          : DEFAULT_SLIDE_TIMER_SECONDS;
+      const timerSeconds = effectiveSlideTimer(input.type, null);
       const slide = await prisma.slide.create({
         data: {
           deckId: deck.id,
@@ -144,7 +138,7 @@ export const decksRouter = router({
         deckId: z.string().min(1),
         slideId: z.string().min(1),
         data: slideDataSchema,
-        timerSeconds: timerSchema,
+        timerSeconds: slideTimerSchema.nullish(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -161,11 +155,10 @@ export const decksRouter = router({
           message: "Slide type cannot change",
         });
       }
-      // Timer-less slide types (spinner, leaderboard) always save timer null.
-      const timerSeconds =
-        slide.type === "spinner" || slide.type === "leaderboard"
-          ? null
-          : (input.timerSeconds ?? null);
+      if (hasSlideTimer(slide.type) && input.timerSeconds == null) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
+      }
+      const timerSeconds = effectiveSlideTimer(slide.type, input.timerSeconds ?? null);
       return prisma.slide.update({
         where: { id: slide.id },
         data: {
