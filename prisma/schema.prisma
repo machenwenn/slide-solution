@@ -38,15 +38,15 @@ model Deck {
 }
 
 model Slide {
-  id           String   @id @default(cuid())
+  id           String  @id @default(cuid())
   deckId       String
-  deck         Deck     @relation(fields: [deckId], references: [id], onDelete: Cascade)
+  deck         Deck    @relation(fields: [deckId], references: [id], onDelete: Cascade)
   position     Int
   type         String
   data         Json
   timerSeconds Int?
   imageId      String?
-  image        Media?   @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  image        Media?  @relation(fields: [imageId], references: [id], onDelete: SetNull)
 
   @@unique([deckId, position])
 }
