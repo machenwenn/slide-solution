@@ -325,8 +325,13 @@ jobs:
           cat /tmp/server.log
           exit 1
 
-      - name: Load test (200 players)
+      - name: Load test (200 players, single session)
         run: SMOKE_URL=http://localhost:3001 PLAYERS=200 node scripts/load-test.mjs
+
+      # Multi-session load + isolation: 5 concurrent sessions x 40 players,
+      # verifies no event/answer/leaderboard leakage across rooms.
+      - name: Load test (5 sessions x 40 players, isolation checks)
+        run: SMOKE_URL=http://localhost:3001 node scripts/load-test-multisession.mjs
 
   deploy:
     needs: [check, integration, e2e, load-test]
