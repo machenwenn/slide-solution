@@ -24,6 +24,7 @@ function TrueFalseEditor({ deckId, slide }: SlideEditorProps) {
     <SlideEditorFrame slide={slide}>
       <EditorCommon
         editor={editor}
+        showTitle={false}
         onSave={() => editor.save({ type: "truefalse", question, correctAnswer })}
       >
         <label className="flex flex-col gap-1 text-sm">

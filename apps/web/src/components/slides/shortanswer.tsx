@@ -23,6 +23,7 @@ function ShortAnswerEditor({ deckId, slide }: SlideEditorProps) {
     <SlideEditorFrame slide={slide}>
       <EditorCommon
         editor={editor}
+        showTitle={false}
         onSave={() => editor.save({ type: "shortanswer", question, acceptedAnswers })}
       >
         <label className="flex flex-col gap-1 text-sm">

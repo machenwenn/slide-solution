@@ -15,6 +15,7 @@ function QuizEditor({ deckId, slide }: SlideEditorProps) {
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon
+        showTitle={false}
         editor={editor}
         onSave={() => editor.save({ type: "pickanswer", question, options, correctIndex })}
       >

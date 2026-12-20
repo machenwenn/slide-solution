@@ -19,6 +19,7 @@ import {
   type SlideEventPayload,
   type ViewerHelloAck,
   countdownFraction,
+  isQuizCategory,
 } from "@slide-solution/shared";
 import { SessionMusic } from "@/components/session-music";
 
@@ -193,7 +194,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
           />
         </div>
       )}
-      {slide?.type === "pickanswer" && (state.phase === "show" || state.phase === "locked") && (
+      {slide && isQuizCategory(slide.type) && (state.phase === "show" || state.phase === "locked") && (
         <div className="absolute left-4 top-16 z-10 rounded bg-gray-900/80 px-3 py-1 text-sm sm:top-20">
           {t("s.answered_count", {
             answered: Number(state.slideState?.answeredCount ?? 0),

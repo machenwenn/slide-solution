@@ -31,6 +31,7 @@ function CorrectOrderEditor({ deckId, slide }: SlideEditorProps) {
     <SlideEditorFrame slide={slide}>
       <EditorCommon
         editor={editor}
+        showTitle={false}
         onSave={() => editor.save({ type: "correctorder", question, statements })}
       >
         <label className="flex flex-col gap-1 text-sm">
