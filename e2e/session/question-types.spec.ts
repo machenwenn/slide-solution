@@ -4,8 +4,7 @@ import {
   createDeckWithSlide,
   joinPlayer,
   registerHost,
-  startSession,
-} from "../support/test-utils";
+  startSession, mouseDrag } from "../support/test-utils";
 
 // E2E for the quiz-category question slides added after the pickanswer rename:
 // truefalse, shortanswer, correctorder, matchpairs. Each test: host creates a
@@ -97,7 +96,7 @@ test("correctorder: player drags statements into the correct order", async ({ br
   await expect(items).toHaveCount(2);
   const firstText = (await items.first().textContent()) ?? "";
   if (firstText.includes("Statement 2")) {
-    await items.nth(1).dragTo(items.nth(0));
+    await mouseDrag(player, items.nth(1), items.nth(0));
   }
   await player.getByRole("button", { name: "Submit", exact: true }).click();
   await expect(player.getByText(/Answer submitted\.|Answers are closed\./)).toBeVisible();
@@ -126,8 +125,8 @@ test("matchpairs: player drags each answer onto the matching prompt", async ({ b
 
   // Answers (left, draggable) are shuffled per participant; prompts (right)
   // are the drop targets. Drag by visible text so the shuffle is irrelevant.
-  await player.locator("li", { hasText: "Answer 1" }).dragTo(player.locator("li", { hasText: "Prompt 1" }));
-  await player.locator("li", { hasText: "Answer 2" }).dragTo(player.locator("li", { hasText: "Prompt 2" }));
+  await mouseDrag(player, player.locator("li", { hasText: "Answer 1" }), player.locator("li", { hasText: "Prompt 1" }));
+  await mouseDrag(player, player.locator("li", { hasText: "Answer 2" }), player.locator("li", { hasText: "Prompt 2" }));
   await player.getByRole("button", { name: "Submit", exact: true }).click();
   await expect(player.getByText(/Answer submitted\.|Answers are closed\./)).toBeVisible();
 

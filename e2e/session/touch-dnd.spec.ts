@@ -146,7 +146,8 @@ test("touch: a quick swipe scrolls the page instead of starting a drag", async (
   const items = player.locator("ol li");
   await expect(items).toHaveCount(2);
   const before = (await items.first().textContent()) ?? "";
-  await quickFlick(player, items.first(), 140); // no hold → no drag activation
+  // flick on the question text (not the drag handle): must not start a drag
+  await quickFlick(player, player.locator("p").filter({ hasText: "correct order" }), 140);
   const after = (await items.first().textContent()) ?? "";
-  expect(after).toEqual(before); // order unchanged: scroll preserved, no accidental drag
+  expect(after).toEqual(before); // order unchanged: no accidental drag on swipe
 });
