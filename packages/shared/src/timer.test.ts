@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   SLIDE_TIMER_MAX_SECONDS,
   SLIDE_TIMER_MIN_SECONDS,
+  effectiveSlideTimer,
   slideTimerSchema,
 } from "./timer";
 
@@ -27,8 +28,21 @@ describe("slideTimerSchema", () => {
     expect(slideTimerSchema.safeParse(5.5).success).toBe(false);
   });
 
-  it("accepts null/undefined (no timer)", () => {
-    expect(slideTimerSchema.safeParse(null).success).toBe(true);
-    expect(slideTimerSchema.safeParse(undefined).success).toBe(true);
+  it("rejects missing durations", () => {
+    expect(slideTimerSchema.safeParse(null).success).toBe(false);
+    expect(slideTimerSchema.safeParse(undefined).success).toBe(false);
+  });
+});
+
+describe("effectiveSlideTimer", () => {
+  it.each(["quiz", "poll", "wordcloud", "opentext", "content"])("normalizes %s", (type) => {
+    expect(effectiveSlideTimer(type, null)).toBe(10);
+    expect(effectiveSlideTimer(type, 4)).toBe(10);
+    expect(effectiveSlideTimer(type, 5)).toBe(5);
+    expect(effectiveSlideTimer(type, 300)).toBe(300);
+  });
+
+  it.each(["spinner", "leaderboard"])("keeps %s untimed", (type) => {
+    expect(effectiveSlideTimer(type, 10)).toBeNull();
   });
 });
