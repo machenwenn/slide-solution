@@ -8,13 +8,13 @@ import type { InputHTMLAttributes, TextareaHTMLAttributes } from "react";
 const CONTROL =
   "w-full rounded-control border border-line-strong bg-surface px-3 text-base text-ink placeholder:text-ink-muted/60 transition-colors duration-fast focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary disabled:opacity-50 h-11";
 
-export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {}
+export type InputProps = InputHTMLAttributes<HTMLInputElement>;
 
 export function Input({ className = "", ...rest }: InputProps) {
   return <input className={`${CONTROL} ${className}`} {...rest} />;
 }
 
-export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {}
+export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement>;
 
 export function Textarea({ className = "", ...rest }: TextareaProps) {
   return (
