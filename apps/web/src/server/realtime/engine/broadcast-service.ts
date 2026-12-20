@@ -33,21 +33,6 @@ function listParticipants(room: RoomRuntime) {
 }
 
 /**
- * Participants that must answer before a "once" slide auto-locks: currently
- * connected and not kicked. Disconnected or kicked players stay in
- * room.participants (persisted roster, leaderboard, CSV) but must not block
- * the auto-lock — otherwise one player closing their phone would stall the
- * quiz until the timer runs out.
- */
-export function activeParticipantCount(room: RoomRuntime): number {
-  let n = 0;
-  for (const p of room.participants.values()) {
-    if (p.socketIds.size > 0 && p.kickedAt === null) n++;
-  }
-  return n;
-}
-
-/**
  * Broadcasts the full current state to the room. Player sockets receive a
  * personalized snapshot (with their own `self`: score, answeredSlideId);
  * host/projector sockets receive the generic state.
@@ -87,6 +72,7 @@ function publicSlide(room: RoomRuntime, index: number): PublicSlide | null {
 }
 
 export function buildState(room: RoomRuntime): SessionState {
+  const current = room.slideIndex === null ? undefined : room.slides[room.slideIndex];
   return {
     pin: room.pin,
     status: room.status,
@@ -97,7 +83,12 @@ export function buildState(room: RoomRuntime): SessionState {
     slidesCount: room.slides.length,
     slide: room.slideIndex === null ? null : publicSlide(room, room.slideIndex),
     participants: listParticipants(room),
-    slideState: { ...room.slideState },
+    slideState: {
+      ...room.slideState,
+      ...(current?.type === "quiz"
+        ? { answeredCount: room.answers.get(current.id)?.size ?? 0 }
+        : {}),
+    },
     reactions: { ...room.reactions },
   };
 }

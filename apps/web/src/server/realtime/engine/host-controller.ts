@@ -22,7 +22,7 @@ import { applyIntent } from "./session-engine";
 import { kickParticipant } from "./player-controller";
 
 // Host- and viewer-facing socket handlers: hello handshakes, host intents
-// (start/next/lock/reveal/end), per-slide host actions and moderation (kick).
+// (start/next/reveal/end), per-slide host actions and moderation (kick).
 
 export async function handleHostHello(
   io: Server,
@@ -167,7 +167,16 @@ export async function handleHostIntent(
     cb?.({ ok: false, reason: "forbidden" });
     return;
   }
-  const ok = await applyIntent(io, room, intent);
+  // Only the server timer and answer service may close a question. Check
+  // inside the room queue so a second Next cannot skip an open quiz.
+  const ok = await applyIntent(io, room, intent, () => {
+    if (intent === "lock" || intent === "tick") return false;
+    if (intent === "reveal") return room.phase === "locked";
+    if (intent === "next" && room.phase === "show" && room.slideIndex !== null) {
+      return room.slides[room.slideIndex]?.type !== "quiz";
+    }
+    return true;
+  });
   cb?.(ok ? { ok: true } : { ok: false, reason: "invalid_transition" });
 }
 

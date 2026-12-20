@@ -33,8 +33,8 @@ editor.slide_types: 幻灯片类型
 editor.slides: 幻灯片
 editor.start_live: 开始直播活动
 editor.starting: 正在启动…
-editor.timer: 计时器（秒，5–300，留空 = 不计时）
-editor.timer_placeholder: 无
+editor.timer: 时长（秒）
+editor.timer_hint: 必填。请输入 5 至 300 秒（5 分钟）之间的整数。
 editor.title: 标题
 editor.type: 类型
 editor.untitled: （未命名）
@@ -120,7 +120,7 @@ reactions.laugh: 大笑
 reactions.wow: 惊讶
 reactions.sad: 难过
 s.answers_closed: 答案已关闭…
-s.answered_count: "已回答 {answered}/{total}"
+s.answered_count: "已收到的回答: {answered}"
 s.connected_one: "已连接 {count} 位参与者"
 s.connected_other: "已连接 {count} 位参与者"
 s.connecting: "正在连接活动 {pin}…"

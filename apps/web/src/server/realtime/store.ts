@@ -1,4 +1,5 @@
 import {
+  effectiveSlideTimer,
   emptyReactionCounts,
   parseSlideData,
   type ReactionCounts,
@@ -141,7 +142,7 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     id: s.id,
     position: s.position,
     type: s.type,
-    timerSeconds: s.timerSeconds,
+    timerSeconds: effectiveSlideTimer(s.type, s.timerSeconds),
     data: parseSlideData(s.data),
     imageUrl: null,
   }));

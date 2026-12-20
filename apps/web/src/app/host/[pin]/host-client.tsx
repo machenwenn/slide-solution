@@ -162,18 +162,7 @@ export default function HostClient({ pin }: { pin: string }) {
                   key={p.id}
                   className="flex items-center justify-between rounded border px-3 py-1 text-sm"
                 >
-                  {/* Only connected, non-kicked players are listed: a kick or a
-                      websocket disconnect removes the pseudo from this list
-                      (the persisted session/leaderboard/CSV keep it). */}
                   <span className="truncate">{p.displayName}</span>
-                  <button
-                    type="button"
-                    onClick={() => intent(SOCKET_EVENTS.HOST_KICK, { participantId: p.id })}
-                    disabled={busy}
-                    className="ml-2 shrink-0 rounded border border-red-500 px-2 py-1 text-red-400 disabled:opacity-50"
-                  >
-                    {t("host.kick")}
-                  </button>
                 </li>
               ))}
           </ul>
@@ -215,12 +204,9 @@ export default function HostClient({ pin }: { pin: string }) {
             {t("host.start")}
           </button>
         )}
-        {(state.phase === "show" || state.phase === "locked") && (
+        {(state.phase === "locked" || (state.phase === "show" && slide?.type !== "quiz")) && (
           <>
-            {/* Reveal must stay reachable in "locked" too: the engine auto-locks
-                a quiz slide once every connected player has answered, and the
-                state machine accepts reveal from show OR locked. */}
-            {slide?.type === "quiz" && (
+            {state.phase === "locked" && slide?.type === "quiz" && (
               <button onClick={() => intent(SOCKET_EVENTS.HOST_REVEAL)} disabled={busy} className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50">
                 {t("host.reveal")}
               </button>

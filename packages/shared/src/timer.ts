@@ -1,3 +1,4 @@
+import { DEFAULT_SLIDE_TIMER_SECONDS } from "./constants";
 import { z } from "zod";
 
 /** Per-slide timer bounds (seconds). The server is the only enforcer (ADR 0004);
@@ -5,13 +6,22 @@ import { z } from "zod";
 export const SLIDE_TIMER_MIN_SECONDS = 5;
 export const SLIDE_TIMER_MAX_SECONDS = 300;
 
-/** Timer input schema: integer seconds within bounds, or null/undefined = no timer. */
+/** Timer input schema: integer seconds within bounds. */
 export const slideTimerSchema = z
   .number()
   .int()
   .min(SLIDE_TIMER_MIN_SECONDS)
-  .max(SLIDE_TIMER_MAX_SECONDS)
-  .nullish();
+  .max(SLIDE_TIMER_MAX_SECONDS);
+
+export function hasSlideTimer(type: string): boolean {
+  return type !== "spinner" && type !== "leaderboard";
+}
+
+/** Legacy decks may have been saved without a duration. */
+export function effectiveSlideTimer(type: string, seconds: number | null): number | null {
+  if (!hasSlideTimer(type)) return null;
+  return slideTimerSchema.safeParse(seconds).data ?? DEFAULT_SLIDE_TIMER_SECONDS;
+}
 
 /**
  * Fraction (0..1) of a countdown bar to display, from the remaining whole

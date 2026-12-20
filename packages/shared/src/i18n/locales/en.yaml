@@ -34,8 +34,8 @@ editor.slide_types: Slide types
 editor.slides: Slides
 editor.start_live: Start live session
 editor.starting: Starting…
-editor.timer: Timer (seconds, 5–300, empty = none)
-editor.timer_placeholder: none
+editor.timer: Duration (seconds)
+editor.timer_hint: Required. Enter a whole number from 5 to 300 seconds (5 minutes).
 editor.title: Title
 editor.type: Type
 editor.untitled: (untitled)
@@ -121,7 +121,7 @@ reactions.laugh: Laugh
 reactions.wow: Wow
 reactions.sad: Sad
 s.answers_closed: Answers closed…
-s.answered_count: "{answered}/{total} answered"
+s.answered_count: "Answers received: {answered}"
 s.connected_one: "{count} player connected"
 s.connected_other: "{count} players connected"
 s.connecting: Connecting to session {pin}…

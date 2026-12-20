@@ -197,7 +197,6 @@ export default function ProjectorClient({ pin }: { pin: string }) {
         <div className="absolute left-4 top-16 z-10 rounded bg-gray-900/80 px-3 py-1 text-sm sm:top-20">
           {t("s.answered_count", {
             answered: Number(state.slideState?.answeredCount ?? 0),
-            total: state.participants.length,
           })}
         </div>
       )}
@@ -220,7 +219,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
         </header>
       )}
       {state.phase !== "ended" && (
-        <div className="flex justify-end border-b border-gray-800 bg-gray-900 px-4 py-1 text-sm text-gray-400">
+        <div role="status" data-testid="connected-count" className="flex justify-end border-b border-gray-800 bg-gray-900 px-4 py-1 text-lg font-semibold text-gray-100">
           {tPlural("s.connected", state.participants.length)}
         </div>
       )}
