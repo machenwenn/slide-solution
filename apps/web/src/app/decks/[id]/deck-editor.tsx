@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { DECK_TITLE_MAX_LENGTH, slideCategory, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
+import { DECK_TITLE_MAX_LENGTH, slideCategory, slideDisplayTitle, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { optionColor } from "@/components/slides/option-colors";
 import { trpc } from "@/lib/trpc";
@@ -147,7 +147,7 @@ export default function DeckEditor({ id }: { id: string }) {
                 >
                   <span className="flex items-center gap-2">
                     <span className="min-w-0 flex-1 truncate">
-                      {t("editor.slide_item", { position: index + 1, title: slide.data.title || slide.type })}
+                      {t("editor.slide_item", { position: index + 1, title: slideDisplayTitle(slide.data) })}
                     </span>
                     <span className="shrink-0 rounded border border-gray-700 px-1 text-xs capitalize text-gray-400">
                       {slide.type}
@@ -304,7 +304,7 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
           <span className="font-mono">{slide.timerSeconds}s</span>
         )}
       </div>
-      <h3 className="mt-2 text-xl font-bold">{d.title || t("editor.untitled")}</h3>
+      <h3 className="mt-2 text-xl font-bold">{slideDisplayTitle(d)}</h3>
       {"question" in d && <p className="mt-1 text-gray-300">{d.question}</p>}
       {"prompt" in d && <p className="mt-1 text-gray-300">{d.prompt}</p>}
       {"body" in d && d.body && (

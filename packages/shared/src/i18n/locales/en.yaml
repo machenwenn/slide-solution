@@ -51,7 +51,6 @@ editor.timer: Duration (seconds)
 editor.timer_hint: Required. Enter a whole number from 5 to 300 seconds (5 minutes).
 editor.title: Title
 editor.type: Type
-editor.untitled: (untitled)
 editor.up: Up
 home.my_decks: My decks
 home.profile: My profile
@@ -84,7 +83,6 @@ host.status_line_one: "Phase: {phase} — slide {current}/{total} — {count} pl
 host.status_line_other: "Phase: {phase} — slide {current}/{total} — {count} players"
 host.time_left: — {count}s left
 host.title: Host console — PIN {pin}
-host.untitled: (untitled)
 host.winner: "Winner: {name}"
 login.back_home: Back to home
 login.email: Email

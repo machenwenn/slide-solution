@@ -50,7 +50,6 @@ editor.timer: 时长（秒）
 editor.timer_hint: 必填。请输入 5 至 300 秒（5 分钟）之间的整数。
 editor.title: 标题
 editor.type: 类型
-editor.untitled: （未命名）
 editor.up: 上移
 home.my_decks: 我的演示文稿
 home.profile: 我的资料
@@ -83,7 +82,6 @@ host.status_line_one: "阶段：{phase} — 幻灯片 {current}/{total} — {cou
 host.status_line_other: "阶段：{phase} — 幻灯片 {current}/{total} — {count} 位参与者"
 host.time_left: "— 剩余 {count} 秒"
 host.title: "主持人控制台 — PIN {pin}"
-host.untitled: （未命名）
 host.winner: "获奖者：{name}"
 login.back_home: 返回首页
 login.email: 邮箱

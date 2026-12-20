@@ -50,7 +50,6 @@ editor.timer: Dauer (Sekunden)
 editor.timer_hint: Pflichtfeld. Ganze Zahl von 5 bis 300 Sekunden (5 Minuten) eingeben.
 editor.title: Titel
 editor.type: Typ
-editor.untitled: (ohne Titel)
 editor.up: Nach oben
 home.my_decks: Meine Präsentationen
 home.profile: Mein Profil
@@ -83,7 +82,6 @@ host.status_line_one: "Phase: {phase} — Folie {current}/{total} — {count} Sp
 host.status_line_other: "Phase: {phase} — Folie {current}/{total} — {count} Spieler"
 host.time_left: "— noch {count} s"
 host.title: "Moderator-Konsole — PIN {pin}"
-host.untitled: (ohne Titel)
 host.winner: "Gewinner: {name}"
 login.back_home: Zurück zur Startseite
 login.email: E-Mail

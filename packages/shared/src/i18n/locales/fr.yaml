@@ -50,7 +50,6 @@ editor.timer: Durée (secondes)
 editor.timer_hint: Durée obligatoire. Saisissez un nombre entier de 5 à 300 secondes (5 minutes).
 editor.title: Titre
 editor.type: Type
-editor.untitled: (sans titre)
 editor.up: Monter
 home.my_decks: Mes présentations
 home.profile: Mon profil
@@ -83,7 +82,6 @@ host.status_line_one: "Phase : {phase} — diapositive {current}/{total} — {co
 host.status_line_other: "Phase : {phase} — diapositive {current}/{total} — {count} joueurs"
 host.time_left: "— encore {count} s"
 host.title: "Console d'animation — PIN {pin}"
-host.untitled: (sans titre)
 host.winner: "Gagnant : {name}"
 login.back_home: Retour à l'accueil
 login.email: E-mail

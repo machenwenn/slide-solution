@@ -188,7 +188,7 @@ export default function HostClient({ pin }: { pin: string }) {
       {slide && (
         <div className="mt-4 rounded border p-4">
           <p className="text-sm text-gray-400 capitalize">{t("host.slide_type", { type: slide.type })}</p>
-          <p className="text-lg font-semibold">{slideData?.title || t("host.untitled")}</p>
+          <p className="text-lg font-semibold">{slideData ? slideDisplayTitle(slideData) : null}</p>
           {slideComponents && (
             <slideComponents.host
               slide={slide}

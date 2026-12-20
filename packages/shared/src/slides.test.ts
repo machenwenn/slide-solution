@@ -19,6 +19,7 @@ import {
   aggregateMatchPairs,
   parseSlideData,
   slideCategory,
+  slideDisplayTitle,
   pollPlayerPayloadSchema,
   shortAnswerPlayerPayloadSchema,
   trueFalsePlayerPayloadSchema,
@@ -280,6 +281,19 @@ describe("slideDefinitions registry (declarative behavioral flags)", () => {
     expect(isQuizCategory("poll")).toBe(false);
     expect(isQuizCategory("video")).toBe(false);
     expect(slideCategory("content")).toBe("content");
+  });
+
+  it("slideDisplayTitle falls back to question/prompt/body/type, never empty", () => {
+    expect(
+      slideDisplayTitle({ type: "pickanswer", title: "", question: "2+2?", options: ["3", "4"], correctIndex: 1 }),
+    ).toBe("2+2?");
+    expect(slideDisplayTitle({ type: "pickanswer", title: "My title", question: "2+2?", options: ["3", "4"], correctIndex: 1 })).toBe("My title");
+    expect(slideDisplayTitle({ type: "wordcloud", title: "", prompt: "One word?" })).toBe("One word?");
+    expect(slideDisplayTitle({ type: "content", title: "", body: "line1\nline2" })).toBe("line1");
+    expect(slideDisplayTitle({ type: "spinner", title: "" })).toBe("spinner");
+    expect(
+      slideDisplayTitle({ type: "truefalse", title: "", question: "Sky?", correctAnswer: true }),
+    ).toBe("Sky?");
   });
 
   it("quiz: once-only answers, no live results, scores on advance, defaults validate", () => {

@@ -134,6 +134,20 @@ export function isQuizCategory(type: string): boolean {
   return slideCategory(type) === "quiz";
 }
 
+/**
+ * Human-readable label for a slide in lists and panels. Question slides carry
+ * no title (the question is the content), so fall back to question, then
+ * prompt, then the first line of the body, then the type name — never an
+ * "(untitled)" placeholder.
+ */
+export function slideDisplayTitle(data: SlideData): string {
+  if (data.title) return data.title;
+  if ("question" in data && data.question) return data.question;
+  if ("prompt" in data && data.prompt) return data.prompt;
+  if ("body" in data && data.body) return data.body.split("\n")[0] ?? data.type;
+  return data.type;
+}
+
 export * from "./types";
 export * from "./leaderboard";
 export * from "./pickanswer";
