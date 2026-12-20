@@ -33,8 +33,8 @@ editor.slide_types: Types de diapositives
 editor.slides: Diapositives
 editor.start_live: Démarrer la session en direct
 editor.starting: Démarrage…
-editor.timer: "Minuteur (secondes, 5–300, vide = aucun)"
-editor.timer_placeholder: aucun
+editor.timer: Durée (secondes)
+editor.timer_hint: Durée obligatoire. Saisissez un nombre entier de 5 à 300 secondes (5 minutes).
 editor.title: Titre
 editor.type: Type
 editor.untitled: (sans titre)
@@ -120,7 +120,7 @@ reactions.laugh: Rire
 reactions.wow: Étonné
 reactions.sad: Triste
 s.answers_closed: Réponses closes…
-s.answered_count: "{answered}/{total} ont répondu"
+s.answered_count: "Réponses reçues : {answered}"
 s.connected_one: "{count} joueur connecté"
 s.connected_other: "{count} joueurs connectés"
 s.connecting: "Connexion à la session {pin}…"
