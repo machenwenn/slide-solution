@@ -22,7 +22,8 @@ export const trueFalsePlayerPayloadSchema = z.object({
 export type TrueFalsePlayerPayload = z.infer<typeof trueFalsePlayerPayloadSchema>;
 
 export interface TrueFalseAggregate {
-  type: "truefalse";
+  type: "truefalse",
+
   trueCount: number;
   falseCount: number;
   total: number;
@@ -60,6 +61,7 @@ export const trueFalseDefinition: SlideTypeDefinition<
   TrueFalseAggregate
 > = {
   type: "truefalse",
+  category: "quiz",
   dataSchema: trueFalseSlideDataObject,
   playerPayloadSchema: trueFalsePlayerPayloadSchema,
   aggregate: aggregateTrueFalse,

@@ -46,7 +46,8 @@ export function isAcceptedShortAnswer(
 }
 
 export interface ShortAnswerAggregate {
-  type: "shortanswer";
+  type: "shortanswer",
+
   total: number;
   correctCount: number;
 }
@@ -74,6 +75,7 @@ export const shortAnswerDefinition: SlideTypeDefinition<
   ShortAnswerAggregate
 > = {
   type: "shortanswer",
+  category: "quiz",
   dataSchema: shortAnswerSlideDataObject,
   playerPayloadSchema: shortAnswerPlayerPayloadSchema,
   aggregate: aggregateShortAnswer,

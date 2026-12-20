@@ -12,7 +12,9 @@ import {
   getSlideDefinition,
   isAcceptedShortAnswer,
   isCorrectOrder,
+  isQuizCategory,
   parseSlideData,
+  slideCategory,
   pollPlayerPayloadSchema,
   shortAnswerPlayerPayloadSchema,
   trueFalsePlayerPayloadSchema,
@@ -260,6 +262,20 @@ describe("slideDefinitions registry (declarative behavioral flags)", () => {
       expect(slideDefinitions[type].type).toBe(type);
     }
     expect(getSlideDefinition("video")).toBeUndefined();
+  });
+
+  it("every type declares a valid category; quiz category = scored question types", () => {
+    const quizTypes: string[] = [];
+    for (const type of SLIDE_TYPES) {
+      const category = slideCategory(type);
+      expect(["quiz", "content", "interactive"]).toContain(category);
+      if (category === "quiz") quizTypes.push(type);
+    }
+    expect(quizTypes.sort()).toEqual(["correctorder", "pickanswer", "shortanswer", "truefalse"]);
+    expect(isQuizCategory("pickanswer")).toBe(true);
+    expect(isQuizCategory("poll")).toBe(false);
+    expect(isQuizCategory("video")).toBe(false);
+    expect(slideCategory("content")).toBe("content");
   });
 
   it("quiz: once-only answers, no live results, scores on advance, defaults validate", () => {

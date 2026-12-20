@@ -11,7 +11,7 @@ import { trueFalseDefinition, trueFalseSlideDataObject } from "./truefalse";
 import { pollDefinition, pollSlideDataObject } from "./poll";
 import { pickAnswerDefinition, pickAnswerSlideDataObject } from "./pickanswer";
 import { spinnerDefinition, spinnerSlideDataObject } from "./spinner";
-import type { SlideTypeDefinition } from "./types";
+import type { SlideCategory, SlideTypeDefinition } from "./types";
 import { wordCloudDefinition, wordCloudSlideDataObject } from "./wordcloud";
 import type { CorrectOrderAggregate } from "./correctorder";
 
@@ -110,6 +110,20 @@ export function getSlideDefinition(
   return (slideDefinitions as Record<string, SlideTypeDefinition<SlideData, unknown, SlideAggregate>>)[
     type
   ];
+}
+
+/** Deck-editor group of a slide type ("quiz" | "content" | "interactive"). */
+export function slideCategory(type: string): SlideCategory | undefined {
+  return getSlideDefinition(type)?.category;
+}
+
+/**
+ * True for scored question slides (pickanswer, truefalse, shortanswer,
+ * correctorder, matchpairs...): they auto-insert a leaderboard slide after
+ * them and share the question-only editor layout.
+ */
+export function isQuizCategory(type: string): boolean {
+  return slideCategory(type) === "quiz";
 }
 
 export * from "./types";

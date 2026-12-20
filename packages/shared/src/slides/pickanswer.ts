@@ -19,7 +19,8 @@ export const pickAnswerPlayerPayloadSchema = z.object({
 export type PickAnswerPlayerPayload = z.infer<typeof pickAnswerPlayerPayloadSchema>;
 
 export interface PickAnswerAggregate {
-  type: "pickanswer";
+  type: "pickanswer",
+
   counts: number[];
   total: number;
   correctIndex: number;
@@ -51,6 +52,7 @@ export const pickAnswerDefinition: SlideTypeDefinition<
   PickAnswerAggregate
 > = {
   type: "pickanswer",
+  category: "quiz",
   dataSchema: pickAnswerSlideDataObject,
   playerPayloadSchema: pickAnswerPlayerPayloadSchema,
   aggregate: aggregatePickAnswer,

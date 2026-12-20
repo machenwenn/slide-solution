@@ -66,6 +66,7 @@ Slide types are plugins in three layers; **the game engine, the socket contract 
 ```ts
 interface SlideTypeDefinition<D, P, A> {
   type: string;
+  category: "quiz" | "content" | "interactive"; // deck-editor grouping; "quiz" = scored question slides (auto-insert a leaderboard slide after them)
   dataSchema: ZodSchema<D>;            // authoring data (stored in Slide.data)
   playerPayloadSchema: ZodSchema<P> | null; // participant input; null = none
   aggregate(payloads: P[], data: D): A;     // pure server-side reducer

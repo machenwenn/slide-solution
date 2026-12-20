@@ -103,7 +103,8 @@ export function isCorrectOrder(order: number[], statementCount: number): boolean
 }
 
 export interface CorrectOrderAggregate {
-  type: "correctorder";
+  type: "correctorder",
+
   total: number;
   correctCount: number;
   /** Configured (correct) order as index sequence, for the reveal screen. */
@@ -138,6 +139,7 @@ export const correctOrderDefinition: SlideTypeDefinition<
   CorrectOrderAggregate
 > = {
   type: "correctorder",
+  category: "quiz",
   dataSchema: correctOrderSlideDataObject,
   playerPayloadSchema: correctOrderPlayerPayloadSchema,
   aggregate: aggregateCorrectOrder,

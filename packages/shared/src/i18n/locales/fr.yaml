@@ -20,6 +20,9 @@ editor.answer_true: Vrai
 editor.answer_false: Faux
 editor.statements: Énoncés (2–10, dans le bon ordre)
 editor.close: Fermer
+editor.group_quiz: Quiz
+editor.group_content: Contenu
+editor.group_interactive: Interactif / brise-glace
 editor.body: Corps du texte
 editor.delete: Supprimer
 editor.down: Descendre

@@ -20,6 +20,9 @@ editor.answer_true: Wahr
 editor.answer_false: Falsch
 editor.statements: Aussagen (2–10, in der richtigen Reihenfolge)
 editor.close: Schließen
+editor.group_quiz: Quiz
+editor.group_content: Inhalt
+editor.group_interactive: Interaktiv / Icebreaker
 editor.body: Text
 editor.delete: Löschen
 editor.down: Nach unten

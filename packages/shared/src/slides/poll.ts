@@ -17,7 +17,8 @@ export const pollPlayerPayloadSchema = z.object({
 export type PollPlayerPayload = z.infer<typeof pollPlayerPayloadSchema>;
 
 export interface PollAggregate {
-  type: "poll";
+  type: "poll",
+
   counts: number[];
   total: number;
 }
@@ -42,6 +43,7 @@ export const pollDefinition: SlideTypeDefinition<
   PollAggregate
 > = {
   type: "poll",
+  category: "interactive",
   dataSchema: pollSlideDataObject,
   playerPayloadSchema: pollPlayerPayloadSchema,
   aggregate: aggregatePoll,

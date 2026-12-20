@@ -16,7 +16,8 @@ export const openTextPlayerPayloadSchema = z.object({
 export type OpenTextPlayerPayload = z.infer<typeof openTextPlayerPayloadSchema>;
 
 export interface OpenTextAggregate {
-  type: "opentext";
+  type: "opentext",
+
   total: number;
 }
 
@@ -47,6 +48,7 @@ export const openTextDefinition: SlideTypeDefinition<
   OpenTextAggregate
 > = {
   type: "opentext",
+  category: "interactive",
   dataSchema: openTextSlideDataObject,
   playerPayloadSchema: openTextPlayerPayloadSchema,
   aggregate: aggregateOpenText,

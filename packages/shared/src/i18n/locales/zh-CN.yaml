@@ -20,6 +20,9 @@ editor.answer_true: 正确
 editor.answer_false: 错误
 editor.statements: 陈述（2–10，按正确顺序排列）
 editor.close: 关闭
+editor.group_quiz: 测验
+editor.group_content: 内容
+editor.group_interactive: 互动 / 破冰
 editor.body: 正文
 editor.delete: 删除
 editor.down: 下移

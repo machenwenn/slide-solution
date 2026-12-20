@@ -21,6 +21,9 @@ editor.answer_true: "True"
 editor.answer_false: "False"
 editor.statements: Statements (2–10, listed in the correct order)
 editor.close: Close
+editor.group_quiz: Quiz
+editor.group_content: Content
+editor.group_interactive: Interactive / icebreaker
 editor.body: Body
 editor.delete: Delete
 editor.down: Down

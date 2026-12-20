@@ -2,13 +2,30 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { DECK_TITLE_MAX_LENGTH, t, SLIDE_TYPES } from "@slide-solution/shared";
+import { DECK_TITLE_MAX_LENGTH, slideCategory, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { optionColor } from "@/components/slides/option-colors";
 import { trpc } from "@/lib/trpc";
 import { useLocale } from "@slide-solution/ui";
 
 type DeckSlide = EditorSlide;
+
+// Add-slide modal groups the types by their declarative category (quiz /
+// content / interactive), in this display order.
+const CATEGORY_ORDER: readonly SlideCategory[] = ["quiz", "content", "interactive"];
+
+function slideTypesByCategory(category: SlideCategory): readonly SlideTypeName[] {
+  return SLIDE_TYPES.filter((st) => slideCategory(st) === category);
+}
+
+// Labels are explicit (t() is typed on literal keys, no dynamic key lookup).
+function categoryLabels(): Record<SlideCategory, string> {
+  return {
+    quiz: t("editor.group_quiz"),
+    content: t("editor.group_content"),
+    interactive: t("editor.group_interactive"),
+  };
+}
 
 export default function DeckEditor({ id }: { id: string }) {
   useLocale();
@@ -18,6 +35,7 @@ export default function DeckEditor({ id }: { id: string }) {
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
+  const categoryLabelsMap = categoryLabels();
 
   const addSlide = trpc.decks.addSlide.useMutation({
     onSuccess: () => utils.decks.get.invalidate({ id }),
@@ -234,27 +252,36 @@ export default function DeckEditor({ id }: { id: string }) {
                 </svg>
               </button>
             </div>
-            <ul className="mt-3 flex flex-col gap-2">
-              {SLIDE_TYPES.map((st) => (
-                <li
-                  key={st}
-                  className="flex items-center justify-between rounded border border-gray-800 px-3 py-2"
-                >
-                  <span className="capitalize">{st}</span>
-                  <button
-                    type="button"
-                    disabled={addSlide.isPending}
-                    onClick={() => {
-                      addSlide.mutate({ id, type: st });
-                      setShowAddModal(false);
-                    }}
-                    className="rounded border border-gray-700 px-2 py-1 text-sm disabled:opacity-50"
-                  >
-                    {t("editor.add_slide", { type: st })}
-                  </button>
-                </li>
+            <div className="mt-3 flex flex-col gap-3">
+              {CATEGORY_ORDER.map((category) => (
+                <section key={category}>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                    {categoryLabelsMap[category]}
+                  </h3>
+                  <ul className="mt-1 flex flex-col gap-2">
+                    {slideTypesByCategory(category).map((st) => (
+                      <li
+                        key={st}
+                        className="flex items-center justify-between rounded border border-gray-800 px-3 py-2"
+                      >
+                        <span className="capitalize">{st}</span>
+                        <button
+                          type="button"
+                          disabled={addSlide.isPending}
+                          onClick={() => {
+                            addSlide.mutate({ id, type: st });
+                            setShowAddModal(false);
+                          }}
+                          className="rounded border border-gray-700 px-2 py-1 text-sm disabled:opacity-50"
+                        >
+                          {t("editor.add_slide", { type: st })}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
           </div>
         </div>
       )}

@@ -13,7 +13,8 @@ export type ContentSlideData = z.infer<typeof contentSlideDataObject>;
 export type ContentPlayerPayload = null;
 
 export interface ContentAggregate {
-  type: "content";
+  type: "content",
+
 }
 
 export function aggregateContent(): ContentAggregate {
@@ -26,6 +27,7 @@ export const contentDefinition: SlideTypeDefinition<
   ContentAggregate
 > = {
   type: "content",
+  category: "content",
   dataSchema: contentSlideDataObject,
   playerPayloadSchema: null,
   aggregate: () => aggregateContent(),
