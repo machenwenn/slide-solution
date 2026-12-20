@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { SLIDE_TIMER_MAX_SECONDS, SLIDE_TIMER_MIN_SECONDS, t, type SlideData } from "@slide-solution/shared";
+import { effectiveSlideTimer, slideTimerSchema, SLIDE_TIMER_MAX_SECONDS, SLIDE_TIMER_MIN_SECONDS, t, type SlideData } from "@slide-solution/shared";
 import { trpc } from "@/lib/trpc";
 import type { EditorSlide } from "./types";
 
@@ -23,25 +23,23 @@ export function useSlideEditor(
 ) {
   const utils = trpc.useUtils();
   const [title, setTitle] = useState(slide.data.title);
-  // Empty field means "no timer" (null in DB); the 10s default only applies
-  // when a slide is created, never when an existing null timer is reopened.
-  const [timer, setTimer] = useState(
-    slide.timerSeconds === null ? "" : String(slide.timerSeconds),
-  );
+  const [timer, setTimer] = useState(String(effectiveSlideTimer(slide.type, slide.timerSeconds) ?? ""));
+  const timerValid = opts?.noTimer || slideTimerSchema.safeParse(Number(timer)).success;
   const update = trpc.decks.updateSlide.useMutation({
     onSuccess: () => utils.decks.get.invalidate({ id: deckId }),
   });
   const save = (data: SlideDataWithoutTitle) => {
     // The discriminated union is re-narrowed server-side by slideDataSchema;
     // here we only merge the shared title field into the type-specific data.
+    if (!timerValid) return;
     update.mutate({
       deckId,
       slideId: slide.id,
       data: { ...data, title },
-      timerSeconds: opts?.noTimer ? null : timer === "" ? null : Number(timer),
+      timerSeconds: opts?.noTimer ? null : Number(timer),
     });
   };
-  return { title, setTitle, timer, setTimer, save, update };
+  return { title, setTitle, timer, setTimer, timerValid, save, update };
 }
 
 export type SlideEditor = ReturnType<typeof useSlideEditor>;
@@ -97,9 +95,15 @@ export function EditorCommon({
           inputMode="numeric"
           min={SLIDE_TIMER_MIN_SECONDS}
           max={SLIDE_TIMER_MAX_SECONDS}
-          placeholder={t("editor.timer_placeholder")}
+          type="number"
+          required
+          step={1}
+          aria-invalid={!editor.timerValid}
           className="w-32 rounded border px-2 py-1"
         />
+        <span className={editor.timerValid ? "text-xs" : "text-xs text-red-500"}>
+          {t("editor.timer_hint")}
+        </span>
       </label>
       )}
       {children}
@@ -107,7 +111,7 @@ export function EditorCommon({
         <button
           type="button"
           onClick={onSave}
-          disabled={editor.update.isPending}
+          disabled={!editor.timerValid || editor.update.isPending}
           className="rounded bg-gray-100 px-3 py-1 text-gray-900 disabled:opacity-50"
         >
           {t("editor.save")}
