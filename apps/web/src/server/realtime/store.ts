@@ -131,13 +131,13 @@ export function listRooms(): RoomRuntime[] {
 export async function createRoomFromSession(sessionId: string): Promise<RoomRuntime> {
   const session = await prisma.gameSession.findUnique({
     where: { id: sessionId },
-    include: { deck: { include: { slides: { orderBy: { position: "asc" } } } } },
+    include: { slides: { orderBy: { position: "asc" } } },
   });
   if (!session) throw new Error(`session not found: ${sessionId}`);
   const existing = rooms.get(session.pin);
   if (existing) return existing;
 
-  const slides: RuntimeSlide[] = session.deck.slides.map((s) => ({
+  const slides: RuntimeSlide[] = session.slides.map((s) => ({
     id: s.id,
     position: s.position,
     type: s.type,
