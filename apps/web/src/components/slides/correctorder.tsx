@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import {
   CORRECT_ORDER_MAX_STATEMENTS,
   CORRECT_ORDER_MIN_STATEMENTS,
+  moveItem,
   t,
   tPlural,
   type CorrectOrderAggregate,
@@ -153,14 +154,33 @@ function CorrectOrderPlayer({ slide, onAnswer, answered }: SlideViewProps) {
   const statements = statementsOf(slide);
   const [order, setOrder] = useState<number[]>(() => shuffleIndexes(statements.length));
   const dragPosition = useRef<number | null>(null);
+  // Tap-to-move fallback (touch has no HTML5 drag): tap an item, then tap a
+  // target position; up/down buttons cover keyboard + touch accessibility.
+  const [selected, setSelected] = useState<number | null>(null);
+  const [hoverPos, setHoverPos] = useState<number | null>(null);
   const dropAt = (target: number) => {
     const from = dragPosition.current;
     dragPosition.current = null;
-    if (from === null || from === target) return;
-    const next = [...order];
-    const [moved] = next.splice(from, 1);
-    next.splice(target, 0, moved as number);
-    setOrder(next);
+    if (from === null) return;
+    setOrder((prev) => moveItem(prev, from, target));
+    setSelected(null);
+  };
+  const tapItem = (position: number) => {
+    if (answered) return;
+    if (selected === null) {
+      setSelected(position);
+      return;
+    }
+    if (selected === position) {
+      setSelected(null);
+      return;
+    }
+    setOrder((prev) => moveItem(prev, selected, position));
+    setSelected(null);
+  };
+  const moveBy = (position: number, dir: -1 | 1) => {
+    if (answered) return;
+    setOrder((prev) => moveItem(prev, position, position + dir));
   };
   return (
     <div className="mt-6">
@@ -175,14 +195,58 @@ function CorrectOrderPlayer({ slide, onAnswer, answered }: SlideViewProps) {
             onDragStart={() => {
               dragPosition.current = position;
             }}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={() => dropAt(position)}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setHoverPos(position);
+            }}
+            onDragLeave={() => setHoverPos((p) => (p === position ? null : p))}
+            onDrop={() => {
+              setHoverPos(null);
+              dropAt(position);
+            }}
             className={`rounded border px-4 py-3 text-left text-lg ${
               answered ? "opacity-50" : "cursor-move"
+            } ${selected === position ? "border-indigo-400 bg-gray-800" : ""} ${
+              hoverPos === position ? "border-indigo-400/60" : ""
             }`}
           >
-            <span className="mr-2 font-bold">{position + 1}.</span>
-            {statements[displayIndex]}
+            <button
+              type="button"
+              disabled={answered}
+              onClick={() => tapItem(position)}
+              className="mr-2 inline-block font-bold"
+              aria-label={`${position + 1}`}
+            >
+              {position + 1}.
+            </button>
+            <button
+              type="button"
+              disabled={answered}
+              onClick={() => tapItem(position)}
+              className="inline-block"
+            >
+              {statements[displayIndex]}
+            </button>
+            <span className="float-right flex gap-1">
+              <button
+                type="button"
+                aria-label={t("editor.up")}
+                disabled={answered || position === 0}
+                onClick={() => moveBy(position, -1)}
+                className="rounded border border-gray-700 px-2 py-0.5 text-sm disabled:opacity-30"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                aria-label={t("editor.down")}
+                disabled={answered || position === order.length - 1}
+                onClick={() => moveBy(position, 1)}
+                className="rounded border border-gray-700 px-2 py-0.5 text-sm disabled:opacity-30"
+              >
+                ↓
+              </button>
+            </span>
           </li>
         ))}
       </ol>

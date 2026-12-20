@@ -103,8 +103,8 @@ play.answer_submitted: 答案已提交。
 play.true: 正确
 play.false: 错误
 play.answer_placeholder: 你的答案…
-play.drag_hint: 拖动陈述到正确顺序，然后提交。
-play.match_hint: 将每个答案拖到对应的提示上，然后提交。
+play.drag_hint: 拖动陈述到正确顺序（或点击某项再点击目标位置），然后提交。
+play.match_hint: 将每个答案拖到对应的提示上（或点击答案再点击提示），然后提交。
 play.correct_count_one: "{count} 人答对"
 play.correct_count_other: "{count} 人答对"
 play.answers: 答案

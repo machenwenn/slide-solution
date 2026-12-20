@@ -103,8 +103,8 @@ play.answer_submitted: Antwort gesendet.
 play.true: Wahr
 play.false: Falsch
 play.answer_placeholder: Deine Antwort…
-play.drag_hint: Ziehe die Aussagen in die richtige Reihenfolge und sende ab.
-play.match_hint: Ziehe jede Antwort auf die passende Frage und sende ab.
+play.drag_hint: Ziehe die Aussagen in die richtige Reihenfolge (oder tippe ein Element und dann ein Ziel), dann sende ab.
+play.match_hint: Ziehe jede Antwort auf die passende Frage (oder tippe eine Antwort und dann eine Frage), dann sende ab.
 play.correct_count_one: "{count} richtige Antwort"
 play.correct_count_other: "{count} richtige Antworten"
 play.answers: Antworten
