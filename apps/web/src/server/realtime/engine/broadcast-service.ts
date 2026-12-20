@@ -85,7 +85,6 @@ export function buildState(room: RoomRuntime): SessionState {
     participants: listParticipants(room),
     slideState: {
       ...room.slideState,
-      registeredCount: room.participants.size,
       ...(current?.type === "quiz"
         ? { answeredCount: room.answers.get(current.id)?.size ?? 0 }
         : {}),
