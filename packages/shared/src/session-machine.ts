@@ -5,9 +5,9 @@ import { getSlideDefinition } from "./slides";
 // this reducer is pure and unit-tested here, the server executes the
 // returned effects (broadcasts, persistence, timers).
 // Phases: lobby -> show -> locked -> reveal -> (next show | leaderboard) -> ended.
-// "reveal" is quiz-only (the only slide type with an answer to reveal); the
-// leaderboard is NOT shown after every slide anymore: entering a "leaderboard"
-// slide emits the leaderboard event.
+// "reveal" is available on slide types whose definition sets revealsAnswer
+// (currently quiz); the leaderboard is NOT shown after every slide anymore:
+// entering a "leaderboard" slide emits the leaderboard event.
 
 export interface RoomSlideMeta {
   id: string;
@@ -128,8 +128,9 @@ export function applyHostIntent(
       if (s.phase !== "show" && s.phase !== "locked") {
         return { ok: false, reason: "invalid_transition" };
       }
-      // Reveal is quiz-only: the answer exists only on question slides.
-      if (s.slideIndex === null || slide?.type !== "quiz") {
+      // Reveal requires a slide type that declares an answer to reveal
+      // (revealsAnswer in the slide definition, currently quiz only).
+      if (s.slideIndex === null || !(slide && (getSlideDefinition(slide.type)?.revealsAnswer ?? false))) {
         return { ok: false, reason: "invalid_transition" };
       }
       return {

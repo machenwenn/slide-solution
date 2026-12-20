@@ -31,6 +31,12 @@ export interface SlideTypeDefinition<D = unknown, P = unknown, A = unknown> {
   liveResults: boolean;
   /** Emit results (and score) when leaving the slide without an explicit reveal. */
   revealOnAdvance: boolean;
+  /**
+   * The slide has an answer to reveal: the host may trigger the "reveal"
+   * phase on it (currently quiz; future question-like types set this too).
+   * Drives the reveal intent in the session machine and the reveal jingle.
+   */
+  revealsAnswer: boolean;
   /** What clients may see, per phase (e.g. hide the quiz correct answer pre-reveal). */
   mask?(data: D, phase: SessionPhase): unknown;
 }

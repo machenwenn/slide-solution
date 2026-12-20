@@ -258,6 +258,7 @@ describe("slideDefinitions registry (declarative behavioral flags)", () => {
     expect(def.answerPolicy).toBe("once");
     expect(def.liveResults).toBe(false);
     expect(def.revealOnAdvance).toBe(true);
+    expect(def.revealsAnswer).toBe(true);
     expect(def.dataSchema.parse(def.defaultData())).toEqual(def.defaultData());
   });
 
@@ -267,6 +268,7 @@ describe("slideDefinitions registry (declarative behavioral flags)", () => {
       expect(def.answerPolicy).toBe("replace");
       expect(def.liveResults).toBe(true);
       expect(def.revealOnAdvance).toBe(false);
+      expect(def.revealsAnswer).toBe(false);
       expect(def.playerPayloadSchema).not.toBeNull();
     }
   });
@@ -278,6 +280,7 @@ describe("slideDefinitions registry (declarative behavioral flags)", () => {
       expect(def.playerPayloadSchema).toBeNull();
       expect(def.liveResults).toBe(false);
       expect(def.revealOnAdvance).toBe(false);
+      expect(def.revealsAnswer).toBe(false);
     }
   });
 

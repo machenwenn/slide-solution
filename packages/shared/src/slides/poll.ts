@@ -55,4 +55,5 @@ export const pollDefinition: SlideTypeDefinition<
   answerPolicy: "replace",
   liveResults: true,
   revealOnAdvance: false,
+  revealsAnswer: false,
 };

@@ -65,6 +65,7 @@ export const quizDefinition: SlideTypeDefinition<
   answerPolicy: "once",
   liveResults: false,
   revealOnAdvance: true,
+  revealsAnswer: true,
   mask(data, phase) {
     const base = {
       type: data.type,

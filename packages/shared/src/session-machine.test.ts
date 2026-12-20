@@ -74,9 +74,9 @@ describe("applyHostIntent", () => {
     expect(r.effects).toContainEqual({ type: "results", slideIndex: 0 });
   });
 
-  it("reveal is rejected from lobby and on non-quiz slides", () => {
+  it("reveal is rejected from lobby and on slides without revealsAnswer", () => {
     expect(applyHostIntent(room(), "reveal", NOW).ok).toBe(false);
-    // room's slide 1 is content: reveal must be rejected there
+    // room's slide 1 is content (revealsAnswer: false): reveal must be rejected there
     const onContent = room({ status: "running", phase: "show", slideIndex: 1, phaseEndsAt: null });
     expect(applyHostIntent(onContent, "reveal", NOW).ok).toBe(false);
   });
