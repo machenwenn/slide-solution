@@ -19,7 +19,8 @@ export interface RoomSlideMeta {
 export interface RoomState {
   pin: string;
   sessionId: string;
-  deckId: string;
+  // The source deck may be deleted while this snapshot is live.
+  deckId: string | null;
   status: SessionStatus;
   phase: SessionPhase;
   slideIndex: number | null;
