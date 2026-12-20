@@ -74,6 +74,24 @@ export function isCorrectMatchPairs(matches: number[], pairCount: number): boole
   return true;
 }
 
+/**
+ * Pure placement reducer for the player UI (shared by drag&drop and the
+ * tap-to-place fallback): places answer `from` on `promptIndex`. If the
+ * prompt was already occupied, the previous answer is evicted back to the
+ * pool (null) — never two answers on one prompt, and no answer is lost.
+ */
+export function placeMatch(
+  matches: (number | null)[],
+  from: number,
+  promptIndex: number,
+): (number | null)[] {
+  return matches.map((m, i) => {
+    if (i === from) return promptIndex;
+    if (m === promptIndex) return null; // evict previous occupant of the prompt
+    return m;
+  });
+}
+
 export interface MatchPairsAggregate {
   type: "matchpairs";
   total: number;

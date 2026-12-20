@@ -84,6 +84,27 @@ export function isCorrectOrder(order: number[], statementCount: number): boolean
   return order.every((d, k) => perm[d] === k);
 }
 
+/**
+ * Pure reorder for the player UI (shared by drag&drop and tap/keyboard
+ * alternatives): moves the item at `from` to position `to`. Out-of-range or
+ * no-op moves return an unchanged copy — no element is ever lost or duplicated.
+ */
+export function moveItem<T>(order: T[], from: number, to: number): T[] {
+  if (
+    from === to ||
+    from < 0 ||
+    to < 0 ||
+    from >= order.length ||
+    to >= order.length
+  ) {
+    return [...order];
+  }
+  const next = [...order];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved as T);
+  return next;
+}
+
 export interface CorrectOrderAggregate {
   type: "correctorder",
 

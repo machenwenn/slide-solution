@@ -103,8 +103,8 @@ play.answer_submitted: Réponse envoyée.
 play.true: Vrai
 play.false: Faux
 play.answer_placeholder: Votre réponse…
-play.drag_hint: Glissez les énoncés dans le bon ordre, puis envoyez.
-play.match_hint: Glissez chaque réponse sur l'invite correspondante, puis envoyez.
+play.drag_hint: Glissez les énoncés dans le bon ordre (ou touchez un élément puis sa cible), puis envoyez.
+play.match_hint: Glissez chaque réponse sur l'invite correspondante (ou touchez une réponse puis une invite), puis envoyez.
 play.correct_count_one: "{count} bonne réponse"
 play.correct_count_other: "{count} bonnes réponses"
 play.answers: Réponses

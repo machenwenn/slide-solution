@@ -104,8 +104,8 @@ play.answer_submitted: Answer submitted.
 play.true: "True"
 play.false: "False"
 play.answer_placeholder: Your answer…
-play.drag_hint: Drag the statements into the correct order, then submit.
-play.match_hint: Drag each answer onto the matching prompt, then submit.
+play.drag_hint: Drag the statements into the correct order (or tap an item, then a target position), then submit.
+play.match_hint: Drag each answer onto the matching prompt (or tap an answer, then a prompt), then submit.
 play.correct_count_one: "{count} correct answer"
 play.correct_count_other: "{count} correct answers"
 play.answers: Answers

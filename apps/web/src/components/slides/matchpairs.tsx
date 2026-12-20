@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import {
   MATCH_PAIRS_MAX_PAIRS,
   MATCH_PAIRS_MIN_PAIRS,
+  placeMatch,
   t,
   tPlural,
   type MatchPair,
@@ -160,14 +161,31 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
   // Per-participant random display order of the answers (left column); the
   // payload still uses the server-masked answer indexes.
   const [answerOrder] = useState(() => shuffleIndexes(n));
-  // matches[maskedAnswerIndex] = prompt index it was dropped on
+  // matches[maskedAnswerIndex] = prompt index it was placed on
   const [matches, setMatches] = useState<(number | null)[]>(() => Array.from({ length: n }, () => null));
   const dragAnswer = useRef<number | null>(null);
+  // Tap-to-place fallback (touch devices have no HTML5 drag): tap an answer,
+  // then tap a prompt. `selected` is the armed answer.
+  const [selected, setSelected] = useState<number | null>(null);
+  const [hoverPrompt, setHoverPrompt] = useState<number | null>(null);
+  const placeOn = (promptIndex: number, from: number) => {
+    if (answered) return;
+    setMatches((prev) => placeMatch(prev, from, promptIndex));
+    setSelected(null);
+  };
   const dropOn = (promptIndex: number) => {
     const from = dragAnswer.current;
     dragAnswer.current = null;
-    if (from === null || answered) return;
-    setMatches((prev) => prev.map((m, i) => (i === from ? promptIndex : m)));
+    if (from === null) return;
+    placeOn(promptIndex, from);
+  };
+  const tapAnswer = (maskedIndex: number) => {
+    if (answered || matches[maskedIndex] !== null) return;
+    setSelected((prev) => (prev === maskedIndex ? null : maskedIndex));
+  };
+  const tapPrompt = (promptIndex: number) => {
+    if (selected === null) return;
+    placeOn(promptIndex, selected);
   };
   const complete = n > 0 && matches.every((m) => m !== null);
   if (phase === "reveal" && agg) {
@@ -200,6 +218,7 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
         <ul className="flex flex-col gap-2">
           {answerOrder.map((maskedIndex) => {
             const placed = matches[maskedIndex] !== null;
+            const isSelected = selected === maskedIndex;
             return (
               <li
                 key={maskedIndex}
@@ -207,9 +226,18 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
                 onDragStart={() => {
                   dragAnswer.current = maskedIndex;
                 }}
-                className={`rounded border px-3 py-3 text-left ${placed ? "opacity-30" : "cursor-move"}`}
+                className={`rounded border px-3 py-3 text-left ${
+                  placed ? "opacity-30" : "cursor-move"
+                } ${isSelected ? "border-indigo-400 bg-gray-800" : ""}`}
               >
-                {answers[maskedIndex]}
+                <button
+                  type="button"
+                  disabled={answered || placed}
+                  onClick={() => tapAnswer(maskedIndex)}
+                  className="block w-full text-left"
+                >
+                  {answers[maskedIndex]}
+                </button>
               </li>
             );
           })}
@@ -217,24 +245,50 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
         <ul className="flex flex-col gap-2">
           {prompts.map((prompt, promptIndex) => {
             const placedIndex = placedOn(promptIndex);
+            const highlight =
+              selected !== null || hoverPrompt === promptIndex;
             return (
               <li
                 key={promptIndex}
-                onDragOver={(e) => e.preventDefault()}
-                onDrop={() => dropOn(promptIndex)}
-                className="min-h-12 rounded border border-dashed px-3 py-2 text-left"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setHoverPrompt(promptIndex);
+                }}
+                onDragLeave={() => setHoverPrompt((p) => (p === promptIndex ? null : p))}
+                onDrop={() => {
+                  setHoverPrompt(null);
+                  dropOn(promptIndex);
+                }}
+                className={`min-h-12 rounded border border-dashed px-3 py-2 text-left ${
+                  highlight ? "border-indigo-400 bg-gray-800/60" : ""
+                }`}
               >
-                <div className="font-semibold">{prompt}</div>
+                <button
+                  type="button"
+                  disabled={answered}
+                  onClick={() => tapPrompt(promptIndex)}
+                  className="block w-full text-left"
+                >
+                  <div className="font-semibold">{prompt}</div>
+                </button>
                 {placedIndex >= 0 && (
-                  <div
+                  <button
+                    type="button"
+                    disabled={answered}
                     draggable={!answered}
                     onDragStart={() => {
                       dragAnswer.current = placedIndex;
                     }}
-                    className="mt-1 cursor-move rounded bg-gray-800 px-2 py-1 text-sm"
+                    onClick={() => {
+                      // tap a placed answer to send it back to the pool
+                      setMatches((prev) =>
+                        prev.map((m, i) => (i === placedIndex ? null : m)),
+                      );
+                    }}
+                    className="mt-1 block cursor-move rounded bg-gray-800 px-2 py-1 text-sm"
                   >
                     {answers[placedIndex]}
-                  </div>
+                  </button>
                 )}
               </li>
             );

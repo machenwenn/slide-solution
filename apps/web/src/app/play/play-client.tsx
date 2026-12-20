@@ -248,6 +248,7 @@ function PlayPage() {
       {(state.phase === "show" || state.phase === "reveal") && slide && (
         slideComponents ? (
           <slideComponents.player
+            key={slide.id}
             slide={slide}
             state={state}
             phase={state.phase}
