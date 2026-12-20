@@ -81,6 +81,42 @@ describe("applyHostIntent", () => {
     expect(applyHostIntent(onContent, "reveal", NOW).ok).toBe(false);
   });
 
+  it("reveal is accepted on all question types with revealsAnswer (quiz, truefalse, shortanswer, correctorder)", () => {
+    for (const type of ["quiz", "truefalse", "shortanswer", "correctorder"]) {
+      const onSlide = room({
+        status: "running",
+        phase: "show",
+        slideIndex: 0,
+        slides: [{ id: "s0", position: 0, type, timerSeconds: 30 }],
+        phaseEndsAt: null,
+      });
+      const r = applyHostIntent(onSlide, "reveal", NOW);
+      expect(r.ok).toBe(true);
+      if (r.ok) {
+        expect(r.state.phase).toBe("reveal");
+        expect(r.effects).toContainEqual({ type: "results", slideIndex: 0 });
+      }
+    }
+  });
+
+  it("next from show emits results on question types with revealOnAdvance", () => {
+    for (const type of ["quiz", "truefalse", "shortanswer", "correctorder"]) {
+      const onSlide = room({
+        status: "running",
+        phase: "show",
+        slideIndex: 0,
+        slides: [
+          { id: "s0", position: 0, type, timerSeconds: 30 },
+          { id: "s1", position: 1, type: "content", timerSeconds: null },
+        ],
+        phaseEndsAt: null,
+      });
+      const r = applyHostIntent(onSlide, "next", NOW + 1000);
+      expect(r.ok).toBe(true);
+      if (r.ok) expect(r.effects).toContainEqual({ type: "results", slideIndex: 0 });
+    }
+  });
+
   it("next: reveal -> straight to the next slide show (no results phase)", () => {
     let s = applyHostIntent(room(), "start", NOW);
     if (!s.ok) throw new Error("start failed");

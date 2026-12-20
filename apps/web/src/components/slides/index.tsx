@@ -2,11 +2,17 @@
 
 import type { PublicSlide } from "@slide-solution/shared";
 
+import { correctOrderSlide } from "./correctorder";
+
 import { leaderboardSlide } from "./leaderboard";
 import { contentSlide } from "./content";
 import { openTextSlide } from "./opentext";
 import { pollSlide } from "./poll";
 import { quizSlide } from "./quiz";
+
+import { shortAnswerSlide } from "./shortanswer";
+
+import { trueFalseSlide } from "./truefalse";
 import { spinnerSlide } from "./spinner";
 import type { SlideComponents } from "./types";
 import { wordCloudSlide } from "./wordcloud";
@@ -24,6 +30,9 @@ export const slideComponents: Record<string, SlideComponents> = {
   wordcloud: wordCloudSlide,
   opentext: openTextSlide,
   spinner: spinnerSlide,
+  truefalse: trueFalseSlide,
+  shortanswer: shortAnswerSlide,
+  correctorder: correctOrderSlide,
 };
 
 export function getSlideComponents(type: string): SlideComponents | undefined {

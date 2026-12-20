@@ -1,8 +1,14 @@
+import { correctOrderHandler } from "./correctorder";
+
 import { leaderboardHandler } from "./leaderboard";
 import { contentHandler } from "./content";
 import { openTextHandler } from "./opentext";
 import { pollHandler } from "./poll";
 import { quizHandler } from "./quiz";
+
+import { shortAnswerHandler } from "./shortanswer";
+
+import { trueFalseHandler } from "./truefalse";
 import { spinnerHandler } from "./spinner";
 import type { SlideHandler } from "./types";
 import { wordCloudHandler } from "./wordcloud";
@@ -20,6 +26,9 @@ const handlers: Record<string, SlideHandler> = {
   wordcloud: wordCloudHandler,
   opentext: openTextHandler,
   spinner: spinnerHandler,
+  truefalse: trueFalseHandler,
+  shortanswer: shortAnswerHandler,
+  correctorder: correctOrderHandler,
 };
 
 export function getSlideHandler(type: string): SlideHandler | undefined {

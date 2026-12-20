@@ -12,6 +12,13 @@ editor.add: Hinzufügen
 editor.add_option: Option hinzufügen
 editor.add_slide: "{type}-Folie hinzufügen"
 editor.add_slide_button: Folie hinzufügen
+editor.add_answer: Antwort hinzufügen
+editor.add_statement: Aussage hinzufügen
+editor.accepted_answers: Akzeptierte Antworten (1–20; Groß-/Kleinschreibung egal)
+editor.correct_answer: Richtige Antwort
+editor.answer_true: Wahr
+editor.answer_false: Falsch
+editor.statements: Aussagen (2–10, in der richtigen Reihenfolge)
 editor.close: Schließen
 editor.body: Text
 editor.delete: Löschen
@@ -89,6 +96,12 @@ register.submit: Konto erstellen
 register.to_login: Bereits ein Konto? Anmelden
 play.add: Hinzufügen
 play.answer_submitted: Antwort gesendet.
+play.true: Wahr
+play.false: Falsch
+play.answer_placeholder: Deine Antwort…
+play.drag_hint: Ziehe die Aussagen in die richtige Reihenfolge und sende ab.
+play.correct_count_one: "{count} richtige Antwort"
+play.correct_count_other: "{count} richtige Antworten"
 play.answers: Antworten
 play.change_vote: Du kannst deine Stimme ändern, bis die Antworten geschlossen sind.
 play.join: Beitreten

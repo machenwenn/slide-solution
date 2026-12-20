@@ -283,6 +283,30 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
       {"body" in d && d.body && (
         <p className="mt-1 whitespace-pre-wrap text-gray-300">{d.body}</p>
       )}
+      {"statements" in d && (
+        <div className="mt-2">
+          <p className="text-sm text-gray-400">{t("editor.statements")}</p>
+          <ol className="mt-1 flex flex-col gap-1">
+            {d.statements.map((statement, i) => (
+              <li key={i} className="rounded border px-2 py-1">
+                {i + 1}. {statement}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {"acceptedAnswers" in d && (
+        <div className="mt-2">
+          <p className="text-sm text-gray-400">{t("editor.accepted_answers")}</p>
+          <ul className="mt-1 flex flex-col gap-1">
+            {d.acceptedAnswers.map((answer, i) => (
+              <li key={i} className="rounded border px-2 py-1">
+                {answer}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {"options" in d && (
         <div className="mt-2">
           <p className="text-sm text-gray-400">{t("editor.options")}</p>

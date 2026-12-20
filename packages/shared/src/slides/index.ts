@@ -1,17 +1,29 @@
 import { z } from "zod";
+import { correctOrderDefinition, correctOrderSlideDataObject } from "./correctorder";
+
 import { leaderboardDefinition, leaderboardSlideDataObject } from "./leaderboard";
 import { contentDefinition, contentSlideDataObject } from "./content";
 import { openTextDefinition, openTextSlideDataObject } from "./opentext";
+
+import { shortAnswerDefinition, shortAnswerSlideDataObject } from "./shortanswer";
+
+import { trueFalseDefinition, trueFalseSlideDataObject } from "./truefalse";
 import { pollDefinition, pollSlideDataObject } from "./poll";
 import { quizDefinition, quizSlideDataObject } from "./quiz";
 import { spinnerDefinition, spinnerSlideDataObject } from "./spinner";
 import type { SlideTypeDefinition } from "./types";
 import { wordCloudDefinition, wordCloudSlideDataObject } from "./wordcloud";
+import type { CorrectOrderAggregate } from "./correctorder";
+
 import type { LeaderboardAggregate } from "./leaderboard";
 import type { ContentAggregate } from "./content";
 import type { OpenTextAggregate } from "./opentext";
 import type { PollAggregate } from "./poll";
 import type { QuizAggregate } from "./quiz";
+
+import type { ShortAnswerAggregate } from "./shortanswer";
+
+import type { TrueFalseAggregate } from "./truefalse";
 import type { SpinnerAggregate } from "./spinner";
 import type { WordCloudAggregate } from "./wordcloud";
 
@@ -27,6 +39,9 @@ export const SLIDE_TYPES = [
   "wordcloud",
   "opentext",
   "spinner",
+  "truefalse",
+  "shortanswer",
+  "correctorder",
 ] as const;
 export type SlideTypeName = (typeof SLIDE_TYPES)[number];
 
@@ -39,6 +54,9 @@ export const slideDataSchema = z
     wordCloudSlideDataObject,
     openTextSlideDataObject,
     spinnerSlideDataObject,
+    trueFalseSlideDataObject,
+    shortAnswerSlideDataObject,
+    correctOrderSlideDataObject,
   ])
   .superRefine((data, ctx) => {
     if (data.type === "quiz" && data.correctIndex >= data.options.length) {
@@ -63,6 +81,9 @@ export const slideDefinitions = {
   wordcloud: wordCloudDefinition,
   opentext: openTextDefinition,
   spinner: spinnerDefinition,
+  truefalse: trueFalseDefinition,
+  shortanswer: shortAnswerDefinition,
+  correctorder: correctOrderDefinition,
 } as const;
 export type SlideDefinition = (typeof slideDefinitions)[keyof typeof slideDefinitions];
 
@@ -73,7 +94,10 @@ export type SlideAggregate =
   | PollAggregate
   | WordCloudAggregate
   | OpenTextAggregate
-  | SpinnerAggregate;
+  | SpinnerAggregate
+  | TrueFalseAggregate
+  | ShortAnswerAggregate
+  | CorrectOrderAggregate;
 
 /**
  * Looks up the declarative definition of a slide type by name.
@@ -96,3 +120,9 @@ export * from "./poll";
 export * from "./wordcloud";
 export * from "./opentext";
 export * from "./spinner";
+
+export * from "./truefalse";
+
+export * from "./shortanswer";
+
+export * from "./correctorder";

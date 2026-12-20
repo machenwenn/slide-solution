@@ -12,6 +12,13 @@ editor.add: Ajouter
 editor.add_option: Ajouter une option
 editor.add_slide: "Ajouter une diapositive {type}"
 editor.add_slide_button: Ajouter une diapositive
+editor.add_answer: Ajouter une réponse
+editor.add_statement: Ajouter un énoncé
+editor.accepted_answers: Réponses acceptées (1–20 ; insensible à la casse)
+editor.correct_answer: Bonne réponse
+editor.answer_true: Vrai
+editor.answer_false: Faux
+editor.statements: Énoncés (2–10, dans le bon ordre)
 editor.close: Fermer
 editor.body: Corps du texte
 editor.delete: Supprimer
@@ -89,6 +96,12 @@ register.submit: Créer un compte
 register.to_login: Déjà un compte ? Se connecter
 play.add: Ajouter
 play.answer_submitted: Réponse envoyée.
+play.true: Vrai
+play.false: Faux
+play.answer_placeholder: Votre réponse…
+play.drag_hint: Glissez les énoncés dans le bon ordre, puis envoyez.
+play.correct_count_one: "{count} bonne réponse"
+play.correct_count_other: "{count} bonnes réponses"
 play.answers: Réponses
 play.change_vote: Vous pouvez changer votre vote tant que les réponses sont ouvertes.
 play.join: Rejoindre

@@ -13,6 +13,13 @@ editor.add: Add
 editor.add_option: Add option
 editor.add_slide: Add {type} slide
 editor.add_slide_button: Add slide
+editor.add_answer: Add answer
+editor.add_statement: Add statement
+editor.accepted_answers: Accepted answers (1–20; matching ignores case)
+editor.correct_answer: Correct answer
+editor.answer_true: "True"
+editor.answer_false: "False"
+editor.statements: Statements (2–10, listed in the correct order)
 editor.close: Close
 editor.body: Body
 editor.delete: Delete
@@ -90,6 +97,12 @@ register.submit: Create account
 register.to_login: Already have an account? Sign in
 play.add: Add
 play.answer_submitted: Answer submitted.
+play.true: "True"
+play.false: "False"
+play.answer_placeholder: Your answer…
+play.drag_hint: Drag the statements into the correct order, then submit.
+play.correct_count_one: "{count} correct answer"
+play.correct_count_other: "{count} correct answers"
 play.answers: Answers
 play.change_vote: You can change your vote until answers close.
 play.join: Join
