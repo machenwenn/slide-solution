@@ -192,12 +192,14 @@ async function main() {
 
   async function exportHistory() {
     const response = await fetch(BASE + "/api/trpc/sessions.exportCsv?batch=1&input=" + input, { headers: { cookie } });
-    return (await response.json())[0].result.data.json.csv;
+    const csv = (await response.json())[0].result.data.json.csv;
+    // Only the export timestamp changes between downloads.
+    return csv.replace(/^session,exported_at,[^\r\n]+/m, "session,exported_at,");
   }
   const before = await exportHistory();
   check("CSV keeps launch title", before.includes("PIN reuse deck"));
   const original = await prisma.sessionSlide.findUniqueOrThrow({ where: { sessionId_id: { sessionId, id: slideId } } });
-  check("timer frozen at launch", original.timerSeconds !== 120);
+  check("timer frozen at launch", original.timerSeconds === 30);
   const deniedDelete = await trpc("decks.delete", { id: deckId }, cookie);
   check("former owner cannot delete deck", !!deniedDelete.error);
   const removed = await trpc("decks.delete", { id: deckId }, other.cookie);
