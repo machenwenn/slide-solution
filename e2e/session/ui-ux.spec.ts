@@ -18,7 +18,18 @@ test("timer min 5, option colors on 4 surfaces, projector countdown bar", async 
   await createDeckWithQuiz(host, "UX deck");
 
   // --- Deck editor: timer input enforces min=5; preview option boxes are colored ---
-  await expect(host.getByPlaceholder("none")).toHaveAttribute("min", "5");
+  const timer = host.getByRole("spinbutton", { name: /Duration/ });
+  const save = host.getByRole("button", { name: "Save slide" });
+  await expect(timer).toHaveValue("10");
+  await expect(host.getByText(/whole number from 5 to 300/)).toBeVisible();
+  for (const value of ["", "4", "5.5", "301"]) {
+    await timer.fill(value);
+    await expect(save).toBeDisabled();
+  }
+  for (const value of ["5", "300", "10"]) {
+    await timer.fill(value);
+    await expect(save).toBeEnabled();
+  }
   const previewOpt1 = host.locator("li").filter({ hasText: "Option 1" });
   const previewOpt2 = host.locator("li").filter({ hasText: "Option 2" });
   await expect(previewOpt1).toHaveClass(/border-yellow-500/);
