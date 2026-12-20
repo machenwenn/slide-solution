@@ -96,20 +96,20 @@ async function main() {
   check("auth.register", r.data?.user?.email === email, r.error);
   r = await trpc("decks.create", { title: "Roster deck" }, cookie);
   const deckId = r.data?.id;
-  r = await trpc("decks.addSlide", { id: deckId, type: "quiz" }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer" }, cookie);
   const slideId = r.data?.id;
   r = await trpc("decks.updateSlide", {
     deckId, slideId,
-    data: { type: "quiz", title: "Q1", question: "2+2?", options: ["3", "4"], correctIndex: 1 },
+    data: { type: "pickanswer", title: "Q1", question: "2+2?", options: ["3", "4"], correctIndex: 1 },
     timerSeconds: 30,
   }, cookie);
   // Second quiz slide: needed to test the stale-socket guard while a slide
   // is still in "show" (after step 2 the session sits in "reveal").
-  r = await trpc("decks.addSlide", { id: deckId, type: "quiz" }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer" }, cookie);
   const slideId2 = r.data?.id;
   r = await trpc("decks.updateSlide", {
     deckId, slideId: slideId2,
-    data: { type: "quiz", title: "Q2", question: "3+3?", options: ["5", "6"], correctIndex: 1 },
+    data: { type: "pickanswer", title: "Q2", question: "3+3?", options: ["5", "6"], correctIndex: 1 },
     timerSeconds: 30,
   }, cookie);
   check("deck with two quiz slides ready", !!deckId && !!slideId && !!slideId2 && !r.error, r.error);
@@ -225,7 +225,7 @@ async function main() {
   // loop would deadlock before the next hop is emitted).
   const showQuizP = waitForEvent(
     winD, "state", 20000,
-    (s) => s.phase === "show" && s.slide?.type === "quiz" && s.slideIndex !== 0,
+    (s) => s.phase === "show" && s.slide?.type === "pickanswer" && s.slideIndex !== 0,
   );
   for (let hop = 0; hop < 4; hop++) {
     ack = await emitAck(host, "host:next");
@@ -237,7 +237,7 @@ async function main() {
     if (reached) break;
   }
   const st2 = await showQuizP;
-  check("reached a quiz slide in show phase", st2?.slide?.type === "quiz", st2?.slide);
+  check("reached a quiz slide in show phase", st2?.slide?.type === "pickanswer", st2?.slide);
   const staleAns = await emitAck(winC, "player:answer", { slideId: st2.slide.id, payload: { optionIndex: 1 } });
   check("STALE socket (kicked, then rejoin from another window) cannot answer",
     staleAns?.ok === false && staleAns?.reason === "kicked", staleAns);

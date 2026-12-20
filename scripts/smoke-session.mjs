@@ -113,7 +113,7 @@ async function main() {
   const deckId = r.data?.id;
   check("decks.create", !!deckId);
 
-  r = await trpc("decks.addSlide", { id: deckId, type: "quiz" }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer" }, cookie);
   const slideId = r.data?.id;
   check("decks.addSlide quiz", !!slideId);
 
@@ -127,7 +127,7 @@ async function main() {
   );
 
   const quizData = {
-    type: "quiz",
+    type: "pickanswer",
     title: "Smoke Q",
     question: "2+2?",
     options: ["3", "4"],
@@ -140,7 +140,7 @@ async function main() {
   );
   check("decks.updateSlide", r.status === 200 && !r.error);
 
-  r = await trpc("decks.addSlide", { id: deckId, type: "quiz" }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer" }, cookie);
   const slide2Id = r.data?.id;
   check(
     "second quiz slide added with default 10s timer",
@@ -148,7 +148,7 @@ async function main() {
     r.data,
   );
   const quizData2 = {
-    type: "quiz",
+    type: "pickanswer",
     title: "Q2",
     question: "3+3?",
     options: ["5", "6"],
@@ -167,7 +167,7 @@ async function main() {
   check(
     "second quiz auto-inserts its own leaderboard slide; saving does not duplicate it",
     deckSlides1.length === 4 &&
-      deckSlides1[2]?.type === "quiz" &&
+      deckSlides1[2]?.type === "pickanswer" &&
       deckSlides1[3]?.type === "leaderboard",
     deckSlides1.map((x) => x.type),
   );
@@ -730,7 +730,7 @@ async function main() {
   const answerRows = csv.split("\r\n").filter((l) => l.startsWith("answers,"));
   check(
     "csv answers section covers quiz, poll, wordcloud and opentext",
-    ["quiz", "poll", "wordcloud", "opentext"].every((t) => answerRows.some((l) => l.includes(`,${t},`))) &&
+    ["pickanswer", "poll", "wordcloud", "opentext"].every((t) => answerRows.some((l) => l.includes(`,${t},`))) &&
       answerRows.length >= 5,
     answerRows,
   );

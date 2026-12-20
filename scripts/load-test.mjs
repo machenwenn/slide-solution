@@ -102,7 +102,7 @@ async function main() {
   const deckId = r.data.id;
   const slideIds = [];
   for (let i = 0; i < SLIDES_TO_PLAY; i++) {
-    r = await trpc("decks.addSlide", { id: deckId, type: "quiz" }, cookie);
+    r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer" }, cookie);
     const slideId = r.data.id;
     slideIds.push(slideId);
     await trpc(
@@ -111,7 +111,7 @@ async function main() {
         deckId,
         slideId,
         data: {
-          type: "quiz",
+          type: "pickanswer",
           title: `Load Q${i + 1}`,
           question: `Question ${i + 1}?`,
           options: ["A", "B", "C", "D"],
