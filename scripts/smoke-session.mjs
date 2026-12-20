@@ -207,21 +207,19 @@ async function main() {
   );
   check("decks.updateSlide opentext", r.status === 200 && !r.error, r.error);
 
-  r = await trpc(
-    "decks.updateSlide",
-    {
-      deckId,
-      slideId: textId,
-      data: { type: "opentext", title: "Feedback", prompt: "Any feedback?" },
-      timerSeconds: null,
-    },
-    cookie,
-  );
-  check(
-    "decks.updateSlide with empty timer stores null (no timer), not the 10s default",
-    r.status === 200 && !r.error && r.data?.timerSeconds === null,
-    r.data,
-  );
+  for (const timerSeconds of [null, undefined, 4, 5.5, 301]) {
+    r = await trpc(
+      "decks.updateSlide",
+      {
+        deckId,
+        slideId: textId,
+        data: { type: "opentext", title: "Feedback", prompt: "Any feedback?" },
+        timerSeconds,
+      },
+      cookie,
+    );
+    check(`reject invalid timer ${timerSeconds}`, r.status === 400 && !!r.error, r.data);
+  }
 
   r = await trpc("decks.addSlide", { id: deckId, type: "spinner" }, cookie);
   const spinId = r.data?.id;
