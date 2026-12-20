@@ -1,7 +1,7 @@
 import { t, tPlural } from "@slide-solution/shared";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { NewDeckButton } from "@/components/new-deck-button";
+import { DeleteDeckButton, NewDeckButton } from "@/components/new-deck-button";
 import { UserHeader } from "@/components/user-header";
 import { prisma } from "@/server/db";
 import { getSessionUser } from "@/server/session";
@@ -39,6 +39,7 @@ export default async function DecksPage() {
               <span className="text-sm text-gray-400">
                 {tPlural("decks.slides_count", deck._count.slides)}
               </span>
+              <DeleteDeckButton id={deck.id} title={deck.title} />
             </li>
           ))}
         </ul>

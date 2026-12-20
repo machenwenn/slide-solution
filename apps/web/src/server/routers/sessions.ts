@@ -57,7 +57,7 @@ export const sessionsRouter = router({
       const session = await prisma.gameSession.findFirst({
         where: { pin: input.pin },
         orderBy: { id: "desc" },
-        include: { deck: { include: { slides: { orderBy: { position: "asc" } } } } },
+        include: { slides: { orderBy: { position: "asc" } } },
       });
       if (!session || session.hostId !== ctx.user.id) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Session not found" });
@@ -73,9 +73,9 @@ export const sessionsRouter = router({
           endedAt: session.endedAt,
         },
         deck: {
-          id: session.deck.id,
-          title: session.deck.title,
-          slides: session.deck.slides.map((s) => ({
+          id: session.deckId,
+          title: session.deckTitle,
+          slides: session.slides.map((s) => ({
             ...s,
             data: parseSlideData(s.data),
           })),
@@ -91,7 +91,7 @@ export const sessionsRouter = router({
         where: { pin: input.pin },
         orderBy: { id: "desc" },
         include: {
-          deck: { include: { slides: { orderBy: { position: "asc" } } } },
+          slides: { orderBy: { position: "asc" } },
           participants: { include: { answers: true } },
         },
       });
@@ -100,9 +100,9 @@ export const sessionsRouter = router({
       }
       const csv = buildSessionCsv({
         pin: session.pin,
-        deckTitle: session.deck.title,
+        deckTitle: session.deckTitle,
         exportedAt: new Date().toISOString(),
-        slides: session.deck.slides.map((s) => ({
+        slides: session.slides.map((s) => ({
           id: s.id,
           position: s.position,
           title: parseSlideData(s.data).title,

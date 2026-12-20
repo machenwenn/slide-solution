@@ -113,6 +113,10 @@ async function main() {
   // 3. create a new session through the API (random PIN; creation must succeed)
   r = await trpc("sessions.create", { deckId }, cookie);
   const pin = r.data?.pin;
+  const sessionId = r.data.sessionId;
+  // The room is loaded lazily. Edit the source before the first handshake.
+  await prisma.deck.update({ where: { id: deckId }, data: { title: "Changed deck" } });
+  await prisma.slide.update({ where: { id: slideId }, data: { timerSeconds: 120 } });
   check("sessions.create succeeds with occupied PIN history", !!pin && !r.error, r.error);
 
   // Simulate a deck transfer after launch. The session host must not change.
@@ -185,6 +189,27 @@ async function main() {
     await prisma.$executeRawUnsafe(`DELETE FROM "GameSession" WHERE "id" = 'smoke-act-3'`);
   } catch { freed = false; }
   check("PIN of the ended session is reusable again (partial index)", freed);
+
+  async function exportHistory() {
+    const response = await fetch(BASE + "/api/trpc/sessions.exportCsv?batch=1&input=" + input, { headers: { cookie } });
+    const csv = (await response.json())[0].result.data.json.csv;
+    // Only the export timestamp changes between downloads.
+    return csv.replace(/^session,exported_at,[^\r\n]+/m, "session,exported_at,");
+  }
+  const before = await exportHistory();
+  check("CSV keeps launch title", before.includes("PIN reuse deck"));
+  const original = await prisma.sessionSlide.findUniqueOrThrow({ where: { sessionId_id: { sessionId, id: slideId } } });
+  check("timer frozen at launch", original.timerSeconds === 30);
+  const deniedDelete = await trpc("decks.delete", { id: deckId }, cookie);
+  check("former owner cannot delete deck", !!deniedDelete.error);
+  const removed = await trpc("decks.delete", { id: deckId }, other.cookie);
+  check("current owner can delete deck", !removed.error, removed.error);
+  const history = await prisma.gameSession.findUniqueOrThrow({
+    where: { id: sessionId }, include: { slides: true, participants: { include: { answers: true } } },
+  });
+  check("session survives source deletion", history.deckId === null && history.slides.some((s) => s.id === slideId));
+  check("answer survives source deletion", history.participants.some((p) => p.answers.some((a) => a.slideId === slideId)));
+  check("export unchanged after deletion", (await exportHistory()) === before);
 
   host.close(); alice.close(); bob.close(); bob2.close(); late.close();
   const failed = results.filter(([, ok]) => !ok).length;

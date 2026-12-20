@@ -91,12 +91,11 @@ async function makeRoom(): Promise<RoomRuntime> {
     phaseEndsAt: null,
     startedAt: new Date(),
     endedAt: null,
-    deck: {
-      ownerId: "user1",
-      slides: [
-        { id: "slide1", position: 0, type: "quiz", timerSeconds: 30, data: QUIZ_DATA, imageUrl: null },
-      ],
-    },
+    hostId: "user1",
+    deckTitle: "Original deck",
+    slides: [
+      { id: "slide1", position: 0, type: "quiz", timerSeconds: 30, data: QUIZ_DATA, imageUrl: null },
+    ],
   });
   const room = await createRoomFromSession("sess1");
   room.phase = "show";

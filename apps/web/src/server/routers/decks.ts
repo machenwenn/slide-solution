@@ -53,6 +53,17 @@ async function reposition(ordered: { id: string }[]) {
 }
 
 export const decksRouter = router({
+  // Ownership is checked in the delete statement. Session snapshots survive.
+  delete: protectedProcedure
+    .input(z.object({ id: z.string().min(1) }))
+    .mutation(async ({ ctx, input }) => {
+      const result = await prisma.deck.deleteMany({
+        where: { id: input.id, ownerId: ctx.user.id },
+      });
+      if (!result.count) throw new TRPCError({ code: "NOT_FOUND", message: "Deck not found" });
+      return { id: input.id };
+    }),
+
   list: protectedProcedure.query(async ({ ctx }) => {
     return prisma.deck.findMany({
       where: { ownerId: ctx.user.id },

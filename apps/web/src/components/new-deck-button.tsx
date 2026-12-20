@@ -40,3 +40,26 @@ export function NewDeckButton() {
     </form>
   );
 }
+
+export function DeleteDeckButton({ id, title }: { id: string; title: string }) {
+  useLocale();
+  const router = useRouter();
+  const remove = trpc.decks.delete.useMutation({ onSuccess: () => router.refresh() });
+  const label = t("editor.delete") + " “" + title + "”";
+  return (
+    <div>
+      <button
+        type="button"
+        className="rounded px-2 py-1 text-sm text-red-600 disabled:opacity-50"
+        aria-label={label}
+        disabled={remove.isPending || remove.isSuccess}
+        onClick={() => {
+          if (window.confirm(label + "?")) remove.mutate({ id });
+        }}
+      >
+        {t("editor.delete")}
+      </button>
+      {remove.error && <p role="alert">{remove.error.message}</p>}
+    </div>
+  );
+}
