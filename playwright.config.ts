@@ -31,7 +31,7 @@ export default defineConfig({
     // Mobile emulation for the real touch drag&drop suite (CDP touch events):
     // Pixel 7 = Android, iPhone 13 = iOS (both Chromium engine + hasTouch).
     { name: "android", use: { ...devices["Pixel 7"] }, testMatch: "**/touch-dnd.spec.ts" },
-    { name: "ios", use: { ...devices["iPhone 13"] }, testMatch: "**/touch-dnd.spec.ts" },
+    { name: "ios", use: { ...devices["iPhone 13"], browserName: "chromium" }, testMatch: "**/touch-dnd.spec.ts" },
   ],
   ...(process.env.E2E_NO_WEBSERVER
     ? {}

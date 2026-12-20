@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 
-import { useDraggable, useDroppable } from "@dnd-kit/core";
+import {
+  closestCenter,
+  pointerWithin,
+  useDraggable,
+  useDroppable,
+  type CollisionDetection,
+} from "@dnd-kit/core";
 import {
   MATCH_PAIRS_MAX_PAIRS,
   MATCH_PAIRS_MIN_PAIRS,
@@ -213,6 +219,7 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
       <h1 className="text-xl font-bold">{mp.question}</h1>
       <p className="mt-1 text-sm text-gray-400">{t("play.match_hint")}</p>
       <DndKit
+        collisionDetection={matchPairsCollision}
         onDragEnd={(e) => {
           const { active, over } = e;
           if (!over || typeof over.id !== "string" || !over.id.startsWith("p")) return;
@@ -268,6 +275,14 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
     </div>
   );
 }
+
+// With a DragOverlay the original draggable node does not move, so
+// closestCenter would measure from the origin: use the pointer position
+// first (which droppable is under the finger), falling back to closestCenter.
+const matchPairsCollision: CollisionDetection = (args) => {
+  const within = pointerWithin(args);
+  return within.length > 0 ? within : closestCenter(args);
+};
 
 // A draggable answer card (left column). Drag listeners sit on the button, so
 // a plain tap still selects it (accessible alternative).

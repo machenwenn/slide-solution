@@ -7,6 +7,7 @@ import {
   PointerSensor,
   TouchSensor,
   closestCenter,
+  type CollisionDetection,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -33,6 +34,9 @@ export function useDndSensors() {
 
 export interface DndKitProps {
   onDragEnd: (event: DragEndEvent) => void;
+  /** Defaults to closestCenter (sortable lists). DragOverlay + plain
+   *  draggables should use pointerWithin (the original node doesn't move). */
+  collisionDetection?: CollisionDetection;
   /** Rendered inside the DragOverlay while dragging (follows the finger). */
   overlay?: (activeId: UniqueIdentifier) => ReactNode;
   children: ReactNode;
@@ -42,13 +46,13 @@ export interface DndKitProps {
  * Controlled DndContext: tracks the active drag id and renders the overlay
  * card that moves continuously under the pointer/finger.
  */
-export function DndKit({ onDragEnd, overlay, children }: DndKitProps) {
+export function DndKit({ onDragEnd, overlay, children, collisionDetection = closestCenter }: DndKitProps) {
   const sensors = useDndSensors();
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   return (
     <DndContext
       sensors={sensors}
-      collisionDetection={closestCenter}
+      collisionDetection={collisionDetection}
       onDragStart={(e: DragStartEvent) => setActiveId(e.active.id)}
       onDragEnd={(e: DragEndEvent) => {
         setActiveId(null);
