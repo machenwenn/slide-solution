@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   createDeckWithSlide,
   joinPlayer,
+  setSlideTimerMax,
   registerHost,
   startSession, mouseDrag } from "../support/test-utils";
 
@@ -82,6 +83,7 @@ test("shortanswer: player types an accepted answer, reveal shows the count", asy
 test("correctorder: player drags statements into the correct order", async ({ browser }) => {
   const host = await registerHost(browser, "co");
   await createDeckWithSlide(host, "correctorder", "CO deck");
+  await setSlideTimerMax(host);
   const pin = await startSession(host);
   const player = await joinPlayer(browser, pin, "Q Player");
   const projector = await (await browser.newContext()).newPage();
@@ -117,6 +119,7 @@ test("correctorder: player drags statements into the correct order", async ({ br
 test("matchpairs: player drags each answer onto the matching prompt", async ({ browser }) => {
   const host = await registerHost(browser, "mp");
   await createDeckWithSlide(host, "matchpairs", "MP deck");
+  await setSlideTimerMax(host);
   const pin = await startSession(host);
   const player = await joinPlayer(browser, pin, "Q Player");
 

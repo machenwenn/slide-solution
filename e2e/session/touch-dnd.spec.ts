@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Locator, type Page } from "@playwright/test";
-import { createDeckWithSlide, registerHost, startSession } from "../support/test-utils";
+import { createDeckWithSlide, registerHost, startSession, setSlideTimerMax } from "../support/test-utils";
 
 // Real touch drag&drop for matchpairs / correctorder (dnd-kit TouchSensor).
 // This spec runs ONLY on the mobile projects (android = Pixel 7, ios = iPhone
@@ -93,6 +93,7 @@ async function expectPositiveScore(host: Page, player: Page): Promise<void> {
 test("correctorder: real touch drag reorders statements, then submit works", async ({ browser }) => {
   const host = await registerHost(browser, "cot");
   await createDeckWithSlide(host, "correctorder", "CO touch deck");
+  await setSlideTimerMax(host);
   const pin = await startSession(host);
   const player = await joinTouchPlayer(browser, pin);
 
@@ -118,6 +119,7 @@ test("correctorder: real touch drag reorders statements, then submit works", asy
 test("matchpairs: real touch drag places each answer on its prompt", async ({ browser }) => {
   const host = await registerHost(browser, "mpt");
   await createDeckWithSlide(host, "matchpairs", "MP touch deck");
+  await setSlideTimerMax(host);
   const pin = await startSession(host);
   const player = await joinTouchPlayer(browser, pin);
 
@@ -148,6 +150,7 @@ test("matchpairs: real touch drag places each answer on its prompt", async ({ br
 test("touch: a quick swipe scrolls the page instead of starting a drag", async ({ browser }) => {
   const host = await registerHost(browser, "cof");
   await createDeckWithSlide(host, "correctorder", "CO flick deck");
+  await setSlideTimerMax(host);
   const pin = await startSession(host);
   const player = await joinTouchPlayer(browser, pin);
 

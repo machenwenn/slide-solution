@@ -105,3 +105,11 @@ export async function mouseDrag(page: Page, from: Locator, to: Locator): Promise
   }
   await page.mouse.up();
 }
+
+/** On a deck editor with a slide selected: set its timer to the max (300s)
+ *  and save, so slow drag&drop e2e steps never race the slide auto-lock. */
+export async function setSlideTimerMax(host: Page): Promise<void> {
+  await host.getByLabel(/Timer/).fill("300");
+  await host.getByRole("button", { name: "Save slide", exact: true }).click();
+  await expect(host.getByText("Saved")).toBeVisible();
+}
