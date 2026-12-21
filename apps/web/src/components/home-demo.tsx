@@ -1,3 +1,5 @@
+"use client";
+
 import { t, tPlural } from "@slide-solution/shared";
 import { Badge, Card, useLocale } from "@slide-solution/ui";
 
