@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { DECK_TITLE_MAX_LENGTH, slideCategory, slideDisplayTitle, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
+import { SlideTypeIcon } from "@/components/slides/icons";
 import { optionColor } from "@/components/slides/option-colors";
 import { trpc } from "@/lib/trpc";
 import { Badge, Button, Card, useLocale } from "@slide-solution/ui";
@@ -188,6 +189,7 @@ export default function DeckEditor({ id }: { id: string }) {
                   className="block w-full text-left"
                 >
                   <span className="flex items-center gap-2">
+                    <SlideTypeIcon type={slide.type} className="h-4 w-4 shrink-0 text-ink-muted" />
                     <span className="min-w-0 flex-1 truncate">
                       {t("editor.slide_item", { position: index + 1, title: slideDisplayTitle(slide.data) })}
                     </span>
@@ -355,7 +357,10 @@ function AddSlideModal({
                             onClick={() => addSlide.mutate({ id, type: st })}
                             className="flex w-full flex-col gap-1 rounded-card border border-line bg-surface px-4 py-3 text-left transition-colors duration-fast hover:border-primary hover:bg-primary-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
                           >
-                            <span className="font-semibold text-ink">{slideTypeName(st)}</span>
+                            <span className="flex items-center gap-2">
+                              <SlideTypeIcon type={st} className="h-6 w-6 shrink-0 text-primary" />
+                              <span className="font-semibold text-ink">{slideTypeName(st)}</span>
+                            </span>
                             <span id={`slide-type-desc-${st}`} className="text-sm text-ink-muted">
                               {slideTypeDesc(st)}
                             </span>
