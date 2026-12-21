@@ -12,6 +12,8 @@ import {
 
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 
+import { RevealPending } from "./shared";
+
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
 function ShortAnswerEditor({ deckId, slide }: SlideEditorProps) {
@@ -111,7 +113,48 @@ function ShortAnswerProjector({ slide, phase, results }: SlideViewProps) {
   );
 }
 
-function ShortAnswerPlayer({ slide, onAnswer, answered }: SlideViewProps) {
+function ShortAnswerPlayer(props: SlideViewProps) {
+  // Interactive form only in "show"; in reveal the player sees the
+  // correction (accepted answers are served by the server mask only at reveal).
+  if (props.phase === "reveal") return <ShortAnswerReveal {...props} />;
+  return <ShortAnswerForm {...props} />;
+}
+
+function ShortAnswerReveal({ slide, results, answered }: SlideViewProps) {
+  const sa = slide.data as ShortAnswerSlideData;
+  const agg = results?.aggregate?.type === "shortanswer" ? results.aggregate : null;
+  const accepted = acceptedAnswersOf(slide);
+  return (
+    <div className="mt-6">
+      <h1 className="text-xl font-bold text-ink">{slide.title || t("play.question_fallback")}</h1>
+      <p className="mt-2 text-lg text-ink">{sa.question}</p>
+      {agg ? (
+        <>
+          <p className="mt-2 text-lg text-ink">
+            {tPlural("play.correct_count", agg.correctCount)} / {agg.total}
+          </p>
+          {accepted.length > 0 && (
+            <ul className="mt-4 flex flex-col gap-1">
+              {accepted.map((a, i) => (
+                <li
+                  key={i}
+                  className="rounded-control border border-line bg-surface px-3 py-2 text-left text-ink"
+                >
+                  {a}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      ) : (
+        <RevealPending />
+      )}
+      {answered && <p className="mt-3 text-success">{t("play.answer_submitted")}</p>}
+    </div>
+  );
+}
+
+function ShortAnswerForm({ slide, onAnswer, answered }: SlideViewProps) {
   const sa = slide.data as ShortAnswerSlideData;
   const [text, setText] = useState("");
   return (

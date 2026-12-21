@@ -12,6 +12,7 @@ import {
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 
 import { optionColor } from "./option-colors";
+import { RevealPending } from "./shared";
 
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
@@ -118,7 +119,8 @@ function TrueFalseProjector({ slide, phase, results }: SlideViewProps) {
 function TrueFalsePlayer({ slide, phase, results, onAnswer, answered }: SlideViewProps) {
   const tf = slide.data as TrueFalseSlideData;
   const agg = trueFalseAggregate(results);
-  if (phase === "reveal" && agg) {
+  if (phase === "reveal") {
+    if (!agg) return <RevealPending />;
     return (
       <div className="mt-6">
         <h1 className="text-xl font-bold text-ink">{tf.question}</h1>

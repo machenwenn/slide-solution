@@ -127,6 +127,7 @@ register.submit: 创建账号
 register.to_login: 已有账号？去登录
 play.add: 添加
 play.answer_submitted: 答案已提交。
+play.reveal_pending: "正在公布结果…"
 play.true: 正确
 play.false: 错误
 play.answer_placeholder: 你的答案…
