@@ -157,7 +157,7 @@ function TrueFalsePlayer({ slide, phase, results, onAnswer, answered }: SlideVie
           type="button"
           disabled={answered}
           onClick={() => onAnswer?.({ answer: true })}
-          className={`rounded border px-4 py-6 text-xl disabled:opacity-50 ${optionColor(2).box}`}
+          className={`rounded border px-4 py-6 text-xl ${optionColor(2).box}`}
         >
           {t("play.true")}
         </button>
@@ -165,7 +165,7 @@ function TrueFalsePlayer({ slide, phase, results, onAnswer, answered }: SlideVie
           type="button"
           disabled={answered}
           onClick={() => onAnswer?.({ answer: false })}
-          className={`rounded border px-4 py-6 text-xl disabled:opacity-50 ${optionColor(3).box}`}
+          className={`rounded border px-4 py-6 text-xl ${optionColor(3).box}`}
         >
           {t("play.false")}
         </button>

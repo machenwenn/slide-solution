@@ -105,7 +105,7 @@ function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProp
             const count = agg.counts[i] ?? 0;
             const isCorrect = agg.correctIndex === i;
             return (
-              <div key={i} className={`rounded-control border border-line bg-surface p-3 text-ink ${optionColor(i).box}`}>
+              <div key={i} className={`rounded-control border p-3 ${optionColor(i).box}`}>
                 <div className="flex justify-between">
                   <span>
                     {opt} {isCorrect && "✓"}
@@ -136,7 +136,7 @@ function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProp
             type="button"
             disabled={answered}
             onClick={() => onAnswer?.({ optionIndex: i })}
-            className={`rounded border px-4 py-4 text-left text-lg text-ink disabled:opacity-50 ${optionColor(i).box}`}
+            className={`rounded border px-4 py-4 text-left text-lg ${optionColor(i).box}`}
           >
             {opt}
           </button>
@@ -156,7 +156,7 @@ function QuizHost({ slide }: SlideViewProps) {
         {quiz.options.map((opt, i) => (
           <li
             key={i}
-            className={`rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-sm ${optionColor(i).box}`}
+            className={`rounded-control border px-2 py-1 text-sm ${optionColor(i).box}`}
           >
             {opt}
             {"correctIndex" in quiz && i === quiz.correctIndex && " ✓"}

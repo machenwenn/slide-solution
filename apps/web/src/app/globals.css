@@ -52,6 +52,30 @@
   --color-danger: 197 45 70; /* #C52D46 */
   --color-warning: 145 85 0; /* #915500 */
 
+  /* Semantic quiz-option palette (yellow/blue/green/red association kept).
+     Light workspace surfaces: tinted 50 backgrounds, 900 text (>= 4.5:1),
+     600 borders (>= 3:1). Bars use the 500 shade. */
+  --opt-1-bg: 254 252 232; /* yellow-50 */
+  --opt-1-fg: 113 63 18; /* yellow-900 */
+  --opt-1-border: 202 138 4; /* yellow-600 */
+  --opt-1-bar: 234 179 8; /* yellow-500 */
+  --opt-2-bg: 239 246 255; /* blue-50 */
+  --opt-2-fg: 30 58 138; /* blue-900 */
+  --opt-2-border: 37 99 235; /* blue-600 */
+  --opt-2-bar: 59 130 246; /* blue-500 */
+  --opt-3-bg: 240 253 244; /* green-50 */
+  --opt-3-fg: 20 83 45; /* green-900 */
+  --opt-3-border: 22 163 74; /* green-600 */
+  --opt-3-bar: 34 197 94; /* green-500 */
+  --opt-4-bg: 254 242 242; /* red-50 */
+  --opt-4-fg: 127 29 29; /* red-900 */
+  --opt-4-border: 220 38 38; /* red-600 */
+  --opt-4-bar: 239 68 68; /* red-500 */
+  --opt-fallback-bg: 243 244 246; /* gray-100 */
+  --opt-fallback-fg: 17 24 39; /* gray-900 */
+  --opt-fallback-border: 107 114 128; /* gray-500 */
+  --opt-fallback-bar: 107 114 128; /* gray-500 */
+
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius-lg: 16px;
@@ -79,6 +103,29 @@
   --color-primary-hover: 168 178 255;
   --color-primary-active: 196 202 255;
   --color-primary-soft: 40 47 89;
+
+  /* Stage (projector): keep the deep 950 backgrounds with light 300 text and
+     vivid 500 borders/bars for high contrast on the dark blue night. */
+  --opt-1-bg: 66 32 6; /* yellow-950 */
+  --opt-1-fg: 253 224 71; /* yellow-300 */
+  --opt-1-border: 234 179 8; /* yellow-500 */
+  --opt-1-bar: 234 179 8; /* yellow-500 */
+  --opt-2-bg: 23 37 84; /* blue-950 */
+  --opt-2-fg: 147 197 253; /* blue-300 */
+  --opt-2-border: 59 130 246; /* blue-500 */
+  --opt-2-bar: 59 130 246; /* blue-500 */
+  --opt-3-bg: 5 46 22; /* green-950 */
+  --opt-3-fg: 134 239 172; /* green-300 */
+  --opt-3-border: 34 197 94; /* green-500 */
+  --opt-3-bar: 34 197 94; /* green-500 */
+  --opt-4-bg: 69 10 10; /* red-950 */
+  --opt-4-fg: 252 165 165; /* red-300 */
+  --opt-4-border: 239 68 68; /* red-500 */
+  --opt-4-bar: 239 68 68; /* red-500 */
+  --opt-fallback-bg: 17 24 39; /* gray-900 */
+  --opt-fallback-fg: 229 231 235; /* gray-200 */
+  --opt-fallback-border: 75 85 99; /* gray-600 */
+  --opt-fallback-bar: 107 114 128; /* gray-500 */
 }
 
 @layer base {

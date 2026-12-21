@@ -9,9 +9,22 @@ import {
 
 // UI/UX rules E2E: slide timer min 5s in the editor, the 4-color quiz option
 // palette (yellow/blue/green/red) on all four surfaces (deck preview, host,
-// projector, player), and the countdown bar on the projector.
+// projector, player), and the countdown bar on the projector. Colors are
+// asserted as COMPUTED styles (semantic opt-* theme variables): light tints
+// (50 bg / 900 text / 600 border) on workspace surfaces, deep 950 bg with
+// 300 text and 500 border on the dark stage (projector) theme.
 // The 2..4 quiz option bound is enforced server-side and in the editor
 // buttons (unit-tested in packages/shared/src/slides.test.ts).
+
+// Light workspace theme values (see globals.css :root).
+const LIGHT = [
+  { border: "rgb(202, 138, 4)", bg: "rgb(254, 252, 232)" }, // yellow
+  { border: "rgb(37, 99, 235)", bg: "rgb(239, 246, 255)" }, // blue
+  { border: "rgb(22, 163, 74)", bg: "rgb(240, 253, 244)" }, // green
+  { border: "rgb(220, 38, 38)", bg: "rgb(254, 242, 242)" }, // red
+] as const;
+// Stage (projector) theme values (see globals.css [data-theme="stage"]).
+const STAGE_1 = { border: "rgb(234, 179, 8)", bg: "rgb(66, 32, 6)" };
 
 test("timer min 5, option colors on 4 surfaces, projector countdown bar", async ({ browser }) => {
   const host = await registerHost(browser, "ux");
@@ -32,8 +45,10 @@ test("timer min 5, option colors on 4 surfaces, projector countdown bar", async 
   }
   const previewOpt1 = host.locator("li").filter({ hasText: "Option 1" });
   const previewOpt2 = host.locator("li").filter({ hasText: "Option 2" });
-  await expect(previewOpt1).toHaveClass(/border-yellow-500/);
-  await expect(previewOpt2).toHaveClass(/border-blue-500/);
+  await expect(previewOpt1).toHaveCSS("border-color", LIGHT[0].border);
+  await expect(previewOpt1).toHaveCSS("background-color", LIGHT[0].bg);
+  await expect(previewOpt2).toHaveCSS("border-color", LIGHT[1].border);
+  await expect(previewOpt2).toHaveCSS("background-color", LIGHT[1].bg);
 
   // --- Start a session, player joins ---
   const pin = await startSession(host);
@@ -46,16 +61,22 @@ test("timer min 5, option colors on 4 surfaces, projector countdown bar", async 
   await host.getByRole("button", { name: "Start", exact: true }).click();
   await expect(player.locator("p").filter({ hasText: "New question" })).toBeVisible();
 
-  // --- Player: option buttons use the palette ---
-  await expect(player.getByRole("button", { name: "Option 1", exact: true })).toHaveClass(/border-yellow-500/);
-  await expect(player.getByRole("button", { name: "Option 2", exact: true })).toHaveClass(/border-blue-500/);
+  // --- Player: all four option buttons use the light palette ---
+  for (let i = 0; i < 4; i++) {
+    const opt = player.getByRole("button", { name: `Option ${i + 1}`, exact: true });
+    const c = LIGHT[i] as (typeof LIGHT)[number];
+    await expect(opt).toHaveCSS("border-color", c.border);
+    await expect(opt).toHaveCSS("background-color", c.bg);
+  }
 
   // --- Host console: option list uses the palette ---
-  await expect(host.locator("li").filter({ hasText: "Option 1" })).toHaveClass(/border-yellow-500/);
-  await expect(host.locator("li").filter({ hasText: "Option 2" })).toHaveClass(/border-blue-500/);
+  await expect(host.locator("li").filter({ hasText: "Option 1" })).toHaveCSS("border-color", LIGHT[0].border);
+  await expect(host.locator("li").filter({ hasText: "Option 2" })).toHaveCSS("border-color", LIGHT[1].border);
 
-  // --- Projector: option boxes colored + countdown bar shrinking ---
-  await expect(projector.locator("div", { hasText: /^Option 1$/ })).toHaveClass(/border-yellow-500/);
+  // --- Projector (stage theme): deep backgrounds, vivid borders ---
+  const projOpt1 = projector.locator("div", { hasText: /^Option 1$/ });
+  await expect(projOpt1).toHaveCSS("border-color", STAGE_1.border);
+  await expect(projOpt1).toHaveCSS("background-color", STAGE_1.bg);
   const bar = projector.getByRole("progressbar");
   await expect(bar).toBeVisible();
   await expect(bar).toHaveAttribute("aria-valuemax", "10");
