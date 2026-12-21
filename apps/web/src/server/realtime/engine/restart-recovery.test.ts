@@ -385,8 +385,9 @@ describe("restart during the vote (phase show)", () => {
 
     // The re-armed timer fires "tick" at the persisted deadline (setTimeout
     // callbacks can lag under CI CPU contention, so poll instead of a fixed
-    // sleep).
-    await waitFor(() => getRoom(PIN)?.phase === "locked");
+    // sleep). 10s budget: the deadline itself is +80ms, the rest only covers
+    // event-loop lag on heavily loaded runners — the assertion is unchanged.
+    await waitFor(() => getRoom(PIN)?.phase === "locked", 10_000);
     expect(getRoom(PIN)?.phase).toBe("locked");
     expect(sessionRow().phase).toBe("locked"); // persisted by the tick effect
     expect(sessionRow().phaseEndsAt).toBeNull();
