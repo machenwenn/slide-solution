@@ -33,6 +33,7 @@ editor.group_interactive: Interactive / icebreaker
 editor.body: Body
 editor.delete: Delete
 editor.down: Down
+editor.drag_handle: "Drag to reorder slide"
 editor.my_decks: My decks
 editor.no_slides: No slides yet.
 editor.options: Options

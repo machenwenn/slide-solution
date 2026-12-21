@@ -7,7 +7,10 @@ import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { optionColor } from "@/components/slides/option-colors";
 import { trpc } from "@/lib/trpc";
-import { Badge, Button, Card, useLocale } from "@slide-solution/ui";
+import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
+import type { DragEndEvent } from "@dnd-kit/core";
+import { Badge, Button, Card, DndKit, DragOverlayCard, useLocale } from "@slide-solution/ui";
 
 type DeckSlide = EditorSlide;
 
@@ -55,7 +58,11 @@ export default function DeckEditor({ id }: { id: string }) {
   });
   const moveSlide = trpc.decks.moveSlide.useMutation({
     onSuccess: () => utils.decks.get.invalidate({ id }),
+    // Roll back the optimistic local order on failure (server order wins).
+    onError: () => setOrderedIds(null),
   });
+  // Optimistic display order while a drag is in flight / awaiting the server.
+  const [orderedIds, setOrderedIds] = useState<string[] | null>(null);
   const rename = trpc.decks.rename.useMutation({
     onSuccess: () => utils.decks.get.invalidate({ id }),
   });
@@ -118,8 +125,26 @@ export default function DeckEditor({ id }: { id: string }) {
   }
 
   const deck = deckQuery.data;
-  const slides = deck.slides as DeckSlide[];
+  const serverSlides = deck.slides as DeckSlide[];
+  // Display order: server order unless a drag reordered locally (optimistic,
+  // rolled back on mutation error). Reset whenever the server data changes.
+  useEffect(() => setOrderedIds(null), [deck.slides]);
+  const slides = orderedIds
+    ? orderedIds.map((sid) => serverSlides.find((s) => s.id === sid)).filter((s) => s !== undefined)
+    : serverSlides;
   const selected = slides.find((s) => s.id === selectedId) ?? slides[0] ?? null;
+
+  // Individual slide drag&drop in the sidebar (in addition to up/down buttons).
+  const onSlidesDragEnd = (e: DragEndEvent) => {
+    const { active, over } = e;
+    if (!over || active.id === over.id) return;
+    const from = slides.findIndex((s) => s.id === active.id);
+    const to = slides.findIndex((s) => s.id === over.id);
+    if (from < 0 || to < 0) return;
+    setOrderedIds(arrayMove(slides.map((s) => s.id), from, to));
+    moveSlide.mutate({ deckId: id, slideId: String(active.id), toIndex: to });
+    // Selection is preserved: selectedId is untouched by the reorder.
+  };
 
   // Title edits save on blur only: no save button, no Enter handling.
   const startEditTitle = () => {
@@ -173,94 +198,33 @@ export default function DeckEditor({ id }: { id: string }) {
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
             {t("editor.slides")}
           </h2>
-          <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
-            {slides.map((slide, index) => (
-              <li
-                key={slide.id}
-                className={`rounded-control border p-2 text-sm ${
-                  selected?.id === slide.id
-                    ? "border-primary bg-primary-soft"
-                    : "border-line bg-surface"
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => setSelectedId(slide.id)}
-                  // The title/question are not shown in the row; they stay
-                  // available as a tooltip on hover/focus (the preview below
-                  // always shows the full content, incl. on touch).
-                  title={slideDisplayTitle(slide.data)}
-                  className="block w-full text-left"
-                >
-                  <span className="flex items-center gap-2">
-                    <span className="w-5 shrink-0 text-right font-mono text-xs text-ink-muted">
-                      {index + 1}
-                    </span>
-                    <SlideTypeIcon type={slide.type} className="h-4 w-4 shrink-0 text-ink-muted" />
-                    <span className="min-w-0 flex-1 truncate font-medium text-ink">
-                      {slideTypeName(slide.type)}
-                    </span>
-                    {slide.timerSeconds != null && (
-                      <span className="shrink-0 font-mono text-xs text-ink-muted">
-                        {slide.timerSeconds}s
-                      </span>
-                    )}
-                  </span>
-                </button>
-                <div className="mt-1 flex gap-1 text-xs">
-                  <button
-                    type="button"
-                    aria-label={t("editor.up")}
-                    disabled={index === 0}
-                    onClick={() =>
-                      moveSlide.mutate({
-                        deckId: id,
-                        slideId: slide.id,
-                        toIndex: index - 1,
-                      })
-                    }
-                    className="flex h-7 w-7 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
-                      <path d="M18 15l-6-6-6 6" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t("editor.down")}
-                    disabled={index === slides.length - 1}
-                    onClick={() =>
-                      moveSlide.mutate({
-                        deckId: id,
-                        slideId: slide.id,
-                        toIndex: index + 1,
-                      })
-                    }
-                    className="flex h-7 w-7 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
-                      <path d="M6 9l6 6 6-6" />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={t("editor.delete")}
-                    onClick={() =>
-                      deleteSlide.mutate({ deckId: id, slideId: slide.id })
-                    }
-                    className="flex h-7 w-7 items-center justify-center rounded-control border border-line-strong text-danger transition-colors duration-fast hover:bg-danger/10"
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
-                      <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-                    </svg>
-                  </button>
-                </div>
-              </li>
-            ))}
-            {slides.length === 0 && (
-              <li className="text-sm text-ink-muted">{t("editor.no_slides")}</li>
-            )}
-          </ul>
+          <DndKit
+            onDragEnd={onSlidesDragEnd}
+            overlay={(activeId) => {
+              const s = slides.find((x) => x.id === activeId);
+              return <DragOverlayCard>{s ? slideTypeName(s.type) : ""}</DragOverlayCard>;
+            }}
+          >
+            <SortableContext items={slides.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+              <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
+                {slides.map((slide, index) => (
+                  <SortableSlideItem
+                    key={slide.id}
+                    slide={slide}
+                    index={index}
+                    total={slides.length}
+                    selected={selected?.id === slide.id}
+                    onSelect={() => setSelectedId(slide.id)}
+                    onMove={(toIndex) => moveSlide.mutate({ deckId: id, slideId: slide.id, toIndex })}
+                    onDelete={() => deleteSlide.mutate({ deckId: id, slideId: slide.id })}
+                  />
+                ))}
+                {slides.length === 0 && (
+                  <li className="text-sm text-ink-muted">{t("editor.no_slides")}</li>
+                )}
+              </ul>
+            </SortableContext>
+          </DndKit>
         </aside>
 
         <section className="flex min-h-0 min-w-0 flex-col gap-4 md:overflow-y-auto md:pr-1">
@@ -290,6 +254,120 @@ export default function DeckEditor({ id }: { id: string }) {
         categoryLabelsMap={categoryLabelsMap}
       />
     </>
+  );
+}
+
+// One sortable row in the sidebar slide list: grip handle (mouse/touch/keyboard
+// drag via dnd-kit) + select button + up/down/delete icon buttons. The up/down
+// buttons stay as the accessible alternative to dragging.
+function SortableSlideItem({
+  slide,
+  index,
+  total,
+  selected,
+  onSelect,
+  onMove,
+  onDelete,
+}: {
+  slide: DeckSlide;
+  index: number;
+  total: number;
+  selected: boolean;
+  onSelect: () => void;
+  onMove: (toIndex: number) => void;
+  onDelete: () => void;
+}) {
+  useLocale();
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id: slide.id,
+  });
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`rounded-control border p-2 text-sm ${
+        isDragging ? "opacity-40" : ""
+      } ${selected ? "border-primary bg-primary-soft" : "border-line bg-surface"}`}
+    >
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          aria-label={t("editor.drag_handle")}
+          {...attributes}
+          {...listeners}
+          className="flex h-7 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-control text-ink-muted transition-colors duration-fast hover:bg-surface-muted active:cursor-grabbing"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            className="h-3.5 w-3.5"
+            aria-hidden="true"
+          >
+            <circle cx="9" cy="6" r="1.6" />
+            <circle cx="15" cy="6" r="1.6" />
+            <circle cx="9" cy="12" r="1.6" />
+            <circle cx="15" cy="12" r="1.6" />
+            <circle cx="9" cy="18" r="1.6" />
+            <circle cx="15" cy="18" r="1.6" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          onClick={onSelect}
+          // The title/question are not shown in the row; they stay available as
+          // a tooltip on hover/focus (the preview always shows full content).
+          title={slideDisplayTitle(slide.data)}
+          className="block min-w-0 flex-1 text-left"
+        >
+          <span className="flex items-center gap-2">
+            <span className="w-5 shrink-0 text-right font-mono text-xs text-ink-muted">
+              {index + 1}
+            </span>
+            <SlideTypeIcon type={slide.type} className="h-4 w-4 shrink-0 text-ink-muted" />
+            <span className="min-w-0 flex-1 truncate font-medium text-ink">
+              {slideTypeName(slide.type)}
+            </span>
+            {slide.timerSeconds != null && (
+              <span className="shrink-0 font-mono text-xs text-ink-muted">{slide.timerSeconds}s</span>
+            )}
+          </span>
+        </button>
+      </div>
+      <div className="mt-1 flex gap-1 text-xs">
+        <button
+          type="button"
+          aria-label={t("editor.up")}
+          disabled={index === 0}
+          onClick={() => onMove(index - 1)}
+          className="flex h-7 w-7 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
+            <path d="M18 15l-6-6-6 6" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          aria-label={t("editor.down")}
+          disabled={index === total - 1}
+          onClick={() => onMove(index + 1)}
+          className="flex h-7 w-7 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          aria-label={t("editor.delete")}
+          onClick={onDelete}
+          className="flex h-7 w-7 items-center justify-center rounded-control border border-line-strong text-danger transition-colors duration-fast hover:bg-danger/10"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
+            <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+          </svg>
+        </button>
+      </div>
+    </li>
   );
 }
 

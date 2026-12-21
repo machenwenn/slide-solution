@@ -32,6 +32,7 @@ editor.group_interactive: Interaktiv / Icebreaker
 editor.body: Text
 editor.delete: Löschen
 editor.down: Nach unten
+editor.drag_handle: "Ziehen zum Sortieren der Folie"
 editor.my_decks: Meine Präsentationen
 editor.no_slides: Noch keine Folien.
 editor.options: Optionen

@@ -32,6 +32,7 @@ editor.group_interactive: Interactif / brise-glace
 editor.body: Corps du texte
 editor.delete: Supprimer
 editor.down: Descendre
+editor.drag_handle: "Glisser pour réordonner la diapositive"
 editor.my_decks: Mes présentations
 editor.no_slides: Aucune diapositive pour le moment.
 editor.options: Options

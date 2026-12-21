@@ -32,6 +32,7 @@ editor.group_interactive: 互动 / 破冰
 editor.body: 正文
 editor.delete: 删除
 editor.down: 下移
+editor.drag_handle: "拖动以重新排序幻灯片"
 editor.my_decks: 我的演示文稿
 editor.no_slides: 还没有幻灯片。
 editor.options: 选项
