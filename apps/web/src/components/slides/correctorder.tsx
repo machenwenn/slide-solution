@@ -12,6 +12,7 @@ import {
   tPlural,
   type CorrectOrderAggregate,
   type CorrectOrderSlideData,
+  slideHeadingTitle,
 } from "@slide-solution/shared";
 import { DndKit, DragOverlayCard } from "@slide-solution/ui";
 
@@ -136,7 +137,7 @@ function CorrectOrderProjector({ slide, phase, results }: SlideViewProps) {
   }
   return (
     <>
-      <h1 className="text-3xl font-bold sm:text-5xl">{slide.title || co.question}</h1>
+      <h1 className="text-3xl font-bold sm:text-5xl">{slideHeadingTitle(slide.data, co.question)}</h1>
       <ol className="mt-8 flex w-full max-w-2xl flex-col gap-3">
         {statements.map((s, i) => (
           <li key={i} className="rounded border px-4 py-4 text-left text-lg sm:text-2xl">
@@ -164,7 +165,7 @@ function CorrectOrderReveal({ slide, results, answered }: SlideViewProps) {
   const statements = statementsOf(slide);
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold text-ink">{slide.title || t("play.question_fallback")}</h1>
+      <h1 className="text-xl font-bold text-ink">{slideHeadingTitle(slide.data, t("play.question_fallback"))}</h1>
       <p className="mt-2 text-lg text-ink">{co.question}</p>
       {agg ? (
         <>
@@ -225,7 +226,7 @@ function CorrectOrderForm({ slide, onAnswer, answered }: SlideViewProps) {
   };
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold text-ink">{slide.title || t("play.question_fallback")}</h1>
+      <h1 className="text-xl font-bold text-ink">{slideHeadingTitle(slide.data, t("play.question_fallback"))}</h1>
       <p className="mt-2 text-lg text-ink">{co.question}</p>
       <p className="mt-1 text-sm text-ink-muted">{t("play.drag_hint")}</p>
       <DndKit

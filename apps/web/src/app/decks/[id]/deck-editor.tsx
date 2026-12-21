@@ -387,9 +387,15 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
           <span className="font-mono">{slide.timerSeconds}s</span>
         )}
       </div>
+      {/* Heading already shows the question for title-less (quiz) slides —
+          never render it twice. */}
       <h3 className="mt-2 text-xl font-bold text-ink">{slideDisplayTitle(d)}</h3>
-      {"question" in d && <p className="mt-1 text-ink">{d.question}</p>}
-      {"prompt" in d && <p className="mt-1 text-ink">{d.prompt}</p>}
+      {"question" in d && d.question !== slideDisplayTitle(d) && (
+        <p className="mt-1 text-ink">{d.question}</p>
+      )}
+      {"prompt" in d && d.prompt !== slideDisplayTitle(d) && (
+        <p className="mt-1 text-ink">{d.prompt}</p>
+      )}
       {"body" in d && d.body && (
         <p className="mt-1 whitespace-pre-wrap text-ink">{d.body}</p>
       )}

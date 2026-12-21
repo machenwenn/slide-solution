@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { t, tPlural, type PickAnswerSlideData } from "@slide-solution/shared";
+import { slideHeadingTitle, t, tPlural, type PickAnswerSlideData } from "@slide-solution/shared";
 import { EditorCommon, OptionsEditor, SlideEditorFrame, useSlideEditor } from "./editor";
 import { optionColor } from "./option-colors";
 import { RevealPending } from "./shared";
@@ -77,7 +77,7 @@ function QuizProjector({ slide, phase, results }: SlideViewProps) {
   }
   return (
     <>
-      <h1 className="text-3xl font-bold sm:text-5xl">{slide.title || quiz.question}</h1>
+      <h1 className="text-3xl font-bold sm:text-5xl">{slideHeadingTitle(slide.data, quiz.question)}</h1>
       <div className="mt-8 grid w-full max-w-2xl grid-cols-2 gap-4">
         {quiz.options.map((opt, i) => (
           <div
@@ -127,7 +127,7 @@ function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProp
   }
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold text-ink">{slide.title || t("play.question_fallback")}</h1>
+      <h1 className="text-xl font-bold text-ink">{slideHeadingTitle(slide.data, t("play.question_fallback"))}</h1>
       <p className="mt-2 text-lg text-ink">{quiz.question}</p>
       <div className="mt-4 flex flex-col gap-2">
         {quiz.options.map((opt, i) => (

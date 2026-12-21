@@ -138,14 +138,28 @@ export function isQuizCategory(type: string): boolean {
  * Human-readable label for a slide in lists and panels. Question slides carry
  * no title (the question is the content), so fall back to question, then
  * prompt, then the first line of the body, then the type name — never an
- * "(untitled)" placeholder.
+ * "(untitled)" placeholder. Legacy rows may still hold a title in the DB and
+ * snapshots (the quiz->pickanswer migration kept the field): it is ignored
+ * here for quiz-category types, which never show a title.
  */
 export function slideDisplayTitle(data: SlideData): string {
-  if (data.title) return data.title;
+  if (!isQuizCategory(data.type) && data.title) return data.title;
   if ("question" in data && data.question) return data.question;
   if ("prompt" in data && data.prompt) return data.prompt;
   if ("body" in data && data.body) return data.body.split("\n")[0] ?? data.type;
   return data.type;
+}
+
+/**
+ * Heading shown above a slide's content on player/projector/host surfaces.
+ * Quiz-category editors have no title field, so a legacy title still present
+ * in stored data is ignored there (kept in DB, never displayed).
+ */
+export function slideHeadingTitle(data: unknown, fallback: string): string {
+  // PublicSlide.data is unknown (phase-masked); call sites pass the raw data.
+  const d = data as SlideData;
+  if (isQuizCategory(d.type)) return fallback;
+  return d.title || fallback;
 }
 
 export * from "./types";

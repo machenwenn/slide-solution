@@ -7,6 +7,7 @@ import {
   tPlural,
   type TrueFalseAggregate,
   type TrueFalseSlideData,
+  slideHeadingTitle,
 } from "@slide-solution/shared";
 
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
@@ -103,7 +104,7 @@ function TrueFalseProjector({ slide, phase, results }: SlideViewProps) {
   }
   return (
     <>
-      <h1 className="text-3xl font-bold sm:text-5xl">{slide.title || tf.question}</h1>
+      <h1 className="text-3xl font-bold sm:text-5xl">{slideHeadingTitle(slide.data, tf.question)}</h1>
       <div className="mt-8 grid w-full max-w-2xl grid-cols-2 gap-4">
         <div className={`rounded border px-4 py-6 text-center text-lg sm:px-6 sm:py-8 sm:text-2xl ${optionColor(2).box}`}>
           {t("play.true")}
@@ -150,7 +151,7 @@ function TrueFalsePlayer({ slide, phase, results, onAnswer, answered }: SlideVie
   }
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold text-ink">{slide.title || t("play.question_fallback")}</h1>
+      <h1 className="text-xl font-bold text-ink">{slideHeadingTitle(slide.data, t("play.question_fallback"))}</h1>
       <p className="mt-2 text-lg text-ink">{tf.question}</p>
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button

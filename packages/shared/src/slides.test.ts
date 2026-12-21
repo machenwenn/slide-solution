@@ -18,8 +18,10 @@ import {
   matchPairsPlayerPayloadSchema,
   aggregateMatchPairs,
   parseSlideData,
+  type SlideData,
   slideCategory,
   slideDisplayTitle,
+  slideHeadingTitle,
   pollPlayerPayloadSchema,
   shortAnswerPlayerPayloadSchema,
   trueFalsePlayerPayloadSchema,
@@ -287,13 +289,24 @@ describe("slideDefinitions registry (declarative behavioral flags)", () => {
     expect(
       slideDisplayTitle({ type: "pickanswer", title: "", question: "2+2?", options: ["3", "4"], correctIndex: 1 }),
     ).toBe("2+2?");
-    expect(slideDisplayTitle({ type: "pickanswer", title: "My title", question: "2+2?", options: ["3", "4"], correctIndex: 1 })).toBe("My title");
+    // Legacy title on a quiz slide (kept in DB by the rename migration) is
+    // ignored at display time: the question is the label.
+    expect(slideDisplayTitle({ type: "pickanswer", title: "My title", question: "2+2?", options: ["3", "4"], correctIndex: 1 })).toBe("2+2?");
     expect(slideDisplayTitle({ type: "wordcloud", title: "", prompt: "One word?" })).toBe("One word?");
     expect(slideDisplayTitle({ type: "content", title: "", body: "line1\nline2" })).toBe("line1");
     expect(slideDisplayTitle({ type: "spinner", title: "" })).toBe("spinner");
     expect(
       slideDisplayTitle({ type: "truefalse", title: "", question: "Sky?", correctAnswer: true }),
     ).toBe("Sky?");
+  });
+
+  it("slideHeadingTitle ignores legacy titles on quiz slides, keeps them elsewhere", () => {
+    const quiz: SlideData = { type: "pickanswer", title: "Legacy", question: "Q?", options: ["a", "b"], correctIndex: 0 };
+    expect(slideHeadingTitle(quiz, "fallback")).toBe("fallback"); // player heading
+    expect(slideHeadingTitle(quiz, "Q?")).toBe("Q?"); // projector heading falls back to the question
+    expect(slideHeadingTitle({ ...quiz, title: "" }, "Q?")).toBe("Q?");
+    expect(slideHeadingTitle({ type: "content", title: "Hello", body: "" }, "fb")).toBe("Hello");
+    expect(slideDisplayTitle({ type: "content", title: "Hello", body: "x" })).toBe("Hello");
   });
 
   it("quiz: once-only answers, no live results, scores on advance, defaults validate", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { t, type LeaderboardEntry } from "@slide-solution/shared";
+import { slideHeadingTitle, t, type LeaderboardEntry } from "@slide-solution/shared";
 
 import { AnimatedList, CountUp } from "@/components/reactbits";
 
@@ -77,7 +77,7 @@ function LeaderboardProjector({ slide, leaderboard }: SlideViewProps) {
   );
   return (
     <>
-      <h1 className="text-3xl font-bold sm:text-5xl">{slide.title || t("s.leaderboard")}</h1>
+      <h1 className="text-3xl font-bold sm:text-5xl">{slideHeadingTitle(slide.data, t("s.leaderboard"))}</h1>
       {entries.length === 0 ? (
         <p className="mt-6 text-xl text-ink-muted">{t("leaderboard.empty")}</p>
       ) : (
@@ -115,7 +115,7 @@ function LeaderboardProjector({ slide, leaderboard }: SlideViewProps) {
 function LeaderboardPlayer({ slide, leaderboard }: SlideViewProps) {
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold text-ink">{slide.title || t("s.leaderboard")}</h1>
+      <h1 className="text-xl font-bold text-ink">{slideHeadingTitle(slide.data, t("s.leaderboard"))}</h1>
       <LeaderboardTable leaderboard={leaderboard} compact />
     </div>
   );
