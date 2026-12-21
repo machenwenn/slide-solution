@@ -44,7 +44,7 @@ function MatchPairsEditor({ deckId, slide }: SlideEditorProps) {
           <textarea
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            className="rounded border px-2 py-1"
+            className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
         </label>
@@ -56,19 +56,19 @@ function MatchPairsEditor({ deckId, slide }: SlideEditorProps) {
                 value={pair.prompt}
                 placeholder={t("editor.prompt")}
                 onChange={(e) => setPair(i, "prompt", e.target.value)}
-                className="flex-1 rounded border px-2 py-1"
+                className="flex-1 rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
               />
               <input
                 value={pair.answer}
                 placeholder={t("editor.answer")}
                 onChange={(e) => setPair(i, "answer", e.target.value)}
-                className="flex-1 rounded border px-2 py-1"
+                className="flex-1 rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
               />
               <button
                 type="button"
                 disabled={pairs.length <= MATCH_PAIRS_MIN_PAIRS}
                 onClick={() => setPairs(pairs.filter((_, j) => j !== i))}
-                className="rounded border px-1 text-red-400 disabled:opacity-30"
+                className="rounded-control border border-line-strong px-1 text-danger disabled:opacity-30"
               >
                 x
               </button>
@@ -78,7 +78,7 @@ function MatchPairsEditor({ deckId, slide }: SlideEditorProps) {
             type="button"
             disabled={pairs.length >= MATCH_PAIRS_MAX_PAIRS}
             onClick={() => setPairs([...pairs, { prompt: "", answer: "" }])}
-            className="self-start rounded border px-2 py-1 text-xs disabled:opacity-30"
+            className="self-start rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-xs disabled:opacity-30"
           >
             {t("editor.add_pair")}
           </button>

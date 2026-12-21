@@ -14,7 +14,7 @@ import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types"
 function LeaderboardEditor({ slide }: SlideEditorProps) {
   return (
     <SlideEditorFrame slide={slide}>
-      <p className="text-sm text-gray-400">{t("editor.leaderboard_note")}</p>
+      <p className="text-sm text-ink-muted">{t("editor.leaderboard_note")}</p>
     </SlideEditorFrame>
   );
 }

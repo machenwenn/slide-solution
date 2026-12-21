@@ -3,6 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { effectiveSlideTimer, slideTimerSchema, SLIDE_TIMER_MAX_SECONDS, SLIDE_TIMER_MIN_SECONDS, t, type SlideData } from "@slide-solution/shared";
 import { trpc } from "@/lib/trpc";
+import { Button, Card, Input } from "@slide-solution/ui";
 import type { EditorSlide } from "./types";
 
 // Shared editor plumbing: title + timer fields and the save mutation, so
@@ -52,12 +53,12 @@ export function SlideEditorFrame({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded border p-4">
-      <div className="text-sm font-semibold capitalize">
+    <Card className="flex flex-col gap-3">
+      <div className="text-sm font-semibold capitalize text-ink">
         {t("editor.slide_type", { type: slide.type })}
       </div>
       {children}
-    </div>
+    </Card>
   );
 }
 
@@ -79,17 +80,16 @@ export function EditorCommon({
       {showTitle && (
       <label className="flex flex-col gap-1 text-sm">
         {t("editor.title")}
-        <input
+        <Input
           value={editor.title}
           onChange={(e) => editor.setTitle(e.target.value)}
-          className="rounded border px-2 py-1"
         />
       </label>
       )}
       {showTimer && (
       <label className="flex flex-col gap-1 text-sm">
         {t("editor.timer")}
-        <input
+        <Input
           value={editor.timer}
           onChange={(e) => editor.setTimer(e.target.value)}
           inputMode="numeric"
@@ -99,27 +99,27 @@ export function EditorCommon({
           required
           step={1}
           aria-invalid={!editor.timerValid}
-          className="w-32 rounded border px-2 py-1"
+          className="w-32"
         />
-        <span className={editor.timerValid ? "text-xs" : "text-xs text-red-500"}>
+        <span className={editor.timerValid ? "text-xs text-ink-muted" : "text-xs text-danger"}>
           {t("editor.timer_hint")}
         </span>
       </label>
       )}
       {children}
       <div className="flex items-center gap-2">
-        <button
+        <Button
           type="button"
           onClick={onSave}
           disabled={!editor.timerValid || editor.update.isPending}
-          className="rounded bg-gray-100 px-3 py-1 text-gray-900 disabled:opacity-50"
+          loading={editor.update.isPending}
         >
           {t("editor.save")}
-        </button>
+        </Button>
         {editor.update.error && (
-          <span className="text-sm text-red-400">{editor.update.error.message}</span>
+          <span role="alert" className="text-sm text-danger">{editor.update.error.message}</span>
         )}
-        {editor.update.isSuccess && <span className="text-sm text-green-400">{t("editor.saved")}</span>}
+        {editor.update.isSuccess && <span className="text-sm text-success">{t("editor.saved")}</span>}
       </div>
     </>
   );
@@ -144,7 +144,7 @@ export function OptionsEditor({
   labels: { options: string; addOption: string };
 }) {
   return (
-    <div className="flex flex-col gap-1 text-sm">
+    <div className="flex flex-col gap-1 text-sm text-ink">
       {labels.options}
       {options.map((opt, i) => (
         <div key={i} className="flex items-center gap-2">
@@ -154,16 +154,17 @@ export function OptionsEditor({
               name="correct"
               checked={correctIndex === i}
               onChange={() => setCorrectIndex(i)}
+              className="h-4 w-4 accent-primary"
             />
           )}
-          <input
+          <Input
             value={opt}
             onChange={(e) => {
               const next = [...options];
               next[i] = e.target.value;
               setOptions(next);
             }}
-            className="flex-1 rounded border px-2 py-1"
+            className="flex-1"
           />
           <button
             type="button"
@@ -173,20 +174,22 @@ export function OptionsEditor({
               setOptions(next);
               if (correctIndex >= next.length) setCorrectIndex(0);
             }}
-            className="rounded border px-1 text-red-400 disabled:opacity-30"
+            className="rounded-control border border-line-strong px-1 text-danger transition-colors duration-fast hover:bg-danger/10 disabled:opacity-30"
           >
-            x
+            ×
           </button>
         </div>
       ))}
-      <button
+      <Button
         type="button"
         disabled={options.length >= maxOptions}
         onClick={() => setOptions([...options, ""])}
-        className="self-start rounded border px-2 py-1 text-xs disabled:opacity-30"
+        className="self-start"
+        variant="outline"
+        size="sm"
       >
         {labels.addOption}
-      </button>
+      </Button>
     </div>
   );
 }

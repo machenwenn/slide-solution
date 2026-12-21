@@ -32,7 +32,7 @@ function TrueFalseEditor({ deckId, slide }: SlideEditorProps) {
           <textarea
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            className="rounded border px-2 py-1"
+            className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
         </label>
