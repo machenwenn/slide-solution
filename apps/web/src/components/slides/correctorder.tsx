@@ -125,7 +125,7 @@ function CorrectOrderProjector({ slide, phase, results }: SlideViewProps) {
         </p>
         <ol className="mt-4 flex w-full max-w-2xl flex-col gap-2">
           {statements.map((s, i) => (
-            <li key={i} className="rounded border px-4 py-3 text-left text-xl">
+            <li key={i} className="rounded-card border border-line bg-surface px-4 py-3 text-ink text-left text-xl">
               <span className="mr-2 font-bold">{i + 1}.</span>
               {s}
             </li>

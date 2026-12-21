@@ -124,9 +124,9 @@ function MatchPairsProjector({ slide, phase, results }: SlideViewProps) {
           {pairs.map((p, i) => (
             <li key={i} className="rounded border px-4 py-2 text-left text-xl">
               <span className="font-semibold">{p.prompt}</span>
-              <span className="mx-2 text-gray-400">→</span>
+              <span className="mx-2 text-ink-muted">→</span>
               <span>{p.answer}</span>
-              <span className="ml-2 text-sm text-gray-400">
+              <span className="ml-2 text-sm text-ink-muted">
                 {tPlural("play.votes", agg.pairCounts[i] ?? 0)}
               </span>
             </li>
@@ -141,12 +141,12 @@ function MatchPairsProjector({ slide, phase, results }: SlideViewProps) {
       <div className="mt-8 grid w-full max-w-3xl grid-cols-2 gap-4">
         <ul className="flex flex-col gap-2">
           {answersOf(slide).map((a, i) => (
-            <li key={i} className="rounded border px-3 py-2 text-left">{a}</li>
+            <li key={i} className="rounded-control border border-line-strong bg-surface px-3 py-2 text-ink text-left">{a}</li>
           ))}
         </ul>
         <ul className="flex flex-col gap-2">
           {promptsOf(slide).map((p, i) => (
-            <li key={i} className="rounded border px-3 py-2 text-left">{p}</li>
+            <li key={i} className="rounded-control border border-line-strong bg-surface px-3 py-2 text-ink text-left">{p}</li>
           ))}
         </ul>
       </div>

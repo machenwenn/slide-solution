@@ -113,15 +113,15 @@ export default function ProjectorClient({ pin }: { pin: string }) {
 
   if (error) {
     return (
-      <main className="flex min-h-screen items-center justify-center p-8">
-        <p className="text-xl text-red-400">{t("s.not_found", { reason: error })}</p>
+      <main data-theme="stage" className="flex min-h-screen items-center justify-center bg-canvas p-8 text-ink">
+        <p role="alert" className="text-xl text-danger">{t("s.not_found", { reason: error })}</p>
       </main>
     );
   }
   if (!state) {
     return (
-      <main className="flex min-h-screen items-center justify-center p-8">
-        <p className="text-xl">{t("s.connecting", { pin })}</p>
+      <main data-theme="stage" className="flex min-h-screen items-center justify-center bg-canvas p-8 text-ink">
+        <p className="text-xl text-ink">{t("s.connecting", { pin })}</p>
       </main>
     );
   }
@@ -134,9 +134,9 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   // and the participants joining.
   if (state.phase === "lobby") {
     return (
-      <main className="relative flex min-h-screen w-full">
+      <main data-theme="stage" className="relative flex min-h-screen w-full bg-canvas text-ink">
         <SessionMusic phase={state.phase} slideType={state.slide?.type ?? null} />
-        <aside className="flex w-1/5 min-w-48 flex-col items-center justify-center gap-4 border-r border-gray-800 bg-gray-900 p-6">
+        <aside className="flex w-1/5 min-w-48 flex-col items-center justify-center gap-4 border-r border-line bg-surface p-6">
           {joinUrl && (
             <>
               <div className="rounded-xl bg-white p-3">
@@ -144,7 +144,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
               </div>
               <a
                 href={joinUrl}
-                className="break-all text-center text-sm text-indigo-400 underline underline-offset-2 hover:text-indigo-300"
+                className="break-all text-center text-sm text-primary underline underline-offset-2 hover:text-primary-hover"
               >
                 {joinUrl}
               </a>
@@ -152,14 +152,14 @@ export default function ProjectorClient({ pin }: { pin: string }) {
           )}
         </aside>
         <section className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-          <p className="text-2xl text-gray-400">{t("s.join_at")}</p>
-          <p className="mt-2 text-6xl font-mono font-bold tracking-widest sm:text-8xl">{state.pin}</p>
-          <p className="mt-6 text-xl">
+          <p className="text-2xl text-ink-muted">{t("s.join_at")}</p>
+          <p className="mt-2 font-mono text-6xl font-bold tracking-widest tabular-nums text-ink sm:text-8xl">{state.pin}</p>
+          <p className="mt-6 text-xl text-ink">
             {tPlural("s.in_lobby", state.participants.length)}
           </p>
           <ul className="mt-2 flex flex-wrap justify-center gap-2">
             {state.participants.map((p) => (
-              <li key={p.id} className="rounded border border-gray-700 px-2 py-1 text-sm">
+              <li key={p.id} className="rounded border border-line-strong px-2 py-1 text-sm">
                 {p.displayName}
               </li>
             ))}
@@ -173,13 +173,13 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   // (join is accepted in any live phase, rejected once ended) so late
   // participants can still join from the QR code or the link.
   return (
-    <main className="relative flex min-h-screen flex-col">
+    <main data-theme="stage" className="relative flex min-h-screen flex-col bg-canvas text-ink">
       <SessionMusic phase={state.phase} slideType={state.slide?.type ?? null} />
       {/* Countdown bar: shrinks with the server-derived remaining time while
           the current slide has a timer (never a client-side clock). */}
       {countdownMs !== null && slide?.timerSeconds != null && (
         <div
-          className="fixed left-0 top-0 z-20 h-2 w-full bg-gray-800"
+          className="fixed left-0 top-0 z-20 h-2 w-full bg-surface-muted"
           role="progressbar"
           aria-label={t("s.timer_bar")}
           aria-valuemin={0}
@@ -187,7 +187,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
           aria-valuenow={countdown ?? 0}
         >
           <div
-            className="h-full bg-indigo-500 transition-[width] duration-200 ease-linear"
+            className="h-full bg-primary transition-[width] duration-200 ease-linear"
             style={{
               width: `${countdownFraction(countdownMs / 1000, slide.timerSeconds) * 100}%`,
             }}
@@ -195,7 +195,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
         </div>
       )}
       {slide && isQuizCategory(slide.type) && (state.phase === "show" || state.phase === "locked") && (
-        <div className="absolute left-4 top-16 z-10 rounded bg-gray-900/80 px-3 py-1 text-sm sm:top-20">
+        <div className="absolute left-4 top-16 z-10 rounded bg-surface/80 px-3 py-1 text-sm sm:top-20">
           {t("s.answered_count", {
             answered: Number(state.slideState?.answeredCount ?? 0),
           })}
@@ -207,20 +207,20 @@ export default function ProjectorClient({ pin }: { pin: string }) {
         </div>
       )}
       {state.phase !== "ended" && joinUrl && (
-        <header className="flex items-center justify-center gap-4 border-b border-gray-800 bg-gray-900 px-4 py-2">
+        <header className="flex items-center justify-center gap-4 border-b border-line bg-surface px-4 py-2">
           <div className="rounded bg-white p-1">
             <QRCodeSVG value={joinUrl} size={56} level="M" />
           </div>
           <a
             href={joinUrl}
-            className="break-all text-sm text-indigo-400 underline underline-offset-2 hover:text-indigo-300"
+            className="break-all text-sm text-primary underline underline-offset-2 hover:text-primary-hover"
           >
             {joinUrl}
           </a>
         </header>
       )}
       {state.phase !== "ended" && (
-        <div role="status" data-testid="connected-count" className="flex justify-end border-b border-gray-800 bg-gray-900 px-4 py-1 text-lg font-semibold text-gray-100">
+        <div role="status" data-testid="connected-count" className="flex justify-end border-b border-line bg-surface px-4 py-1 text-lg font-semibold text-ink">
           {tPlural("s.connected", state.participants.length)}
         </div>
       )}
@@ -229,7 +229,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
         slide && (
           <>
             {(state.phase === "show" || state.phase === "locked") && countdown !== null && (
-              <p className="mt-4 text-3xl font-mono">{countdown}s</p>
+              <p className="mt-4 text-3xl font-mono tabular-nums text-ink">{countdown}s</p>
             )}
             {slideComponents ? (
               <slideComponents.projector
@@ -244,17 +244,17 @@ export default function ProjectorClient({ pin }: { pin: string }) {
               <UnknownSlide slide={slide} />
             )}
             {state.phase === "locked" && (
-              <p className="mt-8 text-xl text-gray-400">{t("s.answers_closed")}</p>
+              <p className="mt-8 text-xl text-ink-muted">{t("s.answers_closed")}</p>
             )}
           </>
         )}
 
       {state.phase === "leaderboard" && leaderboard && (
         <>
-          <h1 className="text-4xl font-bold">{t("s.leaderboard")}</h1>
+          <h1 className="text-4xl font-bold text-ink">{t("s.leaderboard")}</h1>
           <ol className="mt-6 flex w-full max-w-xl flex-col gap-2">
             {leaderboard.entries.map((e) => (
-              <li key={e.participantId} className="flex justify-between rounded border px-4 py-3 text-2xl">
+              <li key={e.participantId} className="flex justify-between rounded-card border border-line bg-surface px-4 py-3 text-2xl text-ink">
                 <span>
                   {e.rank}. {e.displayName}
                 </span>
@@ -265,7 +265,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
         </>
       )}
 
-      {state.phase === "ended" && <p className="text-4xl font-bold">{t("s.thanks")}</p>}
+      {state.phase === "ended" && <p className="text-4xl font-bold text-ink">{t("s.thanks")}</p>}
       </div>
     </main>
   );
@@ -299,7 +299,7 @@ function ReactionStrip({
           </span>
           {/* Fixed-height line: the total appears only above zero, but the
               reserved space keeps every emoji at a fixed position. */}
-          <span className="h-5 font-mono text-sm leading-5 text-gray-300">
+          <span className="h-5 font-mono text-sm leading-5 text-ink-muted">
             {counts[type] > 0 ? counts[type] : " "}
           </span>
         </div>

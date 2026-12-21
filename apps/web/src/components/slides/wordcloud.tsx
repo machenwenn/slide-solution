@@ -39,7 +39,7 @@ function WordCloudProjector({ slide, phase, results }: SlideViewProps) {
   if (phase === "reveal") {
     return (
       <>
-        <h1 className="text-4xl font-bold">{wc.prompt}</h1>
+        <h1 className="text-4xl font-bold text-ink">{wc.prompt}</h1>
         {agg && <WordCloud entries={agg.entries} />}
       </>
     );

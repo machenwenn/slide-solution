@@ -48,7 +48,7 @@ function OpenTextProjector({ slide, phase, results }: SlideViewProps) {
     return (
       wall.length > 0 && (
         <>
-          <h1 className="text-4xl font-bold">{t("play.answers")}</h1>
+          <h1 className="text-4xl font-bold text-ink">{t("play.answers")}</h1>
           <AnswerWall answers={wall} />
         </>
       )
