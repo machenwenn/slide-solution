@@ -66,7 +66,7 @@ export async function createDeckWithSlide(
 export async function createDeckWithQuiz(host: Page, title = "E2E deck"): Promise<void> {
   await createDeckWithSlide(host, "pickanswer", title);
   // The preview heading shows the default question (title-less quiz slide).
-  await expect(host.getByText("New question", { exact: true })).toBeVisible();
+  await expect(host.getByRole("heading", { name: "New question" })).toBeVisible();
 }
 
 /** On a deck editor: starts a live session, returns the 6-digit PIN. */
