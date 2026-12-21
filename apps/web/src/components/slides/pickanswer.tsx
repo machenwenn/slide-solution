@@ -61,7 +61,7 @@ function QuizProjector({ slide, phase, results }: SlideViewProps) {
                   </span>
                   <span>{count}</span>
                 </div>
-                <div className="mt-1 h-4 rounded bg-gray-800">
+                <div className="mt-1 h-4 rounded bg-surface-muted">
                   <div
                     className={`h-4 rounded ${optionColor(i).bar}`}
                     style={{ width: `${agg.total > 0 ? (count / agg.total) * 100 : 0}%` }}

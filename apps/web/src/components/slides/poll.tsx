@@ -70,7 +70,7 @@ function PollProjector({ slide, phase, results }: SlideViewProps) {
   if (phase === "reveal" && agg) {
     return (
       <>
-        <h1 className="text-4xl font-bold">{poll.question}</h1>
+        <h1 className="text-4xl font-bold text-ink">{poll.question}</h1>
         <PollBars poll={poll} agg={agg} />
       </>
     );
