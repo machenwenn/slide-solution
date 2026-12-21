@@ -96,17 +96,17 @@ function PollPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
   if (phase === "reveal" && agg) {
     return (
       <div className="mt-6">
-        <h1 className="text-xl font-bold">{poll.question}</h1>
+        <h1 className="text-xl font-bold text-ink">{poll.question}</h1>
         <div className="mt-4 flex flex-col gap-2">
           {poll.options.map((opt, i) => {
             const count = agg.counts[i] ?? 0;
             return (
-              <div key={i} className="rounded border p-3">
+              <div key={i} className="rounded-control border border-line bg-surface p-3 text-ink">
                 <div className="flex justify-between">
                   <span>{opt}</span>
-                  <span className="text-sm text-gray-400">{tPlural("play.votes", count)}</span>
+                  <span className="text-sm text-ink-muted">{tPlural("play.votes", count)}</span>
                 </div>
-                <div className="mt-1 h-2 rounded bg-gray-800">
+                <div className="mt-1 h-2 rounded bg-surface-muted">
                   <div
                     className="h-2 rounded bg-blue-500"
                     style={{ width: `${agg.total > 0 ? (count / agg.total) * 100 : 0}%` }}
@@ -121,21 +121,21 @@ function PollPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
   }
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold">{slide.title || t("play.question_fallback")}</h1>
-      <p className="mt-2 text-lg">{poll.question}</p>
+      <h1 className="text-xl font-bold text-ink">{slide.title || t("play.question_fallback")}</h1>
+      <p className="mt-2 text-lg text-ink">{poll.question}</p>
       <div className="mt-4 flex flex-col gap-2">
         {poll.options.map((opt, i) => (
           <button
             key={i}
             type="button"
             onClick={() => onAnswer?.({ optionIndex: i })}
-            className="rounded border px-4 py-4 text-left text-lg"
+            className="rounded border px-4 py-4 text-left text-lg text-ink"
           >
             {opt}
           </button>
         ))}
       </div>
-      <p className="mt-3 text-sm text-gray-400">{t("play.change_vote")}</p>
+      <p className="mt-3 text-sm text-ink-muted">{t("play.change_vote")}</p>
     </div>
   );
 }

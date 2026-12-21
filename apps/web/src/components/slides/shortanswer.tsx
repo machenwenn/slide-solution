@@ -116,8 +116,8 @@ function ShortAnswerPlayer({ slide, onAnswer, answered }: SlideViewProps) {
   const [text, setText] = useState("");
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold">{slide.title || t("play.question_fallback")}</h1>
-      <p className="mt-2 text-lg">{sa.question}</p>
+      <h1 className="text-xl font-bold text-ink">{slide.title || t("play.question_fallback")}</h1>
+      <p className="mt-2 text-lg text-ink">{sa.question}</p>
       <form
         className="mt-4 flex flex-col gap-2"
         onSubmit={(e) => {
@@ -134,17 +134,17 @@ function ShortAnswerPlayer({ slide, onAnswer, answered }: SlideViewProps) {
           maxLength={100}
           placeholder={t("play.answer_placeholder")}
           disabled={answered}
-          className="rounded border px-3 py-3 disabled:opacity-50"
+          className="rounded-control border border-line-strong bg-surface px-3 py-3 text-ink disabled:opacity-50"
         />
         <button
           type="submit"
           disabled={answered || !text.trim()}
-          className="self-start rounded bg-gray-100 px-3 py-3 text-gray-900 disabled:opacity-50"
+          className="self-start rounded-pill bg-primary px-3 py-3 text-white disabled:opacity-50"
         >
           {t("play.submit")}
         </button>
       </form>
-      {answered && <p className="mt-3 text-green-400">{t("play.answer_submitted")}</p>}
+      {answered && <p className="mt-3 text-success">{t("play.answer_submitted")}</p>}
     </div>
   );
 }

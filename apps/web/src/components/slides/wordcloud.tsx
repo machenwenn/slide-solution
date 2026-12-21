@@ -59,9 +59,9 @@ function WordCloudPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
   const [word, setWord] = useState("");
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold">{slide.title || t("play.question_fallback")}</h1>
+      <h1 className="text-xl font-bold text-ink">{slide.title || t("play.question_fallback")}</h1>
       <div className="mt-4">
-        <p className="text-lg">{wc.prompt}</p>
+        <p className="text-lg text-ink">{wc.prompt}</p>
         {phase === "show" && (
           <form
             className="mt-2 flex gap-2"
@@ -79,7 +79,7 @@ function WordCloudPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
               onChange={(e) => setWord(e.target.value)}
               maxLength={30}
               placeholder={t("play.word_placeholder")}
-              className="flex-1 rounded border px-3 py-3"
+              className="flex-1 rounded-control border border-line-strong bg-surface px-3 py-3 text-ink"
             />
             <button type="submit" className="rounded bg-gray-100 px-3 py-3 text-gray-900">
               {t("play.add")}

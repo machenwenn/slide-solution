@@ -130,11 +130,11 @@ function SpinnerPlayer({ slide, slideEvent }: SlideViewProps) {
   }, [spunAt, spinResult, reveal]);
   return (
     <div className="mt-6">
-      {slide.title && <h1 className="text-xl font-bold">{slide.title}</h1>}
+      {slide.title && <h1 className="text-xl font-bold text-ink">{slide.title}</h1>}
       <div className="mt-4 text-center">
-        <p className="text-lg">{t("play.watch_wheel")}</p>
+        <p className="text-lg text-ink">{t("play.watch_wheel")}</p>
         {spinResult && revealed && (
-          <p className="mt-4 text-2xl font-bold text-green-400">
+          <p className="mt-4 text-2xl font-bold text-success">
             {t("play.winner", { name: spinResult.winnerName })}
           </p>
         )}

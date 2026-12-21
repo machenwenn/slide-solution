@@ -21,7 +21,7 @@ import {
 import { getSlideComponents, UnknownSlide } from "@/components/slides";
 import { disconnectSocket, getSocket, rejoinTokenKey } from "@/lib/socket";
 import { useServerCountdown } from "@/lib/use-server-countdown";
-import { useLocale } from "@slide-solution/ui";
+import { Button, Input, useLocale } from "@slide-solution/ui";
 
 // Player screen: join by PIN, then render the current slide through the
 // slide-type component registry (components/slides/<type>.tsx). Only the
@@ -186,17 +186,17 @@ function PlayPage() {
   if (!state) {
     if (kicked) {
       return (
-        <main className="mx-auto max-w-sm p-4 sm:p-8">
-          <h1 className="text-2xl font-bold">{t("play.join_title")}</h1>
-          <p className="mt-4 text-lg">{t("play.kicked")}</p>
+        <main className="mx-auto min-h-screen max-w-sm bg-canvas p-4 text-ink sm:p-8">
+          <h1 className="text-2xl font-bold text-ink">{t("play.join_title")}</h1>
+          <p className="mt-4 text-lg text-ink">{t("play.kicked")}</p>
         </main>
       );
     }
     return (
-      <main className="mx-auto max-w-sm p-4 sm:p-8">
-        <h1 className="text-2xl font-bold">{t("play.join_title")}</h1>
+      <main className="mx-auto min-h-screen max-w-sm bg-canvas p-4 text-ink sm:p-8">
+        <h1 className="text-2xl font-bold text-ink">{t("play.join_title")}</h1>
         <div className="mt-4 flex flex-col gap-2">
-          <input
+          <Input
             value={pin}
             onChange={(e) => {
               setPin(e.target.value);
@@ -205,24 +205,25 @@ function PlayPage() {
             placeholder={t("play.pin_placeholder")}
             inputMode="numeric"
             maxLength={6}
-            className="rounded border px-3 py-3"
+            aria-label={t("play.pin_placeholder")}
           />
-          <input
+          <Input
             value={displayName}
             onChange={(e) => setDisplayName(e.target.value)}
             placeholder={t("play.name_placeholder")}
             maxLength={30}
-            className="rounded border px-3 py-3"
+            aria-label={t("play.name_placeholder")}
           />
-          <button
+          <Button
             type="button"
             onClick={join}
             disabled={pin.trim().length !== 6 || !displayName.trim()}
-            className="rounded bg-gray-100 px-3 py-3 text-gray-900 disabled:opacity-50"
+            size="lg"
+            className="w-full min-h-14"
           >
             {t("play.join")}
-          </button>
-          {error && <p className="text-sm text-red-400">{error}</p>}
+          </Button>
+          {error && <p role="alert" className="text-sm text-danger">{error}</p>}
         </div>
       </main>
     );
@@ -233,8 +234,8 @@ function PlayPage() {
   const answeredNow = answered || (state.self?.answeredSlideId != null && state.self.answeredSlideId === slide?.id);
 
   return (
-    <main className="mx-auto max-w-lg p-4 pb-28 sm:p-8">
-      <p className="text-sm text-gray-400">
+    <main className="mx-auto min-h-screen max-w-lg bg-canvas p-4 pb-32 text-ink sm:p-8">
+      <p className="text-sm text-ink-muted">
         {tPlural("play.status_line", state.participants.length, { pin: state.pin, phase: state.phase })}
         {state.self?.displayName && ` ${t("play.you", { name: state.self.displayName })}`}
         {countdown !== null && ` ${t("play.time_left", { count: countdown })}`}
@@ -242,7 +243,7 @@ function PlayPage() {
       </p>
 
       {state.phase === "lobby" && (
-        <p className="mt-6 text-lg">{t("play.waiting")}</p>
+        <p className="mt-6 text-lg text-ink">{t("play.waiting")}</p>
       )}
 
       {(state.phase === "show" || state.phase === "reveal") && slide && (
@@ -263,32 +264,32 @@ function PlayPage() {
         )
       )}
 
-      {state.phase === "locked" && <p className="mt-6 text-lg">{t("play.locked")}</p>}
+      {state.phase === "locked" && <p className="mt-6 text-lg text-ink">{t("play.locked")}</p>}
 
       {state.phase === "leaderboard" && leaderboard && (
         <div className="mt-6">
-          <h1 className="text-xl font-bold">{t("play.leaderboard")}</h1>
+          <h1 className="text-xl font-bold text-ink">{t("play.leaderboard")}</h1>
           <ol className="mt-2 flex flex-col gap-1">
             {leaderboard.entries.map((e) => (
-              <li key={e.participantId} className="flex justify-between rounded border px-3 py-1">
+              <li key={e.participantId} className="flex justify-between rounded-control border border-line bg-surface px-3 py-2">
                 <span>
                   {e.rank}. {e.displayName}
                 </span>
-                <span className="font-mono">{e.score}</span>
+                <span className="font-mono tabular-nums text-ink">{e.score}</span>
               </li>
             ))}
           </ol>
         </div>
       )}
 
-      {state.phase === "ended" && <p className="mt-6 text-lg">{t("play.thanks")}</p>}
-      {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+      {state.phase === "ended" && <p className="mt-6 text-lg text-ink">{t("play.thanks")}</p>}
+      {error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
 
       {/* Live reactions: one button per reaction type, data-driven from
           REACTION_TYPES so adding/removing a reaction never touches this UI.
           Hidden during the lobby: reactions are a live-session feature. */}
       {state.phase !== "lobby" && (
-      <div className="fixed bottom-0 left-0 right-0 border-t border-gray-800 bg-gray-900/95 px-4 py-2 backdrop-blur">
+      <div className="fixed bottom-0 left-0 right-0 border-t border-line bg-surface/95 px-4 py-2 shadow-raised backdrop-blur">
         <div className="mx-auto flex max-w-lg items-center justify-center gap-3">
           {REACTION_TYPES.map((type) => (
             <button
@@ -296,7 +297,7 @@ function PlayPage() {
               type="button"
               aria-label={t(`reactions.${type}`)}
               onClick={() => react(type)}
-              className="rounded-full border border-gray-700 bg-gray-800 px-4 py-2 text-2xl transition hover:bg-gray-700 active:scale-90"
+              className="flex h-12 w-12 items-center justify-center rounded-full border border-line-strong bg-surface-muted text-2xl transition duration-fast hover:bg-primary-soft active:scale-90"
             >
               {REACTION_EMOJI[type]}
             </button>
@@ -311,7 +312,7 @@ function PlayPage() {
 export default function PlayPageWrapper() {
   useLocale();
   return (
-    <Suspense fallback={<main className="p-8">{t("app.loading")}</main>}>
+    <Suspense fallback={<main className="min-h-screen bg-canvas p-8 text-ink">{t("app.loading")}</main>}>
       <PlayPage />
     </Suspense>
   );

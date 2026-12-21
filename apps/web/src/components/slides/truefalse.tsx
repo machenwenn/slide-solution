@@ -121,20 +121,20 @@ function TrueFalsePlayer({ slide, phase, results, onAnswer, answered }: SlideVie
   if (phase === "reveal" && agg) {
     return (
       <div className="mt-6">
-        <h1 className="text-xl font-bold">{tf.question}</h1>
+        <h1 className="text-xl font-bold text-ink">{tf.question}</h1>
         <div className="mt-4 flex flex-col gap-2">
           {[
             { label: t("play.true"), count: agg.trueCount, correct: agg.correctAnswer, color: optionColor(2) },
             { label: t("play.false"), count: agg.falseCount, correct: !agg.correctAnswer, color: optionColor(3) },
           ].map((row) => (
-            <div key={row.label} className={`rounded border p-3 ${row.color.box}`}>
+            <div key={row.label} className={`rounded-control border border-line bg-surface p-3 text-ink ${row.color.box}`}>
               <div className="flex justify-between">
                 <span>
                   {row.label} {row.correct && "✓"}
                 </span>
                 <span className="text-sm opacity-70">{tPlural("play.votes", row.count)}</span>
               </div>
-              <div className="mt-1 h-2 rounded bg-gray-800">
+              <div className="mt-1 h-2 rounded bg-surface-muted">
                 <div
                   className={`h-2 rounded ${row.color.bar}`}
                   style={{ width: `${agg.total > 0 ? (row.count / agg.total) * 100 : 0}%` }}
@@ -148,8 +148,8 @@ function TrueFalsePlayer({ slide, phase, results, onAnswer, answered }: SlideVie
   }
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold">{slide.title || t("play.question_fallback")}</h1>
-      <p className="mt-2 text-lg">{tf.question}</p>
+      <h1 className="text-xl font-bold text-ink">{slide.title || t("play.question_fallback")}</h1>
+      <p className="mt-2 text-lg text-ink">{tf.question}</p>
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button
           type="button"
@@ -168,7 +168,7 @@ function TrueFalsePlayer({ slide, phase, results, onAnswer, answered }: SlideVie
           {t("play.false")}
         </button>
       </div>
-      {answered && <p className="mt-3 text-green-400">{t("play.answer_submitted")}</p>}
+      {answered && <p className="mt-3 text-success">{t("play.answer_submitted")}</p>}
     </div>
   );
 }

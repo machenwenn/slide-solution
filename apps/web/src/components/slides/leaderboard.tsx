@@ -52,7 +52,7 @@ function LeaderboardProjector({ slide, leaderboard }: SlideViewProps) {
 function LeaderboardPlayer({ slide, leaderboard }: SlideViewProps) {
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold">{slide.title || t("s.leaderboard")}</h1>
+      <h1 className="text-xl font-bold text-ink">{slide.title || t("s.leaderboard")}</h1>
       <LeaderboardTable leaderboard={leaderboard} compact />
     </div>
   );

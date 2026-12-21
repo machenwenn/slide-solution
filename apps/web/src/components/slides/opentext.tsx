@@ -69,9 +69,9 @@ function OpenTextPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
   const [text, setText] = useState("");
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold">{slide.title || t("play.question_fallback")}</h1>
+      <h1 className="text-xl font-bold text-ink">{slide.title || t("play.question_fallback")}</h1>
       <div className="mt-4">
-        <p className="text-lg">{ot.prompt}</p>
+        <p className="text-lg text-ink">{ot.prompt}</p>
         {phase === "show" && (
           <form
             className="mt-2 flex flex-col gap-2"
@@ -89,7 +89,7 @@ function OpenTextPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
               onChange={(e) => setText(e.target.value)}
               maxLength={280}
               rows={3}
-              className="rounded border px-3 py-3"
+              className="rounded-control border border-line-strong bg-surface px-3 py-3 text-ink"
             />
             <button
               type="submit"
