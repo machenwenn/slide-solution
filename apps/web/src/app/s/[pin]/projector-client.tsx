@@ -21,6 +21,7 @@ import {
   countdownFraction,
   isQuizCategory,
 } from "@slide-solution/shared";
+import { AnimatedContent, AnimatedList, CountUp, DotGrid } from "@/components/reactbits";
 import { SessionMusic } from "@/components/session-music";
 
 import { getSlideComponents, UnknownSlide } from "@/components/slides";
@@ -151,19 +152,29 @@ export default function ProjectorClient({ pin }: { pin: string }) {
             </>
           )}
         </aside>
-        <section className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-          <p className="text-2xl text-ink-muted">{t("s.join_at")}</p>
-          <p className="mt-2 font-mono text-6xl font-bold tracking-widest tabular-nums text-ink sm:text-8xl">{state.pin}</p>
-          <p className="mt-6 text-xl text-ink">
-            {tPlural("s.in_lobby", state.participants.length)}
-          </p>
-          <ul className="mt-2 flex flex-wrap justify-center gap-2">
-            {state.participants.map((p) => (
-              <li key={p.id} className="rounded border border-line-strong px-2 py-1 text-sm">
-                {p.displayName}
-              </li>
-            ))}
-          </ul>
+        <section className="relative flex flex-1 flex-col items-center justify-center overflow-hidden p-8 text-center">
+          <DotGrid />
+          <div className="relative z-10 flex w-full flex-col items-center">
+            <AnimatedContent>
+              <p className="text-2xl text-ink-muted">{t("s.join_at")}</p>
+              <p className="mt-2 font-mono text-6xl font-bold tracking-widest tabular-nums text-ink sm:text-8xl">{state.pin}</p>
+            </AnimatedContent>
+            <p className="mt-6 text-xl text-ink">
+              {tPlural("s.in_lobby", state.participants.length)}
+            </p>
+            <AnimatedList
+              className="mt-4 flex max-h-[40vh] w-full max-w-md flex-col gap-2 overflow-y-auto"
+              items={state.participants}
+              getKey={(p) => p.id}
+              animation="pop"
+              stagger={0.04}
+              renderItem={(p) => (
+                <div className="rounded-card border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink">
+                  {p.displayName}
+                </div>
+              )}
+            />
+          </div>
         </section>
       </main>
     );
@@ -224,7 +235,12 @@ export default function ProjectorClient({ pin }: { pin: string }) {
           {tPlural("s.connected", state.participants.length)}
         </div>
       )}
-      <div className="flex flex-1 flex-col items-center justify-center p-4 text-center sm:p-8">
+      <AnimatedContent
+        key={`${state.phase}:${slide?.id ?? "none"}`}
+        className="flex flex-1 flex-col items-center justify-center p-4 text-center sm:p-8"
+        distance={28}
+        duration={0.45}
+      >
       {(state.phase === "show" || state.phase === "locked" || state.phase === "reveal") &&
         slide && (
           <>
@@ -252,21 +268,28 @@ export default function ProjectorClient({ pin }: { pin: string }) {
       {state.phase === "leaderboard" && leaderboard && (
         <>
           <h1 className="text-4xl font-bold text-ink">{t("s.leaderboard")}</h1>
-          <ol className="mt-6 flex w-full max-w-xl flex-col gap-2">
-            {leaderboard.entries.map((e) => (
-              <li key={e.participantId} className="flex justify-between rounded-card border border-line bg-surface px-4 py-3 text-2xl text-ink">
+          <AnimatedList
+            className="mt-6 flex w-full max-w-xl flex-col gap-2"
+            items={leaderboard.entries}
+            getKey={(e) => e.participantId}
+            animation="slide"
+            stagger={0.06}
+            renderItem={(e) => (
+              <div className="flex justify-between rounded-card border border-line bg-surface px-4 py-3 text-2xl text-ink">
                 <span>
                   {e.rank}. {e.displayName}
                 </span>
-                <span className="font-mono">{e.score}</span>
-              </li>
-            ))}
-          </ol>
+                <span data-testid="leaderboard-score" className="font-mono">
+                  <CountUp to={e.score} duration={1} />
+                </span>
+              </div>
+            )}
+          />
         </>
       )}
 
       {state.phase === "ended" && <p className="text-4xl font-bold text-ink">{t("s.thanks")}</p>}
-      </div>
+      </AnimatedContent>
     </main>
   );
 }

@@ -1,6 +1,8 @@
 "use client";
 
-import { t } from "@slide-solution/shared";
+import { t, type LeaderboardEntry } from "@slide-solution/shared";
+
+import { AnimatedList, CountUp } from "@/components/reactbits";
 
 import { SlideEditorFrame } from "./editor";
 
@@ -40,11 +42,72 @@ function LeaderboardTable({ leaderboard, compact = false }: { leaderboard: Slide
   );
 }
 
+// Projector-only animated ranking: top 3 on a podium (2nd / 1st / 3rd), the
+// remaining ranks as a staggered list. Scores count up. The player and host
+// keep the plain LeaderboardTable above (with its data-testid) — the player UI
+// stays light, animations are stage-only.
+const PODIUM_HEIGHTS = ["h-40", "h-28", "h-20"]; // rank 1, 2, 3
+
+function PodiumColumn({ entry }: { entry: LeaderboardEntry }) {
+  const height = PODIUM_HEIGHTS[entry.rank - 1] ?? "h-20";
+  return (
+    <div className="flex w-40 flex-col items-center gap-2">
+      <span className="max-w-full truncate text-xl font-semibold text-ink">{entry.displayName}</span>
+      <span data-testid="leaderboard-score" className="font-mono text-2xl text-ink">
+        <CountUp to={entry.score} duration={1.2} />
+      </span>
+      <div
+        className={`w-full ${height} rounded-t-card border border-line-strong bg-surface`}
+        aria-hidden="true"
+      />
+      <span className="text-3xl" role="img" aria-label={`rank ${entry.rank}`}>
+        {["\u{1F947}", "\u{1F948}", "\u{1F949}"][entry.rank - 1] ?? entry.rank}
+      </span>
+    </div>
+  );
+}
+
 function LeaderboardProjector({ slide, leaderboard }: SlideViewProps) {
+  const entries = leaderboard?.entries ?? [];
+  const top3 = entries.slice(0, 3);
+  const rest = entries.slice(3);
+  // Classic podium display order: 2nd, 1st, 3rd.
+  const podium = [top3[1], top3[0], top3[2]].filter(
+    (e): e is LeaderboardEntry => Boolean(e),
+  );
   return (
     <>
       <h1 className="text-3xl font-bold sm:text-5xl">{slide.title || t("s.leaderboard")}</h1>
-      <LeaderboardTable leaderboard={leaderboard} />
+      {entries.length === 0 ? (
+        <p className="mt-6 text-xl text-ink-muted">{t("leaderboard.empty")}</p>
+      ) : (
+        <>
+          <div className="mt-8 flex w-full max-w-2xl items-end justify-center gap-4">
+            {podium.map((e) => (
+              <PodiumColumn key={e.participantId} entry={e} />
+            ))}
+          </div>
+          {rest.length > 0 && (
+            <AnimatedList
+              className="mt-8 flex w-full max-w-xl flex-col gap-2"
+              items={rest}
+              getKey={(e) => e.participantId}
+              animation="slide"
+              stagger={0.05}
+              renderItem={(e) => (
+                <div className="flex justify-between rounded-card border border-line bg-surface px-4 py-2 text-xl text-ink">
+                  <span>
+                    {e.rank}. {e.displayName}
+                  </span>
+                  <span data-testid="leaderboard-score" className="font-mono">
+                    <CountUp to={e.score} duration={1} />
+                  </span>
+                </div>
+              )}
+            />
+          )}
+        </>
+      )}
     </>
   );
 }
