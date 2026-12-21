@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { createDeckWithSlide, joinPlayer, mouseDrag, registerHost, setSlideTimerMax, startSession } from "../support/test-utils";
+import { createDeckWithSlide, joinPlayer, mouseDrag, registerHost, setSlideTimerMax, settleAfterDrag, startSession } from "../support/test-utils";
 
 // E2E for the quiz-category question slides added after the pickanswer rename:
 // truefalse, shortanswer, correctorder, matchpairs. Each test: host creates a
@@ -95,6 +95,7 @@ test("correctorder: player drags statements into the correct order", async ({ br
   if (firstText.includes("Statement 2")) {
     await mouseDrag(player, items.nth(1), items.nth(0));
   }
+  await settleAfterDrag(player);
   await player.getByRole("button", { name: "Submit", exact: true }).click();
   await expect(player.getByText(/Answer submitted\.|Answers are closed\./)).toBeVisible();
 
@@ -128,6 +129,7 @@ test("matchpairs: player drags each answer onto the matching prompt", async ({ b
   // debug: placement must be visible before submit
   await expect(player.locator("li", { hasText: "Prompt 1" }).first()).toContainText("Answer 1");
   await expect(player.locator("li", { hasText: "Prompt 2" }).first()).toContainText("Answer 2");
+  await settleAfterDrag(player);
   await player.getByRole("button", { name: "Submit", exact: true }).click();
   await expect(player.getByText(/Answer submitted\.|Answers are closed\./)).toBeVisible();
 

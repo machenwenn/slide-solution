@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { createDeckWithSlide, registerHost, setSlideTimerMax, startSession } from "../support/test-utils";
+import { createDeckWithSlide, registerHost, setSlideTimerMax, settleAfterDrag, startSession } from "../support/test-utils";
 
 // Real touch drag&drop for matchpairs / correctorder (dnd-kit TouchSensor).
 // This spec runs ONLY on the mobile projects (android = Pixel 7,
@@ -116,6 +116,7 @@ test("correctorder: real touch drag reorders statements, then submit works", asy
   }
   await expect(page.locator("ol li").first()).toContainText("Statement 1");
 
+  await settleAfterDrag(page);
   await page.getByRole("button", { name: "Submit", exact: true }).click();
   await expect(page.getByText(SUBMITTED)).toBeVisible();
   await expectPositiveScore(host, page);
@@ -147,6 +148,7 @@ test("matchpairs: real touch drag places each answer on its prompt", async ({ br
   await expect(page.locator("li", { hasText: "Prompt 1" })).toContainText("Answer 1");
   await expect(page.locator("li", { hasText: "Prompt 2" })).toContainText("Answer 2");
 
+  await settleAfterDrag(page);
   await page.getByRole("button", { name: "Submit", exact: true }).click();
   await expect(page.getByText(SUBMITTED)).toBeVisible();
   await expectPositiveScore(host, page);

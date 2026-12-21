@@ -112,6 +112,13 @@ export async function mouseDrag(page: Page, from: Locator, to: Locator): Promise
   await page.mouse.up();
 }
 
+/** After a dnd-kit drop, the AbstractPointerSensor keeps its document-level
+ *  pointer listeners for a short window (~50ms), which can swallow the next
+ *  click (e.g. Submit). Wait them out before interacting again. */
+export async function settleAfterDrag(page: Page): Promise<void> {
+  await page.waitForTimeout(250);
+}
+
 /** On a deck editor with a slide selected: set its timer to the max (300s)
  *  and save, so slow drag&drop e2e steps never race the slide auto-lock.
  *  The timer field is the spinbutton labelled "Duration (seconds)" (English
