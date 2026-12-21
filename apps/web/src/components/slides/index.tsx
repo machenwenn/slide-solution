@@ -1,6 +1,6 @@
 "use client";
 
-import type { PublicSlide } from "@slide-solution/shared";
+import { t, type PublicSlide } from "@slide-solution/shared";
 
 import { correctOrderSlide } from "./correctorder";
 
@@ -43,7 +43,12 @@ export function getSlideComponents(type: string): SlideComponents | undefined {
 }
 
 export function UnknownSlide({ slide }: { slide: PublicSlide }) {
-  return <p className="mt-6 text-ink-muted">Unsupported slide type: {slide.type}</p>;
+  // The raw type id stays in the message for diagnostics.
+  return (
+    <p className="mt-6 text-ink-muted">
+      {t("editor.unsupported_slide_type", { type: slide.type })}
+    </p>
+  );
 }
 
 export type { SlideComponents, SlideViewProps, SlideEditorProps, EditorSlide } from "./types";

@@ -191,8 +191,8 @@ export default function DeckEditor({ id }: { id: string }) {
                     <span className="min-w-0 flex-1 truncate">
                       {t("editor.slide_item", { position: index + 1, title: slideDisplayTitle(slide.data) })}
                     </span>
-                    <Badge tone={selected?.id === slide.id ? "primary" : "neutral"} className="capitalize">
-                      {slide.type}
+                    <Badge tone={selected?.id === slide.id ? "primary" : "neutral"}>
+                      {slideTypeName(slide.type)}
                     </Badge>
                   </span>
                 </button>
@@ -343,12 +343,13 @@ function AddSlideModal({
                       {slideTypesByCategory(category).map((st) => (
                         <li key={st}>
                           {/* The whole card is one button: stable data-slide-type
-                              for tests, accessible name kept as "Add {type} slide"
-                              for existing flows, description via aria-describedby. */}
+                              is the test hook; the accessible name is the
+                              translated "Add {name} slide"; description via
+                              aria-describedby. */}
                           <button
                             type="button"
                             data-slide-type={st}
-                            aria-label={t("editor.add_slide", { type: st })}
+                            aria-label={t("editor.add_slide", { type: slideTypeName(st) })}
                             aria-describedby={`slide-type-desc-${st}`}
                             disabled={addSlide.isPending}
                             onClick={() => addSlide.mutate({ id, type: st })}
@@ -381,7 +382,7 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
       </h2>
       <div className="mt-2 flex items-center gap-2 text-sm text-ink-muted">
         <span className="font-mono tabular-nums">#{position}</span>
-        <Badge tone="primary" className="capitalize">{slide.type}</Badge>
+        <Badge tone="primary">{slideTypeName(slide.type)}</Badge>
         {slide.timerSeconds !== null && (
           <span className="font-mono">{slide.timerSeconds}s</span>
         )}
@@ -458,7 +459,7 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
 function SlideEditor({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
   const components = getSlideComponents(slide.type);
   if (!components) {
-    return <p className="text-ink-muted">Unsupported slide type: {slide.type}</p>;
+    return <p className="text-ink-muted">{t("editor.unsupported_slide_type", { type: slide.type })}</p>;
   }
   return <components.editor deckId={deckId} slide={slide} />;
 }

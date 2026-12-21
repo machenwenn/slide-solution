@@ -21,6 +21,7 @@ export function useLocale(): Locale {
 }
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
+  const locale = useLocale();
   useEffect(() => {
     // After mount only: never read navigator/localStorage during render.
     // Marking hydration complete first lets getActiveLocale() return the real
@@ -29,5 +30,10 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     markLocaleHydrationComplete();
     setActiveLocale(currentLocale());
   }, []);
+  // Keep the document language in sync with the active locale (the initial
+  // layout renders with the default locale).
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
   return <>{children}</>;
 }

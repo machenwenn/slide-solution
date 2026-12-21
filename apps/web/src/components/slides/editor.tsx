@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { effectiveSlideTimer, slideTimerSchema, SLIDE_TIMER_MAX_SECONDS, SLIDE_TIMER_MIN_SECONDS, t, type SlideData } from "@slide-solution/shared";
+import { effectiveSlideTimer, slideTimerSchema, slideTypeName, SLIDE_TIMER_MAX_SECONDS, SLIDE_TIMER_MIN_SECONDS, t, type SlideData } from "@slide-solution/shared";
 import { trpc } from "@/lib/trpc";
 import { Button, Card, Input } from "@slide-solution/ui";
 import type { EditorSlide } from "./types";
@@ -54,8 +54,8 @@ export function SlideEditorFrame({
 }) {
   return (
     <Card className="flex flex-col gap-3">
-      <div className="text-sm font-semibold capitalize text-ink">
-        {t("editor.slide_type", { type: slide.type })}
+      <div className="text-sm font-semibold text-ink">
+        {slideTypeName(slide.type)}
       </div>
       {children}
     </Card>

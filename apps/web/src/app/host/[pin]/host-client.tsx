@@ -6,6 +6,7 @@ import {
   getSlideDefinition,
   isQuizCategory,
   slideDisplayTitle,
+  slideTypeName,
   t,
   tPlural,
   SOCKET_EVENTS,
@@ -188,7 +189,7 @@ export default function HostClient({ pin }: { pin: string }) {
 
       {slide && (
         <Card className="mt-4">
-          <p className="text-sm capitalize text-ink-muted">{t("host.slide_type", { type: slide.type })}</p>
+          <p className="text-sm text-ink-muted">{slideTypeName(slide.type)}</p>
           <p className="text-lg font-semibold text-ink">{slideData ? slideDisplayTitle(slideData) : null}</p>
           {slideComponents && (
             <slideComponents.host

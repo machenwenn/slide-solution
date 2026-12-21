@@ -29,7 +29,7 @@ test("truefalse: player taps True, reveal marks it, score lands on leaderboard",
   await expect(dialog.getByRole("heading", { name: "Quiz" })).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Content" })).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Interactive / icebreaker" })).toBeVisible();
-  await dialog.getByRole("button", { name: "Add truefalse slide", exact: true }).click();
+  await dialog.locator('button[data-slide-type="truefalse"]').click();
 
   // Question editors show the question only, no redundant title field.
   await expect(host.locator("label", { hasText: "Question" })).toBeVisible();

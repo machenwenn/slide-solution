@@ -44,7 +44,6 @@ editor.question: Question
 editor.save: Save slide
 editor.select_slide: Select a slide or add one.
 editor.slide_item: "{position}. {title}"
-editor.slide_type: "{type} slide"
 editor.slide_types: Slide types
 editor.slides: Slides
 editor.start_live: Start live session
@@ -53,6 +52,7 @@ editor.timer: Duration (seconds)
 editor.timer_hint: Required. Enter a whole number from 5 to 300 seconds (5 minutes).
 editor.title: Title
 editor.type: Type
+editor.unsupported_slide_type: "Unsupported slide type: {type}"
 editor.up: Up
 home.cta_create: "Create a presentation"
 home.cta_join: "Join a session"
@@ -88,7 +88,6 @@ host.participants_other: "Participants ({count})"
 host.search_participants: Search participants…
 host.next: Next
 host.open_projector: Open projector
-host.slide_type: "{type} slide"
 host.spin: Spin the wheel
 host.start: Start
 host.status_line_one: "Phase: {phase} — slide {current}/{total} — {count} player"
