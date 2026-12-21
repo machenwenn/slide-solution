@@ -166,3 +166,5 @@ export * from "./correctorder";
 export * from "./matchpairs";
 
 export * from "./shuffle";
+
+export * from "./names";

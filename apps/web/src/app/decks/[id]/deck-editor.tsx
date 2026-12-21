@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { DECK_TITLE_MAX_LENGTH, slideCategory, slideDisplayTitle, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
+import { DECK_TITLE_MAX_LENGTH, slideCategory, slideDisplayTitle, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { optionColor } from "@/components/slides/option-colors";
 import { trpc } from "@/lib/trpc";
@@ -42,7 +42,12 @@ export default function DeckEditor({ id }: { id: string }) {
   const addModalRef = useRef<HTMLDivElement>(null);
 
   const addSlide = trpc.decks.addSlide.useMutation({
-    onSuccess: () => utils.decks.get.invalidate({ id }),
+    // Close only on success: on error the dialog stays open (position kept)
+    // so the host can retry; double clicks are blocked while pending.
+    onSuccess: () => {
+      setShowAddModal(false);
+      void utils.decks.get.invalidate({ id });
+    },
   });
   const deleteSlide = trpc.decks.deleteSlide.useMutation({
     onSuccess: () => utils.decks.get.invalidate({ id }),
@@ -54,18 +59,41 @@ export default function DeckEditor({ id }: { id: string }) {
     onSuccess: () => utils.decks.get.invalidate({ id }),
   });
 
-  // Close the add-slide modal with Escape; focus moves into the dialog on
-  // open and returns to the trigger on close.
+  // Modal lifecycle (WCAG 2.2): focus moves into the dialog on open and back
+  // to the trigger on close; Escape closes; Tab/Shift+Tab are trapped inside
+  // the dialog; the page behind is inert and cannot scroll while open.
   useEffect(() => {
     if (!showAddModal) return;
     const trigger = addSlideTriggerRef.current;
     addModalRef.current?.focus();
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setShowAddModal(false);
+      if (e.key === "Escape") {
+        setShowAddModal(false);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const dialog = addModalRef.current;
+      if (!dialog) return;
+      const focusables = dialog.querySelectorAll<HTMLElement>(
+        "button, [href], input, textarea, select, [tabindex]:not([tabindex='-1'])",
+      );
+      if (focusables.length === 0) return;
+      const first = focusables[0] as HTMLElement;
+      const last = focusables[focusables.length - 1] as HTMLElement;
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prevOverflow;
       trigger?.focus();
     };
   }, [showAddModal]);
@@ -104,7 +132,11 @@ export default function DeckEditor({ id }: { id: string }) {
   };
 
   return (
-    <main className="flex min-h-screen flex-col bg-canvas p-4 text-ink sm:p-8">
+    <>
+      <main
+        className="flex min-h-screen flex-col bg-canvas p-4 text-ink sm:p-8"
+        inert={showAddModal ? true : undefined}
+      >
       {/* Left column: editable deck title, add-slide button, then the slide
           list (scrollable, thin separator with the right part). Right column:
           preview + editor for the selected slide. */}
@@ -226,27 +258,58 @@ export default function DeckEditor({ id }: { id: string }) {
         </section>
       </div>
 
-      {showAddModal && (
-        <div
-          className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4"
-          onClick={() => setShowAddModal(false)}
-        >
+      </main>
+      {/* The modal must live OUTSIDE the inert main, otherwise its buttons
+          stay non-interactive while the dialog is open. */}
+      <AddSlideModal
+        open={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        dialogRef={addModalRef}
+        addSlide={addSlide}
+        id={id}
+        categoryLabelsMap={categoryLabelsMap}
+      />
+    </>
+  );
+}
+
+function AddSlideModal({
+  open,
+  onClose,
+  dialogRef,
+  addSlide,
+  id,
+  categoryLabelsMap,
+}: {
+  open: boolean;
+  onClose: () => void;
+  dialogRef: React.RefObject<HTMLDivElement | null>;
+  addSlide: { isPending: boolean; isError: boolean; error: { message: string } | null; mutate: (v: { id: string; type: SlideTypeName }) => void };
+  id: string;
+  categoryLabelsMap: Record<SlideCategory, string>;
+}) {
+  if (!open) return null;
+  return (
+    <div
+      className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4"
+      onClick={onClose}
+    >
           <div
-            ref={addModalRef}
+            ref={dialogRef}
             tabIndex={-1}
-            className="w-full max-w-md rounded-card border border-line bg-surface p-6 text-ink shadow-raised focus:outline-none"
+            className="flex max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-card border border-line bg-surface text-ink shadow-raised focus:outline-none"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
             aria-label={t("editor.slide_types")}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex shrink-0 items-center justify-between border-b border-line px-6 py-4">
               <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
                 {t("editor.slide_types")}
               </h2>
               <button
                 type="button"
-                onClick={() => setShowAddModal(false)}
+                onClick={onClose}
                 aria-label={t("editor.close")}
                 className="rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
               >
@@ -264,40 +327,47 @@ export default function DeckEditor({ id }: { id: string }) {
                 </svg>
               </button>
             </div>
-            <div className="mt-3 flex flex-col gap-3">
-              {CATEGORY_ORDER.map((category) => (
-                <section key={category}>
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                    {categoryLabelsMap[category]}
-                  </h3>
-                  <ul className="mt-1 flex flex-col gap-2">
-                    {slideTypesByCategory(category).map((st) => (
-                      <li
-                        key={st}
-                        className="flex items-center justify-between rounded-control border border-line bg-surface px-3 py-2"
-                      >
-                        <span className="capitalize">{st}</span>
-                        <button
-                          type="button"
-                          disabled={addSlide.isPending}
-                          onClick={() => {
-                            addSlide.mutate({ id, type: st });
-                            setShowAddModal(false);
-                          }}
-                          className="rounded-pill border border-primary px-2 py-1 text-sm text-primary transition-colors duration-fast hover:bg-primary-soft disabled:opacity-50"
-                        >
-                          {t("editor.add_slide", { type: st })}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </section>
-              ))}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
+              {addSlide.isError && (
+                <p role="alert" className="mb-3 text-sm text-danger">
+                  {addSlide.error?.message ?? t("editor.add")}
+                </p>
+              )}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                {CATEGORY_ORDER.map((category) => (
+                  <section key={category}>
+                    <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                      {categoryLabelsMap[category]}
+                    </h3>
+                    <ul className="mt-2 flex flex-col gap-2">
+                      {slideTypesByCategory(category).map((st) => (
+                        <li key={st}>
+                          {/* The whole card is one button: stable data-slide-type
+                              for tests, accessible name kept as "Add {type} slide"
+                              for existing flows, description via aria-describedby. */}
+                          <button
+                            type="button"
+                            data-slide-type={st}
+                            aria-label={t("editor.add_slide", { type: st })}
+                            aria-describedby={`slide-type-desc-${st}`}
+                            disabled={addSlide.isPending}
+                            onClick={() => addSlide.mutate({ id, type: st })}
+                            className="flex w-full flex-col gap-1 rounded-card border border-line bg-surface px-4 py-3 text-left transition-colors duration-fast hover:border-primary hover:bg-primary-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                          >
+                            <span className="font-semibold text-ink">{slideTypeName(st)}</span>
+                            <span id={`slide-type-desc-${st}`} className="text-sm text-ink-muted">
+                              {slideTypeDesc(st)}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-      )}
-    </main>
+    </div>
   );
 }
 
