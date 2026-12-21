@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 
+import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import {
   CORRECT_ORDER_MAX_STATEMENTS,
   CORRECT_ORDER_MIN_STATEMENTS,
@@ -11,6 +13,7 @@ import {
   type CorrectOrderAggregate,
   type CorrectOrderSlideData,
 } from "@slide-solution/shared";
+import { DndKit, DragOverlayCard } from "@slide-solution/ui";
 
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 
@@ -153,18 +156,13 @@ function CorrectOrderPlayer({ slide, onAnswer, answered }: SlideViewProps) {
   // and is submitted as the payload.
   const statements = statementsOf(slide);
   const [order, setOrder] = useState<number[]>(() => shuffleIndexes(statements.length));
-  const dragPosition = useRef<number | null>(null);
-  // Tap-to-move fallback (touch has no HTML5 drag): tap an item, then tap a
-  // target position; up/down buttons cover keyboard + touch accessibility.
+  // Ref mirrors `order` synchronously so the Submit payload never races the
+  // last drop (dnd-kit keeps document listeners ~50ms after mouseup).
+  const orderRef = useRef<number[]>(order);
+  // Tap-to-move and up/down buttons remain as accessible alternatives to the
+  // real drag&drop (dnd-kit: PointerSensor mouse, TouchSensor hold-to-drag,
+  // KeyboardSensor arrows).
   const [selected, setSelected] = useState<number | null>(null);
-  const [hoverPos, setHoverPos] = useState<number | null>(null);
-  const dropAt = (target: number) => {
-    const from = dragPosition.current;
-    dragPosition.current = null;
-    if (from === null) return;
-    setOrder((prev) => moveItem(prev, from, target));
-    setSelected(null);
-  };
   const tapItem = (position: number) => {
     if (answered) return;
     if (selected === null) {
@@ -175,91 +173,126 @@ function CorrectOrderPlayer({ slide, onAnswer, answered }: SlideViewProps) {
       setSelected(null);
       return;
     }
-    setOrder((prev) => moveItem(prev, selected, position));
+    const next = moveItem(orderRef.current, selected, position); orderRef.current = next; setOrder(next);
     setSelected(null);
   };
   const moveBy = (position: number, dir: -1 | 1) => {
     if (answered) return;
-    setOrder((prev) => moveItem(prev, position, position + dir));
+    const next = moveItem(orderRef.current, position, position + dir); orderRef.current = next; setOrder(next);
   };
   return (
     <div className="mt-6">
       <h1 className="text-xl font-bold">{slide.title || t("play.question_fallback")}</h1>
       <p className="mt-2 text-lg">{co.question}</p>
       <p className="mt-1 text-sm text-gray-400">{t("play.drag_hint")}</p>
-      <ol className="mt-4 flex flex-col gap-2">
-        {order.map((displayIndex, position) => (
-          <li
-            key={displayIndex}
-            draggable={!answered}
-            onDragStart={() => {
-              dragPosition.current = position;
-            }}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setHoverPos(position);
-            }}
-            onDragLeave={() => setHoverPos((p) => (p === position ? null : p))}
-            onDrop={() => {
-              setHoverPos(null);
-              dropAt(position);
-            }}
-            className={`rounded border px-4 py-3 text-left text-lg ${
-              answered ? "opacity-50" : "cursor-move"
-            } ${selected === position ? "border-indigo-400 bg-gray-800" : ""} ${
-              hoverPos === position ? "border-indigo-400/60" : ""
-            }`}
-          >
-            <button
-              type="button"
-              disabled={answered}
-              onClick={() => tapItem(position)}
-              className="mr-2 inline-block font-bold"
-              aria-label={`${position + 1}`}
-            >
-              {position + 1}.
-            </button>
-            <button
-              type="button"
-              disabled={answered}
-              onClick={() => tapItem(position)}
-              className="inline-block"
-            >
-              {statements[displayIndex]}
-            </button>
-            <span className="float-right flex gap-1">
-              <button
-                type="button"
-                aria-label={t("editor.up")}
-                disabled={answered || position === 0}
-                onClick={() => moveBy(position, -1)}
-                className="rounded border border-gray-700 px-2 py-0.5 text-sm disabled:opacity-30"
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                aria-label={t("editor.down")}
-                disabled={answered || position === order.length - 1}
-                onClick={() => moveBy(position, 1)}
-                className="rounded border border-gray-700 px-2 py-0.5 text-sm disabled:opacity-30"
-              >
-                ↓
-              </button>
-            </span>
-          </li>
-        ))}
-      </ol>
+      <DndKit
+        onDragEnd={(e) => {
+          const { active, over } = e;
+          if (!over || active.id === over.id) return;
+          const from = order.indexOf(Number(active.id));
+          const to = order.indexOf(Number(over.id));
+          if (from >= 0 && to >= 0) { const next = moveItem(orderRef.current, from, to); orderRef.current = next; setOrder(next); }
+        }}
+        overlay={(id) => <DragOverlayCard>{statements[Number(id)]}</DragOverlayCard>}
+      >
+        <SortableContext items={order} strategy={verticalListSortingStrategy}>
+          <ol className="mt-4 flex flex-col gap-2">
+            {order.map((displayIndex, position) => (
+              <SortableRow
+                key={displayIndex}
+                id={displayIndex}
+                position={position}
+                isLast={position === order.length - 1}
+                statement={statements[displayIndex] ?? ""}
+                answered={answered}
+                selected={selected === position}
+                onTap={() => tapItem(position)}
+                onMove={(dir) => moveBy(position, dir)}
+              />
+            ))}
+          </ol>
+        </SortableContext>
+      </DndKit>
       <button
         type="button"
         disabled={answered}
-        onClick={() => onAnswer?.({ order })}
+        onClick={() => onAnswer?.({ order: orderRef.current })}
         className="mt-4 rounded bg-gray-100 px-3 py-3 text-gray-900 disabled:opacity-50"
       >
         {t("play.submit")}
       </button>
       {answered && <p className="mt-3 text-green-400">{t("play.answer_submitted")}</p>}
     </div>
+  );
+}
+
+// One sortable row. The drag listeners live on the main button only, so the
+// up/down buttons keep working as plain clicks (accessibility alternative).
+function SortableRow({
+  id,
+  position,
+  isLast,
+  statement,
+  answered,
+  selected,
+  onTap,
+  onMove,
+}: {
+  id: number;
+  position: number;
+  isLast: boolean;
+  statement: string;
+  answered?: boolean;
+  selected: boolean;
+  onTap: () => void;
+  onMove: (dir: -1 | 1) => void;
+}) {
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
+    id,
+    disabled: answered,
+  });
+  return (
+    <li
+      ref={setNodeRef}
+      style={{ transform: CSS.Transform.toString(transform), transition }}
+      className={`rounded border px-4 py-3 text-left text-lg ${
+        answered ? "opacity-50" : ""
+      } ${selected ? "border-indigo-400 bg-gray-800" : ""} ${
+        isDragging ? "opacity-40" : ""
+      }`}
+    >
+      <button
+        type="button"
+        {...attributes}
+        {...listeners}
+        disabled={answered}
+        onClick={onTap}
+        className="block w-full cursor-move touch-none text-left"
+      >
+        <span className="mr-2 font-bold">{position + 1}.</span>
+        {statement}
+      </button>
+      <span className="float-right -mt-9 flex gap-1">
+        <button
+          type="button"
+          aria-label={t("editor.up")}
+          disabled={answered || position === 0}
+          onClick={() => onMove(-1)}
+          className="rounded border border-gray-700 px-2 py-0.5 text-sm disabled:opacity-30"
+        >
+          ↑
+        </button>
+        <button
+          type="button"
+          aria-label={t("editor.down")}
+          disabled={answered || isLast}
+          onClick={() => onMove(1)}
+          className="rounded border border-gray-700 px-2 py-0.5 text-sm disabled:opacity-30"
+        >
+          ↓
+        </button>
+      </span>
+    </li>
   );
 }
 
