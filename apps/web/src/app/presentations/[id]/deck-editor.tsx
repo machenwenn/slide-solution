@@ -135,13 +135,13 @@ export default function DeckEditor({ id }: { id: string }) {
   return (
     <>
       <main
-        className="flex min-h-screen flex-col bg-canvas p-4 text-ink sm:p-8"
+        className="flex min-h-screen flex-col bg-canvas p-4 text-ink sm:p-8 md:h-dvh md:min-h-0 md:overflow-hidden"
         inert={showAddModal ? true : undefined}
       >
       {/* Left column: editable deck title, add-slide button, then the slide
           list (scrollable, thin separator with the right part). Right column:
           preview + editor for the selected slide. */}
-      <div className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-[1fr_2fr]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto md:grid-cols-[280px_minmax(0,1fr)] md:overflow-hidden">
         <aside className="flex min-h-0 flex-col gap-2 border-line md:border-r md:pr-4">
           {editingTitle ? (
             <input
@@ -186,21 +186,31 @@ export default function DeckEditor({ id }: { id: string }) {
                 <button
                   type="button"
                   onClick={() => setSelectedId(slide.id)}
+                  // The title/question are not shown in the row; they stay
+                  // available as a tooltip on hover/focus (the preview below
+                  // always shows the full content, incl. on touch).
+                  title={slideDisplayTitle(slide.data)}
                   className="block w-full text-left"
                 >
                   <span className="flex items-center gap-2">
-                    <SlideTypeIcon type={slide.type} className="h-4 w-4 shrink-0 text-ink-muted" />
-                    <span className="min-w-0 flex-1 truncate">
-                      {t("editor.slide_item", { position: index + 1, title: slideDisplayTitle(slide.data) })}
+                    <span className="w-5 shrink-0 text-right font-mono text-xs text-ink-muted">
+                      {index + 1}
                     </span>
-                    <Badge tone={selected?.id === slide.id ? "primary" : "neutral"}>
+                    <SlideTypeIcon type={slide.type} className="h-4 w-4 shrink-0 text-ink-muted" />
+                    <span className="min-w-0 flex-1 truncate font-medium text-ink">
                       {slideTypeName(slide.type)}
-                    </Badge>
+                    </span>
+                    {slide.timerSeconds != null && (
+                      <span className="shrink-0 font-mono text-xs text-ink-muted">
+                        {slide.timerSeconds}s
+                      </span>
+                    )}
                   </span>
                 </button>
                 <div className="mt-1 flex gap-1 text-xs">
                   <button
                     type="button"
+                    aria-label={t("editor.up")}
                     disabled={index === 0}
                     onClick={() =>
                       moveSlide.mutate({
@@ -209,12 +219,15 @@ export default function DeckEditor({ id }: { id: string }) {
                         toIndex: index - 1,
                       })
                     }
-                    className="rounded-control border border-line-strong px-1 text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
+                    className="flex h-7 w-7 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
                   >
-                    {t("editor.up")}
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
+                      <path d="M18 15l-6-6-6 6" />
+                    </svg>
                   </button>
                   <button
                     type="button"
+                    aria-label={t("editor.down")}
                     disabled={index === slides.length - 1}
                     onClick={() =>
                       moveSlide.mutate({
@@ -223,18 +236,23 @@ export default function DeckEditor({ id }: { id: string }) {
                         toIndex: index + 1,
                       })
                     }
-                    className="rounded-control border border-line-strong px-1 text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
+                    className="flex h-7 w-7 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
                   >
-                    {t("editor.down")}
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
+                      <path d="M6 9l6 6 6-6" />
+                    </svg>
                   </button>
                   <button
                     type="button"
+                    aria-label={t("editor.delete")}
                     onClick={() =>
                       deleteSlide.mutate({ deckId: id, slideId: slide.id })
                     }
-                    className="rounded-control border border-line-strong px-1 text-danger transition-colors duration-fast hover:bg-danger/10"
+                    className="flex h-7 w-7 items-center justify-center rounded-control border border-line-strong text-danger transition-colors duration-fast hover:bg-danger/10"
                   >
-                    {t("editor.delete")}
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
+                      <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
+                    </svg>
                   </button>
                 </div>
               </li>
@@ -245,7 +263,7 @@ export default function DeckEditor({ id }: { id: string }) {
           </ul>
         </aside>
 
-        <section className="flex min-w-0 flex-col gap-4">
+        <section className="flex min-h-0 min-w-0 flex-col gap-4 md:overflow-y-auto md:pr-1">
           {selected && (
             <SlidePreview
               slide={selected}

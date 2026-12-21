@@ -46,7 +46,7 @@ editor.select_slide: Folie auswählen oder hinzufügen.
 editor.slide_item: "{position}. {title}"
 editor.slide_types: Folientypen
 editor.slides: Folien
-editor.start_live: Live-Session starten
+editor.start_live: Präsentieren
 editor.starting: Startet…
 editor.timer: Dauer (Sekunden)
 editor.timer_hint: Pflichtfeld. Ganze Zahl von 5 bis 300 Sekunden (5 Minuten) eingeben.

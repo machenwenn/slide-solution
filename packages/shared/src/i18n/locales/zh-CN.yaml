@@ -46,7 +46,7 @@ editor.select_slide: 选择或添加一张幻灯片。
 editor.slide_item: "{position}. {title}"
 editor.slide_types: 幻灯片类型
 editor.slides: 幻灯片
-editor.start_live: 开始直播活动
+editor.start_live: 演示
 editor.starting: 正在启动…
 editor.timer: 时长（秒）
 editor.timer_hint: 必填。请输入 5 至 300 秒（5 分钟）之间的整数。

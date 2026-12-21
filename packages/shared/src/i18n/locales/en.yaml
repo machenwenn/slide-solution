@@ -47,7 +47,7 @@ editor.select_slide: Select a slide or add one.
 editor.slide_item: "{position}. {title}"
 editor.slide_types: Slide types
 editor.slides: Slides
-editor.start_live: Start live session
+editor.start_live: Present
 editor.starting: Starting…
 editor.timer: Duration (seconds)
 editor.timer_hint: Required. Enter a whole number from 5 to 300 seconds (5 minutes).

@@ -46,7 +46,7 @@ editor.select_slide: Sélectionnez une diapositive ou ajoutez-en une.
 editor.slide_item: "{position}. {title}"
 editor.slide_types: Types de diapositives
 editor.slides: Diapositives
-editor.start_live: Démarrer la session en direct
+editor.start_live: Présenter
 editor.starting: Démarrage…
 editor.timer: Durée (secondes)
 editor.timer_hint: Durée obligatoire. Saisissez un nombre entier de 5 à 300 secondes (5 minutes).
