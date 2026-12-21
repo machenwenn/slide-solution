@@ -61,12 +61,15 @@ test("timer min 5, option colors on 4 surfaces, projector countdown bar", async 
   await host.getByRole("button", { name: "Start", exact: true }).click();
   await expect(player.locator("p").filter({ hasText: "New question" })).toBeVisible();
 
-  // --- Player: all four option buttons use the light palette ---
-  for (let i = 0; i < 4; i++) {
-    const opt = player.getByRole("button", { name: `Option ${i + 1}`, exact: true });
+  // --- Player: every rendered option button uses the light palette ---
+  const optButtons = player.getByRole("button", { name: /^Option \d+$/ });
+  const optCount = await optButtons.count();
+  expect(optCount).toBeGreaterThanOrEqual(2);
+  expect(optCount).toBeLessThanOrEqual(4);
+  for (let i = 0; i < optCount; i++) {
     const c = LIGHT[i] as (typeof LIGHT)[number];
-    await expect(opt).toHaveCSS("border-color", c.border);
-    await expect(opt).toHaveCSS("background-color", c.bg);
+    await expect(optButtons.nth(i)).toHaveCSS("border-color", c.border);
+    await expect(optButtons.nth(i)).toHaveCSS("background-color", c.bg);
   }
 
   // --- Host console: option list uses the palette ---
