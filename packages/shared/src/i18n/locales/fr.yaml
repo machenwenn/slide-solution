@@ -53,7 +53,17 @@ editor.timer_hint: Durée obligatoire. Saisissez un nombre entier de 5 à 300 se
 editor.title: Titre
 editor.type: Type
 editor.up: Monter
+home.cta_create: "Créer une présentation"
+home.cta_join: "Rejoindre une session"
+home.demo_players_one: "{count} participant dans la salle"
+home.demo_players_other: "{count} participants dans la salle"
+home.demo_question: "Combien font 2 + 2 ?"
+home.hero_subtitle: "Créez des quiz, recueillez des réponses et faites participer votre public en direct."
+home.hero_title: "Rendez vos présentations"
+home.hero_title_accent: "interactives."
+home.join_hint: "Saisissez le code PIN à 6 chiffres affiché sur le grand écran."
 home.my_decks: Mes présentations
+home.participate_only: "Vous souhaitez simplement participer ?"
 home.profile: Mon profil
 home.register: Créer un compte
 home.sign_in: Se connecter
@@ -87,9 +97,21 @@ host.title: "Console d'animation — PIN {pin}"
 host.winner: "Gagnant : {name}"
 login.back_home: Retour à l'accueil
 login.email: E-mail
+login.email_label: "Adresse e-mail"
+login.hide_password: "Masquer le mot de passe"
+login.participate_only: "Vous souhaitez simplement participer ? Rejoignez avec un PIN"
 login.password: Mot de passe (min. 8 caractères)
+login.password_hint: "8 caractères minimum."
+login.password_label: "Mot de passe"
+login.show_password: "Afficher le mot de passe"
 login.submit_login: Se connecter
 login.to_register: Pas encore de compte ? Créez-en un
+profile.account_title: "Mon compte"
+profile.col_date: "Date"
+profile.col_deck: "Présentation"
+profile.col_pin: "PIN"
+profile.col_players: "Participants"
+profile.col_status: "Statut"
 profile.email: "E-mail du compte : {email}"
 profile.my_decks: Mes présentations
 profile.session_players_one: "{count} joueur"
@@ -97,6 +119,9 @@ profile.session_players_other: "{count} joueurs"
 profile.sessions_empty: Aucune session lancée pour le moment.
 profile.sessions_title: Mes sessions passées
 profile.reactions: Réactions
+profile.status_ended: "Terminée"
+profile.status_lobby: "Lobby"
+profile.status_running: "En cours"
 profile.title: Mon profil
 register.submit: Créer un compte
 register.to_login: Déjà un compte ? Se connecter

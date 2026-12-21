@@ -4,16 +4,19 @@ import Link from "next/link";
 
 import { useRouter } from "next/navigation";
 
-import { useState, type SyntheticEvent } from "react";
+import { useState, type ChangeEvent, type SyntheticEvent } from "react";
+import { AuthShell } from "@/components/auth/auth-shell";
+import { PasswordInput } from "@/components/auth/password-input";
 import { trpc } from "@/lib/trpc";
 
-import { t, APP_NAME } from "@slide-solution/shared";
+import { t } from "@slide-solution/shared";
+import { Button, Field, Input, useLocale } from "@slide-solution/ui";
 
-import { useLocale } from "@slide-solution/ui";
-
-// Dedicated registration page: creates the account in the DB and, on success,
-// is automatically logged in (the register mutation sets the session cookie)
-// and sent to the profile page.
+// Dedicated registration page (spec §5): creates the account in the DB and,
+// on success, is automatically logged in (the register mutation sets the
+// session cookie) and sent to the profile page. Same form conventions as
+// /login: permanent labels, show/hide password, min-8 hint, inline error,
+// loading state; placeholders unchanged for existing tests.
 export default function RegisterPage() {
   useLocale();
   const router = useRouter();
@@ -36,45 +39,48 @@ export default function RegisterPage() {
   };
 
   return (
-    <main className="mx-auto max-w-sm p-4 sm:p-8">
-      <h1 className="text-2xl font-bold">{APP_NAME}</h1>
-      <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3">
-        <input
-          type="email"
-          required
-          placeholder={t("login.email")}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="rounded border px-3 py-3"
-        />
-        <input
-          type="password"
-          required
-          minLength={8}
+    <AuthShell title={t("register.submit")}>
+      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+        <Field label={t("login.email_label")} htmlFor="email">
+          <Input
+            id="email"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder={t("login.email")}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </Field>
+        <PasswordInput
+          id="password"
+          label={t("login.password_label")}
+          hint={t("login.password_hint")}
           placeholder={t("login.password")}
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="rounded border px-3 py-3"
+          onChange={(e: ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
+          autoComplete="new-password"
         />
-        {error && <p className="text-sm text-red-400">{error}</p>}
-        <button
-          type="submit"
-          disabled={mutation.isPending}
-          className="rounded bg-gray-100 px-3 py-3 text-gray-900 disabled:opacity-50"
-        >
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+        <Button type="submit" loading={mutation.isPending} className="w-full">
           {t("register.submit")}
-        </button>
+        </Button>
       </form>
-      <p className="mt-4 text-sm text-gray-400">
-        <Link href="/login" className="underline">
+      <div className="mt-4 flex flex-col gap-2 text-sm">
+        <Link href="/login" className="text-primary underline underline-offset-2 hover:text-primary-hover">
           {t("register.to_login")}
         </Link>
-      </p>
-      <p className="mt-2 text-sm text-gray-400">
-        <Link href="/" className="underline">
+        <Link href="/play" className="text-primary underline underline-offset-2 hover:text-primary-hover">
+          {t("login.participate_only")}
+        </Link>
+        <Link href="/" className="text-ink-muted underline underline-offset-2 hover:text-ink">
           {t("login.back_home")}
         </Link>
-      </p>
-    </main>
+      </div>
+    </AuthShell>
   );
 }

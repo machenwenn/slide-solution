@@ -53,7 +53,17 @@ editor.timer_hint: 必填。请输入 5 至 300 秒（5 分钟）之间的整数
 editor.title: 标题
 editor.type: 类型
 editor.up: 上移
+home.cta_create: "创建演示文稿"
+home.cta_join: "加入课程"
+home.demo_players_one: "{count} 位参与者已加入"
+home.demo_players_other: "{count} 位参与者已加入"
+home.demo_question: "2 + 2 等于几？"
+home.hero_subtitle: "创建测验、收集回答，让观众实时参与互动。"
+home.hero_title: "让你的演示文稿"
+home.hero_title_accent: "动起来。"
+home.join_hint: "输入大屏幕上显示的 6 位数字 PIN。"
 home.my_decks: 我的演示文稿
+home.participate_only: "只想参与？"
 home.profile: 我的资料
 home.register: 创建账号
 home.sign_in: 登录
@@ -87,9 +97,21 @@ host.title: "主持人控制台 — PIN {pin}"
 host.winner: "获奖者：{name}"
 login.back_home: 返回首页
 login.email: 邮箱
+login.email_label: "邮箱"
+login.hide_password: "隐藏密码"
+login.participate_only: "只想参与？用 PIN 加入"
 login.password: 密码（至少 8 位）
+login.password_hint: "至少 8 个字符。"
+login.password_label: "密码"
+login.show_password: "显示密码"
 login.submit_login: 登录
 login.to_register: 还没有账号？创建一个
+profile.account_title: "我的账户"
+profile.col_date: "日期"
+profile.col_deck: "演示文稿"
+profile.col_pin: "PIN"
+profile.col_players: "参与者"
+profile.col_status: "状态"
 profile.email: "账号邮箱：{email}"
 profile.my_decks: 我的演示文稿
 profile.session_players_one: "{count} 名玩家"
@@ -97,6 +119,9 @@ profile.session_players_other: "{count} 名玩家"
 profile.sessions_empty: 尚未发起任何场次。
 profile.sessions_title: 我的历史场次
 profile.reactions: 反应
+profile.status_ended: "已结束"
+profile.status_lobby: "大厅"
+profile.status_running: "进行中"
 profile.title: 我的资料
 register.submit: 创建账号
 register.to_login: 已有账号？去登录
