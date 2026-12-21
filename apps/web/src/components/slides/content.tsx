@@ -20,7 +20,7 @@ function ContentEditor({ deckId, slide }: SlideEditorProps) {
           <textarea
             value={body}
             onChange={(e) => setBody(e.target.value)}
-            className="rounded border px-2 py-1"
+            className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={6}
           />
         </label>

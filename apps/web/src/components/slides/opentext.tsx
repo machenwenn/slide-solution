@@ -32,7 +32,7 @@ function OpenTextEditor({ deckId, slide }: SlideEditorProps) {
           <textarea
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
-            className="rounded border px-2 py-1"
+            className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
         </label>

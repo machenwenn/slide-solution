@@ -31,7 +31,7 @@ function ShortAnswerEditor({ deckId, slide }: SlideEditorProps) {
           <textarea
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            className="rounded border px-2 py-1"
+            className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
         </label>
@@ -46,13 +46,13 @@ function ShortAnswerEditor({ deckId, slide }: SlideEditorProps) {
                   next[i] = e.target.value;
                   setAcceptedAnswers(next);
                 }}
-                className="flex-1 rounded border px-2 py-1"
+                className="flex-1 rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
               />
               <button
                 type="button"
                 disabled={acceptedAnswers.length <= 1}
                 onClick={() => setAcceptedAnswers(acceptedAnswers.filter((_, j) => j !== i))}
-                className="rounded border px-1 text-red-400 disabled:opacity-30"
+                className="rounded-control border border-line-strong px-1 text-danger disabled:opacity-30"
               >
                 x
               </button>
@@ -62,7 +62,7 @@ function ShortAnswerEditor({ deckId, slide }: SlideEditorProps) {
             type="button"
             disabled={acceptedAnswers.length >= SHORT_ANSWER_MAX_ANSWERS}
             onClick={() => setAcceptedAnswers([...acceptedAnswers, ""])}
-            className="self-start rounded border px-2 py-1 text-xs disabled:opacity-30"
+            className="self-start rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-xs disabled:opacity-30"
           >
             {t("editor.add_answer")}
           </button>

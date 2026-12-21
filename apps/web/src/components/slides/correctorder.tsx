@@ -45,7 +45,7 @@ function CorrectOrderEditor({ deckId, slide }: SlideEditorProps) {
           <textarea
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            className="rounded border px-2 py-1"
+            className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
         </label>
@@ -53,7 +53,7 @@ function CorrectOrderEditor({ deckId, slide }: SlideEditorProps) {
           {t("editor.statements")}
           {statements.map((statement, i) => (
             <div key={i} className="flex items-center gap-2">
-              <span className="w-5 text-right text-gray-400">{i + 1}.</span>
+              <span className="w-5 text-right text-ink-muted">{i + 1}.</span>
               <input
                 value={statement}
                 onChange={(e) => {
@@ -61,13 +61,13 @@ function CorrectOrderEditor({ deckId, slide }: SlideEditorProps) {
                   next[i] = e.target.value;
                   setStatements(next);
                 }}
-                className="flex-1 rounded border px-2 py-1"
+                className="flex-1 rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
               />
               <button
                 type="button"
                 disabled={i === 0}
                 onClick={() => move(i, -1)}
-                className="rounded border px-1 disabled:opacity-30"
+                className="rounded-control border border-line-strong px-1 disabled:opacity-30"
               >
                 {t("editor.up")}
               </button>
@@ -75,7 +75,7 @@ function CorrectOrderEditor({ deckId, slide }: SlideEditorProps) {
                 type="button"
                 disabled={i === statements.length - 1}
                 onClick={() => move(i, 1)}
-                className="rounded border px-1 disabled:opacity-30"
+                className="rounded-control border border-line-strong px-1 disabled:opacity-30"
               >
                 {t("editor.down")}
               </button>
@@ -83,7 +83,7 @@ function CorrectOrderEditor({ deckId, slide }: SlideEditorProps) {
                 type="button"
                 disabled={statements.length <= CORRECT_ORDER_MIN_STATEMENTS}
                 onClick={() => setStatements(statements.filter((_, j) => j !== i))}
-                className="rounded border px-1 text-red-400 disabled:opacity-30"
+                className="rounded-control border border-line-strong px-1 text-danger disabled:opacity-30"
               >
                 x
               </button>
@@ -93,7 +93,7 @@ function CorrectOrderEditor({ deckId, slide }: SlideEditorProps) {
             type="button"
             disabled={statements.length >= CORRECT_ORDER_MAX_STATEMENTS}
             onClick={() => setStatements([...statements, ""])}
-            className="self-start rounded border px-2 py-1 text-xs disabled:opacity-30"
+            className="self-start rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-xs disabled:opacity-30"
           >
             {t("editor.add_statement")}
           </button>
