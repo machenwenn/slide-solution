@@ -12,4 +12,4 @@ Build from scratch with a deck-of-slides model: mixed slide types (quiz, poll, w
 ## Consequences
 - Product design (slide types, templates, host UX) is the differentiator, not quiz mechanics.
 - We copy proven patterns from audited projects by hand (scoring, reconnection, hardening) without inheriting their code.
-- Slide types must be designed as a plugin-like interface from sprint 1 to stay extensible.
+- Slide types must be designed as a plugin-like interface from day one to stay extensible.

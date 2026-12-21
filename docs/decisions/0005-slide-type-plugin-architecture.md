@@ -1,7 +1,7 @@
 # ADR 0005 — Slide types as a three-layer plugin architecture
 
 ## Status
-Accepted (MVP polish, after sprint 4)
+Accepted (MVP)
 
 ## Context
 ADR 0003 requires slide types to be plugin-like from day one so the deck model can grow beyond the MVP set (quiz, poll, word cloud, open text, content, spinner). The first implementation had the right idea (`slideDefinitions` in `packages/shared`) but the game engine still contained per-type branches: an if/else chain in `emitResults`, hardcoded answer policies, spinner/highlight handlers wired as dedicated socket events, per-type fields in the room store, and per-type JSX blocks in four pages. Adding a slide type therefore touched the engine, the socket contract and every screen — the opposite of the goal, and a stated promise of `docs/architecture.md` §5 that the code did not keep.
