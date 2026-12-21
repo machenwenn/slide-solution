@@ -154,7 +154,7 @@ function QuizHost({ slide }: SlideViewProps) {
         {quiz.options.map((opt, i) => (
           <li
             key={i}
-            className={`rounded border px-2 py-1 text-sm ${optionColor(i).box}`}
+            className={`rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-sm ${optionColor(i).box}`}
           >
             {opt}
             {"correctIndex" in quiz && i === quiz.correctIndex && " ✓"}

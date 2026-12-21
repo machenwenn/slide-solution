@@ -157,7 +157,7 @@ function ShortAnswerHost({ slide }: SlideViewProps) {
       {acceptedAnswersOf(slide).length > 0 && (
         <ul className="mt-2 flex flex-col gap-1">
           {acceptedAnswersOf(slide).map((a, i) => (
-            <li key={i} className="rounded border px-2 py-1 text-sm">
+            <li key={i} className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-sm">
               {a}
             </li>
           ))}

@@ -171,7 +171,7 @@ function SpinnerHost({ slide, state, slideEvent, onAction, busy }: SlideViewProp
       </button>
       {spinResult && revealed && (
         <div className="mt-2">
-          <p className="text-lg font-semibold text-green-400">
+          <p className="text-lg font-semibold text-success">
             {t("host.winner", { name: spinResult.winnerName })}
           </p>
           <button
@@ -185,7 +185,7 @@ function SpinnerHost({ slide, state, slideEvent, onAction, busy }: SlideViewProp
         </div>
       )}
       {excludedNames.length > 0 && (
-        <p className="mt-3 text-sm text-gray-400">
+        <p className="mt-3 text-sm text-ink-muted">
           {excludedNames.map((name) => (
             <span key={name} className="mr-2 line-through">
               {name}
