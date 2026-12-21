@@ -15,7 +15,7 @@ function BackToDecksButton() {
       href="/decks"
       aria-label={t("decks.back")}
       title={t("decks.back")}
-      className="flex items-center rounded border border-gray-700 px-2 py-1 hover:bg-gray-800"
+      className="flex items-center rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
     >
       <svg
         viewBox="0 0 24 24"
