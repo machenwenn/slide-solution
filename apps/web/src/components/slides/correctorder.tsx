@@ -182,9 +182,9 @@ function CorrectOrderPlayer({ slide, onAnswer, answered }: SlideViewProps) {
   };
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold">{slide.title || t("play.question_fallback")}</h1>
-      <p className="mt-2 text-lg">{co.question}</p>
-      <p className="mt-1 text-sm text-gray-400">{t("play.drag_hint")}</p>
+      <h1 className="text-xl font-bold text-ink">{slide.title || t("play.question_fallback")}</h1>
+      <p className="mt-2 text-lg text-ink">{co.question}</p>
+      <p className="mt-1 text-sm text-ink-muted">{t("play.drag_hint")}</p>
       <DndKit
         onDragEnd={(e) => {
           const { active, over } = e;
@@ -217,11 +217,11 @@ function CorrectOrderPlayer({ slide, onAnswer, answered }: SlideViewProps) {
         type="button"
         disabled={answered}
         onClick={() => onAnswer?.({ order: orderRef.current })}
-        className="mt-4 rounded bg-gray-100 px-3 py-3 text-gray-900 disabled:opacity-50"
+        className="mt-4 rounded-pill bg-primary px-3 py-3 text-white disabled:opacity-50"
       >
         {t("play.submit")}
       </button>
-      {answered && <p className="mt-3 text-green-400">{t("play.answer_submitted")}</p>}
+      {answered && <p className="mt-3 text-success">{t("play.answer_submitted")}</p>}
     </div>
   );
 }

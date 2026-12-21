@@ -198,15 +198,15 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
     const pairs = pairsOf(slide);
     return (
       <div className="mt-6">
-        <h1 className="text-xl font-bold">{mp.question}</h1>
-        <p className="mt-2 text-lg">
+        <h1 className="text-xl font-bold text-ink">{mp.question}</h1>
+        <p className="mt-2 text-lg text-ink">
           {tPlural("play.correct_count", agg.correctCount)} / {agg.total}
         </p>
         <ul className="mt-4 flex flex-col gap-2">
           {pairs.map((p, i) => (
-            <li key={i} className="rounded border p-3 text-left">
+            <li key={i} className="rounded-control border border-line bg-surface p-3 text-ink text-left">
               <span className="font-semibold">{p.prompt}</span>
-              <span className="mx-1 text-gray-400">→</span>
+              <span className="mx-1 text-ink-muted">→</span>
               <span>{p.answer}</span>
             </li>
           ))}
@@ -218,8 +218,8 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
   const placedOn = (promptIndex: number) => matches.findIndex((m) => m === promptIndex);
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold">{mp.question}</h1>
-      <p className="mt-1 text-sm text-gray-400">{t("play.match_hint")}</p>
+      <h1 className="text-xl font-bold text-ink">{mp.question}</h1>
+      <p className="mt-1 text-sm text-ink-muted">{t("play.match_hint")}</p>
       <DndKit
         collisionDetection={pointerWithin}
         onDragEnd={(e) => {
@@ -240,7 +240,7 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
                 // dnd-kit's registry)
                 <li
                   key={maskedIndex}
-                  className="rounded border px-3 py-3 text-left opacity-30"
+                  className="rounded-control border border-line-strong bg-surface px-3 py-3 text-ink text-left opacity-30"
                 >
                   {answers[maskedIndex] ?? ""}
                 </li>
@@ -280,11 +280,11 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
         type="button"
         disabled={answered || !complete}
         onClick={() => onAnswer?.({ matches: matchesRef.current.map((m) => m ?? 0) })}
-        className="mt-4 rounded bg-gray-100 px-3 py-3 text-gray-900 disabled:opacity-50"
+        className="mt-4 rounded-pill bg-primary px-3 py-3 text-white disabled:opacity-50"
       >
         {t("play.submit")}
       </button>
-      {answered && <p className="mt-3 text-green-400">{t("play.answer_submitted")}</p>}
+      {answered && <p className="mt-3 text-success">{t("play.answer_submitted")}</p>}
     </div>
   );
 }

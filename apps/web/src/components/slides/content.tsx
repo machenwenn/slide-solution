@@ -43,7 +43,7 @@ function ContentPlayer({ slide }: SlideViewProps) {
   const body = (slide.data as ContentSlideData).body;
   return (
     <div className="mt-6">
-      {slide.title && <h1 className="text-xl font-bold">{slide.title}</h1>}
+      {slide.title && <h1 className="text-xl font-bold text-ink">{slide.title}</h1>}
       <p className="mt-2 whitespace-pre-wrap">{body}</p>
     </div>
   );

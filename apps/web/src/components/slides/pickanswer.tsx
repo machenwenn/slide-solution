@@ -97,20 +97,20 @@ function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProp
   if (phase === "reveal" && agg) {
     return (
       <div className="mt-6">
-        <h1 className="text-xl font-bold">{quiz.question}</h1>
+        <h1 className="text-xl font-bold text-ink">{quiz.question}</h1>
         <div className="mt-4 flex flex-col gap-2">
           {quiz.options.map((opt, i) => {
             const count = agg.counts[i] ?? 0;
             const isCorrect = agg.correctIndex === i;
             return (
-              <div key={i} className={`rounded border p-3 ${optionColor(i).box}`}>
+              <div key={i} className={`rounded-control border border-line bg-surface p-3 text-ink ${optionColor(i).box}`}>
                 <div className="flex justify-between">
                   <span>
                     {opt} {isCorrect && "✓"}
                   </span>
                   <span className="text-sm opacity-70">{tPlural("play.votes", count)}</span>
                 </div>
-                <div className="mt-1 h-2 rounded bg-gray-800">
+                <div className="mt-1 h-2 rounded bg-surface-muted">
                   <div
                     className={`h-2 rounded ${optionColor(i).bar}`}
                     style={{ width: `${agg.total > 0 ? (count / agg.total) * 100 : 0}%` }}
@@ -125,8 +125,8 @@ function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProp
   }
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold">{slide.title || t("play.question_fallback")}</h1>
-      <p className="mt-2 text-lg">{quiz.question}</p>
+      <h1 className="text-xl font-bold text-ink">{slide.title || t("play.question_fallback")}</h1>
+      <p className="mt-2 text-lg text-ink">{quiz.question}</p>
       <div className="mt-4 flex flex-col gap-2">
         {quiz.options.map((opt, i) => (
           <button
@@ -134,13 +134,13 @@ function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProp
             type="button"
             disabled={answered}
             onClick={() => onAnswer?.({ optionIndex: i })}
-            className={`rounded border px-4 py-4 text-left text-lg disabled:opacity-50 ${optionColor(i).box}`}
+            className={`rounded border px-4 py-4 text-left text-lg text-ink disabled:opacity-50 ${optionColor(i).box}`}
           >
             {opt}
           </button>
         ))}
       </div>
-      {answered && <p className="mt-3 text-green-400">{t("play.answer_submitted")}</p>}
+      {answered && <p className="mt-3 text-success">{t("play.answer_submitted")}</p>}
     </div>
   );
 }
