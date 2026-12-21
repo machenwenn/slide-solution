@@ -1,4 +1,4 @@
-import { defineConfig } from "@playwright/test";
+import { defineConfig, devices } from "@playwright/test";
 
 // E2E suite (post-MVP): auth flows + full happy path against a running app.
 // The app server is NOT managed here by default in CI: the CI e2e job builds
@@ -19,7 +19,9 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   use: {
     baseURL,
-    trace: "on-first-retry",
+    // Keep the trace of the FIRST attempt too (on-first-retry only documented
+    // retries): needed to diagnose drag&drop gesture failures.
+    trace: "retain-on-failure",
   },
   projects: [
     // Desktop suite (mouse drag&drop path via dnd-kit PointerSensor).
@@ -29,10 +31,15 @@ export default defineConfig({
       testIgnore: "**/touch-dnd.spec.ts",
     },
     // Mobile emulation for the real touch drag&drop suite (CDP touch events):
-    // Pixel 7 = Android, iPhone 13 = iOS (both Chromium engine + hasTouch).
-    // TODO(re-enable when dnd e2e is reliable): mobile touch projects
-    // { name: "android", use: { ...devices["Pixel 7"] }, testMatch: "**/touch-dnd.spec.ts" },
-    // { name: "ios", use: { ...devices["iPhone 13"], browserName: "chromium" }, testMatch: "**/touch-dnd.spec.ts" },
+    // Pixel 7 = Android profile, iPhone 13 = iOS profile — both on the Chromium
+    // engine (CI installs only chromium; a real Safari/WebKit iOS run is a
+    // separate recipe on a macOS runner).
+    { name: "android", use: { ...devices["Pixel 7"] }, testMatch: "**/touch-dnd.spec.ts" },
+    {
+      name: "chromium-iphone",
+      use: { ...devices["iPhone 13"], browserName: "chromium" },
+      testMatch: "**/touch-dnd.spec.ts",
+    },
   ],
   ...(process.env.E2E_NO_WEBSERVER
     ? {}
