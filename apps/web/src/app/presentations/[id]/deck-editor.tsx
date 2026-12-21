@@ -63,6 +63,9 @@ export default function DeckEditor({ id }: { id: string }) {
   });
   // Optimistic display order while a drag is in flight / awaiting the server.
   const [orderedIds, setOrderedIds] = useState<string[] | null>(null);
+  // Reset the optimistic order whenever the server data changes (must stay
+  // above the early returns: hooks run unconditionally).
+  useEffect(() => setOrderedIds(null), [deckQuery.data?.slides]);
   const rename = trpc.decks.rename.useMutation({
     onSuccess: () => utils.decks.get.invalidate({ id }),
   });
@@ -127,8 +130,7 @@ export default function DeckEditor({ id }: { id: string }) {
   const deck = deckQuery.data;
   const serverSlides = deck.slides as DeckSlide[];
   // Display order: server order unless a drag reordered locally (optimistic,
-  // rolled back on mutation error). Reset whenever the server data changes.
-  useEffect(() => setOrderedIds(null), [deck.slides]);
+  // rolled back on mutation error).
   const slides = orderedIds
     ? orderedIds.map((sid) => serverSlides.find((s) => s.id === sid)).filter((s) => s !== undefined)
     : serverSlides;
