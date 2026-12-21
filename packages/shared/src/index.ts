@@ -9,6 +9,7 @@ export * from "./deck";
 
 export * from "./i18n";
 
+export * from "./pin";
 export * from "./rate-limit";
 export * from "./reactions";
 export * from "./reveal";

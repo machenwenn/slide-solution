@@ -17,6 +17,8 @@ import {
   type ResultsPayload,
   type SessionState,
   type SlideEventPayload,
+  isValidPin,
+  pinFromSearchParam,
 } from "@slide-solution/shared";
 import { getSlideComponents, UnknownSlide } from "@/components/slides";
 import { disconnectSocket, getSocket, rejoinTokenKey } from "@/lib/socket";
@@ -29,7 +31,9 @@ import { Button, Input, useLocale } from "@slide-solution/ui";
 // here.
 function PlayPage() {
   const params = useSearchParams();
-  const [pin, setPin] = useState(params.get("pin") ?? "");
+  // Prefill the PIN field only when ?pin= is exactly 6 ASCII digits (leading
+  // zero kept); anything else leaves the field empty — no 404, no redirect.
+  const [pin, setPin] = useState(() => pinFromSearchParam(params.get("pin")));
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [state, setState] = useState<PlayerSnapshot | null>(null);
@@ -201,7 +205,8 @@ function PlayPage() {
           <Input
             value={pin}
             onChange={(e) => {
-              setPin(e.target.value);
+              // Manual entry: digits only, 6 max — an invalid format can never be submitted.
+              setPin(e.target.value.replace(/\D/g, "").slice(0, 6));
               setError(null);
             }}
             placeholder={t("play.pin_placeholder")}
@@ -219,7 +224,7 @@ function PlayPage() {
           <Button
             type="button"
             onClick={join}
-            disabled={pin.trim().length !== 6 || !displayName.trim()}
+            disabled={!isValidPin(pin.trim()) || !displayName.trim()}
             size="lg"
             className="w-full min-h-14"
           >
