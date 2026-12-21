@@ -17,7 +17,7 @@ import { DndKit, DragOverlayCard } from "@slide-solution/ui";
 
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 
-import { shuffleIndexes } from "./shared";
+import { RevealPending, shuffleIndexes } from "./shared";
 
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
@@ -148,7 +148,50 @@ function CorrectOrderProjector({ slide, phase, results }: SlideViewProps) {
   );
 }
 
-function CorrectOrderPlayer({ slide, onAnswer, answered }: SlideViewProps) {
+function CorrectOrderPlayer(props: SlideViewProps) {
+  // The interactive drag&drop (with its shuffle hooks) is mounted ONLY in
+  // "show". In reveal the server mask already serves the statements in the
+  // canonical order, and the player gets a non-interactive correction view —
+  // never a re-shuffled form.
+  if (props.phase === "reveal") return <CorrectOrderReveal {...props} />;
+  return <CorrectOrderForm {...props} />;
+}
+
+function CorrectOrderReveal({ slide, results, answered }: SlideViewProps) {
+  const co = slide.data as CorrectOrderSlideData;
+  const agg = correctOrderAggregate(results);
+  // In reveal, slide.data.statements is the canonical order (server mask).
+  const statements = statementsOf(slide);
+  return (
+    <div className="mt-6">
+      <h1 className="text-xl font-bold text-ink">{slide.title || t("play.question_fallback")}</h1>
+      <p className="mt-2 text-lg text-ink">{co.question}</p>
+      {agg ? (
+        <>
+          <p className="mt-2 text-lg text-ink">
+            {tPlural("play.correct_count", agg.correctCount)} / {agg.total}
+          </p>
+          <ol className="mt-4 flex flex-col gap-2">
+            {statements.map((s, i) => (
+              <li
+                key={i}
+                className="rounded-control border border-line bg-surface px-4 py-3 text-left text-lg text-ink"
+              >
+                <span className="mr-2 font-bold">{i + 1}.</span>
+                {s}
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : (
+        <RevealPending />
+      )}
+      {answered && <p className="mt-3 text-success">{t("play.answer_submitted")}</p>}
+    </div>
+  );
+}
+
+function CorrectOrderForm({ slide, onAnswer, answered }: SlideViewProps) {
   const co = slide.data as CorrectOrderSlideData;
   // Statements arrive shuffled by the server mask; on top of that, each
   // participant gets a random display order (client-side, display-only).

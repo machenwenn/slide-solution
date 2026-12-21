@@ -127,6 +127,7 @@ register.submit: Konto erstellen
 register.to_login: Bereits ein Konto? Anmelden
 play.add: Hinzufügen
 play.answer_submitted: Antwort gesendet.
+play.reveal_pending: "Ergebnisse werden angezeigt…"
 play.true: Wahr
 play.false: Falsch
 play.answer_placeholder: Deine Antwort…

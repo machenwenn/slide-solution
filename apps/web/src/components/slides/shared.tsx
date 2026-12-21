@@ -1,6 +1,6 @@
 "use client";
 
-import type { OpenTextAnswerView, WordCloudEntry } from "@slide-solution/shared";
+import { t, type OpenTextAnswerView, type WordCloudEntry } from "@slide-solution/shared";
 
 // Render helpers shared by several slide type components. Class names are
 // written out literally (Tailwind scans source files, no dynamic classes).
@@ -60,6 +60,15 @@ export function AnswerWall({
       ))}
     </ul>
   );
+}
+
+/**
+ * Shown in the reveal phase when the results aggregate has not arrived yet
+ * (e.g. right after a reconnect): never fall back to the interactive form in
+ * reveal — the player must not be able to re-answer or see a re-shuffled list.
+ */
+export function RevealPending() {
+  return <p className="mt-6 text-lg text-ink-muted">{t("play.reveal_pending")}</p>;
 }
 
 /**

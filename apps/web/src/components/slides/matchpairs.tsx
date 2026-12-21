@@ -18,6 +18,7 @@ import { DndKit, DragOverlayCard } from "@slide-solution/ui";
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 
 import { shuffleIndexes } from "./shared";
+import { RevealPending } from "./shared";
 
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
@@ -194,7 +195,8 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
     setMatches(next);
   };
   const complete = n > 0 && matches.every((m) => m !== null);
-  if (phase === "reveal" && agg) {
+  if (phase === "reveal") {
+    if (!agg) return <RevealPending />;
     const pairs = pairsOf(slide);
     return (
       <div className="mt-6">

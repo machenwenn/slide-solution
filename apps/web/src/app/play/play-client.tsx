@@ -164,7 +164,9 @@ function PlayPage() {
   };
 
   const answer = (payload: unknown) => {
-    if (!state?.slide) return;
+    // Never emit outside the "show" phase (server validates too, but the
+    // client must refuse immediately: locked/reveal forms are not interactive).
+    if (state?.phase !== "show" || !state.slide) return;
     const socket = getSocket();
     socket.emit(
       SOCKET_EVENTS.PLAYER_ANSWER,
@@ -231,6 +233,9 @@ function PlayPage() {
 
   const slide = state.slide;
   const slideComponents = slide ? getSlideComponents(slide.type) : undefined;
+  // Only the results of the CURRENT slide may be displayed: a stale RESULTS
+  // event (previous slide, same type) must never render between two questions.
+  const activeResults = results && slide && results.slideId === slide.id ? results : null;
   const answeredNow = answered || (state.self?.answeredSlideId != null && state.self.answeredSlideId === slide?.id);
 
   return (
@@ -253,7 +258,7 @@ function PlayPage() {
             slide={slide}
             state={state}
             phase={state.phase}
-            results={results}
+            results={activeResults}
             leaderboard={leaderboard}
             slideEvent={slideEvent}
             onAnswer={answer}

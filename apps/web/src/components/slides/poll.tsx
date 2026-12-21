@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { t, tPlural, type PollAggregate, type PollSlideData } from "@slide-solution/shared";
 import { EditorCommon, OptionsEditor, SlideEditorFrame, useSlideEditor } from "./editor";
+import { RevealPending } from "./shared";
+
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
 function PollEditor({ deckId, slide }: SlideEditorProps) {
@@ -93,7 +95,8 @@ function PollProjector({ slide, phase, results }: SlideViewProps) {
 function PollPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
   const poll = slide.data as PollSlideData;
   const agg = results?.aggregate?.type === "poll" ? results.aggregate : null;
-  if (phase === "reveal" && agg) {
+  if (phase === "reveal") {
+    if (!agg) return <RevealPending />;
     return (
       <div className="mt-6">
         <h1 className="text-xl font-bold text-ink">{poll.question}</h1>

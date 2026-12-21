@@ -4,6 +4,7 @@ import { useState } from "react";
 import { t, tPlural, type PickAnswerSlideData } from "@slide-solution/shared";
 import { EditorCommon, OptionsEditor, SlideEditorFrame, useSlideEditor } from "./editor";
 import { optionColor } from "./option-colors";
+import { RevealPending } from "./shared";
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
 function QuizEditor({ deckId, slide }: SlideEditorProps) {
@@ -94,7 +95,8 @@ function QuizProjector({ slide, phase, results }: SlideViewProps) {
 function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProps) {
   const quiz = slide.data as PickAnswerSlideData;
   const agg = results?.aggregate?.type === "pickanswer" ? results.aggregate : null;
-  if (phase === "reveal" && agg) {
+  if (phase === "reveal") {
+    if (!agg) return <RevealPending />;
     return (
       <div className="mt-6">
         <h1 className="text-xl font-bold text-ink">{quiz.question}</h1>
