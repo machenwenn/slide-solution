@@ -13,12 +13,12 @@ import { useLocale } from "@slide-solution/ui";
 export default function NotFound() {
   useLocale();
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-8 text-center">
+    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-canvas p-8 text-center text-ink">
       <FloatingLocaleSwitcher />
       <p className="text-6xl font-bold">404</p>
       <h1 className="text-2xl font-bold">{t("not_found.title")}</h1>
-      <p className="text-gray-400">{t("not_found.body")}</p>
-      <Link href="/" className="underline">
+      <p className="text-ink-muted">{t("not_found.body")}</p>
+      <Link href="/" className="text-primary underline underline-offset-2 hover:text-primary-hover">
         {t("login.back_home")}
       </Link>
     </main>

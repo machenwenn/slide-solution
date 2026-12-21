@@ -278,7 +278,7 @@ function SortableRow({
           aria-label={t("editor.up")}
           disabled={answered || position === 0}
           onClick={() => onMove(-1)}
-          className="rounded border border-gray-700 px-2 py-0.5 text-sm disabled:opacity-30"
+          className="rounded-control border border-line-strong px-2 py-0.5 text-sm text-ink transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
         >
           ↑
         </button>
@@ -287,7 +287,7 @@ function SortableRow({
           aria-label={t("editor.down")}
           disabled={answered || isLast}
           onClick={() => onMove(1)}
-          className="rounded border border-gray-700 px-2 py-0.5 text-sm disabled:opacity-30"
+          className="rounded-control border border-line-strong px-2 py-0.5 text-sm text-ink transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
         >
           ↓
         </button>

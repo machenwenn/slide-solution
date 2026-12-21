@@ -23,7 +23,7 @@ function LeaderboardEditor({ slide }: SlideEditorProps) {
 
 function LeaderboardTable({ leaderboard, compact = false }: { leaderboard: SlideViewProps["leaderboard"]; compact?: boolean }) {
   if (!leaderboard || leaderboard.entries.length === 0) {
-    return <p className="mt-6 text-xl text-gray-400">{t("leaderboard.empty")}</p>;
+    return <p className="mt-6 text-xl text-ink-muted">{t("leaderboard.empty")}</p>;
   }
   return (
     <ol className={`mt-6 flex w-full flex-col gap-2 ${compact ? "max-w-md" : "max-w-xl"}`}>
