@@ -197,7 +197,29 @@ export const de = {
   "wheel.aria_other": "Rad mit {count} Teilnehmern",
   "host.reveal": "Aufdecken",
   "editor.leaderboard_note": "Diese Folie zeigt nur die Bestenliste — ohne Titel, ohne Timer.",
-  "leaderboard.empty": "Noch keine Punkte"
+  "leaderboard.empty": "Noch keine Punkte",
+  "slide_type_desc_content": "Präsentieren Sie Informationen, ohne eine Antwort zu verlangen.",
+  "slide_type_desc_correctorder": "Lassen Sie die Elemente in die richtige Reihenfolge bringen.",
+  "slide_type_desc_leaderboard": "Rangieren Sie die Teilnehmenden nach Punktzahl.",
+  "slide_type_desc_matchpairs": "Lassen Sie jedes Element mit seinem Pendant verbinden.",
+  "slide_type_desc_opentext": "Sammeln Sie die schriftlichen Beiträge der Gruppe.",
+  "slide_type_desc_pickanswer": "Bieten Sie mehrere Optionen an und markieren Sie die richtige.",
+  "slide_type_desc_poll": "Erfassen Sie die Präferenzen der Gruppe — ohne richtig oder falsch.",
+  "slide_type_desc_shortanswer": "Definieren Sie die akzeptierten schriftlichen Antworten für Punkte.",
+  "slide_type_desc_spinner": "Ziehen Sie ein Element zufällig aus den Vorschlägen.",
+  "slide_type_desc_truefalse": "Fragen Sie, ob eine Aussage wahr oder falsch ist.",
+  "slide_type_desc_wordcloud": "Heben Sie die am häufigsten eingereichten Wörter hervor.",
+  "slide_type_name_content": "Inhalt",
+  "slide_type_name_correctorder": "Richtige Reihenfolge",
+  "slide_type_name_leaderboard": "Rangliste",
+  "slide_type_name_matchpairs": "Paare zuordnen",
+  "slide_type_name_opentext": "Freitext",
+  "slide_type_name_pickanswer": "Multiple Choice",
+  "slide_type_name_poll": "Umfrage",
+  "slide_type_name_shortanswer": "Kurzantwort",
+  "slide_type_name_spinner": "Glücksrad",
+  "slide_type_name_truefalse": "Richtig oder falsch",
+  "slide_type_name_wordcloud": "Wortwolke"
 } as const;
 
 export const en = {
@@ -392,7 +414,29 @@ export const en = {
   "wheel.aria_other": "Wheel with {count} participants",
   "host.reveal": "Reveal",
   "editor.leaderboard_note": "This slide only shows the leaderboard — no title, no timer.",
-  "leaderboard.empty": "No scores yet"
+  "leaderboard.empty": "No scores yet",
+  "slide_type_desc_content": "Present information without asking for an answer.",
+  "slide_type_desc_correctorder": "Have players put items back in the right order.",
+  "slide_type_desc_leaderboard": "Rank participants by score.",
+  "slide_type_desc_matchpairs": "Have players link each item to its match.",
+  "slide_type_desc_opentext": "Collect the group's written contributions.",
+  "slide_type_desc_pickanswer": "Offer several options and mark the correct one.",
+  "slide_type_desc_poll": "Collect the group's preferences — no right or wrong answer.",
+  "slide_type_desc_shortanswer": "Define the accepted written answers that score points.",
+  "slide_type_desc_spinner": "Draw an item at random from the choices.",
+  "slide_type_desc_truefalse": "Ask whether a statement is true or false.",
+  "slide_type_desc_wordcloud": "Highlight the most frequently submitted words.",
+  "slide_type_name_content": "Content",
+  "slide_type_name_correctorder": "Correct Order",
+  "slide_type_name_leaderboard": "Leaderboard",
+  "slide_type_name_matchpairs": "Match Pairs",
+  "slide_type_name_opentext": "Open Response",
+  "slide_type_name_pickanswer": "Multiple Choice",
+  "slide_type_name_poll": "Poll",
+  "slide_type_name_shortanswer": "Short Answer",
+  "slide_type_name_spinner": "Spinning Wheel",
+  "slide_type_name_truefalse": "True or False",
+  "slide_type_name_wordcloud": "Word Cloud"
 } as const;
 
 export const fr = {
@@ -587,7 +631,29 @@ export const fr = {
   "wheel.aria_other": "Roue avec {count} participants",
   "host.reveal": "Révéler",
   "editor.leaderboard_note": "Cette diapositive affiche uniquement le classement — sans titre ni minuteur.",
-  "leaderboard.empty": "Pas encore de scores"
+  "leaderboard.empty": "Pas encore de scores",
+  "slide_type_desc_content": "Présentez une information sans demander de réponse.",
+  "slide_type_desc_correctorder": "Faites replacer des éléments dans le bon ordre.",
+  "slide_type_desc_leaderboard": "Classez les participants selon leur score.",
+  "slide_type_desc_matchpairs": "Faites relier chaque élément à son correspondant.",
+  "slide_type_desc_opentext": "Recueillez les contributions écrites du groupe.",
+  "slide_type_desc_pickanswer": "Proposez plusieurs options et indiquez la bonne réponse.",
+  "slide_type_desc_poll": "Recueillez les préférences du groupe, sans bonne ni mauvaise réponse.",
+  "slide_type_desc_shortanswer": "Définissez les réponses écrites acceptées pour marquer des points.",
+  "slide_type_desc_spinner": "Tirez un élément au sort parmi les choix proposés.",
+  "slide_type_desc_truefalse": "Demandez si une affirmation est vraie ou fausse.",
+  "slide_type_desc_wordcloud": "Faites ressortir les mots les plus souvent proposés.",
+  "slide_type_name_content": "Contenu",
+  "slide_type_name_correctorder": "Remise en ordre",
+  "slide_type_name_leaderboard": "Classement",
+  "slide_type_name_matchpairs": "Association de paires",
+  "slide_type_name_opentext": "Réponse libre",
+  "slide_type_name_pickanswer": "Question à choix multiple",
+  "slide_type_name_poll": "Sondage",
+  "slide_type_name_shortanswer": "Réponse courte",
+  "slide_type_name_spinner": "Roue aléatoire",
+  "slide_type_name_truefalse": "Vrai ou faux",
+  "slide_type_name_wordcloud": "Nuage de mots"
 } as const;
 
 export const zhCN = {
@@ -782,7 +848,29 @@ export const zhCN = {
   "wheel.aria_other": "包含 {count} 名参与者的转盘",
   "host.reveal": "公布答案",
   "editor.leaderboard_note": "此幻灯片仅展示排行榜——无标题、无计时器。",
-  "leaderboard.empty": "暂无得分"
+  "leaderboard.empty": "暂无得分",
+  "slide_type_desc_content": "展示信息，无需作答。",
+  "slide_type_desc_correctorder": "让参与者把条目排回正确顺序。",
+  "slide_type_desc_leaderboard": "按分数排列参与者。",
+  "slide_type_desc_matchpairs": "让参与者把每个元素与其对应项连线。",
+  "slide_type_desc_opentext": "收集大家的文字回答。",
+  "slide_type_desc_pickanswer": "提供多个选项并标出正确答案。",
+  "slide_type_desc_poll": "收集大家的偏好，无对错之分。",
+  "slide_type_desc_shortanswer": "设置可获得分数的标准简答答案。",
+  "slide_type_desc_spinner": "从选项中随机抽取一项。",
+  "slide_type_desc_truefalse": "判断一个说法是对还是错。",
+  "slide_type_desc_wordcloud": "突出显示提交最多的词语。",
+  "slide_type_name_content": "内容页",
+  "slide_type_name_correctorder": "排序题",
+  "slide_type_name_leaderboard": "排行榜",
+  "slide_type_name_matchpairs": "配对题",
+  "slide_type_name_opentext": "开放式回答",
+  "slide_type_name_pickanswer": "选择题",
+  "slide_type_name_poll": "投票",
+  "slide_type_name_shortanswer": "简答题",
+  "slide_type_name_spinner": "随机转盘",
+  "slide_type_name_truefalse": "判断题",
+  "slide_type_name_wordcloud": "词云"
 } as const;
 
 export const TABLES = { "de": de, "en": en, "fr": fr, "zh-CN": zhCN } as const;
