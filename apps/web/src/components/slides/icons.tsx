@@ -8,47 +8,28 @@ import type { SlideTypeName } from "@slide-solution/shared";
 const ICONS: Record<SlideTypeName, ReactNode> = {
   pickanswer: (
     <>
-      <rect x="3" y="3.5" width="5.5" height="5.5" rx="1.2" />
-      <path d="M4.4 6.3l1.1 1.1 1.8-2.1" />
-      <path d="M11.5 6.2H21" />
-      <rect x="3" y="9.25" width="5.5" height="5.5" rx="1.2" />
-      <path d="M11.5 12H21" />
-      <rect x="3" y="15" width="5.5" height="5.5" rx="1.2" />
-      <path d="M11.5 17.8H21" />
+      <path d="m2.5 5 2 2 4-4M12 5h9M12 12h9M12 19h6" />
+      <circle cx="5" cy="12" r="2" />
+      <circle cx="5" cy="19" r="2" />
     </>
   ),
-  truefalse: (
-    <>
-      <rect x="3" y="6" width="8" height="12" rx="2" />
-      <path d="M5 12l1.8 1.8L9.8 10" />
-      <rect x="13" y="6" width="8" height="12" rx="2" />
-      <path d="M15.2 9.6l3.6 4.8M18.8 9.6l-3.6 4.8" />
-    </>
-  ),
+  truefalse: <path d="m2 7 3 3 5-6M16 3 8 21m7-7 6 6m0-6-6 6" />,
   correctorder: (
-    <>
-      <path d="M4 6h8M4 12h8M4 18h8" />
-      <path d="M16.5 4v16" />
-      <path d="M14 17.5l2.5 2.5 2.5-2.5" />
-    </>
+    <path d="M3 5h4M3 12h7M3 19h10M18 4v15m-3.5-3.5L18 19l3.5-3.5" />
   ),
   matchpairs: (
     <>
-      <circle cx="5" cy="5" r="1.7" />
-      <circle cx="5" cy="12" r="1.7" />
-      <circle cx="5" cy="19" r="1.7" />
-      <circle cx="19" cy="5" r="1.7" />
-      <circle cx="19" cy="12" r="1.7" />
-      <circle cx="19" cy="19" r="1.7" />
-      <path d="M6.8 5.6C10 6.8 14 9.6 17.2 11.4" />
-      <path d="M6.8 18.4C10 17.2 14 14.4 17.2 12.6" />
+      <path d="M7 6c5 0 5 12 10 12M7 18q2 0 3-2.5M17 6q-2 0-3 2.5" />
+      <circle cx="4.5" cy="6" r="2.5" />
+      <circle cx="4.5" cy="18" r="2.5" />
+      <circle cx="19.5" cy="6" r="2.5" />
+      <circle cx="19.5" cy="18" r="2.5" />
     </>
   ),
   shortanswer: (
     <>
-      <rect x="3" y="7" width="18" height="10" rx="2.5" />
-      <path d="M7 10.2v3.6" />
-      <path d="M11 12h6.5" />
+      <rect x="2" y="5.5" width="20" height="13" rx="3" />
+      <path d="M6 9h3M7.5 9v6M6 15h3M12 15h5" />
     </>
   ),
   poll: (
@@ -95,7 +76,7 @@ const ICONS: Record<SlideTypeName, ReactNode> = {
   ),
 };
 
-/** Decorative slide-type icon (aria-hidden); pair with a visible text label. */
+/** Decorative icon. Pair with a visible label. */
 export function SlideTypeIcon({
   type,
   className = "h-5 w-5",
@@ -103,9 +84,15 @@ export function SlideTypeIcon({
   type: string;
   className?: string;
 }) {
+  const icon = Object.prototype.hasOwnProperty.call(ICONS, type)
+    ? ICONS[type as SlideTypeName]
+    : ICONS.content;
+
   return (
     <svg
       viewBox="0 0 24 24"
+      width="20"
+      height="20"
       fill="none"
       stroke="currentColor"
       strokeWidth={1.8}
@@ -113,8 +100,9 @@ export function SlideTypeIcon({
       strokeLinejoin="round"
       className={className}
       aria-hidden="true"
+      focusable="false"
     >
-      {ICONS[type as SlideTypeName] ?? ICONS.content}
+      {icon}
     </svg>
   );
 }

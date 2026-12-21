@@ -25,11 +25,13 @@ test("old /decks/<id> redirects to /presentations/<id>; other user gets 404", as
   await host.goto(`/decks/${id}`);
   await expect(host).toHaveURL(new RegExp(`/presentations/${id}$`));
 
-  // Another account cannot open it (404, unchanged access control).
+  // Another account cannot open it: the editor shows the not-found error
+  // (server refuses decks.get for non-owners) and never the deck content.
   const other = await (await browser.newContext()).newPage();
   await register(other, uniqueEmail("other"));
-  const res = await other.goto(`/presentations/${id}`);
-  expect(res?.status()).toBe(404);
+  await other.goto(`/presentations/${id}`);
+  await expect(other.getByRole("link", { name: "Back to my decks" })).toBeVisible();
+  await expect(other.getByText("Presentation #1")).toHaveCount(0);
 
   // The list shows the default name.
   await host.goto("/presentations");
