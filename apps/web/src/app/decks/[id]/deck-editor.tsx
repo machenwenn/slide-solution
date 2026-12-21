@@ -6,7 +6,7 @@ import { DECK_TITLE_MAX_LENGTH, slideCategory, slideDisplayTitle, t, SLIDE_TYPES
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { optionColor } from "@/components/slides/option-colors";
 import { trpc } from "@/lib/trpc";
-import { useLocale } from "@slide-solution/ui";
+import { Badge, Button, Card, useLocale } from "@slide-solution/ui";
 
 type DeckSlide = EditorSlide;
 
@@ -61,16 +61,16 @@ export default function DeckEditor({ id }: { id: string }) {
   }, [showAddModal]);
 
   if (deckQuery.isLoading) {
-    return <main className="p-8">{t("editor.loading_deck")}</main>;
+    return <main className="min-h-screen bg-canvas p-8 text-ink">{t("editor.loading_deck")}</main>;
   }
   if (deckQuery.error || !deckQuery.data) {
     return (
-      <main className="p-8">
-        <p className="text-red-400">
+      <main className="min-h-screen bg-canvas p-8 text-ink">
+        <p className="text-danger">
           {deckQuery.error?.message ?? t("decks.not_found")}
         </p>
         <p className="mt-2">
-          <Link href="/decks" className="underline">
+          <Link href="/decks" className="text-primary underline underline-offset-2">
             {t("decks.back")}
           </Link>
         </p>
@@ -94,12 +94,12 @@ export default function DeckEditor({ id }: { id: string }) {
   };
 
   return (
-    <main className="flex min-h-screen flex-col p-4 sm:p-8">
+    <main className="flex min-h-screen flex-col bg-canvas p-4 text-ink sm:p-8">
       {/* Left column: editable deck title, add-slide button, then the slide
           list (scrollable, thin separator with the right part). Right column:
           preview + editor for the selected slide. */}
       <div className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-[1fr_2fr]">
-        <aside className="flex min-h-0 flex-col gap-2 border-gray-800 md:border-r md:pr-4">
+        <aside className="flex min-h-0 flex-col gap-2 border-line md:border-r md:pr-4">
           {editingTitle ? (
             <input
               autoFocus
@@ -108,36 +108,36 @@ export default function DeckEditor({ id }: { id: string }) {
               onBlur={saveTitle}
               maxLength={DECK_TITLE_MAX_LENGTH}
               aria-label={t("editor.title")}
-              className="w-full rounded border border-gray-700 bg-gray-900 px-2 py-1 text-xl font-bold"
+              className="w-full rounded-control border border-line-strong bg-surface px-2 py-1 text-xl font-bold text-ink"
             />
           ) : (
             <button
               type="button"
               onClick={startEditTitle}
               title={t("editor.title")}
-              className="block w-full truncate text-left text-xl font-bold hover:text-indigo-400"
+              className="block w-full truncate text-left text-xl font-bold text-ink transition-colors duration-fast hover:text-primary"
             >
               {deck.title}
             </button>
           )}
           <div>
-            <button
-              type="button"
-              onClick={() => setShowAddModal(true)}
-              className="rounded border border-gray-700 px-3 py-1 text-sm hover:bg-gray-800"
-            >
-              {t("editor.add_slide_button")}
-            </button>
+            <div>
+              <Button type="button" onClick={() => setShowAddModal(true)}>
+                {t("editor.add_slide_button")}
+              </Button>
+            </div>
           </div>
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-400">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
             {t("editor.slides")}
           </h2>
           <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
             {slides.map((slide, index) => (
               <li
                 key={slide.id}
-                className={`rounded border p-2 text-sm ${
-                  selected?.id === slide.id ? "border-indigo-500 bg-gray-800" : "border-gray-800"
+                className={`rounded-control border p-2 text-sm ${
+                  selected?.id === slide.id
+                    ? "border-primary bg-primary-soft"
+                    : "border-line bg-surface"
                 }`}
               >
                 <button
@@ -149,9 +149,9 @@ export default function DeckEditor({ id }: { id: string }) {
                     <span className="min-w-0 flex-1 truncate">
                       {t("editor.slide_item", { position: index + 1, title: slideDisplayTitle(slide.data) })}
                     </span>
-                    <span className="shrink-0 rounded border border-gray-700 px-1 text-xs capitalize text-gray-400">
+                    <Badge tone={selected?.id === slide.id ? "primary" : "neutral"} className="capitalize">
                       {slide.type}
-                    </span>
+                    </Badge>
                   </span>
                 </button>
                 <div className="mt-1 flex gap-1 text-xs">
@@ -165,7 +165,7 @@ export default function DeckEditor({ id }: { id: string }) {
                         toIndex: index - 1,
                       })
                     }
-                    className="rounded border border-gray-700 px-1 disabled:opacity-30"
+                    className="rounded-control border border-line-strong px-1 text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
                   >
                     {t("editor.up")}
                   </button>
@@ -179,7 +179,7 @@ export default function DeckEditor({ id }: { id: string }) {
                         toIndex: index + 1,
                       })
                     }
-                    className="rounded border border-gray-700 px-1 disabled:opacity-30"
+                    className="rounded-control border border-line-strong px-1 text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
                   >
                     {t("editor.down")}
                   </button>
@@ -188,7 +188,7 @@ export default function DeckEditor({ id }: { id: string }) {
                     onClick={() =>
                       deleteSlide.mutate({ deckId: id, slideId: slide.id })
                     }
-                    className="rounded border border-gray-700 px-1 text-red-400"
+                    className="rounded-control border border-line-strong px-1 text-danger transition-colors duration-fast hover:bg-danger/10"
                   >
                     {t("editor.delete")}
                   </button>
@@ -196,7 +196,7 @@ export default function DeckEditor({ id }: { id: string }) {
               </li>
             ))}
             {slides.length === 0 && (
-              <li className="text-sm text-gray-400">{t("editor.no_slides")}</li>
+              <li className="text-sm text-ink-muted">{t("editor.no_slides")}</li>
             )}
           </ul>
         </aside>
@@ -211,32 +211,32 @@ export default function DeckEditor({ id }: { id: string }) {
           {selected ? (
             <SlideEditor key={selected.id} deckId={id} slide={selected} />
           ) : (
-            <p className="text-gray-400">{t("editor.select_slide")}</p>
+            <p className="text-ink-muted">{t("editor.select_slide")}</p>
           )}
         </section>
       </div>
 
       {showAddModal && (
         <div
-          className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 p-4"
+          className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4"
           onClick={() => setShowAddModal(false)}
         >
           <div
-            className="w-full max-w-sm rounded border border-gray-700 bg-gray-900 p-4 shadow-lg shadow-black/50"
+            className="w-full max-w-md rounded-card border border-line bg-surface p-6 text-ink shadow-raised"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
             aria-label={t("editor.slide_types")}
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-400">
+              <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
                 {t("editor.slide_types")}
               </h2>
               <button
                 type="button"
                 onClick={() => setShowAddModal(false)}
                 aria-label={t("editor.close")}
-                className="rounded border border-gray-700 px-2 py-1 hover:bg-gray-800"
+                className="rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
               >
                 <svg
                   viewBox="0 0 24 24"
@@ -255,14 +255,14 @@ export default function DeckEditor({ id }: { id: string }) {
             <div className="mt-3 flex flex-col gap-3">
               {CATEGORY_ORDER.map((category) => (
                 <section key={category}>
-                  <h3 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
                     {categoryLabelsMap[category]}
                   </h3>
                   <ul className="mt-1 flex flex-col gap-2">
                     {slideTypesByCategory(category).map((st) => (
                       <li
                         key={st}
-                        className="flex items-center justify-between rounded border border-gray-800 px-3 py-2"
+                        className="flex items-center justify-between rounded-control border border-line bg-surface px-3 py-2"
                       >
                         <span className="capitalize">{st}</span>
                         <button
@@ -272,7 +272,7 @@ export default function DeckEditor({ id }: { id: string }) {
                             addSlide.mutate({ id, type: st });
                             setShowAddModal(false);
                           }}
-                          className="rounded border border-gray-700 px-2 py-1 text-sm disabled:opacity-50"
+                          className="rounded-pill border border-primary px-2 py-1 text-sm text-primary transition-colors duration-fast hover:bg-primary-soft disabled:opacity-50"
                         >
                           {t("editor.add_slide", { type: st })}
                         </button>
@@ -293,29 +293,29 @@ export default function DeckEditor({ id }: { id: string }) {
 function SlidePreview({ slide, position }: { slide: DeckSlide; position: number }) {
   const d = slide.data;
   return (
-    <div className="rounded border border-gray-800 bg-gray-900 p-4">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-400">
+    <Card>
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
         {t("editor.preview")}
       </h2>
-      <div className="mt-2 flex items-center gap-2 text-sm text-gray-400">
-        <span className="font-mono">#{position}</span>
-        <span className="rounded border border-gray-700 px-1 capitalize">{slide.type}</span>
+      <div className="mt-2 flex items-center gap-2 text-sm text-ink-muted">
+        <span className="font-mono tabular-nums">#{position}</span>
+        <Badge tone="primary" className="capitalize">{slide.type}</Badge>
         {slide.timerSeconds !== null && (
           <span className="font-mono">{slide.timerSeconds}s</span>
         )}
       </div>
-      <h3 className="mt-2 text-xl font-bold">{slideDisplayTitle(d)}</h3>
-      {"question" in d && <p className="mt-1 text-gray-300">{d.question}</p>}
-      {"prompt" in d && <p className="mt-1 text-gray-300">{d.prompt}</p>}
+      <h3 className="mt-2 text-xl font-bold text-ink">{slideDisplayTitle(d)}</h3>
+      {"question" in d && <p className="mt-1 text-ink">{d.question}</p>}
+      {"prompt" in d && <p className="mt-1 text-ink">{d.prompt}</p>}
       {"body" in d && d.body && (
-        <p className="mt-1 whitespace-pre-wrap text-gray-300">{d.body}</p>
+        <p className="mt-1 whitespace-pre-wrap text-ink">{d.body}</p>
       )}
       {"statements" in d && (
         <div className="mt-2">
-          <p className="text-sm text-gray-400">{t("editor.statements")}</p>
+          <p className="text-sm text-ink-muted">{t("editor.statements")}</p>
           <ol className="mt-1 flex flex-col gap-1">
             {d.statements.map((statement, i) => (
-              <li key={i} className="rounded border px-2 py-1">
+              <li key={i} className="rounded-control border border-line bg-surface px-2 py-1">
                 {i + 1}. {statement}
               </li>
             ))}
@@ -324,12 +324,12 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
       )}
       {"pairs" in d && (
         <div className="mt-2">
-          <p className="text-sm text-gray-400">{t("editor.pairs")}</p>
+          <p className="text-sm text-ink-muted">{t("editor.pairs")}</p>
           <ul className="mt-1 flex flex-col gap-1">
             {d.pairs.map((pair, i) => (
-              <li key={i} className="rounded border px-2 py-1">
+              <li key={i} className="rounded-control border border-line bg-surface px-2 py-1">
                 <span className="font-semibold">{pair.prompt}</span>
-                <span className="mx-1 text-gray-400">→</span>
+                <span className="mx-1 text-ink-muted">→</span>
                 <span>{pair.answer}</span>
               </li>
             ))}
@@ -338,10 +338,10 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
       )}
       {"acceptedAnswers" in d && (
         <div className="mt-2">
-          <p className="text-sm text-gray-400">{t("editor.accepted_answers")}</p>
+          <p className="text-sm text-ink-muted">{t("editor.accepted_answers")}</p>
           <ul className="mt-1 flex flex-col gap-1">
             {d.acceptedAnswers.map((answer, i) => (
-              <li key={i} className="rounded border px-2 py-1">
+              <li key={i} className="rounded-control border border-line bg-surface px-2 py-1">
                 {answer}
               </li>
             ))}
@@ -350,7 +350,7 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
       )}
       {"options" in d && (
         <div className="mt-2">
-          <p className="text-sm text-gray-400">{t("editor.options")}</p>
+          <p className="text-sm text-ink-muted">{t("editor.options")}</p>
           <ul className="mt-1 flex flex-col gap-1">
             {d.options.map((option, i) => {
               const isCorrect = d.type === "pickanswer" && i === d.correctIndex;
@@ -367,7 +367,7 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
           </ul>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 
