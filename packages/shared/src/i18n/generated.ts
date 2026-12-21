@@ -8,6 +8,7 @@ export type Locale = (typeof LOCALES)[number];
 export const de = {
   "decks.back": "Zurück zu meinen Präsentationen",
   "decks.create": "Präsentation erstellen",
+  "decks.default_name": "Präsentation Nr. {n}",
   "decks.empty": "Noch keine Präsentationen — oben eine erstellen.",
   "decks.new_placeholder": "Titel der neuen Präsentation",
   "decks.not_found": "Präsentation nicht gefunden",
@@ -224,6 +225,7 @@ export const de = {
 export const en = {
   "decks.back": "Back to my decks",
   "decks.create": "Create deck",
+  "decks.default_name": "Presentation #{n}",
   "decks.empty": "No decks yet — create one above.",
   "decks.new_placeholder": "New deck title",
   "decks.not_found": "Deck not found",
@@ -440,6 +442,7 @@ export const en = {
 export const fr = {
   "decks.back": "Retour à mes présentations",
   "decks.create": "Créer une présentation",
+  "decks.default_name": "Présentation n°{n}",
   "decks.empty": "Aucune présentation pour le moment — créez-en une ci-dessus.",
   "decks.new_placeholder": "Titre de la nouvelle présentation",
   "decks.not_found": "Présentation introuvable",
@@ -656,6 +659,7 @@ export const fr = {
 export const zhCN = {
   "decks.back": "返回我的演示文稿",
   "decks.create": "创建演示文稿",
+  "decks.default_name": "演示文稿 #{n}",
   "decks.empty": "还没有演示文稿——请在上方创建一个。",
   "decks.new_placeholder": "新演示文稿标题",
   "decks.not_found": "未找到演示文稿",

@@ -27,7 +27,7 @@ export default async function DecksPage() {
         <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <h1 className="text-3xl font-bold">{t("decks.title")}</h1>
-            <NewDeckButton />
+            <NewDeckButton existingCount={decks.length} />
           </div>
           {decks.length === 0 ? (
             <Panel className="mt-8 text-center">
@@ -39,7 +39,7 @@ export default async function DecksPage() {
                 <li key={deck.id}>
                   <Card className="flex h-full flex-col gap-3 transition-shadow duration-normal hover:shadow-raised">
                     <Link
-                      href={`/decks/${deck.id}`}
+                      href={`/presentations/${deck.id}`}
                       aria-label={`${t("decks.open")} “${deck.title}”`}
                       className="text-lg font-semibold text-ink transition-colors duration-fast hover:text-primary"
                     >

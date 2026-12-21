@@ -3,6 +3,7 @@
 # Interpolate with {param} placeholders, using the same names as in en.yaml.
 decks.back: Back to my decks
 decks.create: Create deck
+decks.default_name: "Presentation #{n}"
 decks.empty: No decks yet — create one above.
 decks.new_placeholder: New deck title
 decks.not_found: Deck not found

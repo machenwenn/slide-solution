@@ -109,7 +109,7 @@ export default function DeckEditor({ id }: { id: string }) {
           {deckQuery.error?.message ?? t("decks.not_found")}
         </p>
         <p className="mt-2">
-          <Link href="/decks" className="text-primary underline underline-offset-2">
+          <Link href="/presentations" className="text-primary underline underline-offset-2">
             {t("decks.back")}
           </Link>
         </p>

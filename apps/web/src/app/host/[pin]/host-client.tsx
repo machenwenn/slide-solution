@@ -121,7 +121,7 @@ export default function HostClient({ pin }: { pin: string }) {
       <main className="mx-auto min-h-screen max-w-lg bg-canvas p-8 text-ink">
         <p role="alert" className="text-danger">{t("host.cannot_host", { pin, reason: error })}</p>
         <p className="mt-2">
-          <Link href="/decks" className="text-primary underline underline-offset-2">
+          <Link href="/presentations" className="text-primary underline underline-offset-2">
             Back to my decks
           </Link>
         </p>

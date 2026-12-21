@@ -80,7 +80,7 @@ export default async function ProfilePage() {
                 </div>
                 <div>
                   <Link
-                    href="/decks"
+                    href="/presentations"
                     className="inline-flex h-9 items-center rounded-pill border border-primary px-3 text-sm font-semibold text-primary transition-colors duration-fast hover:bg-primary-soft"
                   >
                     {t("profile.my_decks")}

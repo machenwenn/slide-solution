@@ -24,7 +24,7 @@ export default async function HomePage() {
         {/* Isolated stacking context (z-0): hero content stays below the
             sticky header (z-40) and its open menus. */}
         <div className="relative z-0 mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-8 lg:grid-cols-2 lg:items-center lg:py-16">
-          <HomeHero ctaHref={user ? "/decks" : "/register"} />
+          <HomeHero ctaHref={user ? "/presentations" : "/register"} />
           <AnimatedContent distance={24} duration={0.55} delay={0.1} className="lg:justify-self-end">
             <HomeDemo />
           </AnimatedContent>

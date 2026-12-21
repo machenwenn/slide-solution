@@ -29,7 +29,7 @@ export async function login(
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
-/** Registers a fresh host account and lands on /decks. Returns the page.
+/** Registers a fresh host account and lands on /presentations. Returns the page.
  *  `contextOptions` lets a spec pin an explicit desktop viewport (e.g. 1440×900
  *  for the host in the touch dnd suite). */
 export async function registerHost(
@@ -41,11 +41,11 @@ export async function registerHost(
   await register(host, uniqueEmail(prefix));
   await expect(host).toHaveURL(/\/profile$/);
   await host.getByRole("link", { name: "My decks", exact: true }).click();
-  await expect(host).toHaveURL(/\/decks$/);
+  await expect(host).toHaveURL(/\/presentations$/);
   return host;
 }
 
-/** On /decks: creates a deck with one slide of the given type (default data). */
+/** On /presentations: creates a deck with one slide of the given type (default data). */
 export async function createDeckWithSlide(
   host: Page,
   type: string,
@@ -53,7 +53,7 @@ export async function createDeckWithSlide(
 ): Promise<void> {
   await host.getByPlaceholder("New deck title").fill(title);
   await host.getByRole("button", { name: "Create deck", exact: true }).click();
-  await expect(host).toHaveURL(/\/decks\/[^/]+$/);
+  await expect(host).toHaveURL(/\/presentations\/[^/]+$/);
   await host.getByRole("button", { name: "Add slide", exact: true }).click();
   // Target the card by its stable data-slide-type (the accessible name is the
   // translated "Add {name} slide", checked separately below).
@@ -62,7 +62,7 @@ export async function createDeckWithSlide(
   await card.click();
 }
 
-/** On /decks: creates a deck with one pickanswer slide (default data) and returns. */
+/** On /presentations: creates a deck with one pickanswer slide (default data) and returns. */
 export async function createDeckWithQuiz(host: Page, title = "E2E deck"): Promise<void> {
   await createDeckWithSlide(host, "pickanswer", title);
   // The preview heading shows the default question (title-less quiz slide).

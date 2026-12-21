@@ -2,6 +2,7 @@
 # Platzhalter {param} müssen dieselben Namen wie in en.yaml tragen.
 decks.back: Zurück zu meinen Präsentationen
 decks.create: Präsentation erstellen
+decks.default_name: "Präsentation Nr. {n}"
 decks.empty: Noch keine Präsentationen — oben eine erstellen.
 decks.new_placeholder: Titel der neuen Präsentation
 decks.not_found: Präsentation nicht gefunden

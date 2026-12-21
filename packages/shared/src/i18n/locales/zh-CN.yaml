@@ -2,6 +2,7 @@
 # 占位符 {param} 的名称必须与 en.yaml 相同。
 decks.back: 返回我的演示文稿
 decks.create: 创建演示文稿
+decks.default_name: "演示文稿 #{n}"
 decks.empty: 还没有演示文稿——请在上方创建一个。
 decks.new_placeholder: 新演示文稿标题
 decks.not_found: 未找到演示文稿

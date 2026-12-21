@@ -2,6 +2,7 @@
 # Les placeholders {param} doivent porter les mêmes noms qu'en en.yaml.
 decks.back: Retour à mes présentations
 decks.create: Créer une présentation
+decks.default_name: "Présentation n°{n}"
 decks.empty: Aucune présentation pour le moment — créez-en une ci-dessus.
 decks.new_placeholder: Titre de la nouvelle présentation
 decks.not_found: Présentation introuvable
