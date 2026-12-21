@@ -245,7 +245,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
         slide && (
           <>
             {(state.phase === "show" || state.phase === "locked") && countdown !== null && (
-              <p className="mt-4 text-3xl font-mono tabular-nums text-ink">{countdown}s</p>
+              <p className="mt-4 text-3xl font-mono tabular-nums text-ink" aria-hidden="true">{countdown}s</p>
             )}
             {slideComponents ? (
               <slideComponents.projector

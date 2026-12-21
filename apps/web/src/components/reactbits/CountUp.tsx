@@ -51,7 +51,10 @@ export default function CountUp({
 
   return (
     <span className={`tabular-nums ${className}`.trim()}>
-      <motion.span>{text}</motion.span>
+      {/* The animated digits change every frame: hidden from assistive tech,
+          which gets the final value instead. */}
+      <motion.span aria-hidden="true">{text}</motion.span>
+      <span className="sr-only">{to}</span>
     </span>
   );
 }

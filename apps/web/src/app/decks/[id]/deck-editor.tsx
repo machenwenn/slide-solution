@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DECK_TITLE_MAX_LENGTH, slideCategory, slideDisplayTitle, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { optionColor } from "@/components/slides/option-colors";
@@ -36,6 +36,10 @@ export default function DeckEditor({ id }: { id: string }) {
   const [titleDraft, setTitleDraft] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
   const categoryLabelsMap = categoryLabels();
+  // Focus management for the add-slide modal (WCAG 2.2): move focus into the
+  // dialog on open, restore it to the trigger on close.
+  const addSlideTriggerRef = useRef<HTMLButtonElement>(null);
+  const addModalRef = useRef<HTMLDivElement>(null);
 
   const addSlide = trpc.decks.addSlide.useMutation({
     onSuccess: () => utils.decks.get.invalidate({ id }),
@@ -50,14 +54,20 @@ export default function DeckEditor({ id }: { id: string }) {
     onSuccess: () => utils.decks.get.invalidate({ id }),
   });
 
-  // Close the add-slide modal with Escape.
+  // Close the add-slide modal with Escape; focus moves into the dialog on
+  // open and returns to the trigger on close.
   useEffect(() => {
     if (!showAddModal) return;
+    const trigger = addSlideTriggerRef.current;
+    addModalRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setShowAddModal(false);
     };
     document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      trigger?.focus();
+    };
   }, [showAddModal]);
 
   if (deckQuery.isLoading) {
@@ -122,7 +132,7 @@ export default function DeckEditor({ id }: { id: string }) {
           )}
           <div>
             <div>
-              <Button type="button" onClick={() => setShowAddModal(true)}>
+              <Button type="button" ref={addSlideTriggerRef} onClick={() => setShowAddModal(true)}>
                 {t("editor.add_slide_button")}
               </Button>
             </div>
@@ -222,7 +232,9 @@ export default function DeckEditor({ id }: { id: string }) {
           onClick={() => setShowAddModal(false)}
         >
           <div
-            className="w-full max-w-md rounded-card border border-line bg-surface p-6 text-ink shadow-raised"
+            ref={addModalRef}
+            tabIndex={-1}
+            className="w-full max-w-md rounded-card border border-line bg-surface p-6 text-ink shadow-raised focus:outline-none"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
             aria-modal="true"
@@ -376,7 +388,7 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
 function SlideEditor({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
   const components = getSlideComponents(slide.type);
   if (!components) {
-    return <p className="text-gray-400">Unsupported slide type: {slide.type}</p>;
+    return <p className="text-ink-muted">Unsupported slide type: {slide.type}</p>;
   }
   return <components.editor deckId={deckId} slide={slide} />;
 }
