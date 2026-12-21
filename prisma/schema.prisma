@@ -21,6 +21,7 @@ model User {
   id             String        @id @default(cuid())
   email          String        @unique
   passwordHash   String
+  displayName    String?       // optional, non-unique, max 40 chars (app-enforced)
   createdAt      DateTime      @default(now())
   decks          Deck[]
   hostedSessions GameSession[]

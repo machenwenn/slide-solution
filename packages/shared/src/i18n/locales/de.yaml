@@ -215,3 +215,16 @@ slide_type_name_shortanswer: "Kurzantwort"
 slide_type_name_spinner: "Glücksrad"
 slide_type_name_truefalse: "Richtig oder falsch"
 slide_type_name_wordcloud: "Wortwolke"
+settings.title: Einstellungen
+settings.display_name: Anzeigename
+settings.display_name_hint: Optional, max. 40 Zeichen. Leer lassen, um ihn zu entfernen.
+settings.password_section: Passwort ändern
+settings.current_password: Aktuelles Passwort
+settings.new_password: Neues Passwort
+settings.confirm_password: Neues Passwort bestätigen
+settings.save: Speichern
+settings.saved: Gespeichert.
+settings.password_changed: Passwort aktualisiert — beim nächsten Anmelden verwenden.
+settings.wrong_current: Das aktuelle Passwort ist falsch.
+settings.mismatch: Die neuen Passwörter stimmen nicht überein.
+settings.too_many: Zu viele Versuche, später erneut versuchen.

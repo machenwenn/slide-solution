@@ -215,3 +215,16 @@ slide_type_name_shortanswer: "Réponse courte"
 slide_type_name_spinner: "Roue aléatoire"
 slide_type_name_truefalse: "Vrai ou faux"
 slide_type_name_wordcloud: "Nuage de mots"
+settings.title: Paramètres
+settings.display_name: Nom d'affichage
+settings.display_name_hint: Facultatif, 40 caractères max. Videz le champ pour le supprimer.
+settings.password_section: Changer le mot de passe
+settings.current_password: Mot de passe actuel
+settings.new_password: Nouveau mot de passe
+settings.confirm_password: Confirmer le nouveau mot de passe
+settings.save: Enregistrer
+settings.saved: Enregistré.
+settings.password_changed: Mot de passe mis à jour — utilisez-le à la prochaine connexion.
+settings.wrong_current: Le mot de passe actuel est incorrect.
+settings.mismatch: Les nouveaux mots de passe ne correspondent pas.
+settings.too_many: Trop de tentatives, réessayez plus tard.

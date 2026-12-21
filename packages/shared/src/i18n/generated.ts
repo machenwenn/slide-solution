@@ -220,7 +220,20 @@ export const de = {
   "slide_type_name_shortanswer": "Kurzantwort",
   "slide_type_name_spinner": "Glücksrad",
   "slide_type_name_truefalse": "Richtig oder falsch",
-  "slide_type_name_wordcloud": "Wortwolke"
+  "slide_type_name_wordcloud": "Wortwolke",
+  "settings.title": "Einstellungen",
+  "settings.display_name": "Anzeigename",
+  "settings.display_name_hint": "Optional, max. 40 Zeichen. Leer lassen, um ihn zu entfernen.",
+  "settings.password_section": "Passwort ändern",
+  "settings.current_password": "Aktuelles Passwort",
+  "settings.new_password": "Neues Passwort",
+  "settings.confirm_password": "Neues Passwort bestätigen",
+  "settings.save": "Speichern",
+  "settings.saved": "Gespeichert.",
+  "settings.password_changed": "Passwort aktualisiert — beim nächsten Anmelden verwenden.",
+  "settings.wrong_current": "Das aktuelle Passwort ist falsch.",
+  "settings.mismatch": "Die neuen Passwörter stimmen nicht überein.",
+  "settings.too_many": "Zu viele Versuche, später erneut versuchen."
 } as const;
 
 export const en = {
@@ -438,7 +451,20 @@ export const en = {
   "slide_type_name_shortanswer": "Short Answer",
   "slide_type_name_spinner": "Spinning Wheel",
   "slide_type_name_truefalse": "True or False",
-  "slide_type_name_wordcloud": "Word Cloud"
+  "slide_type_name_wordcloud": "Word Cloud",
+  "settings.title": "Settings",
+  "settings.display_name": "Display name",
+  "settings.display_name_hint": "Optional, up to 40 characters. Clear the field to remove it.",
+  "settings.password_section": "Change password",
+  "settings.current_password": "Current password",
+  "settings.new_password": "New password",
+  "settings.confirm_password": "Confirm new password",
+  "settings.save": "Save",
+  "settings.saved": "Saved.",
+  "settings.password_changed": "Password updated — use it at your next sign in.",
+  "settings.wrong_current": "Current password is incorrect.",
+  "settings.mismatch": "The new passwords do not match.",
+  "settings.too_many": "Too many attempts, try again later."
 } as const;
 
 export const fr = {
@@ -656,7 +682,20 @@ export const fr = {
   "slide_type_name_shortanswer": "Réponse courte",
   "slide_type_name_spinner": "Roue aléatoire",
   "slide_type_name_truefalse": "Vrai ou faux",
-  "slide_type_name_wordcloud": "Nuage de mots"
+  "slide_type_name_wordcloud": "Nuage de mots",
+  "settings.title": "Paramètres",
+  "settings.display_name": "Nom d'affichage",
+  "settings.display_name_hint": "Facultatif, 40 caractères max. Videz le champ pour le supprimer.",
+  "settings.password_section": "Changer le mot de passe",
+  "settings.current_password": "Mot de passe actuel",
+  "settings.new_password": "Nouveau mot de passe",
+  "settings.confirm_password": "Confirmer le nouveau mot de passe",
+  "settings.save": "Enregistrer",
+  "settings.saved": "Enregistré.",
+  "settings.password_changed": "Mot de passe mis à jour — utilisez-le à la prochaine connexion.",
+  "settings.wrong_current": "Le mot de passe actuel est incorrect.",
+  "settings.mismatch": "Les nouveaux mots de passe ne correspondent pas.",
+  "settings.too_many": "Trop de tentatives, réessayez plus tard."
 } as const;
 
 export const zhCN = {
@@ -874,7 +913,20 @@ export const zhCN = {
   "slide_type_name_shortanswer": "简答题",
   "slide_type_name_spinner": "随机转盘",
   "slide_type_name_truefalse": "判断题",
-  "slide_type_name_wordcloud": "词云"
+  "slide_type_name_wordcloud": "词云",
+  "settings.title": "设置",
+  "settings.display_name": "显示名称",
+  "settings.display_name_hint": "可选，最多 40 个字符。清空即可删除。",
+  "settings.password_section": "修改密码",
+  "settings.current_password": "当前密码",
+  "settings.new_password": "新密码",
+  "settings.confirm_password": "确认新密码",
+  "settings.save": "保存",
+  "settings.saved": "已保存。",
+  "settings.password_changed": "密码已更新 — 下次登录时使用。",
+  "settings.wrong_current": "当前密码不正确。",
+  "settings.mismatch": "两次输入的新密码不一致。",
+  "settings.too_many": "尝试次数过多，请稍后再试。"
 } as const;
 
 export const TABLES = { "de": de, "en": en, "fr": fr, "zh-CN": zhCN } as const;

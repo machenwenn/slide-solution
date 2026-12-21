@@ -78,12 +78,18 @@ export default async function ProfilePage() {
                     {t("profile.email", { email: user.email })}
                   </p>
                 </div>
-                <div>
+                <div className="flex flex-wrap gap-2">
                   <Link
                     href="/presentations"
                     className="inline-flex h-9 items-center rounded-pill border border-primary px-3 text-sm font-semibold text-primary transition-colors duration-fast hover:bg-primary-soft"
                   >
                     {t("profile.my_decks")}
+                  </Link>
+                  <Link
+                    href="/settings"
+                    className="inline-flex h-9 items-center rounded-pill border border-line-strong px-3 text-sm font-semibold text-ink transition-colors duration-fast hover:bg-surface-muted"
+                  >
+                    {t("settings.title")}
                   </Link>
                 </div>
               </Card>
