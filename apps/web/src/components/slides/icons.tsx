@@ -1,10 +1,6 @@
 import type { ReactNode } from "react";
 import type { SlideTypeName } from "@slide-solution/shared";
 
-// Original slide-type icons drawn for this project on a 24x24 grid, rounded
-// strokes, currentColor — no icon-library paths copied. Decorative only
-// (aria-hidden): every use is paired with a text label.
-
 const ICONS: Record<SlideTypeName, ReactNode> = {
   pickanswer: (
     <>
@@ -13,7 +9,9 @@ const ICONS: Record<SlideTypeName, ReactNode> = {
       <circle cx="5" cy="19" r="2" />
     </>
   ),
-  truefalse: <path d="m2 7 3 3 5-6M16 3 8 21m7-7 6 6m0-6-6 6" />,
+  truefalse: (
+    <path d="m2 7 3 3 5-6M16 3 8 21m7-7 6 6m0-6-6 6" />
+  ),
   correctorder: (
     <path d="M3 5h4M3 12h7M3 19h10M18 4v15m-3.5-3.5L18 19l3.5-3.5" />
   ),
@@ -34,44 +32,30 @@ const ICONS: Record<SlideTypeName, ReactNode> = {
   ),
   poll: (
     <>
-      <path d="M3.5 20.5h17" />
-      <path d="M6 20.5V13" />
-      <path d="M12 20.5V6.5" />
-      <path d="M18 20.5V15" />
+      <path d="M5 19V10M12 19V4M19 19v-6" strokeWidth={3.5} />
     </>
   ),
   wordcloud: (
-    <>
-      <path d="M6.8 18.5a3.6 3.6 0 0 1-.5-7.16 5.2 5.2 0 0 1 10.1-1.24 3.9 3.9 0 0 1 1.1 8.4z" />
-      <path d="M8.6 13.2l1 2.2 1-2.2 1 2.2 1-2.2" />
-    </>
+    <path d="M7 19a5 5 0 0 1-.7-9.95 6 6 0 0 1 11.6.95A4.5 4.5 0 0 1 17.5 19ZM7 14h3m3.5 0H17M10 10h4" />
   ),
   opentext: (
-    <>
-      <path d="M3.5 4.5h9a2 2 0 0 1 2 2v3.5a2 2 0 0 1-2 2H8l-3 2.5V12h-1.5a2 2 0 0 1-2-2v-3.5a2 2 0 0 1 2-2z" />
-      <path d="M20.5 9.5h-9a2 2 0 0 0-2 2V15a2 2 0 0 0 2 2h1.5v2.5l3-2.5h4.5a2 2 0 0 0 2-2v-3.5a2 2 0 0 0-2-2z" />
-    </>
+    <path d="M6 4h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-6 4v-4.2A3 3 0 0 1 3 14V7a3 3 0 0 1 3-3ZM7.5 9h9m-9 4h5" />
   ),
   content: (
     <>
-      <path d="M6.5 3.5h7.5l4.5 4.5v12a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-15.5a1 1 0 0 1 1-1z" />
-      <path d="M14 3.5V8h4.5" />
-      <path d="M9 12.5h6M9 16h6" />
+      <rect x="2" y="4" width="20" height="16" rx="3" />
+      <path d="M6 9h12M6 13h7M6 16h4" />
     </>
   ),
   leaderboard: (
-    <>
-      <rect x="3" y="13.5" width="5.5" height="6.5" rx="1" />
-      <rect x="9.25" y="9" width="5.5" height="11" rx="1" />
-      <rect x="15.5" y="15.5" width="5.5" height="4.5" rx="1" />
-      <path d="M11.1 12.2l1 1 1.9-2.1" />
-    </>
+    <path d="M8.5 20V9h7v11M8.5 13h-6v7h19v-5h-6M10 4l2-1v3" />
   ),
   spinner: (
     <>
-      <circle cx="12" cy="12" r="7.5" />
-      <path d="M12 4.5v3M12 16.5v3M4.5 12h3M16.5 12h3M6.7 6.7l2.1 2.1M15.2 15.2l2.1 2.1M17.3 6.7l-2.1 2.1M8.8 15.2l-2.1 2.1" />
-      <path d="M12 1.2l1.8 2.6h-3.6z" fill="currentColor" stroke="none" />
+      <circle cx="12" cy="13" r="8.5" />
+      <path d="M12 13 4.6 8.75M12 13l7.4-4.25M12 13v8.5" />
+      <path d="M9 2h6l-3 6Z" fill="currentColor" />
+      <circle cx="12" cy="13" r="1.5" fill="currentColor" />
     </>
   ),
 };
