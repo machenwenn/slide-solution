@@ -25,6 +25,40 @@ const config: Config = {
         success: "rgb(var(--color-success) / <alpha-value>)",
         danger: "rgb(var(--color-danger) / <alpha-value>)",
         warning: "rgb(var(--color-warning) / <alpha-value>)",
+        // Semantic quiz-option palette: light tints on workspace surfaces,
+        // deep 950 + light text on the stage theme (see globals.css).
+        opt: {
+          1: {
+            bg: "rgb(var(--opt-1-bg) / <alpha-value>)",
+            fg: "rgb(var(--opt-1-fg) / <alpha-value>)",
+            border: "rgb(var(--opt-1-border) / <alpha-value>)",
+            bar: "rgb(var(--opt-1-bar) / <alpha-value>)",
+          },
+          2: {
+            bg: "rgb(var(--opt-2-bg) / <alpha-value>)",
+            fg: "rgb(var(--opt-2-fg) / <alpha-value>)",
+            border: "rgb(var(--opt-2-border) / <alpha-value>)",
+            bar: "rgb(var(--opt-2-bar) / <alpha-value>)",
+          },
+          3: {
+            bg: "rgb(var(--opt-3-bg) / <alpha-value>)",
+            fg: "rgb(var(--opt-3-fg) / <alpha-value>)",
+            border: "rgb(var(--opt-3-border) / <alpha-value>)",
+            bar: "rgb(var(--opt-3-bar) / <alpha-value>)",
+          },
+          4: {
+            bg: "rgb(var(--opt-4-bg) / <alpha-value>)",
+            fg: "rgb(var(--opt-4-fg) / <alpha-value>)",
+            border: "rgb(var(--opt-4-border) / <alpha-value>)",
+            bar: "rgb(var(--opt-4-bar) / <alpha-value>)",
+          },
+          fallback: {
+            bg: "rgb(var(--opt-fallback-bg) / <alpha-value>)",
+            fg: "rgb(var(--opt-fallback-fg) / <alpha-value>)",
+            border: "rgb(var(--opt-fallback-border) / <alpha-value>)",
+            bar: "rgb(var(--opt-fallback-bar) / <alpha-value>)",
+          },
+        },
       },
       borderRadius: {
         sm: "var(--radius-sm)",
