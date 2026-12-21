@@ -304,7 +304,7 @@ function CorrectOrderHost({ slide }: SlideViewProps) {
       <p>{co.question}</p>
       <ol className="mt-2 flex flex-col gap-1">
         {statements.map((s, i) => (
-          <li key={i} className="rounded border px-2 py-1 text-sm">
+          <li key={i} className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-sm">
             {i + 1}. {s}
           </li>
         ))}

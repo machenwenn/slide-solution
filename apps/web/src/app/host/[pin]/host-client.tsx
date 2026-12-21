@@ -21,7 +21,7 @@ import { getSlideComponents } from "@/components/slides";
 import { disconnectSocket, getSocket } from "@/lib/socket";
 import { trpc } from "@/lib/trpc";
 import { useServerCountdown } from "@/lib/use-server-countdown";
-import { useLocale } from "@slide-solution/ui";
+import { Button, Card, Input, useLocale } from "@slide-solution/ui";
 
 // Host console: controls the session over the socket (intents only, ADR 0004).
 // The per-slide panel (e.g. spinner wheel, open-text wall) is slide-type
@@ -117,10 +117,10 @@ export default function HostClient({ pin }: { pin: string }) {
 
   if (error && !state) {
     return (
-      <main className="mx-auto max-w-lg p-8">
-        <p className="text-red-400">{t("host.cannot_host", { pin, reason: error })}</p>
+      <main className="mx-auto min-h-screen max-w-lg bg-canvas p-8 text-ink">
+        <p role="alert" className="text-danger">{t("host.cannot_host", { pin, reason: error })}</p>
         <p className="mt-2">
-          <Link href="/decks" className="underline">
+          <Link href="/decks" className="text-primary underline underline-offset-2">
             Back to my decks
           </Link>
         </p>
@@ -128,7 +128,7 @@ export default function HostClient({ pin }: { pin: string }) {
     );
   }
   if (!state) {
-    return <main className="p-8">{t("host.connecting")}</main>;
+    return <main className="min-h-screen bg-canvas p-8 text-ink">{t("host.connecting")}</main>;
   }
 
   const slide = state.slide;
@@ -139,24 +139,25 @@ export default function HostClient({ pin }: { pin: string }) {
   const canReveal = slide ? (getSlideDefinition(slide.type)?.revealsAnswer ?? false) : false;
 
   return (
-    <main className="mx-auto max-w-2xl p-4 sm:p-8">
-      <h1 className="text-2xl font-bold">{t("host.title", { pin: state.pin })}</h1>
-      <p className="mt-1 text-sm text-gray-400">
+    <main className="mx-auto min-h-screen max-w-2xl bg-canvas p-4 text-ink sm:p-8">
+      <h1 className="text-2xl font-bold text-ink">{t("host.title", { pin: state.pin })}</h1>
+      <p className="mt-1 text-sm text-ink-muted">
         {tPlural("host.status_line", state.participants.length, { phase: state.phase, current: state.slideIndex === null ? "-" : state.slideIndex + 1, total: state.slidesCount })}
         {countdown !== null && (
-          <span className="ml-2 font-mono">{t("host.time_left", { count: countdown })}</span>
+          <span className="ml-2 font-mono tabular-nums">{t("host.time_left", { count: countdown })}</span>
         )}
       </p>
       {state.participants.length > 0 && (
-        <div className="mt-2 rounded border p-3">
-          <p className="text-sm font-semibold">
+        <Card className="mt-2 !p-3">
+          <p className="text-sm font-semibold text-ink">
             {tPlural("host.participants", state.participants.length)}
           </p>
-          <input
+          <Input
             value={participantSearch}
             onChange={(e) => setParticipantSearch(e.target.value)}
             placeholder={t("host.search_participants")}
-            className="mt-2 w-full rounded border px-3 py-2 text-sm"
+            aria-label={t("host.search_participants")}
+            className="mt-2 w-full"
           />
           <ul className="mt-2 flex flex-col gap-1">
             {state.participants
@@ -166,29 +167,29 @@ export default function HostClient({ pin }: { pin: string }) {
               .map((p) => (
                 <li
                   key={p.id}
-                  className="flex items-center justify-between rounded border px-3 py-1 text-sm"
+                  className="flex items-center justify-between rounded-control border border-line bg-surface px-3 py-1 text-sm text-ink"
                 >
-                  <span className="truncate">{p.displayName}</span>
+                  <span className="truncate text-ink">{p.displayName}</span>
                 </li>
               ))}
           </ul>
-        </div>
+        </Card>
       )}
-      <p className="mt-1 text-sm">
-        {t("host.join_url")} <span className="font-mono">{joinUrl}</span> —{" "}
-        <Link href={`/s/${state.pin}`} className="underline" target="_blank">
+      <p className="mt-1 text-sm text-ink-muted">
+        {t("host.join_url")} <span className="font-mono text-ink">{joinUrl}</span> —{" "}
+        <Link href={`/s/${state.pin}`} className="text-primary underline underline-offset-2" target="_blank">
           {t("host.open_projector")}
         </Link>{" "}
         —{" "}
-        <button type="button" onClick={() => void exportCsv()} className="underline">
+        <button type="button" onClick={() => void exportCsv()} className="text-primary underline underline-offset-2">
           {t("host.export_csv")}
         </button>
       </p>
 
       {slide && (
-        <div className="mt-4 rounded border p-4">
-          <p className="text-sm text-gray-400 capitalize">{t("host.slide_type", { type: slide.type })}</p>
-          <p className="text-lg font-semibold">{slideData ? slideDisplayTitle(slideData) : null}</p>
+        <Card className="mt-4">
+          <p className="text-sm capitalize text-ink-muted">{t("host.slide_type", { type: slide.type })}</p>
+          <p className="text-lg font-semibold text-ink">{slideData ? slideDisplayTitle(slideData) : null}</p>
           {slideComponents && (
             <slideComponents.host
               slide={slide}
@@ -201,14 +202,14 @@ export default function HostClient({ pin }: { pin: string }) {
               busy={busy}
             />
           )}
-        </div>
+        </Card>
       )}
 
       <div className="mt-4 flex flex-wrap gap-2">
         {state.phase === "lobby" && (
-          <button onClick={() => intent(SOCKET_EVENTS.HOST_START)} disabled={busy} className="rounded bg-green-500 px-4 py-2 text-white disabled:opacity-50">
+          <Button onClick={() => intent(SOCKET_EVENTS.HOST_START)} disabled={busy}>
             {t("host.start")}
-          </button>
+          </Button>
         )}
         {(state.phase === "locked" || (state.phase === "show" && !(slide && isQuizCategory(slide.type)))) && (
           <>
@@ -216,34 +217,34 @@ export default function HostClient({ pin }: { pin: string }) {
                 the deadline (auto-lock) before offering reveal/next. Reveal is
                 offered on any slide type whose definition sets revealsAnswer. */}
             {state.phase === "locked" && canReveal && (
-              <button onClick={() => intent(SOCKET_EVENTS.HOST_REVEAL)} disabled={busy} className="rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50">
+              <Button variant="secondary" onClick={() => intent(SOCKET_EVENTS.HOST_REVEAL)} disabled={busy}>
                 {t("host.reveal")}
-              </button>
+              </Button>
             )}
-            <button onClick={() => intent(SOCKET_EVENTS.HOST_NEXT)} disabled={busy} className="rounded bg-gray-100 px-4 py-2 text-gray-900 disabled:opacity-50">
+            <Button variant="secondary" onClick={() => intent(SOCKET_EVENTS.HOST_NEXT)} disabled={busy}>
               {t("host.next")}
-            </button>
+            </Button>
           </>
         )}
         {state.phase === "reveal" && (
-          <button onClick={() => intent(SOCKET_EVENTS.HOST_NEXT)} disabled={busy} className="rounded bg-gray-100 px-4 py-2 text-gray-900 disabled:opacity-50">
+          <Button variant="secondary" onClick={() => intent(SOCKET_EVENTS.HOST_NEXT)} disabled={busy}>
             {t("host.next")}
-          </button>
+          </Button>
         )}
         {state.phase === "leaderboard" && (
-          <button onClick={() => intent(SOCKET_EVENTS.HOST_END)} disabled={busy} className="rounded bg-red-600 px-4 py-2 text-white disabled:opacity-50">
+          <Button variant="destructive" onClick={() => intent(SOCKET_EVENTS.HOST_END)} disabled={busy}>
             {t("host.end_session")}
-          </button>
+          </Button>
         )}
         {state.phase !== "ended" && state.phase !== "leaderboard" && (
-          <button onClick={() => intent(SOCKET_EVENTS.HOST_END)} disabled={busy} className="rounded border border-red-500 px-4 py-2 text-red-400 disabled:opacity-50">
+          <Button variant="outline" className="!text-danger !border-danger" onClick={() => intent(SOCKET_EVENTS.HOST_END)} disabled={busy}>
             {t("host.end_now")}
-          </button>
+          </Button>
         )}
       </div>
 
-      {state.phase === "ended" && <p className="mt-6 text-lg">{t("host.ended")}</p>}
-      {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+      {state.phase === "ended" && <p className="mt-6 text-lg text-ink">{t("host.ended")}</p>}
+      {error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
     </main>
   );
 }

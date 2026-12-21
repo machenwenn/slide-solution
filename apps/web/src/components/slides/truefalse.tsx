@@ -179,7 +179,7 @@ function TrueFalseHost({ slide }: SlideViewProps) {
     <div className="mt-1">
       <p>{tf.question}</p>
       {"correctAnswer" in tf && (
-        <p className="mt-1 text-sm text-gray-400">
+        <p className="mt-1 text-sm text-ink-muted">
           {t("editor.correct_answer")}:{" "}
           {tf.correctAnswer ? t("editor.answer_true") : t("editor.answer_false")}
         </p>

@@ -115,10 +115,10 @@ function OpenTextHost({ results, onAction, busy }: SlideViewProps) {
         {wall.map((a) => (
           <li
             key={a.id}
-            className="flex items-center justify-between gap-2 rounded border px-2 py-1 text-sm"
+            className="flex items-center justify-between gap-2 rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-sm"
           >
             <span>
-              {a.text} <span className="text-gray-400">— {a.displayName}</span>
+              {a.text} <span className="text-ink-muted">— {a.displayName}</span>
               {a.highlighted && (
                 <span className="ml-1 text-yellow-600">{t("host.highlighted")}</span>
               )}

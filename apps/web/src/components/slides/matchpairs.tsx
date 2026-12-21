@@ -421,9 +421,9 @@ function MatchPairsHost({ slide }: SlideViewProps) {
       {pairs.length > 0 && (
         <ul className="mt-2 flex flex-col gap-1">
           {pairs.map((p, i) => (
-            <li key={i} className="rounded border px-2 py-1 text-sm">
+            <li key={i} className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-sm">
               <span className="font-semibold">{p.prompt}</span>
-              <span className="mx-1 text-gray-400">→</span>
+              <span className="mx-1 text-ink-muted">→</span>
               <span>{p.answer}</span>
             </li>
           ))}
