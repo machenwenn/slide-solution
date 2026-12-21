@@ -36,12 +36,17 @@ const DESC_KEYS: Record<SlideTypeName, StringKey> = {
   leaderboard: "slide_type_desc_leaderboard",
 };
 
-/** Localized display name of a slide type (editor modal, badges, lists...). */
-export function slideTypeName(type: SlideTypeName): string {
-  return t(NAME_KEYS[type]);
+/** Localized display name of a slide type (editor modal, badges, lists...).
+ *  Accepts any string (wire/DB types are typed as string): unknown ids fall
+ *  back to the raw code so diagnostics keep working. */
+export function slideTypeName(type: string): string {
+  const key = (NAME_KEYS as Record<string, StringKey | undefined>)[type];
+  return key ? t(key) : type;
 }
 
-/** Localized one-line help text of a slide type (editor modal cards). */
-export function slideTypeDesc(type: SlideTypeName): string {
-  return t(DESC_KEYS[type]);
+/** Localized one-line help text of a slide type (editor modal cards).
+ *  Unknown ids fall back to an empty string. */
+export function slideTypeDesc(type: string): string {
+  const key = (DESC_KEYS as Record<string, StringKey | undefined>)[type];
+  return key ? t(key) : "";
 }

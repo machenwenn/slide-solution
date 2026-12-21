@@ -55,10 +55,11 @@ export async function createDeckWithSlide(
   await host.getByRole("button", { name: "Create deck", exact: true }).click();
   await expect(host).toHaveURL(/\/decks\/[^/]+$/);
   await host.getByRole("button", { name: "Add slide", exact: true }).click();
-  await host
-    .getByRole("dialog")
-    .getByRole("button", { name: `Add ${type} slide`, exact: true })
-    .click();
+  // Target the card by its stable data-slide-type (the accessible name is the
+  // translated "Add {name} slide", checked separately below).
+  const card = host.getByRole("dialog").locator(`button[data-slide-type="${type}"]`);
+  await expect(card).toHaveAccessibleName(/^Add .+ slide$/);
+  await card.click();
 }
 
 /** On /decks: creates a deck with one pickanswer slide (default data) and returns. */

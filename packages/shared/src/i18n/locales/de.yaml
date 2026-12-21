@@ -43,7 +43,6 @@ editor.question: Frage
 editor.save: Folie speichern
 editor.select_slide: Folie auswählen oder hinzufügen.
 editor.slide_item: "{position}. {title}"
-editor.slide_type: "{type}-Folie"
 editor.slide_types: Folientypen
 editor.slides: Folien
 editor.start_live: Live-Session starten
@@ -52,6 +51,7 @@ editor.timer: Dauer (Sekunden)
 editor.timer_hint: Pflichtfeld. Ganze Zahl von 5 bis 300 Sekunden (5 Minuten) eingeben.
 editor.title: Titel
 editor.type: Typ
+editor.unsupported_slide_type: "Nicht unterstützter Folientyp: {type}"
 editor.up: Nach oben
 home.cta_create: "Präsentation erstellen"
 home.cta_join: "An einer Sitzung teilnehmen"
@@ -87,7 +87,6 @@ host.participants_other: "Teilnehmer ({count})"
 host.search_participants: Teilnehmer suchen…
 host.next: Weiter
 host.open_projector: Projektor öffnen
-host.slide_type: "{type}-Folie"
 host.spin: Rad drehen
 host.start: Starten
 host.status_line_one: "Phase: {phase} — Folie {current}/{total} — {count} Spieler"

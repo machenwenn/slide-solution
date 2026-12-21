@@ -1,5 +1,5 @@
 import { t, tPlural } from "@slide-solution/shared";
-import { Badge, Card } from "@slide-solution/ui";
+import { Badge, Card, useLocale } from "@slide-solution/ui";
 
 // Pure HTML/CSS preview of a live quiz question on the home page (spec §4):
 // a question, four colored options, a participant counter and a small results
@@ -21,6 +21,7 @@ const OPTIONS: readonly {
 ];
 
 export function HomeDemo() {
+  useLocale(); // subscribe: re-render translated strings on locale change
   return (
     <Card raised className="w-full max-w-md">
       <div className="flex items-center justify-between gap-2">
