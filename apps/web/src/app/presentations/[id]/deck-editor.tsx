@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { DECK_TITLE_MAX_LENGTH, slideCategory, slideDisplayTitle, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { SlideTypeIcon } from "@/components/slides/icons";
+import { slidePreviewProps } from "@/components/slides/preview";
 import { optionColor } from "@/components/slides/option-colors";
 import { trpc } from "@/lib/trpc";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
@@ -490,6 +491,18 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
           <span className="font-mono">{slide.timerSeconds}s</span>
         )}
       </div>
+      {/* Graphical preview: the real projector component with local-only dummy
+          props (no socket, nothing persisted). */}
+      {(() => {
+        const components = getSlideComponents(slide.type);
+        if (!components) return null;
+        const Projector = components.projector;
+        return (
+          <div className="mt-3 overflow-hidden rounded-card border border-line bg-canvas p-4">
+            <Projector {...slidePreviewProps(slide, position)} />
+          </div>
+        );
+      })()}
       {/* Heading already shows the question for title-less (quiz) slides —
           never render it twice. */}
       <h3 className="mt-2 text-xl font-bold text-ink">{slideDisplayTitle(d)}</h3>
