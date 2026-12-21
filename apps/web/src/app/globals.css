@@ -130,12 +130,35 @@
   animation: reactbits-dotgrid-in 0.8s ease-out both;
 }
 
+/* Gradient accent text on the home hero (React Bits GradientText equivalent,
+   static). Kept dark enough for 4.5:1 contrast on the light canvas. */
+.text-gradient {
+  background: linear-gradient(90deg, #4255ff 0%, #7c3aed 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Home demo results bars: grow once on mount. */
+@keyframes demo-bar-grow {
+  from {
+    width: 0;
+  }
+}
+
+.demo-bar {
+  animation: demo-bar-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.3s both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-reaction-float {
     animation: none;
     opacity: 0;
   }
   .reactbits-dotgrid {
+    animation: none;
+  }
+  .demo-bar {
     animation: none;
   }
 }

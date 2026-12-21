@@ -54,7 +54,17 @@ editor.timer_hint: Required. Enter a whole number from 5 to 300 seconds (5 minut
 editor.title: Title
 editor.type: Type
 editor.up: Up
+home.cta_create: "Create a presentation"
+home.cta_join: "Join a session"
+home.demo_players_one: "{count} player in the room"
+home.demo_players_other: "{count} players in the room"
+home.demo_question: "What is 2 + 2?"
+home.hero_subtitle: "Create quizzes, collect answers and engage your audience live."
+home.hero_title: "Make your presentations"
+home.hero_title_accent: "interactive."
+home.join_hint: "Enter the 6-digit PIN shown on the big screen."
 home.my_decks: My decks
+home.participate_only: "Just want to participate?"
 home.profile: My profile
 home.register: Create an account
 home.sign_in: Sign in
@@ -88,9 +98,21 @@ host.title: Host console — PIN {pin}
 host.winner: "Winner: {name}"
 login.back_home: Back to home
 login.email: Email
+login.email_label: "Email"
+login.hide_password: "Hide password"
+login.participate_only: "Just want to participate? Join with a PIN"
 login.password: Password (min 8 chars)
+login.password_hint: "Minimum 8 characters."
+login.password_label: "Password"
+login.show_password: "Show password"
 login.submit_login: Sign in
 login.to_register: No account yet? Create one
+profile.account_title: "My account"
+profile.col_date: "Date"
+profile.col_deck: "Presentation"
+profile.col_pin: "PIN"
+profile.col_players: "Players"
+profile.col_status: "Status"
 profile.email: "Account email: {email}"
 profile.my_decks: My decks
 profile.session_players_one: "{count} player"
@@ -98,6 +120,9 @@ profile.session_players_other: "{count} players"
 profile.sessions_empty: No sessions launched yet.
 profile.sessions_title: My past sessions
 profile.reactions: Reactions
+profile.status_ended: "Ended"
+profile.status_lobby: "Lobby"
+profile.status_running: "Running"
 profile.title: My profile
 register.submit: Create account
 register.to_login: Already have an account? Sign in

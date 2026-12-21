@@ -53,7 +53,17 @@ editor.timer_hint: Pflichtfeld. Ganze Zahl von 5 bis 300 Sekunden (5 Minuten) ei
 editor.title: Titel
 editor.type: Typ
 editor.up: Nach oben
+home.cta_create: "Präsentation erstellen"
+home.cta_join: "An einer Sitzung teilnehmen"
+home.demo_players_one: "{count} Teilnehmer im Raum"
+home.demo_players_other: "{count} Teilnehmer im Raum"
+home.demo_question: "Was ist 2 + 2?"
+home.hero_subtitle: "Erstellen Sie Quizze, sammeln Sie Antworten und binden Sie Ihr Publikum live ein."
+home.hero_title: "Machen Sie Ihre Präsentationen"
+home.hero_title_accent: "interaktiv."
+home.join_hint: "Geben Sie die 6-stellige PIN ein, die auf dem großen Bildschirm angezeigt wird."
 home.my_decks: Meine Präsentationen
+home.participate_only: "Nur teilnehmen?"
 home.profile: Mein Profil
 home.register: Konto erstellen
 home.sign_in: Anmelden
@@ -87,9 +97,21 @@ host.title: "Moderator-Konsole — PIN {pin}"
 host.winner: "Gewinner: {name}"
 login.back_home: Zurück zur Startseite
 login.email: E-Mail
+login.email_label: "E-Mail"
+login.hide_password: "Passwort verbergen"
+login.participate_only: "Nur teilnehmen? Mit PIN beitreten"
 login.password: Passwort (mind. 8 Zeichen)
+login.password_hint: "Mindestens 8 Zeichen."
+login.password_label: "Passwort"
+login.show_password: "Passwort anzeigen"
 login.submit_login: Anmelden
 login.to_register: Noch kein Konto? Erstellen
+profile.account_title: "Mein Konto"
+profile.col_date: "Datum"
+profile.col_deck: "Präsentation"
+profile.col_pin: "PIN"
+profile.col_players: "Teilnehmer"
+profile.col_status: "Status"
 profile.email: "Konto-E-Mail: {email}"
 profile.my_decks: Meine Präsentationen
 profile.session_players_one: "{count} Spieler"
@@ -97,6 +119,9 @@ profile.session_players_other: "{count} Spieler"
 profile.sessions_empty: Noch keine Sitzungen gestartet.
 profile.sessions_title: Meine früheren Sitzungen
 profile.reactions: Reaktionen
+profile.status_ended: "Beendet"
+profile.status_lobby: "Lobby"
+profile.status_running: "Läuft"
 profile.title: Mein Profil
 register.submit: Konto erstellen
 register.to_login: Bereits ein Konto? Anmelden

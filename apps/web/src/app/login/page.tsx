@@ -4,13 +4,13 @@ import Link from "next/link";
 
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { Suspense, useState, type SyntheticEvent } from "react";
-import { FloatingLocaleSwitcher } from "@/components/floating-locale-switcher";
+import { Suspense, useState, type ChangeEvent, type SyntheticEvent } from "react";
+import { AuthShell } from "@/components/auth/auth-shell";
+import { PasswordInput } from "@/components/auth/password-input";
 import { trpc } from "@/lib/trpc";
 
-import { t, APP_NAME } from "@slide-solution/shared";
-
-import { useLocale } from "@slide-solution/ui";
+import { t } from "@slide-solution/shared";
+import { Button, Field, Input, useLocale } from "@slide-solution/ui";
 
 // Where to go after a successful auth: the ?next= param when it is a safe
 // internal path (starts with a single "/"), otherwise the home page.
@@ -37,6 +37,10 @@ export default function LoginPage() {
   );
 }
 
+// Login form (spec §5): permanent labels above the fields, show/hide password
+// toggle, min-8 hint, inline error, loading state on submit, explicit links
+// to register, home and the participant-only path. Placeholders are unchanged
+// ("Email", "Password (min 8 chars)") so existing tests keep matching.
 function LoginForm() {
   useLocale();
   const router = useRouter();
@@ -60,46 +64,48 @@ function LoginForm() {
   };
 
   return (
-    <main className="mx-auto max-w-sm p-4 sm:p-8">
-      <FloatingLocaleSwitcher />
-      <h1 className="text-2xl font-bold">{APP_NAME}</h1>
-      <form onSubmit={onSubmit} className="mt-4 flex flex-col gap-3">
-        <input
-          type="email"
-          required
-          placeholder={t("login.email")}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="rounded border px-3 py-3"
-        />
-        <input
-          type="password"
-          required
-          minLength={8}
+    <AuthShell title={t("login.submit_login")}>
+      <form onSubmit={onSubmit} className="flex flex-col gap-4">
+        <Field label={t("login.email_label")} htmlFor="email">
+          <Input
+            id="email"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder={t("login.email")}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </Field>
+        <PasswordInput
+          id="password"
+          label={t("login.password_label")}
+          hint={t("login.password_hint")}
           placeholder={t("login.password")}
           value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="rounded border px-3 py-3"
+          onChange={(e: ChangeEvent<HTMLInputElement>) => setPassword(e.target.value)}
+          autoComplete="current-password"
         />
-        {error && <p className="text-sm text-red-400">{error}</p>}
-        <button
-          type="submit"
-          disabled={mutation.isPending}
-          className="rounded bg-gray-100 px-3 py-3 text-gray-900 disabled:opacity-50"
-        >
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+        <Button type="submit" loading={mutation.isPending} className="w-full">
           {t("login.submit_login")}
-        </button>
+        </Button>
       </form>
-      <p className="mt-4 text-sm text-gray-400">
-        <Link href="/register" className="underline">
+      <div className="mt-4 flex flex-col gap-2 text-sm">
+        <Link href="/register" className="text-primary underline underline-offset-2 hover:text-primary-hover">
           {t("login.to_register")}
         </Link>
-      </p>
-      <p className="mt-2 text-sm text-gray-400">
-        <Link href="/" className="underline">
+        <Link href="/play" className="text-primary underline underline-offset-2 hover:text-primary-hover">
+          {t("login.participate_only")}
+        </Link>
+        <Link href="/" className="text-ink-muted underline underline-offset-2 hover:text-ink">
           {t("login.back_home")}
         </Link>
-      </p>
-    </main>
+      </div>
+    </AuthShell>
   );
 }
