@@ -77,9 +77,16 @@ jobs:
 
       - name: External health check
         run: |
+          # curl -f fails on any HTTP status >= 400, so 5xx pages fail the
+          # check. /login alone let a broken home page slip through once.
+          paths=("/" "/login")
           for i in $(seq 1 30); do
-            if curl -sf --max-time 5 "${{ secrets.VPS_PUBLIC_URL }}/login"; then
-              echo "external health check OK"
+            ok=1
+            for path in "${paths[@]}"; do
+              curl -sf -o /dev/null --max-time 5 "${{ secrets.VPS_PUBLIC_URL }}${path}" || ok=0
+            done
+            if [ "$ok" = "1" ]; then
+              echo "external health check OK (/ and /login)"
               exit 0
             fi
             sleep 2

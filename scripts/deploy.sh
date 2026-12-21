@@ -7,14 +7,14 @@
 #
 # Env (with defaults):
 #   APP_DIR=/srv/slide-solution  BRANCH=main  SERVICE_NAME=slide-solution
-#   PORT=3001  HEALTH_PATH=/login  REGISTRY=https://registry.npmmirror.com
+#   PORT=3001  HEALTH_PATHS="/ /login"  REGISTRY=https://registry.npmmirror.com
 set -euo pipefail
 
 APP_DIR="${APP_DIR:-/srv/slide-solution}"
 BRANCH="${BRANCH:-main}"
 SERVICE_NAME="${SERVICE_NAME:-slide-solution}"
 PORT="${PORT:-3001}"
-HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:${PORT}${HEALTH_PATH:-/login}}"
+HEALTH_PATHS="${HEALTH_PATHS:-/ /login}"
 REGISTRY="${REGISTRY:-https://registry.npmmirror.com}"
 
 cd "$APP_DIR"
@@ -43,10 +43,15 @@ pnpm build
 echo "==> restart $SERVICE_NAME"
 sudo systemctl restart "$SERVICE_NAME"
 
-echo "==> health check ($HEALTH_URL)"
+echo "==> health check (paths: $HEALTH_PATHS)"
 ok=0
 for _ in $(seq 1 30); do
-  if curl -sf -o /dev/null --max-time 3 "$HEALTH_URL"; then ok=1; break; fi
+  ok=1
+  for path in $HEALTH_PATHS; do
+    # curl -f fails on any HTTP status >= 400, so 5xx pages fail the check
+    if ! curl -sf -o /dev/null --max-time 3 "http://127.0.0.1:${PORT}${path}"; then ok=0; break; fi
+  done
+  [ "$ok" = "1" ] && break
   sleep 1
 done
 if [ "$ok" != "1" ]; then
