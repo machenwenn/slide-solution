@@ -13,6 +13,9 @@ test("projector live phase: corner layout, no top headers, no page scrollbar", a
   await createDeckWithQuiz(host, "Layout deck");
   const pin = await startSession(host);
   const player = await joinPlayer(browser, pin, "P1");
+  // Leave the lobby: the first slide goes live.
+  await host.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(player.getByText("New question")).toBeVisible();
   const projector = await (await browser.newContext()).newPage();
   await projector.goto(`/s/${pin}`);
   await expect(projector.getByText("New question")).toBeVisible();
