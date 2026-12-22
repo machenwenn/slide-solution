@@ -286,7 +286,9 @@ export const de = {
   "docs.leaderboard.example": "Die Top 3 nach der letzten Frage.",
   "docs.leaderboard.interactions": "Keine — nur Anzeige.",
   "docs.leaderboard.rules": "Zeigt die kumulierten, serverseitig berechneten Punkte.",
-  "footer.documentation": "Dokumentation"
+  "footer.documentation": "Dokumentation",
+  "home.greeting": "Willkommen zurück!",
+  "home.greeting_named": "Hallo {name}!"
 } as const;
 
 export const en = {
@@ -570,7 +572,9 @@ export const en = {
   "docs.leaderboard.example": "The top 3 players after the last question.",
   "docs.leaderboard.interactions": "None — read-only.",
   "docs.leaderboard.rules": "Displays the cumulative server-computed scores.",
-  "footer.documentation": "Documentation"
+  "footer.documentation": "Documentation",
+  "home.greeting": "Welcome back!",
+  "home.greeting_named": "Hello, {name}!"
 } as const;
 
 export const fr = {
@@ -854,7 +858,9 @@ export const fr = {
   "docs.leaderboard.example": "Le top 3 des joueurs après la dernière question.",
   "docs.leaderboard.interactions": "Aucune — lecture seule.",
   "docs.leaderboard.rules": "Affiche les scores cumulés calculés par le serveur.",
-  "footer.documentation": "Documentation"
+  "footer.documentation": "Documentation",
+  "home.greeting": "Bon retour !",
+  "home.greeting_named": "Bonjour {name} !"
 } as const;
 
 export const zhCN = {
@@ -1138,7 +1144,9 @@ export const zhCN = {
   "docs.leaderboard.example": "最后一题之后的前三名。",
   "docs.leaderboard.interactions": "无——只读。",
   "docs.leaderboard.rules": "显示服务器计算的累计得分。",
-  "footer.documentation": "文档"
+  "footer.documentation": "文档",
+  "home.greeting": "欢迎回来！",
+  "home.greeting_named": "你好，{name}！"
 } as const;
 
 export const TABLES = { "de": de, "en": en, "fr": fr, "zh-CN": zhCN } as const;

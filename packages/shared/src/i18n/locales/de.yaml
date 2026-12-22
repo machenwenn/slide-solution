@@ -283,3 +283,7 @@ docs.leaderboard.example: Die Top 3 nach der letzten Frage.
 docs.leaderboard.interactions: Keine — nur Anzeige.
 docs.leaderboard.rules: Zeigt die kumulierten, serverseitig berechneten Punkte.
 footer.documentation: Dokumentation
+
+# Startseite-Begrüßung für angemeldete Nutzer (Lot 9b)
+home.greeting: "Willkommen zurück!"
+home.greeting_named: "Hallo {name}!"

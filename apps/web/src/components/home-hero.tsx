@@ -16,10 +16,26 @@ const CTA_PRIMARY =
 const CTA_OUTLINE =
   "inline-flex h-[52px] items-center justify-center gap-2 rounded-pill border border-primary bg-transparent px-6 text-base font-semibold text-primary transition-colors duration-fast hover:bg-primary-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
-export function HomeHero({ ctaHref }: { ctaHref: string }) {
+export function HomeHero({
+  ctaHref,
+  greetingName,
+}: {
+  ctaHref: string;
+  /** null = anonymous visitor (no greeting, no profile link); "" = signed in
+   *  without a display name (generic greeting). */
+  greetingName: string | null;
+}) {
   useLocale(); // subscribe: re-render translated strings on locale change
+  const signedIn = greetingName !== null;
   return (
     <section>
+      {signedIn && (
+        <p className="mb-3 text-lg font-semibold text-primary">
+          {greetingName
+            ? t("home.greeting_named", { name: greetingName })
+            : t("home.greeting")}
+        </p>
+      )}
       <h1 className="text-4xl font-bold leading-tight sm:text-5xl">
         {t("home.hero_title")}{" "}
         <span className="text-gradient">{t("home.hero_title_accent")}</span>
@@ -29,6 +45,11 @@ export function HomeHero({ ctaHref }: { ctaHref: string }) {
         <Link href={ctaHref} className={CTA_PRIMARY}>
           {t("home.cta_create")}
         </Link>
+        {signedIn && (
+          <Link href="/profile" className={CTA_OUTLINE}>
+            {t("home.profile")}
+          </Link>
+        )}
         <Link href="/play" className={CTA_OUTLINE}>
           {t("home.cta_join")}
         </Link>

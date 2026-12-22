@@ -284,3 +284,7 @@ docs.leaderboard.example: The top 3 players after the last question.
 docs.leaderboard.interactions: None — read-only.
 docs.leaderboard.rules: Displays the cumulative server-computed scores.
 footer.documentation: Documentation
+
+# Home greeting for signed-in users (lot 9b)
+home.greeting: "Welcome back!"
+home.greeting_named: "Hello, {name}!"

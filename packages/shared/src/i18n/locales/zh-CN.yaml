@@ -283,3 +283,7 @@ docs.leaderboard.example: 最后一题之后的前三名。
 docs.leaderboard.interactions: 无——只读。
 docs.leaderboard.rules: 显示服务器计算的累计得分。
 footer.documentation: 文档
+
+# 首页登录用户问候语（lot 9b）
+home.greeting: 欢迎回来！
+home.greeting_named: 你好，{name}！

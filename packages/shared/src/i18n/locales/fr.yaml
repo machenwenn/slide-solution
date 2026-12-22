@@ -283,3 +283,7 @@ docs.leaderboard.example: Le top 3 des joueurs après la dernière question.
 docs.leaderboard.interactions: Aucune — lecture seule.
 docs.leaderboard.rules: Affiche les scores cumulés calculés par le serveur.
 footer.documentation: Documentation
+
+# Salutation accueil utilisateur connecté (lot 9b)
+home.greeting: "Bon retour !"
+home.greeting_named: "Bonjour {name} !"
