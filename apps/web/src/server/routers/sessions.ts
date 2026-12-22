@@ -5,6 +5,19 @@ import { buildSessionCsv, parseSlideData, pinPayloadSchema } from "@slide-soluti
 import { prisma } from "../db";
 import { protectedProcedure, router } from "../trpc";
 
+/** Resolves the session a host console is attached to: the most recent row
+ *  for the PIN (several ended sessions may share one), host-only. */
+async function ownedSessionByPin(userId: string, pin: string) {
+  const session = await prisma.gameSession.findFirst({
+    where: { pin },
+    orderBy: { id: "desc" },
+  });
+  if (!session || session.hostId !== userId) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Session not found" });
+  }
+  return session;
+}
+
 export const sessionsRouter = router({
   /** Creates a lobby session for one of the caller's decks and returns its PIN. */
   create: protectedProcedure
@@ -48,20 +61,25 @@ export const sessionsRouter = router({
       return { sessionId: session.id, pin: session.pin };
     }),
 
-  /** Host view of a session: session row + deck + typed slides. Session host only. */
+  /** Host view of a session: session row + deck + typed slides. Session host only.
+   *  Slide selection is explicit: speaker notes are NOT part of this payload
+   *  (they are read separately through getSpeakerNote). */
   getByPin: protectedProcedure
     .input(pinPayloadSchema)
     .query(async ({ ctx, input }) => {
-      // Several ended sessions may share a PIN; the host view targets the
-      // most recent one (the open session while it runs).
-      const session = await prisma.gameSession.findFirst({
-        where: { pin: input.pin },
-        orderBy: { id: "desc" },
-        include: { slides: { orderBy: { position: "asc" } } },
+      const session = await ownedSessionByPin(ctx.user.id, input.pin);
+      const slides = await prisma.sessionSlide.findMany({
+        where: { sessionId: session.id },
+        orderBy: { position: "asc" },
+        select: {
+          id: true,
+          position: true,
+          type: true,
+          data: true,
+          timerSeconds: true,
+          imageId: true,
+        },
       });
-      if (!session || session.hostId !== ctx.user.id) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Session not found" });
-      }
       return {
         session: {
           id: session.id,
@@ -75,12 +93,31 @@ export const sessionsRouter = router({
         deck: {
           id: session.deckId,
           title: session.deckTitle,
-          slides: session.slides.map((s) => ({
+          slides: slides.map((s) => ({
             ...s,
             data: parseSlideData(s.data),
           })),
         },
       };
+    }),
+
+  /** Private speaker note of one frozen session slide. Authenticated host
+   *  only: the PIN alone never authorizes access — the resolved session must
+   *  belong to the caller, and the slide copy is looked up by the
+   *  (sessionId, slideId) pair. The note never travels through socket
+   *  broadcasts, public previews or exports. */
+  getSpeakerNote: protectedProcedure
+    .input(pinPayloadSchema.extend({ slideId: z.string().min(1) }))
+    .query(async ({ ctx, input }) => {
+      const session = await ownedSessionByPin(ctx.user.id, input.pin);
+      const slide = await prisma.sessionSlide.findUnique({
+        where: { sessionId_id: { sessionId: session.id, id: input.slideId } },
+        select: { id: true, speakerNotes: true },
+      });
+      if (!slide) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
+      }
+      return { slideId: slide.id, speakerNotes: slide.speakerNotes };
     }),
 
   /** CSV export of a session (participants + answers). Session host only. */

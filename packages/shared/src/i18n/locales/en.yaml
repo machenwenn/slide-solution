@@ -192,6 +192,9 @@ host.remove_from_wheel: "Remove {name} from the wheel"
 wheel.aria_one: "Wheel with {count} participant"
 wheel.aria_other: "Wheel with {count} participants"
 host.reveal: Reveal
+host.retry: Retry
+host.speaker_notes: Speaker notes
+host.speaker_notes_error: Could not load the speaker note.
 editor.leaderboard_note: This slide only shows the leaderboard — no title, no timer.
 leaderboard.empty: No scores yet
 slide_type_desc_content: "Present information without asking for an answer."

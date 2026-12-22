@@ -191,6 +191,9 @@ host.remove_from_wheel: "{name} vom Rad entfernen"
 wheel.aria_one: "Rad mit {count} Teilnehmer"
 wheel.aria_other: "Rad mit {count} Teilnehmern"
 host.reveal: Aufdecken
+host.retry: Erneut versuchen
+host.speaker_notes: Moderationsnotizen
+host.speaker_notes_error: Die Moderationsnotiz konnte nicht geladen werden.
 editor.leaderboard_note: "Diese Folie zeigt nur die Bestenliste — ohne Titel, ohne Timer."
 leaderboard.empty: Noch keine Punkte
 slide_type_desc_content: "Präsentieren Sie Informationen, ohne eine Antwort zu verlangen."

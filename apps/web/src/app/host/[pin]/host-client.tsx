@@ -212,6 +212,8 @@ export default function HostClient({ pin }: { pin: string }) {
         </Card>
       )}
 
+      <SpeakerNotesPanel pin={pin} slideId={slide?.id ?? null} ended={state.phase === "ended"} />
+
       <div className="mt-4 flex flex-wrap gap-2">
         {state.phase === "lobby" && (
           <Button onClick={() => intent(SOCKET_EVENTS.HOST_START)} disabled={busy}>
@@ -253,5 +255,54 @@ export default function HostClient({ pin }: { pin: string }) {
       {state.phase === "ended" && <p className="mt-6 text-lg text-ink">{t("host.ended")}</p>}
       {error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
     </main>
+  );
+}
+
+// Read-only private speaker note of the ACTIVE slide, fetched per
+// (pin, slideId) pair. The query key carries the slideId, so a late response
+// for a previous slide can never overwrite the current one, and the old text
+// disappears immediately on slide change (the new key starts undefined).
+// Hidden without an active slide, at session end, and when the note is empty.
+// A read error stays local to this panel and never blocks the live controls.
+function SpeakerNotesPanel({
+  pin,
+  slideId,
+  ended,
+}: {
+  pin: string;
+  slideId: string | null;
+  ended: boolean;
+}) {
+  const noteQuery = trpc.sessions.getSpeakerNote.useQuery(
+    { pin, slideId: slideId ?? "" },
+    { enabled: slideId !== null && !ended, retry: false },
+  );
+  if (slideId === null || ended) return null;
+  const note = noteQuery.data?.speakerNotes;
+  // Hidden while loading and when the note is empty: only a real note (or a
+  // local read error) renders the zone.
+  if (!note && !noteQuery.isError) return null;
+  return (
+    <Card className="mt-4">
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
+        {t("host.speaker_notes")}
+      </h2>
+      {noteQuery.isError ? (
+        <p role="alert" className="mt-2 text-sm text-danger">
+          {t("host.speaker_notes_error")}{" "}
+          <button
+            type="button"
+            onClick={() => void noteQuery.refetch()}
+            className="text-primary underline underline-offset-2"
+          >
+            {t("host.retry")}
+          </button>
+        </p>
+      ) : note ? (
+        <p className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink">
+          {note}
+        </p>
+      ) : null}
+    </Card>
   );
 }

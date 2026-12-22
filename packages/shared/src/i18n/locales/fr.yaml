@@ -191,6 +191,9 @@ host.remove_from_wheel: "Retirer {name} de la roue"
 wheel.aria_one: "Roue avec {count} participant"
 wheel.aria_other: "Roue avec {count} participants"
 host.reveal: Révéler
+host.retry: Réessayer
+host.speaker_notes: Notes de l'animateur
+host.speaker_notes_error: Impossible de charger la note de l'animateur.
 editor.leaderboard_note: "Cette diapositive affiche uniquement le classement — sans titre ni minuteur."
 leaderboard.empty: Pas encore de scores
 slide_type_desc_content: "Présentez une information sans demander de réponse."

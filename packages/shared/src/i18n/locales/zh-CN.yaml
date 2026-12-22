@@ -191,6 +191,9 @@ host.remove_from_wheel: "将 {name} 移出转盘"
 wheel.aria_one: "包含 {count} 名参与者的转盘"
 wheel.aria_other: "包含 {count} 名参与者的转盘"
 host.reveal: 公布答案
+host.retry: 重试
+host.speaker_notes: 演讲者备注
+host.speaker_notes_error: 无法加载演讲者备注。
 editor.leaderboard_note: 此幻灯片仅展示排行榜——无标题、无计时器。
 leaderboard.empty: 暂无得分
 slide_type_desc_content: "展示信息，无需作答。"

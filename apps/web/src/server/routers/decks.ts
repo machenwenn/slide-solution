@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   effectiveSlideTimer,
   hasSlideTimer,
+  normalizeSpeakerNote,
   SLIDE_TYPES,
   deckTitleSchema,
   getSlideDefinition,
@@ -10,6 +11,7 @@ import {
   parseSlideData,
   slideDataSchema,
   slideTimerSchema,
+  speakerNoteSchema,
   type SlideData,
   type SlideTypeName,
 } from "@slide-solution/shared";
@@ -168,6 +170,34 @@ export const decksRouter = router({
           timerSeconds,
         },
       });
+    }),
+
+  /** Private speaker note of a deck slide. Owner-only, separate from
+   *  updateSlide so a note mutation can never overwrite the question data
+   *  (and inversely). Whitespace-only input erases the note (stored null). */
+  updateSpeakerNote: protectedProcedure
+    .input(
+      z.object({
+        deckId: z.string().min(1),
+        slideId: z.string().min(1),
+        note: speakerNoteSchema.nullable(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const deck = await ownedDeck(ctx.user.id, input.deckId);
+      const slide = await prisma.slide.findUnique({
+        where: { id: input.slideId },
+        select: { id: true, deckId: true },
+      });
+      if (!slide || slide.deckId !== deck.id) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
+      }
+      const updated = await prisma.slide.update({
+        where: { id: slide.id },
+        data: { speakerNotes: normalizeSpeakerNote(input.note) },
+        select: { id: true, speakerNotes: true },
+      });
+      return updated;
     }),
 
   deleteSlide: protectedProcedure
