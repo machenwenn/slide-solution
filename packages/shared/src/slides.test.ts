@@ -17,7 +17,9 @@ import {
   matchPairsAnswerPermutation,
   matchPairsPlayerPayloadSchema,
   aggregateMatchPairs,
+  correctIndexesOf,
   parseSlideData,
+  selectedIndexesOf,
   type SlideData,
   slideCategory,
   slideDisplayTitle,
@@ -55,6 +57,47 @@ describe("slideDataSchema", () => {
         correctIndex: 2,
       }),
     ).toThrow();
+  });
+
+  it("accepts multi-correct data with correctIndexes only", () => {
+    const parsed = parseSlideData({
+      type: "pickanswer",
+      title: "",
+      question: "Pick all even",
+      options: ["1", "2", "3", "4"],
+      correctIndexes: [1, 3],
+    });
+    if (parsed.type !== "pickanswer") throw new Error("expected pickanswer");
+    expect(correctIndexesOf(parsed)).toEqual([1, 3]);
+  });
+
+  it("accepts data carrying both legacy and new fields (new wins)", () => {
+    const parsed = parseSlideData({
+      type: "pickanswer",
+      title: "",
+      question: "q",
+      options: ["a", "b"],
+      correctIndex: 0,
+      correctIndexes: [1],
+    });
+    if (parsed.type !== "pickanswer") throw new Error("expected pickanswer");
+    expect(correctIndexesOf(parsed)).toEqual([1]);
+  });
+
+  it("rejects empty correctIndexes and out-of-range correctIndexes", () => {
+    const base = { type: "pickanswer", title: "", question: "q", options: ["a", "b"] };
+    expect(() => parseSlideData({ ...base, correctIndexes: [] })).toThrow();
+    expect(() => parseSlideData({ ...base, correctIndexes: [0, 5] })).toThrow();
+    // Legacy-only data with no correct answer at all is rejected too.
+    expect(() => parseSlideData({ ...base })).toThrow();
+  });
+
+  it("normalizes legacy and multi payloads via selectedIndexesOf", () => {
+    expect(selectedIndexesOf({ optionIndex: 2 })).toEqual([2]);
+    expect(selectedIndexesOf({ optionIndexes: [2, 0, 2] })).toEqual([2, 0]);
+    expect(selectedIndexesOf({ optionIndex: 1, optionIndexes: [3] })).toEqual([3]);
+    expect(pickAnswerPlayerPayloadSchema.safeParse({ optionIndexes: [0, 1] }).success).toBe(true);
+    expect(pickAnswerPlayerPayloadSchema.safeParse({}).success).toBe(false);
   });
 
   it("rejects quiz slides with fewer than 2 or more than 4 options", () => {
@@ -123,7 +166,35 @@ describe("aggregatePickAnswer", () => {
       ],
       data,
     );
-    expect(agg).toEqual({ type: "pickanswer", counts: [1, 2, 1], total: 4, correctIndex: 1 });
+    expect(agg).toEqual({
+      type: "pickanswer",
+      counts: [1, 2, 1],
+      total: 4,
+      correctIndex: 1,
+      correctIndexes: [1],
+    });
+  });
+
+  it("counts each selected option of multi-selection payloads", () => {
+    const multi = {
+      type: "pickanswer" as const,
+      title: "",
+      question: "2+2?",
+      options: ["3", "4", "5"],
+      correctIndexes: [1, 2],
+    };
+    const agg = aggregatePickAnswer(
+      [
+        { optionIndexes: [1, 2] },
+        { optionIndexes: [2] },
+        { optionIndex: 0 },
+      ],
+      multi,
+    );
+    expect(agg.counts).toEqual([1, 1, 2]);
+    expect(agg.total).toBe(3);
+    expect(agg.correctIndexes).toEqual([1, 2]);
+    expect(agg.correctIndex).toBe(1);
   });
 
   it("ignores out-of-range option indexes", () => {

@@ -37,7 +37,7 @@ editor.my_decks: 我的演示文稿
 editor.no_slides: 还没有幻灯片。
 editor.options: 选项
 editor.options_poll: 选项（2–8 个）
-editor.options_quiz: 选项（2–4 个，单选 = 正确答案）
+editor.options_quiz: 选项（2–4 个，勾选所有正确答案）
 editor.poll_question: 投票问题
 editor.preview: 预览
 editor.prompt: 提示词
@@ -288,3 +288,7 @@ footer.documentation: 文档
 home.greeting: 欢迎回来！
 home.greeting_named: 你好，{name}！
 reactions.party: 庆祝
+
+# 多选题多正确答案（lot 12）
+editor.correct_option: 将选项 {n} 标记为正确
+play.multi_hint: 可能有多个正确答案。

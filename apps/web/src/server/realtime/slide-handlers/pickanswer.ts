@@ -12,11 +12,17 @@ import type { SlideHandler } from "./types";
 export const pickAnswerHandler: SlideHandler = {
   async buildResults({ room, slide, answers, shownAt }) {
     const data = slide.data as PickAnswerSlideData;
-    const records = answers.map((a) => ({
-      participantId: a.participantId,
-      optionIndex: (a.payload as PickAnswerPlayerPayload).optionIndex,
-      receivedAt: a.receivedAt,
-    }));
+    const records = answers.map((a) => {
+      const p = a.payload as PickAnswerPlayerPayload;
+      // Multi-correct payloads carry optionIndexes; legacy ones optionIndex.
+      // Both flow through selectedIndexesOf() in the shared reveal computation.
+      return {
+        participantId: a.participantId,
+        optionIndex: p.optionIndex,
+        optionIndexes: p.optionIndexes,
+        receivedAt: a.receivedAt,
+      };
+    });
     const reveal = computePickAnswerReveal({
       answers: records,
       data,

@@ -12,7 +12,6 @@ function PollEditor({ deckId, slide }: SlideEditorProps) {
   const data = slide.data as PollSlideData;
   const [question, setQuestion] = useState(data.question);
   const [options, setOptions] = useState<string[]>([...data.options]);
-  const [correctIndex, setCorrectIndex] = useState(0);
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon
@@ -31,8 +30,6 @@ function PollEditor({ deckId, slide }: SlideEditorProps) {
         <OptionsEditor
           options={options}
           setOptions={setOptions}
-          correctIndex={correctIndex}
-          setCorrectIndex={setCorrectIndex}
           maxOptions={8}
           withCorrect={false}
           labels={{ options: t("editor.options_poll"), addOption: t("editor.add_option") }}

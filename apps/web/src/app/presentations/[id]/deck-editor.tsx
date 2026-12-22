@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { DECK_TITLE_MAX_LENGTH, slideCategory, slideDisplayTitle, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
+import { correctIndexesOf, DECK_TITLE_MAX_LENGTH, slideCategory, slideDisplayTitle, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { slidePreviewProps } from "@/components/slides/preview";
@@ -558,7 +558,7 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
           <p className="text-sm text-ink-muted">{t("editor.options")}</p>
           <ul className="mt-1 flex flex-col gap-1">
             {d.options.map((option, i) => {
-              const isCorrect = d.type === "pickanswer" && i === d.correctIndex;
+              const isCorrect = d.type === "pickanswer" && correctIndexesOf(d).includes(i);
               return (
                 <li
                   key={i}

@@ -43,7 +43,7 @@ export const de = {
   "editor.no_slides": "Noch keine Folien.",
   "editor.options": "Optionen",
   "editor.options_poll": "Optionen (2–8)",
-  "editor.options_quiz": "Optionen (2–4, Radio = richtige Antwort)",
+  "editor.options_quiz": "Optionen (2–4, jede richtige Antwort ankreuzen)",
   "editor.poll_question": "Umfragefrage",
   "editor.preview": "Vorschau",
   "editor.prompt": "Aufforderung",
@@ -289,7 +289,9 @@ export const de = {
   "footer.documentation": "Dokumentation",
   "home.greeting": "Willkommen zurück!",
   "home.greeting_named": "Hallo {name}!",
-  "reactions.party": "Party"
+  "reactions.party": "Party",
+  "editor.correct_option": "Option {n} als richtig markieren",
+  "play.multi_hint": "Mehrere Antworten können richtig sein."
 } as const;
 
 export const en = {
@@ -330,7 +332,7 @@ export const en = {
   "editor.no_slides": "No slides yet.",
   "editor.options": "Options",
   "editor.options_poll": "Options (2–8)",
-  "editor.options_quiz": "Options (2–4, radio = correct answer)",
+  "editor.options_quiz": "Options (2–4, check every correct answer)",
   "editor.poll_question": "Poll question",
   "editor.preview": "Preview",
   "editor.prompt": "Prompt",
@@ -576,7 +578,9 @@ export const en = {
   "footer.documentation": "Documentation",
   "home.greeting": "Welcome back!",
   "home.greeting_named": "Hello, {name}!",
-  "reactions.party": "Party"
+  "reactions.party": "Party",
+  "editor.correct_option": "Mark option {n} as correct",
+  "play.multi_hint": "Several answers may be correct."
 } as const;
 
 export const fr = {
@@ -617,7 +621,7 @@ export const fr = {
   "editor.no_slides": "Aucune diapositive pour le moment.",
   "editor.options": "Options",
   "editor.options_poll": "Options (2–8)",
-  "editor.options_quiz": "Options (2–4, radio = bonne réponse)",
+  "editor.options_quiz": "Options (2–4, cochez chaque bonne réponse)",
   "editor.poll_question": "Question du sondage",
   "editor.preview": "Aperçu",
   "editor.prompt": "Consigne",
@@ -863,7 +867,9 @@ export const fr = {
   "footer.documentation": "Documentation",
   "home.greeting": "Bon retour !",
   "home.greeting_named": "Bonjour {name} !",
-  "reactions.party": "Fête"
+  "reactions.party": "Fête",
+  "editor.correct_option": "Marquer l'option {n} comme correcte",
+  "play.multi_hint": "Plusieurs réponses peuvent être correctes."
 } as const;
 
 export const zhCN = {
@@ -904,7 +910,7 @@ export const zhCN = {
   "editor.no_slides": "还没有幻灯片。",
   "editor.options": "选项",
   "editor.options_poll": "选项（2–8 个）",
-  "editor.options_quiz": "选项（2–4 个，单选 = 正确答案）",
+  "editor.options_quiz": "选项（2–4 个，勾选所有正确答案）",
   "editor.poll_question": "投票问题",
   "editor.preview": "预览",
   "editor.prompt": "提示词",
@@ -1150,7 +1156,9 @@ export const zhCN = {
   "footer.documentation": "文档",
   "home.greeting": "欢迎回来！",
   "home.greeting_named": "你好，{name}！",
-  "reactions.party": "庆祝"
+  "reactions.party": "庆祝",
+  "editor.correct_option": "将选项 {n} 标记为正确",
+  "play.multi_hint": "可能有多个正确答案。"
 } as const;
 
 export const TABLES = { "de": de, "en": en, "fr": fr, "zh-CN": zhCN } as const;

@@ -37,7 +37,7 @@ editor.my_decks: Meine Präsentationen
 editor.no_slides: Noch keine Folien.
 editor.options: Optionen
 editor.options_poll: Optionen (2–8)
-editor.options_quiz: "Optionen (2–4, Radio = richtige Antwort)"
+editor.options_quiz: "Optionen (2–4, jede richtige Antwort ankreuzen)"
 editor.poll_question: Umfragefrage
 editor.preview: Vorschau
 editor.prompt: Aufforderung
@@ -288,3 +288,7 @@ footer.documentation: Dokumentation
 home.greeting: "Willkommen zurück!"
 home.greeting_named: "Hallo {name}!"
 reactions.party: Party
+
+# Pick Answer mit mehreren richtigen Antworten (Lot 12)
+editor.correct_option: "Option {n} als richtig markieren"
+play.multi_hint: "Mehrere Antworten können richtig sein."

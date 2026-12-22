@@ -11,7 +11,7 @@ import { shortAnswerDefinition, shortAnswerSlideDataObject } from "./shortanswer
 
 import { trueFalseDefinition, trueFalseSlideDataObject } from "./truefalse";
 import { pollDefinition, pollSlideDataObject } from "./poll";
-import { pickAnswerDefinition, pickAnswerSlideDataObject } from "./pickanswer";
+import { correctIndexesOf, pickAnswerDefinition, pickAnswerSlideDataObject } from "./pickanswer";
 import { spinnerDefinition, spinnerSlideDataObject } from "./spinner";
 import type { SlideCategory, SlideTypeDefinition } from "./types";
 import { wordCloudDefinition, wordCloudSlideDataObject } from "./wordcloud";
@@ -65,12 +65,24 @@ export const slideDataSchema = z
     matchPairsSlideDataObject,
   ])
   .superRefine((data, ctx) => {
-    if (data.type === "pickanswer" && data.correctIndex >= data.options.length) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["correctIndex"],
-        message: "correctIndex must reference an existing option",
-      });
+    if (data.type === "pickanswer") {
+      const correct = correctIndexesOf(data);
+      if (correct.length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["correctIndexes"],
+          message: "at least one correct answer is required",
+        });
+      }
+      for (const idx of correct) {
+        if (idx >= data.options.length) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["correctIndexes"],
+            message: "correct indexes must reference existing options",
+          });
+        }
+      }
     }
   });
 export type SlideData = z.infer<typeof slideDataSchema>;
