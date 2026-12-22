@@ -2,6 +2,7 @@
 # Les placeholders {param} doivent porter les mêmes noms qu'en en.yaml.
 decks.back: Retour à mes présentations
 decks.create: Créer une présentation
+decks.default_name: "Présentation n°{n}"
 decks.empty: Aucune présentation pour le moment — créez-en une ci-dessus.
 decks.new_placeholder: Titre de la nouvelle présentation
 decks.not_found: Présentation introuvable
@@ -31,11 +32,12 @@ editor.group_interactive: Interactif / brise-glace
 editor.body: Corps du texte
 editor.delete: Supprimer
 editor.down: Descendre
+editor.drag_handle: "Glisser pour réordonner la diapositive"
 editor.my_decks: Mes présentations
 editor.no_slides: Aucune diapositive pour le moment.
 editor.options: Options
 editor.options_poll: Options (2–8)
-editor.options_quiz: "Options (2–4, radio = bonne réponse)"
+editor.options_quiz: "Options (2–4, cochez chaque bonne réponse)"
 editor.poll_question: Question du sondage
 editor.preview: Aperçu
 editor.prompt: Consigne
@@ -45,7 +47,7 @@ editor.select_slide: Sélectionnez une diapositive ou ajoutez-en une.
 editor.slide_item: "{position}. {title}"
 editor.slide_types: Types de diapositives
 editor.slides: Diapositives
-editor.start_live: Démarrer la session en direct
+editor.start_live: Présenter
 editor.starting: Démarrage…
 editor.timer: Durée (secondes)
 editor.timer_hint: Durée obligatoire. Saisissez un nombre entier de 5 à 300 secondes (5 minutes).
@@ -213,3 +215,80 @@ slide_type_name_shortanswer: "Réponse courte"
 slide_type_name_spinner: "Roue aléatoire"
 slide_type_name_truefalse: "Vrai ou faux"
 slide_type_name_wordcloud: "Nuage de mots"
+settings.title: Paramètres
+settings.display_name: Nom d'affichage
+settings.display_name_hint: Facultatif, 40 caractères max. Videz le champ pour le supprimer.
+settings.password_section: Changer le mot de passe
+settings.current_password: Mot de passe actuel
+settings.new_password: Nouveau mot de passe
+settings.confirm_password: Confirmer le nouveau mot de passe
+settings.save: Enregistrer
+settings.saved: Enregistré.
+settings.password_changed: Mot de passe mis à jour — utilisez-le à la prochaine connexion.
+settings.wrong_current: Le mot de passe actuel est incorrect.
+settings.mismatch: Les nouveaux mots de passe ne correspondent pas.
+settings.too_many: Trop de tentatives, réessayez plus tard.
+
+# Page documentation + pied de page (lot 9)
+docs.title: Documentation
+docs.intro: Chaque type de slide disponible dans vos présentations — son objectif, un exemple, les interactions des participants et ses règles de chronomètre et de score.
+docs.nav_label: Types de slide
+docs.preview: Aperçu
+docs.goal: Objectif
+docs.example: Exemple
+docs.interactions: Interactions des participants
+docs.rules: Chronomètre & score
+docs.pickanswer.goal: Posez une question à choix multiples ; chaque participant envoie une option.
+docs.pickanswer.example: « 2 + 2 = ? » avec les options 3, 4 et 5.
+docs.pickanswer.interactions: Choisissez une seule option puis validez. Les réponses se verrouillent quand tout le monde a répondu ou à la fin du temps imparti.
+docs.pickanswer.rules: Noté — une bonne réponse rapporte des points plus un bonus de rapidité. La bonne option reste cachée jusqu'à la révélation.
+docs.truefalse.goal: Une question vrai/faux rapide, avec le résultat à la révélation.
+docs.truefalse.example: « La Terre est plate. »
+docs.truefalse.interactions: Un appui sur Vrai ou Faux, puis validation.
+docs.truefalse.rules: Noté comme les autres quiz — justesse plus bonus de rapidité, révélé par l'animateur.
+docs.correctorder.goal: Demandez aux participants d'ordonner des énoncés dans le bon ordre.
+docs.correctorder.example: Ordonnez les étapes d'une recette de la première à la dernière.
+docs.correctorder.interactions: Glissez les énoncés à leur place (souris, tactile ou clavier), puis validez.
+docs.correctorder.rules: Noté uniquement si l'ordre complet est exact ; un bonus de rapidité s'applique.
+docs.matchpairs.goal: Associez chaque amorce à sa bonne réponse.
+docs.matchpairs.example: Associez chaque pays à sa capitale.
+docs.matchpairs.interactions: Glissez chaque réponse sur son amorce — ou touchez une réponse puis une cible sur écran tactile — puis validez.
+docs.matchpairs.rules: Noté sur les associations exactes uniquement ; un bonus de rapidité s'applique.
+docs.shortanswer.goal: Recueillez une réponse courte en texte libre de chaque participant.
+docs.shortanswer.example: « En un mot, comment vous sentez-vous aujourd'hui ? »
+docs.shortanswer.interactions: Saisissez une réponse courte et validez-la une seule fois.
+docs.shortanswer.rules: Noté si la réponse figure dans la liste des réponses acceptées (insensible à la casse) ; sinon non noté.
+docs.poll.goal: Sondez la salle avec un vote — il n'y a pas de bonne réponse.
+docs.poll.example: « Quel sujet aborder ensuite ? »
+docs.poll.interactions: Choisissez une option ; les totaux en direct s'affichent sur la projection.
+docs.poll.rules: Non noté et sans verrouillage par chronomètre — avancez quand vous voulez.
+docs.wordcloud.goal: Rassemblez des mots courts et affichez les plus fréquents en grand.
+docs.wordcloud.example: « Un mot pour décrire cette présentation ? »
+docs.wordcloud.interactions: Envoyez un ou plusieurs mots courts.
+docs.wordcloud.rules: Non noté ; le nuage agrégé est affiché à la révélation.
+docs.opentext.goal: Recueillez des retours libres affichés sous forme de mur de réponses.
+docs.opentext.example: « Une question pour l'intervenant ? »
+docs.opentext.interactions: Saisissez une réponse en texte libre ; elle est montrée à tous à la révélation.
+docs.opentext.rules: Non noté ; avancez quand vous voulez.
+docs.content.goal: Affichez du contenu textuel entre les slides interactives.
+docs.content.example: Un agenda, des puces ou une image.
+docs.content.interactions: Aucune — les participants lisent simplement.
+docs.content.rules: Sans chronomètre ni score — avancez manuellement.
+docs.spinner.goal: Tirez au sort un participant connecté avec une roue de noms.
+docs.spinner.example: Désignez un gagnant parmi les joueurs de la salle.
+docs.spinner.interactions: Aucune — c'est l'animateur qui lance la roue.
+docs.spinner.rules: Non noté ; le résultat est diffusé en direct à tous.
+docs.leaderboard.goal: Affichez le classement actuel, généralement après les quiz.
+docs.leaderboard.example: Le top 3 des joueurs après la dernière question.
+docs.leaderboard.interactions: Aucune — lecture seule.
+docs.leaderboard.rules: Affiche les scores cumulés calculés par le serveur.
+footer.documentation: Documentation
+
+# Salutation accueil utilisateur connecté (lot 9b)
+home.greeting: "Bon retour !"
+home.greeting_named: "Bonjour {name} !"
+reactions.party: Fête
+
+# Pick Answer multi-correct (lot 12)
+editor.correct_option: "Marquer l'option {n} comme correcte"
+play.multi_hint: "Plusieurs réponses peuvent être correctes."

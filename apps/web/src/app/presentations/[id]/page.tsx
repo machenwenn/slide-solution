@@ -1,18 +1,38 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 
 import { StartLiveButton } from "@/components/start-live-button";
 import { UserHeader } from "@/components/user-header";
 
-import { t } from "@slide-solution/shared";
+import { APP_NAME, t } from "@slide-solution/shared";
+import { prisma } from "@/server/db";
+import { getSessionUser } from "@/server/session";
 
 import DeckEditor from "./deck-editor";
 
 export const dynamic = "force-dynamic";
 
+// Tab title: presentation name + brand; refreshed after a successful rename
+// (the page re-renders with the new title on navigation/refetch).
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const user = await getSessionUser();
+  if (!user) return { title: APP_NAME };
+  const deck = await prisma.deck.findFirst({
+    where: { id, ownerId: user.id },
+    select: { title: true },
+  });
+  return { title: deck ? `${deck.title} · ${APP_NAME}` : APP_NAME };
+}
+
 function BackToDecksButton() {
   return (
     <Link
-      href="/decks"
+      href="/presentations"
       aria-label={t("decks.back")}
       title={t("decks.back")}
       className="flex items-center rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"

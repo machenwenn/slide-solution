@@ -25,6 +25,7 @@ describe("maskSlideData", () => {
     for (const phase of ["lobby", "show", "locked"] as const) {
       const masked = maskSlideData(pickAnswer, phase) as Record<string, unknown>;
       expect(masked).not.toHaveProperty("correctIndex");
+      expect(masked).not.toHaveProperty("correctIndexes");
       expect(masked.options).toEqual(["3", "4"]);
     }
   });
@@ -33,7 +34,23 @@ describe("maskSlideData", () => {
     for (const phase of ["reveal", "leaderboard", "ended"] as const) {
       const masked = maskSlideData(pickAnswer, phase) as Record<string, unknown>;
       expect(masked.correctIndex).toBe(1);
+      expect(masked.correctIndexes).toEqual([1]);
     }
+  });
+
+  it("masks ALL correct answers of a multi-correct slide before reveal", () => {
+    const multi: PickAnswerSlideData = {
+      type: "pickanswer",
+      title: "Q1",
+      question: "even?",
+      options: ["1", "2", "3", "4"],
+      correctIndexes: [1, 3],
+    };
+    const masked = maskSlideData(multi, "show") as Record<string, unknown>;
+    expect(masked).not.toHaveProperty("correctIndex");
+    expect(masked).not.toHaveProperty("correctIndexes");
+    const revealed = maskSlideData(multi, "reveal") as Record<string, unknown>;
+    expect(revealed.correctIndexes).toEqual([1, 3]);
   });
 
   it("passes content slides through unchanged", () => {

@@ -4,6 +4,8 @@ import Link from "next/link";
 import { APP_NAME } from "@slide-solution/shared";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { LogoutButton } from "@/components/logout-button";
+import { ProfileLink } from "@/components/profile-link";
+import { SettingsLink } from "@/components/settings-link";
 import { getSessionUser } from "@/server/session";
 
 // Header for authenticated user pages (home, decks, deck editor, host
@@ -31,6 +33,8 @@ export async function UserHeader({
       </div>
       <div className="flex items-center gap-3">
         {actions}
+        <ProfileLink />
+        <SettingsLink />
         <LocaleSwitcher />
         <span className="hidden truncate text-sm text-ink-muted sm:inline" title={user.email}>
           {user.email}

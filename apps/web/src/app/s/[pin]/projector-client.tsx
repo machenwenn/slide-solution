@@ -114,14 +114,14 @@ export default function ProjectorClient({ pin }: { pin: string }) {
 
   if (error) {
     return (
-      <main data-theme="stage" className="flex min-h-screen items-center justify-center bg-canvas p-8 text-ink">
+      <main className="flex h-dvh items-center justify-center bg-canvas p-8 text-ink">
         <p role="alert" className="text-xl text-danger">{t("s.not_found", { reason: error })}</p>
       </main>
     );
   }
   if (!state) {
     return (
-      <main data-theme="stage" className="flex min-h-screen items-center justify-center bg-canvas p-8 text-ink">
+      <main className="flex h-dvh items-center justify-center bg-canvas p-8 text-ink">
         <p className="text-xl text-ink">{t("s.connecting", { pin })}</p>
       </main>
     );
@@ -135,9 +135,12 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   // and the participants joining.
   if (state.phase === "lobby") {
     return (
-      <main data-theme="stage" className="relative flex min-h-screen w-full bg-canvas text-ink">
+      <main className="relative flex h-dvh w-full overflow-hidden bg-canvas text-ink">
         <SessionMusic phase={state.phase} slideType={state.slide?.type ?? null} />
-        <aside className="flex w-1/5 min-w-48 flex-col items-center justify-center gap-4 border-r border-line bg-surface p-6">
+        {/* Decorative circles, like the login page's side panel — purely visual. */}
+        <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary/5" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-primary/5" />
+        <aside className="relative flex w-1/5 min-w-48 flex-col items-center justify-center gap-4 border-r border-line bg-surface p-6">
           {joinUrl && (
             <>
               <div className="rounded-xl bg-white p-3">
@@ -180,12 +183,22 @@ export default function ProjectorClient({ pin }: { pin: string }) {
     );
   }
 
-  // After the lobby, a top banner stays visible for the whole live session
-  // (join is accepted in any live phase, rejected once ended) so late
-  // participants can still join from the QR code or the link.
+  // After the lobby, the projection fills the screen (100dvh/100dvw, no
+  // scrollbar — the center content scrolls internally when it overflows) and
+  // the session chrome lives in fixed corner zones (spec lot 10):
+  // top-left answers + connected count, top-right compact timer, bottom-left
+  // QR + domain + /play + PIN, bottom-right reactions with their totals. Join
+  // stays possible in any live phase (rejected once ended).
+  const joinText = joinUrl.replace(/^https?:\/\//, "").replace(/\?.*$/, "");
   return (
-    <main data-theme="stage" className="relative flex min-h-screen flex-col bg-canvas text-ink">
+    <main
+      data-testid="projector-main"
+      className="relative flex h-dvh w-full flex-col overflow-hidden bg-canvas text-ink"
+    >
       <SessionMusic phase={state.phase} slideType={state.slide?.type ?? null} />
+      {/* Decorative circles, like the login page's side panel — purely visual. */}
+      <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary/5" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-primary/5" />
       {/* Countdown bar: shrinks with the server-derived remaining time while
           the current slide has a timer (never a client-side clock). */}
       {countdownMs !== null && slide?.timerSeconds != null && (
@@ -205,48 +218,67 @@ export default function ProjectorClient({ pin }: { pin: string }) {
           />
         </div>
       )}
-      {slide && isQuizCategory(slide.type) && (state.phase === "show" || state.phase === "locked") && (
-        <div className="absolute left-4 top-16 z-10 rounded bg-surface/80 px-3 py-1 text-sm sm:top-20">
-          {t("s.answered_count", {
-            answered: Number(state.slideState?.answeredCount ?? 0),
-          })}
-        </div>
-      )}
       {state.phase !== "ended" && (
-        <div className="absolute bottom-6 left-1/2 z-10 -translate-x-1/2">
-          <ReactionStrip counts={reactionCounts} bursts={bursts} onBurstDone={removeBurst} />
-        </div>
-      )}
-      {state.phase !== "ended" && joinUrl && (
-        <header className="flex items-center justify-center gap-4 border-b border-line bg-surface px-4 py-2">
-          <div className="rounded bg-white p-1">
-            <QRCodeSVG value={joinUrl} size={56} level="M" />
+        <>
+          {/* Top-left: answers given + participants currently connected. */}
+          <div className="absolute left-4 top-4 z-10 flex flex-col items-start gap-1">
+            {slide && isQuizCategory(slide.type) && (state.phase === "show" || state.phase === "locked") && (
+              <div className="rounded bg-surface/80 px-3 py-1 text-sm text-ink">
+                {t("s.answered_count", {
+                  answered: Number(state.slideState?.answeredCount ?? 0),
+                })}
+              </div>
+            )}
+            <div
+              role="status"
+              data-testid="connected-count"
+              className="rounded bg-surface/80 px-3 py-1 text-sm font-semibold text-ink"
+            >
+              {tPlural("s.connected", state.participants.length)}
+            </div>
           </div>
-          <a
-            href={joinUrl}
-            className="break-all text-sm text-primary underline underline-offset-2 hover:text-primary-hover"
-          >
-            {joinUrl}
-          </a>
-        </header>
-      )}
-      {state.phase !== "ended" && (
-        <div role="status" data-testid="connected-count" className="flex justify-end border-b border-line bg-surface px-4 py-1 text-lg font-semibold text-ink">
-          {tPlural("s.connected", state.participants.length)}
-        </div>
+          {/* Top-right: compact timer while the current slide has one. */}
+          {countdown !== null && slide?.timerSeconds != null && (
+            <div
+              data-testid="projector-timer"
+              className="absolute right-4 top-4 z-10 rounded bg-surface/80 px-3 py-1 font-mono text-lg tabular-nums text-ink"
+            >
+              {countdown}s
+            </div>
+          )}
+          {/* Bottom-left: QR (full join URL) + domain and /play path as plain
+              text (no https://, no link styling) + the PIN, separated. */}
+          {joinUrl && (
+            <div className="absolute bottom-4 left-4 z-10 flex items-center gap-3 rounded-card border border-line bg-surface p-3">
+              <div className="rounded bg-white p-1" data-testid="projector-qr">
+                <QRCodeSVG value={joinUrl} size={88} level="M" />
+              </div>
+              <div>
+                <p className="text-sm text-ink-muted">{joinText}</p>
+                <p
+                  data-testid="projector-pin"
+                  className="font-mono text-2xl font-bold tracking-widest tabular-nums text-ink"
+                >
+                  {state.pin}
+                </p>
+              </div>
+            </div>
+          )}
+          {/* Bottom-right: reactions and their running totals. */}
+          <div className="absolute bottom-4 right-4 z-10" data-testid="projector-reactions">
+            <ReactionStrip counts={reactionCounts} bursts={bursts} onBurstDone={removeBurst} />
+          </div>
+        </>
       )}
       <AnimatedContent
         key={`${state.phase}:${slide?.id ?? "none"}`}
-        className="flex flex-1 flex-col items-center justify-center p-4 text-center sm:p-8"
+        className="flex flex-1 flex-col items-center justify-center overflow-y-auto p-4 pb-28 pt-20 text-center sm:p-8 sm:pb-28 sm:pt-20"
         distance={28}
         duration={0.45}
       >
       {(state.phase === "show" || state.phase === "locked" || state.phase === "reveal") &&
         slide && (
           <>
-            {(state.phase === "show" || state.phase === "locked") && countdown !== null && (
-              <p className="mt-4 text-3xl font-mono tabular-nums text-ink" aria-hidden="true">{countdown}s</p>
-            )}
             {slideComponents ? (
               <slideComponents.projector
                 slide={slide}
@@ -309,20 +341,20 @@ function ReactionStrip({
   onBurstDone: (id: number) => void;
 }) {
   return (
-    <div className="flex items-end gap-4">
+    <div className="flex items-end gap-3">
       {REACTION_TYPES.map((type) => (
-        <div key={type} className="relative flex w-10 flex-col items-center">
+        <div key={type} className="relative flex w-8 flex-col items-center">
           {bursts
             .filter((b) => b.type === type)
             .map((b) => (
               <ReactionBurst key={b.id} id={b.id} type={type} onDone={onBurstDone} />
             ))}
-          <span className="text-2xl" role="img" aria-label={t(`reactions.${type}`)}>
+          <span className="text-xl" role="img" aria-label={t(`reactions.${type}`)}>
             {REACTION_EMOJI[type]}
           </span>
           {/* Fixed-height line: the total appears only above zero, but the
               reserved space keeps every emoji at a fixed position. */}
-          <span className="h-5 font-mono text-sm leading-5 text-ink-muted">
+          <span className="h-4 font-mono text-xs leading-4 text-ink-muted">
             {counts[type] > 0 ? counts[type] : " "}
           </span>
         </div>

@@ -53,3 +53,47 @@ describe("computePickAnswerReveal", () => {
     expect(reveal.points).toEqual({});
   });
 });
+
+describe("computePickAnswerReveal — multi-correct strict scoring (lot 12)", () => {
+  const multi: PickAnswerSlideData = {
+    type: "pickanswer",
+    title: "Q",
+    question: "Pick all even numbers",
+    options: ["1", "2", "3", "4"],
+    correctIndexes: [1, 3],
+  };
+
+  const revealFor = (answers: { participantId: string; optionIndexes?: number[]; optionIndex?: number }[]) =>
+    computePickAnswerReveal({
+      answers: answers.map((a) => ({ ...a, receivedAt: SHOWN_AT + 5_000 })),
+      data: multi,
+      slideShownAt: SHOWN_AT,
+      timerSeconds: 30,
+    });
+
+  it("full exact match scores (order-insensitive), partial/excessive/wrong score 0", () => {
+    const reveal = revealFor([
+      { participantId: "full", optionIndexes: [1, 3] },
+      { participantId: "reordered", optionIndexes: [3, 1] },
+      { participantId: "partial", optionIndexes: [1] },
+      { participantId: "excessive", optionIndexes: [1, 3, 0] },
+      { participantId: "wrong", optionIndexes: [0, 2] },
+    ]);
+    expect(reveal.points["full"]).toBeGreaterThan(0);
+    expect(reveal.points["reordered"]).toBe(reveal.points["full"]);
+    expect(reveal.points["partial"]).toBe(0);
+    expect(reveal.points["excessive"]).toBe(0);
+    expect(reveal.points["wrong"]).toBe(0);
+    expect(reveal.aggregate.correctIndexes).toEqual([1, 3]);
+    expect(reveal.aggregate.correctIndex).toBe(1);
+    // Multi-selections count once per chosen option:
+    // opt0: excessive+wrong=2, opt1: full+reordered+partial+excessive=4,
+    // opt2: wrong=1, opt3: full+reordered+excessive=3.
+    expect(reveal.aggregate.counts).toEqual([2, 4, 1, 3]);
+  });
+
+  it("legacy single payload against multi-correct data scores 0 (partial)", () => {
+    const reveal = revealFor([{ participantId: "legacy", optionIndex: 1 }]);
+    expect(reveal.points["legacy"]).toBe(0);
+  });
+});

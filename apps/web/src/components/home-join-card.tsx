@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 
 import { useState, type SyntheticEvent } from "react";
 
-import { t } from "@slide-solution/shared";
+import { isValidPin, t } from "@slide-solution/shared";
 import { Button, Card, Field, Input, useLocale } from "@slide-solution/ui";
 
 // Quick-join card on the home page (spec §4): type the 6-digit PIN shown on
@@ -16,7 +16,7 @@ export function HomeJoinCard() {
   const router = useRouter();
   const [pin, setPin] = useState("");
   const trimmed = pin.trim();
-  const valid = /^\d{6}$/.test(trimmed);
+  const valid = isValidPin(trimmed);
 
   const onSubmit = (e: SyntheticEvent) => {
     e.preventDefault();

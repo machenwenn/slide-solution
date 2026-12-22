@@ -68,12 +68,15 @@ export function EditorCommon({
   children,
   showTitle = true,
   showTimer = true,
+  canSave = true,
 }: {
   editor: SlideEditor;
   onSave: () => void;
   children?: ReactNode;
   showTitle?: boolean;
   showTimer?: boolean;
+  /** Extra gate for the save button (e.g. quiz requires >= 1 correct option). */
+  canSave?: boolean;
 }) {
   return (
     <>
@@ -111,7 +114,7 @@ export function EditorCommon({
         <Button
           type="button"
           onClick={onSave}
-          disabled={!editor.timerValid || editor.update.isPending}
+          disabled={!editor.timerValid || !canSave || editor.update.isPending}
           loading={editor.update.isPending}
         >
           {t("editor.save")}
@@ -125,24 +128,47 @@ export function EditorCommon({
   );
 }
 
-/** Options editor shared by quiz (radio = correct) and poll (plain). */
+/** Options editor shared by quiz (checkbox = correct, multi allowed) and
+ *  poll (plain). Deleting an option remaps the correct indexes so the
+ *  associations stay valid and no index ever points outside the options. */
 export function OptionsEditor({
   options,
   setOptions,
-  correctIndex,
-  setCorrectIndex,
+  correctIndexes,
+  setCorrectIndexes,
   maxOptions,
   withCorrect,
   labels,
 }: {
   options: string[];
   setOptions: (v: string[]) => void;
-  correctIndex: number;
-  setCorrectIndex: (v: number) => void;
+  correctIndexes?: number[];
+  setCorrectIndexes?: (v: number[]) => void;
   maxOptions: number;
   withCorrect: boolean;
   labels: { options: string; addOption: string };
 }) {
+  const toggleCorrect = (i: number) => {
+    if (!setCorrectIndexes || !correctIndexes) return;
+    setCorrectIndexes(
+      correctIndexes.includes(i)
+        ? correctIndexes.filter((x) => x !== i)
+        : [...correctIndexes, i],
+    );
+  };
+  const deleteOption = (i: number) => {
+    const next = options.filter((_, j) => j !== i);
+    setOptions(next);
+    if (setCorrectIndexes && correctIndexes) {
+      // Remap: drop the deleted index, shift the ones above it down; never
+      // leave an out-of-range index. Fall back to option 0 when the last
+      // correct option was deleted (the slide still needs >= 1 to save).
+      const remapped = correctIndexes
+        .filter((x) => x !== i)
+        .map((x) => (x > i ? x - 1 : x));
+      setCorrectIndexes(remapped.length > 0 ? remapped : [0]);
+    }
+  };
   return (
     <div className="flex flex-col gap-1 text-sm text-ink">
       {labels.options}
@@ -150,10 +176,10 @@ export function OptionsEditor({
         <div key={i} className="flex items-center gap-2">
           {withCorrect && (
             <input
-              type="radio"
-              name="correct"
-              checked={correctIndex === i}
-              onChange={() => setCorrectIndex(i)}
+              type="checkbox"
+              aria-label={t("editor.correct_option", { n: i + 1 })}
+              checked={correctIndexes?.includes(i) ?? false}
+              onChange={() => toggleCorrect(i)}
               className="h-4 w-4 accent-primary"
             />
           )}
@@ -169,11 +195,7 @@ export function OptionsEditor({
           <button
             type="button"
             disabled={options.length <= 2}
-            onClick={() => {
-              const next = options.filter((_, j) => j !== i);
-              setOptions(next);
-              if (correctIndex >= next.length) setCorrectIndex(0);
-            }}
+            onClick={() => deleteOption(i)}
             className="rounded-control border border-line-strong px-1 text-danger transition-colors duration-fast hover:bg-danger/10 disabled:opacity-30"
           >
             ×

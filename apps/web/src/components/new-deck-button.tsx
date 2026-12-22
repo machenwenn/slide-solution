@@ -7,18 +7,21 @@ import { useState, type SyntheticEvent } from "react";
 import { trpc } from "@/lib/trpc";
 import { Button, Input, useLocale } from "@slide-solution/ui";
 
-export function NewDeckButton() {
+export function NewDeckButton({ existingCount = 0 }: { existingCount?: number }) {
   useLocale();
   const router = useRouter();
   const [title, setTitle] = useState("");
   const create = trpc.decks.create.useMutation({
-    onSuccess: (deck) => router.push(`/decks/${deck.id}`),
+    onSuccess: (deck) => router.push(`/presentations/${deck.id}`),
   });
 
   const onSubmit = (e: SyntheticEvent) => {
     e.preventDefault();
     const trimmed = title.trim();
-    if (trimmed) create.mutate({ title: trimmed });
+    // Empty title -> localized default name, numbered per user (count + 1).
+    create.mutate({
+      title: trimmed || t("decks.default_name", { n: existingCount + 1 }),
+    });
   };
 
   return (
@@ -31,7 +34,7 @@ export function NewDeckButton() {
         aria-label={t("decks.new_placeholder")}
         className="w-56"
       />
-      <Button type="submit" loading={create.isPending} disabled={!title.trim()}>
+      <Button type="submit" loading={create.isPending}>
         {t("decks.create")}
       </Button>
     </form>

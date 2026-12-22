@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { t, tPlural, type PollAggregate, type PollSlideData } from "@slide-solution/shared";
+import { slideHeadingTitle, t, tPlural, type PollAggregate, type PollSlideData } from "@slide-solution/shared";
 import { EditorCommon, OptionsEditor, SlideEditorFrame, useSlideEditor } from "./editor";
 import { RevealPending } from "./shared";
 
@@ -12,7 +12,6 @@ function PollEditor({ deckId, slide }: SlideEditorProps) {
   const data = slide.data as PollSlideData;
   const [question, setQuestion] = useState(data.question);
   const [options, setOptions] = useState<string[]>([...data.options]);
-  const [correctIndex, setCorrectIndex] = useState(0);
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon
@@ -31,8 +30,6 @@ function PollEditor({ deckId, slide }: SlideEditorProps) {
         <OptionsEditor
           options={options}
           setOptions={setOptions}
-          correctIndex={correctIndex}
-          setCorrectIndex={setCorrectIndex}
           maxOptions={8}
           withCorrect={false}
           labels={{ options: t("editor.options_poll"), addOption: t("editor.add_option") }}
@@ -124,7 +121,7 @@ function PollPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
   }
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold text-ink">{slide.title || t("play.question_fallback")}</h1>
+      <h1 className="text-xl font-bold text-ink">{slideHeadingTitle(slide.data, t("play.question_fallback"))}</h1>
       <p className="mt-2 text-lg text-ink">{poll.question}</p>
       <div className="mt-4 flex flex-col gap-2">
         {poll.options.map((opt, i) => (

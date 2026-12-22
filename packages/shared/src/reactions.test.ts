@@ -28,7 +28,7 @@ describe("reactions", () => {
   });
 
   it("declares the five MVP reactions in display order (laugh/wow before sad)", () => {
-    expect([...REACTION_TYPES]).toEqual(["thumbsup", "heart", "laugh", "wow", "sad"]);
+    expect([...REACTION_TYPES]).toEqual(["thumbsup", "heart", "laugh", "wow", "sad", "party"]);
   });
 
   it("has an emoji for every reaction type", () => {

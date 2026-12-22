@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   t,
   type WordCloudSlideData,
+  slideHeadingTitle,
 } from "@slide-solution/shared";
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 import { WordCloud } from "./shared";
@@ -59,7 +60,7 @@ function WordCloudPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
   const [word, setWord] = useState("");
   return (
     <div className="mt-6">
-      <h1 className="text-xl font-bold text-ink">{slide.title || t("play.question_fallback")}</h1>
+      <h1 className="text-xl font-bold text-ink">{slideHeadingTitle(slide.data, t("play.question_fallback"))}</h1>
       <div className="mt-4">
         <p className="text-lg text-ink">{wc.prompt}</p>
         {phase === "show" && (

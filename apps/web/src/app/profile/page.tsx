@@ -12,6 +12,7 @@ import {
 import { Badge, Card, Panel } from "@slide-solution/ui";
 
 import { ProfileExportButton } from "@/components/profile-export-button";
+import { SiteFooter } from "@/components/site-footer";
 import { UserHeader } from "@/components/user-header";
 
 import { prisma } from "@/server/db";
@@ -78,12 +79,18 @@ export default async function ProfilePage() {
                     {t("profile.email", { email: user.email })}
                   </p>
                 </div>
-                <div>
+                <div className="flex flex-wrap gap-2">
                   <Link
-                    href="/decks"
+                    href="/presentations"
                     className="inline-flex h-9 items-center rounded-pill border border-primary px-3 text-sm font-semibold text-primary transition-colors duration-fast hover:bg-primary-soft"
                   >
                     {t("profile.my_decks")}
+                  </Link>
+                  <Link
+                    href="/settings"
+                    className="inline-flex h-9 items-center rounded-pill border border-line-strong px-3 text-sm font-semibold text-ink transition-colors duration-fast hover:bg-surface-muted"
+                  >
+                    {t("settings.title")}
                   </Link>
                 </div>
               </Card>
@@ -181,6 +188,7 @@ export default async function ProfilePage() {
           </div>
         </div>
       </main>
+      <SiteFooter />
     </>
   );
 }
