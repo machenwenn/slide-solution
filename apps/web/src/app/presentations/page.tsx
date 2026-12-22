@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Badge, Card, Panel } from "@slide-solution/ui";
 import { DeleteDeckButton, NewDeckButton } from "@/components/new-deck-button";
+import { SiteFooter } from "@/components/site-footer";
 import { UserHeader } from "@/components/user-header";
 import { prisma } from "@/server/db";
 import { getSessionUser } from "@/server/session";
@@ -63,6 +64,7 @@ export default async function DecksPage() {
           )}
         </div>
       </main>
+      <SiteFooter />
     </>
   );
 }

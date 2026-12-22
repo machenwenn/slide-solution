@@ -229,3 +229,58 @@ settings.password_changed: Password updated — use it at your next sign in.
 settings.wrong_current: Current password is incorrect.
 settings.mismatch: The new passwords do not match.
 settings.too_many: Too many attempts, try again later.
+
+# Documentation page + site footer (lot 9)
+docs.title: Documentation
+docs.intro: Every slide type you can add to a presentation — what it does, an example, how participants interact with it, and its timer and scoring rules.
+docs.nav_label: Slide types
+docs.preview: Preview
+docs.goal: Goal
+docs.example: Example
+docs.interactions: Participant interactions
+docs.rules: Timer & scoring
+docs.pickanswer.goal: Ask a multiple-choice question; each participant submits one option.
+docs.pickanswer.example: “What is 2 + 2?” with options 3, 4 and 5.
+docs.pickanswer.interactions: Pick exactly one option and submit. Answers lock when everyone has answered or when the timer ends.
+docs.pickanswer.rules: Scored — a correct answer earns points plus a speed bonus. The correct option stays hidden until the host reveals it.
+docs.truefalse.goal: A quick true/false question with feedback at reveal.
+docs.truefalse.example: “The Earth is flat.”
+docs.truefalse.interactions: One tap on True or False, then submit.
+docs.truefalse.rules: Scored like the other quiz slides — correctness plus speed bonus, revealed by the host.
+docs.correctorder.goal: Ask participants to arrange statements in the correct order.
+docs.correctorder.example: Order the steps of a recipe from first to last.
+docs.correctorder.interactions: Drag the statements into place (mouse, touch or keyboard), then submit.
+docs.correctorder.rules: Scored only when the full order is exact; a speed bonus applies.
+docs.matchpairs.goal: Match each prompt with its correct answer.
+docs.matchpairs.example: Match each country to its capital.
+docs.matchpairs.interactions: Drag each answer onto its prompt — or tap an answer then a target on touch screens — then submit.
+docs.matchpairs.rules: Scored on exact matches only; a speed bonus applies.
+docs.shortanswer.goal: Collect a short free-text answer from every participant.
+docs.shortanswer.example: “In one word, how do you feel today?”
+docs.shortanswer.interactions: Type a short answer and submit it once.
+docs.shortanswer.rules: Scored when the answer is in the accepted-answers list (case-insensitive); otherwise unscored.
+docs.poll.goal: Gauge the room with a vote — there is no right answer.
+docs.poll.example: “Which topic should we cover next?”
+docs.poll.interactions: Pick one option; live totals are shown on the projector.
+docs.poll.rules: Not scored and not locked by a timer — advance whenever you are ready.
+docs.wordcloud.goal: Crowdsource short words and display the most frequent ones prominently.
+docs.wordcloud.example: “One word to describe this talk?”
+docs.wordcloud.interactions: Submit one or more short words.
+docs.wordcloud.rules: Not scored; the aggregated cloud is shown at reveal.
+docs.opentext.goal: Collect open feedback displayed as a wall of answers.
+docs.opentext.example: “Any question for the speaker?”
+docs.opentext.interactions: Type a free-text answer; it is shown to everyone at reveal.
+docs.opentext.rules: Not scored; advance whenever you are ready.
+docs.content.goal: Display text content between interactive slides.
+docs.content.example: An agenda, bullet points or an image.
+docs.content.interactions: None — participants simply read.
+docs.content.rules: No timer, no scoring — advance manually.
+docs.spinner.goal: Randomly pick one connected participant with a wheel of names.
+docs.spinner.example: Draw a winner among the players in the room.
+docs.spinner.interactions: None — the host spins the wheel.
+docs.spinner.rules: Not scored; the result is broadcast live to everyone.
+docs.leaderboard.goal: Show the current ranking, usually after quiz slides.
+docs.leaderboard.example: The top 3 players after the last question.
+docs.leaderboard.interactions: None — read-only.
+docs.leaderboard.rules: Displays the cumulative server-computed scores.
+footer.documentation: Documentation

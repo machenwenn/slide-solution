@@ -2,6 +2,7 @@ import { AnimatedContent, DotGrid } from "@/components/reactbits";
 import { GuestHeader } from "@/components/guest-header";
 import { HomeDemo } from "@/components/home-demo";
 import { HomeHero } from "@/components/home-hero";
+import { SiteFooter } from "@/components/site-footer";
 import { UserHeader } from "@/components/user-header";
 
 import { getSessionUser } from "@/server/session";
@@ -30,6 +31,7 @@ export default async function HomePage() {
           </AnimatedContent>
         </div>
       </main>
+      <SiteFooter />
     </>
   );
 }

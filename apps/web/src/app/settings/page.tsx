@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { t } from "@slide-solution/shared";
 import { SettingsForm } from "@/components/settings-form";
+import { SiteFooter } from "@/components/site-footer";
 import { UserHeader } from "@/components/user-header";
 import { getSessionUser } from "@/server/session";
 
@@ -23,6 +24,7 @@ export default async function SettingsPage() {
           <SettingsForm initialDisplayName={user.displayName ?? ""} />
         </div>
       </main>
+      <SiteFooter />
     </>
   );
 }

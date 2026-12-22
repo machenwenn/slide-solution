@@ -5,13 +5,15 @@ import type { ReactNode } from "react";
 import { APP_NAME, t } from "@slide-solution/shared";
 
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { SiteFooter } from "@/components/site-footer";
 
 // Shared two-column layout for /login and /register (spec §5): a decorative
 // game-universe panel on the left (desktop only, aria-hidden), the form on
 // the right; on mobile only the form with a compact brand header.
 export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="flex min-h-screen bg-canvas text-ink">
+    <div className="flex min-h-screen flex-col bg-canvas text-ink">
+    <main className="flex flex-1 bg-canvas text-ink">
       <aside
         className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-primary p-10 text-white lg:flex"
         aria-hidden="true"
@@ -47,5 +49,7 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
         </div>
       </section>
     </main>
+    <SiteFooter />
+    </div>
   );
 }

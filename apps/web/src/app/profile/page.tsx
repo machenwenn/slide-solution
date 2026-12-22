@@ -12,6 +12,7 @@ import {
 import { Badge, Card, Panel } from "@slide-solution/ui";
 
 import { ProfileExportButton } from "@/components/profile-export-button";
+import { SiteFooter } from "@/components/site-footer";
 import { UserHeader } from "@/components/user-header";
 
 import { prisma } from "@/server/db";
@@ -187,6 +188,7 @@ export default async function ProfilePage() {
           </div>
         </div>
       </main>
+      <SiteFooter />
     </>
   );
 }
