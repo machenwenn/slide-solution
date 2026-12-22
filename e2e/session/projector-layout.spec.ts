@@ -45,9 +45,11 @@ test("projector live phase: corner layout, no top headers, no page scrollbar", a
   await expect(strip.locator('[role="img"]')).toHaveCount(5);
   await expect(strip.getByText(/^[0-9]+$/)).toHaveCount(0);
 
-  // TL: answered count appears once the player has submitted.
+  // TL: answered count appears once the player has submitted. With a sole
+  // participant the answer auto-locks the slide, so the player may see
+  // "Answers are closed." instead of the transient "Answer submitted.".
   await player.getByRole("button", { name: "Option 1", exact: true }).click();
-  await expect(player.getByText("Answer submitted.")).toBeVisible();
+  await expect(player.getByText(/Answer submitted\.|Answers are closed\./)).toBeVisible();
   await expect(projector.getByText("Answers received: 1")).toBeVisible();
 
   // BR: a player reaction animates and increments the projector total.
