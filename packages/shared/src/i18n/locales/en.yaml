@@ -293,3 +293,5 @@ reactions.party: Party
 # Pick Answer multi-correct (lot 12)
 editor.correct_option: "Mark option {n} as correct"
 play.multi_hint: "Several answers may be correct."
+
+header.menu: Menu

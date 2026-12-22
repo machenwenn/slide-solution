@@ -292,3 +292,5 @@ reactions.party: Fête
 # Pick Answer multi-correct (lot 12)
 editor.correct_option: "Marquer l'option {n} comme correcte"
 play.multi_hint: "Plusieurs réponses peuvent être correctes."
+
+header.menu: Menu

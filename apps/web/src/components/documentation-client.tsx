@@ -14,6 +14,7 @@ import {
 } from "@slide-solution/shared";
 import { useLocale } from "@slide-solution/ui";
 
+import { HeaderMenu } from "@/components/header-menu";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { getSlideComponents } from "@/components/slides";
 import { SlideTypeIcon } from "@/components/slides/icons";
@@ -33,7 +34,13 @@ export function DocumentationClient() {
         <Link href="/" className="text-lg font-bold text-primary">
           {APP_NAME}
         </Link>
-        <LocaleSwitcher />
+        {/* Desktop: inline language picker; mobile: inside the dropdown. */}
+        <div className="hidden md:block">
+          <LocaleSwitcher />
+        </div>
+        <HeaderMenu>
+          <LocaleSwitcher />
+        </HeaderMenu>
       </header>
       <div className="mx-auto max-w-6xl px-4 py-8 sm:px-8">
         <h1 className="text-3xl font-bold">{t("docs.title")}</h1>
@@ -85,25 +92,30 @@ function DocSection({ type, position }: { type: string; position: number }) {
         <span className="text-primary">
           <SlideTypeIcon type={type} className="h-8 w-8" />
         </span>
-        <div>
-          <h2 className="text-2xl font-bold">{slideTypeName(type)}</h2>
-          <p className="text-sm text-ink-muted">{slideTypeDesc(type)}</p>
+        <div className="min-w-0">
+          <h2 className="break-words text-2xl font-bold">{slideTypeName(type)}</h2>
+          <p className="break-words text-sm text-ink-muted">{slideTypeDesc(type)}</p>
         </div>
       </div>
-      <div className="mt-4 grid gap-6 lg:grid-cols-2">
-        <dl className="flex flex-col gap-4">
+      <div className="mt-4 grid min-w-0 gap-6 lg:grid-cols-2">
+        <dl className="flex min-w-0 flex-col gap-4">
           <DocBlock term={t("docs.goal")} text={t(`docs.${type}.goal` as StringKey)} />
           <DocBlock term={t("docs.example")} text={t(`docs.${type}.example` as StringKey)} />
           <DocBlock term={t("docs.interactions")} text={t(`docs.${type}.interactions` as StringKey)} />
           <DocBlock term={t("docs.rules")} text={t(`docs.${type}.rules` as StringKey)} />
         </dl>
-        <figure>
+        <figure className="min-w-0">
           <figcaption className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-muted">
             {t("docs.preview")}
           </figcaption>
           {Projector && (
-            <div className="overflow-hidden rounded-card border border-line bg-canvas p-4">
-              <Projector {...slidePreviewProps(exampleSlide, position)} />
+            // Responsive example slide: the frame scrolls horizontally on
+            // narrow screens instead of overflowing the page; inner content
+            // wraps (min-w-0 + break-words on headings).
+            <div className="overflow-x-auto rounded-card border border-line bg-canvas p-4">
+              <div className="min-w-0 [&_h1]:break-words [&_h2]:break-words [&_p]:break-words">
+                <Projector {...slidePreviewProps(exampleSlide, position)} />
+              </div>
             </div>
           )}
         </figure>

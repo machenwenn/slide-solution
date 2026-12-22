@@ -4,6 +4,7 @@ import Link from "next/link";
 
 import { APP_NAME, t } from "@slide-solution/shared";
 import { useLocale } from "@slide-solution/ui";
+import { HeaderMenu } from "@/components/header-menu";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 
 // Header for anonymous visitors on the home page. Client component so the
@@ -18,19 +19,38 @@ export function GuestHeader() {
         {APP_NAME}
       </Link>
       <div className="flex items-center gap-2">
-        <LocaleSwitcher />
-        <Link
-          href="/login"
-          className="inline-flex h-9 items-center rounded-control px-3 text-sm font-semibold text-ink-muted transition-colors duration-fast hover:bg-surface-muted hover:text-ink"
-        >
-          {t("home.sign_in")}
-        </Link>
-        <Link
-          href="/register"
-          className="inline-flex h-9 items-center rounded-pill bg-primary px-3 text-sm font-semibold text-white transition-colors duration-fast hover:bg-primary-hover"
-        >
-          {t("home.register")}
-        </Link>
+        {/* Desktop (md+): inline actions. */}
+        <div className="hidden items-center gap-2 md:flex">
+          <LocaleSwitcher />
+          <Link
+            href="/login"
+            className="inline-flex h-9 items-center rounded-control px-3 text-sm font-semibold text-ink-muted transition-colors duration-fast hover:bg-surface-muted hover:text-ink"
+          >
+            {t("home.sign_in")}
+          </Link>
+          <Link
+            href="/register"
+            className="inline-flex h-9 items-center rounded-pill bg-primary px-3 text-sm font-semibold text-white transition-colors duration-fast hover:bg-primary-hover"
+          >
+            {t("home.register")}
+          </Link>
+        </div>
+        {/* Mobile: sign in / register / language inside the dropdown. */}
+        <HeaderMenu>
+          <LocaleSwitcher />
+          <Link
+            href="/login"
+            className="flex h-9 items-center rounded-control px-3 text-sm font-semibold text-ink-muted transition-colors duration-fast hover:bg-surface-muted hover:text-ink"
+          >
+            {t("home.sign_in")}
+          </Link>
+          <Link
+            href="/register"
+            className="flex h-9 items-center rounded-pill bg-primary px-3 text-sm font-semibold text-white transition-colors duration-fast hover:bg-primary-hover"
+          >
+            {t("home.register")}
+          </Link>
+        </HeaderMenu>
       </div>
     </header>
   );

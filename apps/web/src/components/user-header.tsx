@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { APP_NAME } from "@slide-solution/shared";
+import { HeaderMenu } from "@/components/header-menu";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { LogoutButton } from "@/components/logout-button";
 import { ProfileLink } from "@/components/profile-link";
@@ -32,14 +33,29 @@ export async function UserHeader({
         {leading}
       </div>
       <div className="flex items-center gap-3">
+        {/* Page-level action (e.g. "Present" on the editor) always stays on
+            the header, outside the mobile dropdown. */}
         {actions}
-        <ProfileLink />
-        <SettingsLink />
-        <LocaleSwitcher />
-        <span className="hidden truncate text-sm text-ink-muted sm:inline" title={user.email}>
-          {user.email}
-        </span>
-        <LogoutButton />
+        {/* Desktop (md+): all account actions inline. */}
+        <div className="hidden items-center gap-3 md:flex">
+          <ProfileLink />
+          <SettingsLink />
+          <LocaleSwitcher />
+          <span className="hidden max-w-40 truncate text-sm text-ink-muted lg:inline" title={user.email}>
+            {user.email}
+          </span>
+          <LogoutButton />
+        </div>
+        {/* Mobile: everything account-related goes into the dropdown. */}
+        <HeaderMenu>
+          <p className="truncate px-3 py-1 text-xs text-ink-muted" title={user.email}>
+            {user.email}
+          </p>
+          <ProfileLink />
+          <SettingsLink />
+          <LocaleSwitcher />
+          <LogoutButton />
+        </HeaderMenu>
       </div>
     </header>
   );
