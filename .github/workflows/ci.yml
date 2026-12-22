@@ -1,11 +1,12 @@
 name: CI
 
 on:
-  # All four checks run on every branch and pull request.
+  # Pushes run only for the long-lived branches; every feature branch is
+  # covered by its pull_request event, so each commit runs the suite once
+  # instead of twice (branch push + PR event).
   push:
-    branches: ["**"]
+    branches: [dev, main]
   pull_request:
-    branches: ["**"]
   workflow_dispatch:
     inputs:
       deploy:
@@ -13,11 +14,43 @@ on:
         type: boolean
         default: false
 
+# A new commit on the same ref supersedes the run in progress; pushes to the
+# release branches (whose deploy job SSHes into the VM) are queued instead of
+# cancelled so a deploy is never killed mid-flight.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !contains(fromJSON('["refs/heads/dev", "refs/heads/main"]'), github.ref) }}
+
 # Only the deployment job receives VM secrets.
 permissions:
   contents: read
 
 jobs:
+  # Path-based job gating: the expensive jobs (e2e, load-test) boot the full
+  # stack with Postgres/Redis services, so they only run when app code or the
+  # test suite itself changes. Docs-only or workflow-only changes skip them.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      app: ${{ steps.filter.outputs.app }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            app:
+              - 'apps/**'
+              - 'packages/**'
+              - 'e2e/**'
+              - 'prisma/**'
+              - 'playwright.config.ts'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - '.npmrc'
+              - '.nvmrc'
+
   check:
     runs-on: ubuntu-latest
     steps:
@@ -168,6 +201,8 @@ jobs:
   # applied (the seed provides the qa-tester@admin.com account the auth spec
   # uses), production build, production server, Chromium headless.
   e2e:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/slide_solution
@@ -245,6 +280,15 @@ jobs:
           cat /tmp/server.log
           exit 1
 
+      - name: Record Playwright version
+        # Browsers are cached per Playwright version (~100 MB per download);
+        # on a cache hit only the apt system deps are installed.
+        run: echo "PLAYWRIGHT_VERSION=$(pnpm exec playwright --version | cut -d' ' -f2)" >> "$GITHUB_ENV"
+      - name: Cache Playwright browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-chromium-${{ env.PLAYWRIGHT_VERSION }}
       - name: Install Playwright browser (Chromium + system deps)
         run: pnpm exec playwright install --with-deps chromium
 
@@ -255,6 +299,8 @@ jobs:
   # Postgres + Redis and drives PLAYERS concurrent participants through
   # join -> answer -> reveal. Success criteria: docs/PRD.md §9 (200 players).
   load-test:
+    needs: changes
+    if: needs.changes.outputs.app == 'true'
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/slide_solution
@@ -335,8 +381,12 @@ jobs:
 
   deploy:
     needs: [check, integration, e2e, load-test]
+    # !failure()/!cancelled() instead of success(): e2e and load-test are
+    # path-gated and may be skipped, and a skipped needed job must not block
+    # the deploy — but a failed one still must.
     if: >-
-      success() && github.ref == 'refs/heads/dev' &&
+      !cancelled() && !failure() &&
+      github.ref == 'refs/heads/dev' &&
       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy))
     uses: ./.github/workflows/deploy.yml
     secrets:
