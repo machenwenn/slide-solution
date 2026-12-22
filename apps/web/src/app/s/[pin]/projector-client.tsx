@@ -114,14 +114,14 @@ export default function ProjectorClient({ pin }: { pin: string }) {
 
   if (error) {
     return (
-      <main data-theme="stage" className="flex min-h-screen items-center justify-center bg-canvas p-8 text-ink">
+      <main className="flex h-dvh items-center justify-center bg-canvas p-8 text-ink">
         <p role="alert" className="text-xl text-danger">{t("s.not_found", { reason: error })}</p>
       </main>
     );
   }
   if (!state) {
     return (
-      <main data-theme="stage" className="flex min-h-screen items-center justify-center bg-canvas p-8 text-ink">
+      <main className="flex h-dvh items-center justify-center bg-canvas p-8 text-ink">
         <p className="text-xl text-ink">{t("s.connecting", { pin })}</p>
       </main>
     );
@@ -135,9 +135,12 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   // and the participants joining.
   if (state.phase === "lobby") {
     return (
-      <main data-theme="stage" className="relative flex min-h-screen w-full bg-canvas text-ink">
+      <main className="relative flex h-dvh w-full overflow-hidden bg-canvas text-ink">
         <SessionMusic phase={state.phase} slideType={state.slide?.type ?? null} />
-        <aside className="flex w-1/5 min-w-48 flex-col items-center justify-center gap-4 border-r border-line bg-surface p-6">
+        {/* Decorative circles, like the login page's side panel — purely visual. */}
+        <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary/5" />
+        <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-primary/5" />
+        <aside className="relative flex w-1/5 min-w-48 flex-col items-center justify-center gap-4 border-r border-line bg-surface p-6">
           {joinUrl && (
             <>
               <div className="rounded-xl bg-white p-3">
@@ -189,14 +192,13 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   const joinText = joinUrl.replace(/^https?:\/\//, "").replace(/\?.*$/, "");
   return (
     <main
-      data-theme="stage"
       data-testid="projector-main"
       className="relative flex h-dvh w-full flex-col overflow-hidden bg-canvas text-ink"
     >
       <SessionMusic phase={state.phase} slideType={state.slide?.type ?? null} />
       {/* Decorative circles, like the login page's side panel — purely visual. */}
-      <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-white/5" />
-      <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-white/5" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary/5" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-primary/5" />
       {/* Countdown bar: shrinks with the server-derived remaining time while
           the current slide has a timer (never a client-side clock). */}
       {countdownMs !== null && slide?.timerSeconds != null && (

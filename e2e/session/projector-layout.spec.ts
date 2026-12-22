@@ -14,12 +14,18 @@ test("projector live phase: corner layout, no top headers, no page scrollbar", a
   // Long timer so the corner assertions never race the auto-lock.
   await setSlideTimerMax(host);
   const pin = await startSession(host);
+  // The lobby is full-screen too: fills 100dvh with no page scrollbar.
+  const projector = await (await browser.newContext()).newPage();
+  await projector.goto(`/s/${pin}`);
+  await expect(projector.getByText("Join at")).toBeVisible();
+  const lobbyNoScroll = await projector.evaluate(
+    () => document.documentElement.scrollHeight <= window.innerHeight + 1,
+  );
+  expect(lobbyNoScroll).toBe(true);
   const player = await joinPlayer(browser, pin, "P1");
   // Leave the lobby: the first slide goes live.
   await host.getByRole("button", { name: "Start", exact: true }).click();
   await expect(player.getByText("New question")).toBeVisible();
-  const projector = await (await browser.newContext()).newPage();
-  await projector.goto(`/s/${pin}`);
   await expect(projector.getByText("New question")).toBeVisible();
 
   // No header chrome post-lobby.
