@@ -288,7 +288,8 @@ export const de = {
   "docs.leaderboard.rules": "Zeigt die kumulierten, serverseitig berechneten Punkte.",
   "footer.documentation": "Dokumentation",
   "home.greeting": "Willkommen zurück!",
-  "home.greeting_named": "Hallo {name}!"
+  "home.greeting_named": "Hallo {name}!",
+  "reactions.party": "Party"
 } as const;
 
 export const en = {
@@ -574,7 +575,8 @@ export const en = {
   "docs.leaderboard.rules": "Displays the cumulative server-computed scores.",
   "footer.documentation": "Documentation",
   "home.greeting": "Welcome back!",
-  "home.greeting_named": "Hello, {name}!"
+  "home.greeting_named": "Hello, {name}!",
+  "reactions.party": "Party"
 } as const;
 
 export const fr = {
@@ -860,7 +862,8 @@ export const fr = {
   "docs.leaderboard.rules": "Affiche les scores cumulés calculés par le serveur.",
   "footer.documentation": "Documentation",
   "home.greeting": "Bon retour !",
-  "home.greeting_named": "Bonjour {name} !"
+  "home.greeting_named": "Bonjour {name} !",
+  "reactions.party": "Fête"
 } as const;
 
 export const zhCN = {
@@ -1146,7 +1149,8 @@ export const zhCN = {
   "docs.leaderboard.rules": "显示服务器计算的累计得分。",
   "footer.documentation": "文档",
   "home.greeting": "欢迎回来！",
-  "home.greeting_named": "你好，{name}！"
+  "home.greeting_named": "你好，{name}！",
+  "reactions.party": "庆祝"
 } as const;
 
 export const TABLES = { "de": de, "en": en, "fr": fr, "zh-CN": zhCN } as const;

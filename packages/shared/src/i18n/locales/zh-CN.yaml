@@ -287,3 +287,4 @@ footer.documentation: 文档
 # 首页登录用户问候语（lot 9b）
 home.greeting: 欢迎回来！
 home.greeting_named: 你好，{name}！
+reactions.party: 庆祝

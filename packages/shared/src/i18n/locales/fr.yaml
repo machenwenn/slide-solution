@@ -287,3 +287,4 @@ footer.documentation: Documentation
 # Salutation accueil utilisateur connecté (lot 9b)
 home.greeting: "Bon retour !"
 home.greeting_named: "Bonjour {name} !"
+reactions.party: Fête

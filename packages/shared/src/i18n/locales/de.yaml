@@ -287,3 +287,4 @@ footer.documentation: Dokumentation
 # Startseite-Begrüßung für angemeldete Nutzer (Lot 9b)
 home.greeting: "Willkommen zurück!"
 home.greeting_named: "Hallo {name}!"
+reactions.party: Party

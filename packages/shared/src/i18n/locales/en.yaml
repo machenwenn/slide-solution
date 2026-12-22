@@ -288,3 +288,4 @@ footer.documentation: Documentation
 # Home greeting for signed-in users (lot 9b)
 home.greeting: "Welcome back!"
 home.greeting_named: "Hello, {name}!"
+reactions.party: Party

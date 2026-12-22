@@ -39,10 +39,11 @@ test("projector live phase: corner layout, no top headers, no page scrollbar", a
   await expect(projector.getByTestId("projector-pin")).toHaveText(pin);
   await expect(projector.getByText(/\/play$/)).toBeVisible();
   await expect(projector.getByText(/https?:\/\//)).toHaveCount(0);
-  // BR: reaction strip with one emoji per reaction type, no totals at launch.
+  // BR: reaction strip with one emoji per reaction type (incl. 🥳 party), no
+  // totals at launch.
   const strip = projector.getByTestId("projector-reactions");
   await expect(strip).toBeVisible();
-  await expect(strip.locator('[role="img"]')).toHaveCount(5);
+  await expect(strip.locator('[role="img"]')).toHaveCount(6);
   await expect(strip.getByText(/^[0-9]+$/)).toHaveCount(0);
 
   // TL: answered count appears once the player has submitted. With a sole

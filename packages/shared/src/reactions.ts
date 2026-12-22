@@ -4,7 +4,7 @@
 // render from REACTION_TYPES, so no UI code changes.
 // Order matters: it is the display order on the player bar and projector strip.
 
-export const REACTION_TYPES = ["thumbsup", "heart", "laugh", "wow", "sad"] as const;
+export const REACTION_TYPES = ["thumbsup", "heart", "laugh", "wow", "sad", "party"] as const;
 
 export type ReactionType = (typeof REACTION_TYPES)[number];
 
@@ -15,6 +15,7 @@ export const REACTION_EMOJI: Record<ReactionType, string> = {
   laugh: "😂",
   wow: "😮",
   sad: "😢",
+  party: "🥳",
 };
 
 export type ReactionCounts = Record<ReactionType, number>;
