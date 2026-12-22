@@ -12,8 +12,11 @@ import { SiteFooter } from "@/components/site-footer";
 // the right; on mobile only the form with a compact brand header.
 export function AuthShell({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-canvas text-ink">
-    <main className="flex flex-1 bg-canvas text-ink">
+    // The footer sits after the min-h-screen main, i.e. below the fold: the
+    // login/register viewport screenshots (visual regression spec) stay
+    // unchanged, same as the home page.
+    <>
+    <main className="flex min-h-screen bg-canvas text-ink">
       <aside
         className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-primary p-10 text-white lg:flex"
         aria-hidden="true"
@@ -50,6 +53,6 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
       </section>
     </main>
     <SiteFooter />
-    </div>
+    </>
   );
 }
