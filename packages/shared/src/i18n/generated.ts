@@ -291,7 +291,8 @@ export const de = {
   "home.greeting_named": "Hallo {name}!",
   "reactions.party": "Party",
   "editor.correct_option": "Option {n} als richtig markieren",
-  "play.multi_hint": "Mehrere Antworten können richtig sein."
+  "play.multi_hint": "Mehrere Antworten können richtig sein.",
+  "header.menu": "Menü"
 } as const;
 
 export const en = {
@@ -580,7 +581,8 @@ export const en = {
   "home.greeting_named": "Hello, {name}!",
   "reactions.party": "Party",
   "editor.correct_option": "Mark option {n} as correct",
-  "play.multi_hint": "Several answers may be correct."
+  "play.multi_hint": "Several answers may be correct.",
+  "header.menu": "Menu"
 } as const;
 
 export const fr = {
@@ -869,7 +871,8 @@ export const fr = {
   "home.greeting_named": "Bonjour {name} !",
   "reactions.party": "Fête",
   "editor.correct_option": "Marquer l'option {n} comme correcte",
-  "play.multi_hint": "Plusieurs réponses peuvent être correctes."
+  "play.multi_hint": "Plusieurs réponses peuvent être correctes.",
+  "header.menu": "Menu"
 } as const;
 
 export const zhCN = {
@@ -1158,7 +1161,8 @@ export const zhCN = {
   "home.greeting_named": "你好，{name}！",
   "reactions.party": "庆祝",
   "editor.correct_option": "将选项 {n} 标记为正确",
-  "play.multi_hint": "可能有多个正确答案。"
+  "play.multi_hint": "可能有多个正确答案。",
+  "header.menu": "菜单"
 } as const;
 
 export const TABLES = { "de": de, "en": en, "fr": fr, "zh-CN": zhCN } as const;

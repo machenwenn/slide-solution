@@ -292,3 +292,5 @@ reactions.party: 庆祝
 # 多选题多正确答案（lot 12）
 editor.correct_option: 将选项 {n} 标记为正确
 play.multi_hint: 可能有多个正确答案。
+
+header.menu: 菜单
