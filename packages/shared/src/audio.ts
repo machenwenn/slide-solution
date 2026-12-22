@@ -1,4 +1,5 @@
 import type { SessionPhase } from "./session";
+import { getSlideDefinition } from "./slides";
 
 // Session background music, played on the projector only. The audio files are
 // self-hosted under apps/web/public/audio (own origin, GFW compliance) and are
@@ -8,16 +9,20 @@ import type { SessionPhase } from "./session";
 export const SESSION_AUDIO = {
   lobby: "/audio/lobby.wav",
   slide: "/audio/slide.wav",
+  countdown: "/audio/countdown-5s.wav",
   reveal: "/audio/reveal.wav",
   leaderboard: "/audio/leaderboard.wav",
 } as const;
 
 export type SessionAudioTrack = keyof typeof SESSION_AUDIO;
 
+export const COUNTDOWN_DURATION_MS = 5000;
+
 export interface MusicForPhase {
   url: string;
   /** Loops (lobby/slide/leaderboard) vs one-shot jingle (reveal). */
   loop: boolean;
+  offsetSeconds?: number;
 }
 
 /**
@@ -26,26 +31,41 @@ export interface MusicForPhase {
  * render this mapping from the broadcast phase and current slide.
  * A leaderboard slide shown mid-deck (phase "show") displays the ranking, so
  * it gets the victory track just like the final "leaderboard" phase.
- * Returns null when the state is silent (ended).
+ * Locked, ended, and slides without an answer interaction are silent.
  */
 export function musicForPhase(
   phase: SessionPhase,
   slideType: string | null = null,
+  remainingMs: number | null = null,
 ): MusicForPhase | null {
-  if (slideType === "leaderboard" && (phase === "show" || phase === "locked")) {
+  if (phase === "locked" || phase === "ended") return null;
+  if (slideType === "leaderboard" && phase === "show") {
     return { url: SESSION_AUDIO.leaderboard, loop: true };
   }
   switch (phase) {
     case "lobby":
       return { url: SESSION_AUDIO.lobby, loop: true };
-    case "show":
-    case "locked":
-      return { url: SESSION_AUDIO.slide, loop: true };
+    case "show": {
+      if (!slideType) return null;
+      const definition = getSlideDefinition(slideType);
+      if (!definition || definition.answerPolicy === "none" || remainingMs === null) {
+        return null;
+      }
+      if (remainingMs > COUNTDOWN_DURATION_MS) {
+        return { url: SESSION_AUDIO.slide, loop: true };
+      }
+      if (remainingMs > 0) {
+        return {
+          url: SESSION_AUDIO.countdown,
+          loop: false,
+          offsetSeconds: (COUNTDOWN_DURATION_MS - remainingMs) / 1000,
+        };
+      }
+      return null;
+    }
     case "reveal":
       return { url: SESSION_AUDIO.reveal, loop: false };
     case "leaderboard":
       return { url: SESSION_AUDIO.leaderboard, loop: true };
-    case "ended":
-      return null;
   }
 }

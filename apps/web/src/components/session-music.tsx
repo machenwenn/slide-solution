@@ -1,52 +1,65 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
-import { musicForPhase, type SessionPhase } from "@slide-solution/shared";
+import { musicForPhase, SESSION_AUDIO, type SessionPhase } from "@slide-solution/shared";
+import { SessionAudioController } from "@/lib/session-audio-controller";
 
-// Projector-only session background music. Which track plays is derived purely
-// from the server-broadcast phase via musicForPhase (shared contract); this
-// component only renders and plays it — no client-side timing or decisions.
-// Playback starts automatically as soon as the projector is displayed; if the
-// browser's autoplay policy blocks the initial play(), it retries on the
-// first interaction — still automatic, there is no host-side toggle.
 export function SessionMusic({
   phase,
   slideType,
+  occurrenceKey,
+  remainingMs,
+  getRemainingMs,
+  enabled,
 }: {
   phase: SessionPhase;
   slideType: string | null;
+  occurrenceKey: string;
+  remainingMs: number | null;
+  getRemainingMs: () => number | null;
+  enabled: boolean;
 }) {
-  const audioRef = useRef<HTMLAudioElement>(null);
-  const track = musicForPhase(phase, slideType);
+  const controllerRef = useRef<SessionAudioController | null>(null);
+  const [blocked, setBlocked] = useState(false);
+  const track = enabled ? musicForPhase(phase, slideType, remainingMs) : null;
   const trackUrl = track?.url ?? null;
   const trackLoop = track?.loop ?? false;
+  const trackOffset = track?.offsetSeconds;
 
   useEffect(() => {
-    const el = audioRef.current;
-    if (!el) return;
-    if (trackUrl === null) {
-      el.pause();
-      el.removeAttribute("src");
-      el.load();
-      return;
-    }
-    if (!el.src.endsWith(trackUrl)) {
-      el.src = trackUrl;
-    }
-    el.loop = trackLoop;
-    const play = () => {
-      void el.play().catch(() => {});
+    const controller = new SessionAudioController((url) => {
+      const audio = new Audio(url);
+      audio.preload = "auto";
+      return audio;
+    }, setBlocked, SESSION_AUDIO.countdown);
+    controllerRef.current = controller;
+    return () => {
+      controller.destroy();
+      controllerRef.current = null;
     };
-    play();
-    const unlock = () => play();
+  }, []);
+
+  useEffect(() => {
+    controllerRef.current?.update(
+      occurrenceKey,
+      trackUrl === null
+        ? null
+        : { url: trackUrl, loop: trackLoop, offsetSeconds: trackOffset },
+      getRemainingMs,
+    );
+  }, [occurrenceKey, trackUrl, trackLoop, trackOffset, getRemainingMs, enabled]);
+
+  useEffect(() => {
+    if (!blocked) return;
+    const unlock = () => controllerRef.current?.retry();
     window.addEventListener("pointerdown", unlock);
     window.addEventListener("keydown", unlock);
     return () => {
       window.removeEventListener("pointerdown", unlock);
       window.removeEventListener("keydown", unlock);
     };
-  }, [trackUrl, trackLoop]);
+  }, [blocked]);
 
-  return <audio ref={audioRef} preload="auto" className="hidden" />;
+  return null;
 }
