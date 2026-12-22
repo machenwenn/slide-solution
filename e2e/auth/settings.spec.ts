@@ -42,9 +42,12 @@ test("password change: mismatch and wrong current password show localized errors
   await expect(page).toHaveURL(/\/profile$/);
   await page.goto("/settings");
 
-  const current = page.getByLabel("Current password");
-  const next = page.getByLabel("New password");
-  const confirm = page.getByLabel("Confirm new password");
+  // exact: true — otherwise getByLabel("New password") also matches the
+  // "Confirm new password" label (substring, case-insensitive) and strict
+  // mode fails with 2 elements.
+  const current = page.getByLabel("Current password", { exact: true });
+  const next = page.getByLabel("New password", { exact: true });
+  const confirm = page.getByLabel("Confirm new password", { exact: true });
   const saveButtons = page.getByRole("button", { name: "Save", exact: true });
 
   // Mismatched confirmation.
