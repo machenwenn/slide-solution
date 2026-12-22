@@ -137,4 +137,4 @@ No change to `engine.ts`, `socket.ts`, `session-machine.ts`, or any page. Types:
 
 ## 9. Development plan
 
-The sprint plan and execution order live in `docs/roadmap.md` (living document, re-estimated each sprint). This file stays focused on technical design.
+Current priorities live in `docs/roadmap.md`. This file stays focused on technical design.
