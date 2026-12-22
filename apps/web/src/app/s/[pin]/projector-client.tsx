@@ -129,6 +129,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
 
   const slide = state.slide;
   const slideComponents = slide ? getSlideComponents(slide.type) : undefined;
+  const musicOccurrenceKey = `${pin}:${state.slideIndex ?? "none"}:${slide?.id ?? "none"}:${state.phase}`;
 
   // Home projection screen (lobby): left column takes 1/5 of the page and
   // shows the QR code with the join link below it; the rest shows the PIN
@@ -136,7 +137,11 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   if (state.phase === "lobby") {
     return (
       <main className="relative flex h-dvh w-full overflow-hidden bg-canvas text-ink">
-        <SessionMusic phase={state.phase} slideType={state.slide?.type ?? null} />
+        <SessionMusic
+          phase={state.phase}
+          slideType={state.slide?.type ?? null}
+          occurrenceKey={musicOccurrenceKey}
+        />
         {/* Decorative circles, like the login page's side panel — purely visual. */}
         <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary/5" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-primary/5" />
@@ -195,7 +200,11 @@ export default function ProjectorClient({ pin }: { pin: string }) {
       data-testid="projector-main"
       className="relative flex h-dvh w-full flex-col overflow-hidden bg-canvas text-ink"
     >
-      <SessionMusic phase={state.phase} slideType={state.slide?.type ?? null} />
+      <SessionMusic
+        phase={state.phase}
+        slideType={state.slide?.type ?? null}
+        occurrenceKey={musicOccurrenceKey}
+      />
       {/* Decorative circles, like the login page's side panel — purely visual. */}
       <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary/5" />
       <div aria-hidden="true" className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-primary/5" />
