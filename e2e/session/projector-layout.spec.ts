@@ -1,0 +1,51 @@
+import { expect, test } from "@playwright/test";
+
+import { createDeckWithQuiz, joinPlayer, registerHost, startSession } from "../support/test-utils";
+
+// Projector full-screen composition (spec lot 10): after the lobby the two top
+// header bars (QR + link, connected count) are gone; chrome lives in corners —
+// TL answers + connected, TR compact timer, BL QR + domain + /play + PIN (plain
+// text, no https://), BR reactions with totals. The page fills 100dvh without a
+// scrollbar.
+
+test("projector live phase: corner layout, no top headers, no page scrollbar", async ({ browser }) => {
+  const host = await registerHost(browser, "proj");
+  await createDeckWithQuiz(host, "Layout deck");
+  const pin = await startSession(host);
+  const player = await joinPlayer(browser, pin, "P1");
+  const projector = await (await browser.newContext()).newPage();
+  await projector.goto(`/s/${pin}`);
+  await expect(projector.getByText("New question")).toBeVisible();
+
+  // No header chrome post-lobby.
+  await expect(projector.locator("header")).toHaveCount(0);
+  // Fills the viewport without a scrollbar.
+  const noScroll = await projector.evaluate(
+    () => document.documentElement.scrollHeight <= window.innerHeight + 1,
+  );
+  expect(noScroll).toBe(true);
+
+  // TL: connected count.
+  await expect(projector.getByTestId("connected-count")).toHaveText("1 player connected");
+  // TR: compact timer while the slide runs.
+  await expect(projector.getByTestId("projector-timer")).toBeVisible();
+  // BL: QR code + plain-text join info (no protocol shown) + separated PIN.
+  await expect(projector.getByTestId("projector-qr")).toBeVisible();
+  await expect(projector.getByTestId("projector-pin")).toHaveText(pin);
+  await expect(projector.getByText(/\/play$/)).toBeVisible();
+  await expect(projector.getByText(/https?:\/\//)).toHaveCount(0);
+  // BR: reaction strip with one emoji per reaction type, no totals at launch.
+  const strip = projector.getByTestId("projector-reactions");
+  await expect(strip).toBeVisible();
+  await expect(strip.locator('[role="img"]')).toHaveCount(5);
+  await expect(strip.getByText(/^[0-9]+$/)).toHaveCount(0);
+
+  // TL: answered count appears once the player has submitted.
+  await player.getByRole("button", { name: "Option 1", exact: true }).click();
+  await expect(player.getByText("Answer submitted.")).toBeVisible();
+  await expect(projector.getByText("Answers received: 1")).toBeVisible();
+
+  // BR: a player reaction animates and increments the projector total.
+  await player.getByRole("button", { name: "Thumbs up", exact: true }).click();
+  await expect(strip.getByText("1")).toBeVisible();
+});
