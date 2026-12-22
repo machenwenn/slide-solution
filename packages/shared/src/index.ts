@@ -18,6 +18,7 @@ export * from "./session";
 export * from "./session-machine";
 export * from "./slides";
 export * from "./socket-events";
+export * from "./speaker-notes";
 
 export * from "./timer";
 

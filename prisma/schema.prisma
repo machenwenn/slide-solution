@@ -48,6 +48,9 @@ model Slide {
   timerSeconds Int?
   imageId      String?
   image        Media?  @relation(fields: [imageId], references: [id], onDelete: SetNull)
+  // Private host note, never exposed in public/session flows.
+  // Null = no note; whitespace-only is stored as null.
+  speakerNotes String?
 
   @@unique([deckId, position])
 }
@@ -73,6 +76,9 @@ model SessionSlide {
   data         Json
   timerSeconds Int?
   imageId      String?
+  // Frozen copy of the slide's speaker note at launch time. Readable only by
+  // the authenticated host through sessions.getSpeakerNote; never broadcast.
+  speakerNotes String?
   answers      Answer[]
 
   @@id([sessionId, id])
