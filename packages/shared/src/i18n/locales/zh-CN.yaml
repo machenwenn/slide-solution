@@ -40,6 +40,8 @@ editor.options_poll: 选项（2–8 个）
 editor.options_quiz: 选项（2–4 个，勾选所有正确答案）
 editor.poll_question: 投票问题
 editor.preview: 预览
+editor.slide_row_label: "{position}. {type}"
+editor.move_error: 无法保存新顺序。
 editor.views: 编辑器视图
 editor.view_slides: 幻灯片
 editor.view_preview: 预览

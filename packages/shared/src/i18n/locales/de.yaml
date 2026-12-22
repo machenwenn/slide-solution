@@ -40,6 +40,8 @@ editor.options_poll: Optionen (2–8)
 editor.options_quiz: "Optionen (2–4, jede richtige Antwort ankreuzen)"
 editor.poll_question: Umfragefrage
 editor.preview: Vorschau
+editor.slide_row_label: "{position}. {type}"
+editor.move_error: Die neue Reihenfolge konnte nicht gespeichert werden.
 editor.views: Editor-Ansichten
 editor.view_slides: Folien
 editor.view_preview: Vorschau

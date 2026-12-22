@@ -8,12 +8,15 @@ import {
   TouchSensor,
   closestCenter,
   type CollisionDetection,
+  type SensorDescriptor,
+  type SensorOptions,
   useSensor,
   useSensors,
   type DragEndEvent,
   type DragStartEvent,
   type UniqueIdentifier,
 } from "@dnd-kit/core";
+import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { useState, type ReactNode } from "react";
 
 // Shared dnd-kit plumbing (DESIGN.md §7: real touch drag&drop, with tap and
@@ -32,8 +35,23 @@ export function useDndSensors() {
   );
 }
 
+// Sensor policy for the editor slide list (spec §4): mouse drag starts after
+// 6px so plain clicks still select; touch requires a ~220ms press-and-hold
+// with 8px tolerance so a quick swipe keeps scrolling the list; keyboard uses
+// the sortable coordinate getter (pick up, move, drop, cancel with focus
+// restored on the same keyed node).
+export function useSlideListSensors(): SensorDescriptor<SensorOptions>[] {
+  return useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+}
+
 export interface DndKitProps {
   onDragEnd: (event: DragEndEvent) => void;
+  /** Optional sensor override (e.g. useSlideListSensors for the editor). */
+  sensors?: SensorDescriptor<SensorOptions>[];
   /** Defaults to closestCenter (sortable lists). DragOverlay + plain
    *  draggables should use pointerWithin (the original node doesn't move). */
   collisionDetection?: CollisionDetection;
@@ -46,8 +64,9 @@ export interface DndKitProps {
  * Controlled DndContext: tracks the active drag id and renders the overlay
  * card that moves continuously under the pointer/finger.
  */
-export function DndKit({ onDragEnd, overlay, children, collisionDetection = closestCenter }: DndKitProps) {
-  const sensors = useDndSensors();
+export function DndKit({ onDragEnd, overlay, children, collisionDetection = closestCenter, sensors: sensorsOverride }: DndKitProps) {
+  const defaultSensors = useDndSensors();
+  const sensors = sensorsOverride ?? defaultSensors;
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
   return (
     <DndContext

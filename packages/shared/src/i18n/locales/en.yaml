@@ -41,6 +41,8 @@ editor.options_poll: Options (2–8)
 editor.options_quiz: "Options (2–4, check every correct answer)"
 editor.poll_question: Poll question
 editor.preview: Preview
+editor.slide_row_label: "{position}. {type}"
+editor.move_error: Could not save the new order.
 editor.views: Editor views
 editor.view_slides: Slides
 editor.view_preview: Preview
