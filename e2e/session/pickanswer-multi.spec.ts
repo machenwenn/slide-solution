@@ -71,7 +71,8 @@ test("multi-correct play: hint shown, answers masked until reveal, strict scorin
   await expect(alice.getByText("Answer submitted.")).toBeVisible();
   await bob.getByRole("button", { name: "Option 1", exact: true }).click();
   await bob.getByRole("button", { name: "Submit", exact: true }).click();
-  await expect(bob.getByText("Answer submitted.")).toBeVisible();
+  // Bob is the last to answer -> the slide auto-locks on his submission.
+  await expect(bob.getByText(/Answer submitted\.|Answers are closed\./)).toBeVisible();
 
   // All participants answered -> auto-lock; host reveals.
   await host.getByRole("button", { name: "Reveal", exact: true }).click();
