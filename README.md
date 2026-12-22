@@ -47,6 +47,7 @@ Root config: `package.json` (workspace scripts: `dev`, `build`, `test`, `typeche
 | `docs/architecture.md` | Stack, monorepo layout, data model, Socket.IO protocol, slide-type plugin system (§5), deployment |
 | `docs/roadmap.md` | What is done and what is next — kept short on purpose |
 | `docs/deployment.md` | Plain-VM production deploy (systemd, nginx, TLS, backups, post-deploy checks) |
+| `docs/projector-audio.md` | Funk V2 projector soundtrack, server timing, verification evidence, and listening limits |
 | `docs/decisions/` | Architecture Decision Records (ADRs) — settled decisions, do not relitigate |
 
 ## Stack (summary)

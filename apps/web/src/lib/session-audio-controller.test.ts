@@ -240,6 +240,7 @@ describe("SessionAudioController", () => {
     expect(sourceAt(sources, 2).loadCalls).toBe(1);
     controller.destroy();
     expect(sourceAt(sources, 2).pauseCalls).toBe(1);
+    expect(sourceAt(sources, 2).loadCalls).toBe(1);
     expect(sourceAt(sources, 2).src).toBe("");
   });
 

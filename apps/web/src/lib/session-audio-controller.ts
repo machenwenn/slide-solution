@@ -41,7 +41,6 @@ function sameSelection(a: MusicForPhase, b: MusicForPhase): boolean {
 function releaseSource(source: AudioSource): void {
   source.pause();
   source.removeAttribute("src");
-  source.load();
 }
 
 export class SessionAudioController {
