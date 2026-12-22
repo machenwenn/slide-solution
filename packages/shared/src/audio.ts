@@ -8,6 +8,7 @@ import type { SessionPhase } from "./session";
 export const SESSION_AUDIO = {
   lobby: "/audio/lobby.wav",
   slide: "/audio/slide.wav",
+  countdown: "/audio/countdown-5s.wav",
   reveal: "/audio/reveal.wav",
   leaderboard: "/audio/leaderboard.wav",
 } as const;

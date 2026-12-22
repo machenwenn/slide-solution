@@ -60,6 +60,11 @@ describe("musicForPhase", () => {
     }
   });
 
+  it("declares the five-second countdown track", () => {
+    expect(SESSION_AUDIO.countdown).toBe("/audio/countdown-5s.wav");
+    expect(Object.keys(SESSION_AUDIO)).toHaveLength(5);
+  });
+
   it("points at self-hosted URLs only (own origin, no external CDN)", () => {
     for (const url of Object.values(SESSION_AUDIO)) {
       expect(url.startsWith("/audio/")).toBe(true);
