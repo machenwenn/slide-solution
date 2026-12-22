@@ -41,6 +41,14 @@ editor.options_poll: Options (2–8)
 editor.options_quiz: "Options (2–4, check every correct answer)"
 editor.poll_question: Poll question
 editor.preview: Preview
+editor.views: Editor views
+editor.view_slides: Slides
+editor.view_preview: Preview
+editor.view_edit: Edit
+editor.view_notes: Notes
+editor.collapse_notes: Collapse notes
+editor.expand_notes: Expand notes
+editor.close_panel: Close panel
 editor.save_status_saved: All changes saved
 editor.save_status_pending: Unsaved changes
 editor.save_status_saving: "Saving…"

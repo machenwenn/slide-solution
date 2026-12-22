@@ -11,7 +11,7 @@ function ContentEditor({ deckId, slide }: SlideEditorProps) {
   const data = slide.data as ContentSlideData;
   const [body, setBody] = useState(data.body);
   useEffect(() => {
-    notify({ type: "content", body }, body.trim() !== "");
+    notify({ type: "content", body });
   }, [notify, body]);
   return (
     <SlideEditorFrame slide={slide}>

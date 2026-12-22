@@ -40,6 +40,14 @@ editor.options_poll: 选项（2–8 个）
 editor.options_quiz: 选项（2–4 个，勾选所有正确答案）
 editor.poll_question: 投票问题
 editor.preview: 预览
+editor.views: 编辑器视图
+editor.view_slides: 幻灯片
+editor.view_preview: 预览
+editor.view_edit: 编辑
+editor.view_notes: 备注
+editor.collapse_notes: 收起备注
+editor.expand_notes: 展开备注
+editor.close_panel: 关闭面板
 editor.save_status_saved: 所有更改已保存
 editor.save_status_pending: 有未保存的更改
 editor.save_status_saving: 正在保存…

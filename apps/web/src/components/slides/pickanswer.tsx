@@ -26,16 +26,13 @@ function QuizEditor({ deckId, slide }: SlideEditorProps) {
   // Autosave: every change pushes the assembled payload to the draft
   // controller; at least one correct option is required for a valid send.
   useEffect(() => {
-    notify(
-      {
-        type: "pickanswer",
-        question,
-        options,
-        correctIndex: correctIndexes[0] ?? 0,
-        correctIndexes,
-      },
-      correctIndexes.length > 0,
-    );
+    notify({
+      type: "pickanswer",
+      question,
+      options,
+      correctIndex: correctIndexes[0] ?? 0,
+      correctIndexes,
+    });
   }, [notify, question, options, correctIndexes]);
   return (
     <SlideEditorFrame slide={slide}>

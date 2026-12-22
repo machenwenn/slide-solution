@@ -110,6 +110,7 @@ async function main() {
       {
         deckId,
         slideId,
+        version: 0,
         data: {
           type: "pickanswer",
           title: `Load Q${i + 1}`,

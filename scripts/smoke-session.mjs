@@ -135,7 +135,7 @@ async function main() {
   };
   r = await trpc(
     "decks.updateSlide",
-    { deckId, slideId, data: quizData, timerSeconds: 30 },
+    { deckId, slideId, version: 0, data: quizData, timerSeconds: 30 },
     cookie,
   );
   check("decks.updateSlide", r.status === 200 && !r.error);
@@ -156,7 +156,7 @@ async function main() {
   };
   r = await trpc(
     "decks.updateSlide",
-    { deckId, slideId: slide2Id, data: quizData2, timerSeconds: 10 },
+    { deckId, slideId: slide2Id, version: 0, data: quizData2, timerSeconds: 10 },
     cookie,
   );
   check("decks.updateSlide Q2", r.status === 200 && !r.error);
@@ -180,6 +180,7 @@ async function main() {
     {
       deckId,
       slideId: pollId,
+      version: 0,
       data: { type: "poll", title: "Poll", question: "Best city?", options: ["Shanghai", "Beijing", "Shenzhen"] },
       timerSeconds: 10,
     },
@@ -192,7 +193,7 @@ async function main() {
   check("decks.addSlide wordcloud", !!cloudId && r.data?.timerSeconds === 10, r.data);
   r = await trpc(
     "decks.updateSlide",
-    { deckId, slideId: cloudId, data: { type: "wordcloud", title: "Cloud", prompt: "One word about China" }, timerSeconds: 10 },
+    { deckId, slideId: cloudId, version: 0, data: { type: "wordcloud", title: "Cloud", prompt: "One word about China" }, timerSeconds: 10 },
     cookie,
   );
   check("decks.updateSlide wordcloud", r.status === 200 && !r.error, r.error);
@@ -202,7 +203,7 @@ async function main() {
   check("decks.addSlide opentext", !!textId && r.data?.timerSeconds === 10, r.data);
   r = await trpc(
     "decks.updateSlide",
-    { deckId, slideId: textId, data: { type: "opentext", title: "Feedback", prompt: "Any feedback?" }, timerSeconds: 10 },
+    { deckId, slideId: textId, version: 0, data: { type: "opentext", title: "Feedback", prompt: "Any feedback?" }, timerSeconds: 10 },
     cookie,
   );
   check("decks.updateSlide opentext", r.status === 200 && !r.error, r.error);
@@ -213,6 +214,7 @@ async function main() {
       {
         deckId,
         slideId: textId,
+        version: 1,
         data: { type: "opentext", title: "Feedback", prompt: "Any feedback?" },
         timerSeconds,
       },
@@ -226,7 +228,7 @@ async function main() {
   check("decks.addSlide spinner (no timer on spinner slides)", !!spinId && r.data?.timerSeconds === null, r.data);
   r = await trpc(
     "decks.updateSlide",
-    { deckId, slideId: spinId, data: { type: "spinner", title: "Lucky draw" }, timerSeconds: 10 },
+    { deckId, slideId: spinId, version: 0, data: { type: "spinner", title: "Lucky draw" }, timerSeconds: 10 },
     cookie,
   );
   check("decks.updateSlide spinner", r.status === 200 && !r.error, r.error);

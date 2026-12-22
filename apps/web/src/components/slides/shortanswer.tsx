@@ -24,10 +24,7 @@ function ShortAnswerEditor({ deckId, slide }: SlideEditorProps) {
   const [question, setQuestion] = useState(data.question);
   const [acceptedAnswers, setAcceptedAnswers] = useState<string[]>([...data.acceptedAnswers]);
   useEffect(() => {
-    notify(
-      { type: "shortanswer", question, acceptedAnswers },
-      question.trim() !== "" && acceptedAnswers.every((a) => a.trim() !== ""),
-    );
+    notify({ type: "shortanswer", question, acceptedAnswers });
   }, [notify, question, acceptedAnswers]);
   return (
     <SlideEditorFrame slide={slide}>

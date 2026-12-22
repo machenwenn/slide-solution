@@ -14,10 +14,7 @@ function PollEditor({ deckId, slide }: SlideEditorProps) {
   const [question, setQuestion] = useState(data.question);
   const [options, setOptions] = useState<string[]>([...data.options]);
   useEffect(() => {
-    notify(
-      { type: "poll", question, options },
-      question.trim() !== "" && options.every((o) => o.trim() !== ""),
-    );
+    notify({ type: "poll", question, options });
   }, [notify, question, options]);
   return (
     <SlideEditorFrame slide={slide}>

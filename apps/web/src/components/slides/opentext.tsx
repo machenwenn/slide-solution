@@ -24,7 +24,7 @@ function OpenTextEditor({ deckId, slide }: SlideEditorProps) {
   const data = slide.data as OpenTextSlideData;
   const [prompt, setPrompt] = useState(data.prompt);
   useEffect(() => {
-    notify({ type: "opentext", prompt }, prompt.trim() !== "");
+    notify({ type: "opentext", prompt });
   }, [notify, prompt]);
   return (
     <SlideEditorFrame slide={slide}>

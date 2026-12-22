@@ -40,6 +40,14 @@ editor.options_poll: Options (2–8)
 editor.options_quiz: "Options (2–4, cochez chaque bonne réponse)"
 editor.poll_question: Question du sondage
 editor.preview: Aperçu
+editor.views: Vues de l’éditeur
+editor.view_slides: Diapos
+editor.view_preview: Aperçu
+editor.view_edit: Modifier
+editor.view_notes: Notes
+editor.collapse_notes: Replier les notes
+editor.expand_notes: Déplier les notes
+editor.close_panel: Fermer le panneau
 editor.save_status_saved: Toutes les modifications sont enregistrées
 editor.save_status_pending: Modifications en attente
 editor.save_status_saving: "Enregistrement en cours…"

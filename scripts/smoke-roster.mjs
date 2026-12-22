@@ -99,7 +99,7 @@ async function main() {
   r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer" }, cookie);
   const slideId = r.data?.id;
   r = await trpc("decks.updateSlide", {
-    deckId, slideId,
+    deckId, slideId, version: 0,
     data: { type: "pickanswer", title: "Q1", question: "2+2?", options: ["3", "4"], correctIndex: 1 },
     timerSeconds: 30,
   }, cookie);
@@ -108,7 +108,7 @@ async function main() {
   r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer" }, cookie);
   const slideId2 = r.data?.id;
   r = await trpc("decks.updateSlide", {
-    deckId, slideId: slideId2,
+    deckId, slideId: slideId2, version: 0,
     data: { type: "pickanswer", title: "Q2", question: "3+3?", options: ["5", "6"], correctIndex: 1 },
     timerSeconds: 30,
   }, cookie);

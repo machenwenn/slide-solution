@@ -16,7 +16,7 @@ function WordCloudEditor({ deckId, slide }: SlideEditorProps) {
   const data = slide.data as WordCloudSlideData;
   const [prompt, setPrompt] = useState(data.prompt);
   useEffect(() => {
-    notify({ type: "wordcloud", prompt }, prompt.trim() !== "");
+    notify({ type: "wordcloud", prompt });
   }, [notify, prompt]);
   return (
     <SlideEditorFrame slide={slide}>

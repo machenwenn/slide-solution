@@ -39,7 +39,7 @@ test("timer min 5, option colors on 4 surfaces, projector countdown bar", async 
     await timer.fill(value);
     await expect(timer).toHaveAttribute("aria-invalid", "true");
     await expect(
-      host.getByRole("button", { name: "Some fields need attention" }),
+      host.getByRole("button", { name: "Some fields need attention", exact: true }),
     ).toBeVisible();
   }
   for (const value of ["5", "300", "10"]) {

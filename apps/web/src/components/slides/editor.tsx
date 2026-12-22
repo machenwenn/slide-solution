@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { effectiveSlideTimer, slideTimerSchema, slideTypeName, SLIDE_TIMER_MAX_SECONDS, SLIDE_TIMER_MIN_SECONDS, t, type SlideData } from "@slide-solution/shared";
+import { effectiveSlideTimer, slideDataSchema, slideTimerSchema, SLIDE_TIMER_MAX_SECONDS, SLIDE_TIMER_MIN_SECONDS, t, type SlideData } from "@slide-solution/shared";
 import { useDeckDraft } from "@/lib/deck-draft-context";
 import { Button, Card, Input } from "@slide-solution/ui";
 import type { EditorSlide } from "./types";
@@ -39,11 +39,15 @@ export function useSlideEditor(
     const timerSeconds = opts?.noTimer ? null : Number(timer);
     // The discriminated union is re-narrowed server-side by slideDataSchema;
     // here we only merge the shared title field into the type-specific data.
+    // Validity mirrors the server schema exactly (single source of truth):
+    // an invalid intermediate state never replaces the last valid value.
+    const merged = { ...entry.data, title };
+    const schemaValid = slideDataSchema.safeParse(merged).success;
     store.setSlideData(
       slide.id,
-      { ...entry.data, title },
+      merged,
       timerSeconds,
-      entry.valid && timerValid,
+      entry.valid && timerValid && schemaValid,
     );
   }, [store, slide.id, title, timer, timerValid, opts?.noTimer]);
 
@@ -68,17 +72,17 @@ export function useSlideEditor(
 export type SlideEditor = ReturnType<typeof useSlideEditor>;
 
 export function SlideEditorFrame({
-  slide,
   children,
 }: {
+  // Accepted for call-site compatibility; the fixed panel header (icon +
+  // localized type name) is rendered by the editor page, not here.
   slide: EditorSlide;
   children: ReactNode;
 }) {
+  // The fixed panel header (icon + localized type name) lives in the editor
+  // page; the frame only wraps the scrolling form body.
   return (
-    <Card className="flex flex-col gap-3">
-      <div className="text-sm font-semibold text-ink">
-        {slideTypeName(slide.type)}
-      </div>
+    <Card className="flex flex-col gap-3 border-0 p-0 shadow-none">
       {children}
     </Card>
   );

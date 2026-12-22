@@ -24,7 +24,7 @@ function TrueFalseEditor({ deckId, slide }: SlideEditorProps) {
   const [question, setQuestion] = useState(data.question);
   const [correctAnswer, setCorrectAnswer] = useState(data.correctAnswer);
   useEffect(() => {
-    notify({ type: "truefalse", question, correctAnswer }, question.trim() !== "");
+    notify({ type: "truefalse", question, correctAnswer });
   }, [notify, question, correctAnswer]);
   return (
     <SlideEditorFrame slide={slide}>

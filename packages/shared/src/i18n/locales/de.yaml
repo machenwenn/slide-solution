@@ -40,6 +40,14 @@ editor.options_poll: Optionen (2–8)
 editor.options_quiz: "Optionen (2–4, jede richtige Antwort ankreuzen)"
 editor.poll_question: Umfragefrage
 editor.preview: Vorschau
+editor.views: Editor-Ansichten
+editor.view_slides: Folien
+editor.view_preview: Vorschau
+editor.view_edit: Bearbeiten
+editor.view_notes: Notizen
+editor.collapse_notes: Notizen einklappen
+editor.expand_notes: Notizen ausklappen
+editor.close_panel: Panel schließen
 editor.save_status_saved: Alle Änderungen gespeichert
 editor.save_status_pending: Ungespeicherte Änderungen
 editor.save_status_saving: "Speichern…"

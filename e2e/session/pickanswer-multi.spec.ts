@@ -26,7 +26,7 @@ test("editor: at least one correct option required, multi-correct persists after
   await expect(cb1).toBeChecked();
   await cb1.uncheck();
   await expect(
-    host.getByRole("button", { name: "Some fields need attention" }),
+    host.getByRole("button", { name: "Some fields need attention", exact: true }),
   ).toBeVisible();
   // Check both options -> the autosave persists (updateSlide response).
   await Promise.all([

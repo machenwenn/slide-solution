@@ -29,10 +29,7 @@ function CorrectOrderEditor({ deckId, slide }: SlideEditorProps) {
   const [question, setQuestion] = useState(data.question);
   const [statements, setStatements] = useState<string[]>([...data.statements]);
   useEffect(() => {
-    notify(
-      { type: "correctorder", question, statements },
-      question.trim() !== "" && statements.every((s) => s.trim() !== ""),
-    );
+    notify({ type: "correctorder", question, statements });
   }, [notify, question, statements]);
   const move = (i: number, dir: -1 | 1) => {
     const j = i + dir;

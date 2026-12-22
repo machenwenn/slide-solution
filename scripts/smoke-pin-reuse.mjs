@@ -85,7 +85,7 @@ async function main() {
   r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer" }, cookie);
   const slideId = r.data?.id;
   r = await trpc("decks.updateSlide", {
-    deckId, slideId,
+    deckId, slideId, version: 0,
     data: { type: "pickanswer", title: "Q", question: "2+2?", options: ["3", "4"], correctIndex: 1 },
     timerSeconds: 30,
   }, cookie);

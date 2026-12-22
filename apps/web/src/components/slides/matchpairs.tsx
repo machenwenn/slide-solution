@@ -31,10 +31,7 @@ function MatchPairsEditor({ deckId, slide }: SlideEditorProps) {
   const [question, setQuestion] = useState(data.question);
   const [pairs, setPairs] = useState<Pair[]>(data.pairs.map((p) => ({ ...p })));
   useEffect(() => {
-    notify(
-      { type: "matchpairs", question, pairs },
-      question.trim() !== "" && pairs.every((p) => p.prompt.trim() !== "" && p.answer.trim() !== ""),
-    );
+    notify({ type: "matchpairs", question, pairs });
   }, [notify, question, pairs]);
   const setPair = (i: number, field: keyof Pair, value: string) => {
     const next = pairs.map((p, j) => (j === i ? { ...p, [field]: value } : p));
