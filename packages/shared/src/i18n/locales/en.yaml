@@ -41,6 +41,36 @@ editor.options_poll: Options (2–8)
 editor.options_quiz: "Options (2–4, check every correct answer)"
 editor.poll_question: Poll question
 editor.preview: Preview
+editor.slide_row_label: "{position}. {type}"
+editor.move_error: Could not save the new order.
+editor.views: Editor views
+editor.view_slides: Slides
+editor.view_preview: Preview
+editor.view_edit: Edit
+editor.view_notes: Notes
+editor.collapse_notes: Collapse notes
+editor.expand_notes: Expand notes
+editor.close_panel: Close panel
+editor.save_status_saved: All changes saved
+editor.save_status_pending: Unsaved changes
+editor.save_status_saving: "Saving…"
+editor.save_status_invalid: Some fields need attention
+editor.save_status_error: Changes not saved
+editor.save_status_conflict: Modified in another tab
+editor.retry: Retry
+editor.conflict_reload: Reload slide (discard my draft)
+editor.speaker_notes_label: Speaker note
+editor.speaker_notes_placeholder: Type your note for this slide…
+editor.speaker_notes_private: Visible only by the host
+editor.speaker_notes_count: "{count}/{max}"
+editor.menu_unavailable: Menu (no action available yet)
+editor.launch_blocked: Fix the highlighted problems before presenting.
+editor.launch_error: Could not start the session.
+editor.exit_title: Unsaved changes
+editor.exit_message: Some changes could not be saved. Already-saved work is kept.
+editor.exit_correct: Fix problems
+editor.exit_discard: Leave without saving
+editor.confirm_delete_draft: This slide has unsaved changes. Delete it anyway?
 editor.prompt: Prompt
 editor.question: Question
 editor.save: Save slide
@@ -192,6 +222,9 @@ host.remove_from_wheel: "Remove {name} from the wheel"
 wheel.aria_one: "Wheel with {count} participant"
 wheel.aria_other: "Wheel with {count} participants"
 host.reveal: Reveal
+host.retry: Retry
+host.speaker_notes: Speaker notes
+host.speaker_notes_error: Could not load the speaker note.
 editor.leaderboard_note: This slide only shows the leaderboard — no title, no timer.
 leaderboard.empty: No scores yet
 slide_type_desc_content: "Present information without asking for an answer."

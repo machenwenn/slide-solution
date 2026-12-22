@@ -21,17 +21,21 @@ test("editor: at least one correct option required, multi-correct persists after
   await createDeckWithSlide(host, "pickanswer", "Multi editor deck");
   const cb1 = host.getByRole("checkbox", { name: "Mark option 1 as correct" });
   const cb2 = host.getByRole("checkbox", { name: "Mark option 2 as correct" });
-  const save = host.getByRole("button", { name: "Save slide", exact: true });
-  // Default data has option 1 correct; unchecking it must gate the save.
+  // Default data has option 1 correct; unchecking it makes the draft invalid:
+  // no write is sent and the save indicator flags the problem.
   await expect(cb1).toBeChecked();
   await cb1.uncheck();
-  await expect(save).toBeDisabled();
-  // Check both options -> save enabled -> persists.
-  await cb1.check();
-  await cb2.check();
-  await expect(save).toBeEnabled();
-  await save.click();
-  await expect(host.getByText("Saved")).toBeVisible();
+  await expect(
+    host.getByRole("button", { name: "Some fields need attention", exact: true }),
+  ).toBeVisible();
+  // Check both options -> the autosave persists (updateSlide response).
+  await Promise.all([
+    host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok()),
+    (async () => {
+      await cb1.check();
+      await cb2.check();
+    })(),
+  ]);
   await host.reload();
   await expect(host.getByRole("checkbox", { name: "Mark option 1 as correct" })).toBeChecked();
   await expect(host.getByRole("checkbox", { name: "Mark option 2 as correct" })).toBeChecked();
@@ -43,10 +47,11 @@ test("multi-correct play: hint shown, answers masked until reveal, strict scorin
   const host = await registerHost(browser, "multiplay");
   await createDeckWithSlide(host, "pickanswer", "Multi play deck");
   await setSlideTimerMax(host);
-  // Both options correct.
-  await host.getByRole("checkbox", { name: "Mark option 2 as correct" }).check();
-  await host.getByRole("button", { name: "Save slide", exact: true }).click();
-  await expect(host.getByText("Saved")).toBeVisible();
+  // Both options correct; the autosave persists the change.
+  await Promise.all([
+    host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok()),
+    host.getByRole("checkbox", { name: "Mark option 2 as correct" }).check(),
+  ]);
   const pin = await startSession(host);
   const alice = await joinPlayer(browser, pin, "Alice");
   const bob = await joinPlayer(browser, pin, "Bob");

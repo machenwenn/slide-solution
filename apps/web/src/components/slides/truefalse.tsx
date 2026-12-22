@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   t,
@@ -19,16 +19,16 @@ import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types"
 
 function TrueFalseEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
+  const { notify } = editor;
   const data = slide.data as TrueFalseSlideData;
   const [question, setQuestion] = useState(data.question);
   const [correctAnswer, setCorrectAnswer] = useState(data.correctAnswer);
+  useEffect(() => {
+    notify({ type: "truefalse", question, correctAnswer });
+  }, [notify, question, correctAnswer]);
   return (
     <SlideEditorFrame slide={slide}>
-      <EditorCommon
-        editor={editor}
-        showTitle={false}
-        onSave={() => editor.save({ type: "truefalse", question, correctAnswer })}
-      >
+      <EditorCommon editor={editor} showTitle={false}>
         <label className="flex flex-col gap-1 text-sm">
           {t("editor.question")}
           <textarea

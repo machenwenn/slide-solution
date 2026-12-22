@@ -1,17 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { correctIndexesOf, DECK_TITLE_MAX_LENGTH, slideCategory, slideDisplayTitle, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, type PointerEventHandler } from "react";
+import { APP_NAME, correctIndexesOf, slideCategory, slideDisplayTitle, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { slidePreviewProps } from "@/components/slides/preview";
 import { optionColor } from "@/components/slides/option-colors";
+import { EditorHeader } from "@/components/editor/editor-header";
+import { SpeakerNotesEditor } from "@/components/editor/speaker-notes-editor";
+import { SlideStage } from "@/components/editor/slide-stage";
+import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-draft-context";
 import { trpc } from "@/lib/trpc";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { DragEndEvent } from "@dnd-kit/core";
-import { Badge, Button, Card, DndKit, DragOverlayCard, useLocale } from "@slide-solution/ui";
+import { Button, DndKit, DragOverlayCard, useLocale, useSlideListSensors } from "@slide-solution/ui";
 
 type DeckSlide = EditorSlide;
 
@@ -32,44 +37,278 @@ function categoryLabels(): Record<SlideCategory, string> {
   };
 }
 
-export default function DeckEditor({ id }: { id: string }) {
+type MobileView = "slides" | "preview" | "edit" | "notes";
+
+/** CSS media query as React state (false during SSR/first render, then
+ *  synced after mount). Used to mount the slide list only in the active
+ *  responsive container (desktop aside, mobile view or drawer). */
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(false);
+  useEffect(() => {
+    const mql = window.matchMedia(query);
+    const onChange = () => setMatches(mql.matches);
+    onChange();
+    mql.addEventListener("change", onChange);
+    return () => mql.removeEventListener("change", onChange);
+  }, [query]);
+  return matches;
+}
+
+export default function DeckEditor({ id, userLabel }: { id: string; userLabel: string }) {
   useLocale();
-  const utils = trpc.useUtils();
   const deckQuery = trpc.decks.get.useQuery({ id });
+  const serverDeck = deckQuery.data;
+  // Stable identity unless the query data actually changes: the provider
+  // re-bases the draft store from this object (dirty drafts are preserved).
+  const draftDeck = useMemo(
+    () =>
+      serverDeck
+        ? {
+            title: serverDeck.title,
+            version: serverDeck.version,
+            slides: toSlideDraftInputs(serverDeck.slides),
+          }
+        : null,
+    [serverDeck],
+  );
+
+  if (deckQuery.error) {
+    return (
+      <main className="min-h-screen bg-canvas p-8 text-ink">
+        <p className="text-danger">{deckQuery.error.message || t("decks.not_found")}</p>
+        <p className="mt-2">
+          <Link href="/presentations" className="text-primary underline underline-offset-2">
+            {t("decks.back")}
+          </Link>
+        </p>
+      </main>
+    );
+  }
+  if (deckQuery.isLoading || !draftDeck || !serverDeck) {
+    return <main className="min-h-screen bg-canvas p-8 text-ink">{t("editor.loading_deck")}</main>;
+  }
+
+  return (
+    <DeckDraftProvider deckId={id} deck={draftDeck}>
+      <DeckEditorInner id={id} userLabel={userLabel} serverDeck={serverDeck} />
+    </DeckDraftProvider>
+  );
+}
+
+function DeckEditorInner({
+  id,
+  userLabel,
+  serverDeck,
+}: {
+  id: string;
+  userLabel: string;
+  serverDeck: {
+    title: string;
+    version: number;
+    slides: unknown[];
+  };
+}) {
+  useLocale();
+  const router = useRouter();
+  const utils = trpc.useUtils();
+  const { store, snapshot } = useDeckDraft();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [editingTitle, setEditingTitle] = useState(false);
-  const [titleDraft, setTitleDraft] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showExitDialog, setShowExitDialog] = useState(false);
+  // Responsive workspace (spec §9): one active view below 900px, slides
+  // drawer between 900 and 1199px, three columns from 1200px up.
+  const [mobileView, setMobileView] = useState<MobileView>("preview");
+  const lastWorkViewRef = useRef<Exclude<MobileView, "slides">>("preview");
+  const [slidesDrawerOpen, setSlidesDrawerOpen] = useState(false);
+  const drawerTriggerRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const isWide = useMediaQuery("(min-width: 1200px)");
+  const isMedium = useMediaQuery("(min-width: 900px)");
+  const [presenting, setPresenting] = useState(false);
+  const [launchError, setLaunchError] = useState<string | null>(null);
+  const [moveError, setMoveError] = useState<string | null>(null);
+  // Set when a drag ends: the click that follows a pointer drop must not
+  // select the row (distinguishing click from drag).
+  const suppressSelectRef = useRef(false);
+  const launchingRef = useRef(false);
   const categoryLabelsMap = categoryLabels();
+  const mobileViews: readonly { id: MobileView; label: string }[] = [
+    { id: "slides", label: t("editor.view_slides") },
+    { id: "preview", label: t("editor.view_preview") },
+    { id: "edit", label: t("editor.view_edit") },
+    { id: "notes", label: t("editor.view_notes") },
+  ];
+  const hasProblem = (slideId: string) => {
+    const status = snapshot.slides[slideId]?.status;
+    return status === "error" || status === "conflict" || status === "invalid";
+  };
   // Focus management for the add-slide modal (WCAG 2.2): move focus into the
   // dialog on open, restore it to the trigger on close.
   const addSlideTriggerRef = useRef<HTMLButtonElement>(null);
   const addModalRef = useRef<HTMLDivElement>(null);
 
+  const serverSlides = serverDeck.slides as DeckSlide[];
+  // Effective slides: server fields merged with the local drafts, so the
+  // preview and the forms reflect typing immediately without waiting for
+  // the database. Drafts are keyed by slide ID: reorders never transfer a
+  // modification to the element that takes the same position.
+  const draftSlides = useMemo(
+    () =>
+      snapshot.order
+        .map((sid) => {
+          const server = serverSlides.find((s) => s.id === sid);
+          const draft = snapshot.slides[sid];
+          if (!server || !draft) return undefined;
+          return {
+            ...server,
+            data: draft.data,
+            timerSeconds: draft.timerSeconds,
+            speakerNotes: draft.speakerNotes,
+            version: draft.version,
+          };
+        })
+        .filter((s): s is DeckSlide => s !== undefined),
+    [snapshot.order, snapshot.slides, serverSlides],
+  );
+
   const addSlide = trpc.decks.addSlide.useMutation({
     // Close only on success: on error the dialog stays open (position kept)
     // so the host can retry; double clicks are blocked while pending.
-    onSuccess: () => {
+    onSuccess: (created) => {
       setShowAddModal(false);
+      // Select the created slide (for quiz types this is the question, not
+      // the automatic leaderboard) and let the list scroll it into view.
+      setSelectedId(created.id);
       void utils.decks.get.invalidate({ id });
     },
   });
-  const deleteSlide = trpc.decks.deleteSlide.useMutation({
-    onSuccess: () => utils.decks.get.invalidate({ id }),
-  });
+  const deleteSlide = trpc.decks.deleteSlide.useMutation();
   const moveSlide = trpc.decks.moveSlide.useMutation({
-    onSuccess: () => utils.decks.get.invalidate({ id }),
-    // Roll back the optimistic local order on failure (server order wins).
-    onError: () => setOrderedIds(null),
+    onSuccess: () => {
+      setMoveError(null);
+      void utils.decks.get.invalidate({ id });
+    },
+    // Roll back the optimistic local order on failure (server order wins)
+    // and announce the error.
+    onError: () => {
+      setOrderedIds(null);
+      setMoveError(t("editor.move_error"));
+    },
   });
+  const createSession = trpc.sessions.create.useMutation();
   // Optimistic display order while a drag is in flight / awaiting the server.
   const [orderedIds, setOrderedIds] = useState<string[] | null>(null);
   // Reset the optimistic order whenever the server data changes (must stay
   // above the early returns: hooks run unconditionally).
-  useEffect(() => setOrderedIds(null), [deckQuery.data?.slides]);
-  const rename = trpc.decks.rename.useMutation({
-    onSuccess: () => utils.decks.get.invalidate({ id }),
-  });
+  useEffect(() => setOrderedIds(null), [serverDeck.slides]);
+
+  const slides = orderedIds
+    ? orderedIds
+        .map((sid) => draftSlides.find((s) => s.id === sid))
+        .filter((s): s is DeckSlide => s !== undefined)
+    : draftSlides;
+  const selected = slides.find((s) => s.id === selectedId) ?? slides[0] ?? null;
+
+  // Changing the selection flushes the valid pending changes of the previous
+  // slide; navigation itself is immediate and the draft stays keyed by ID.
+  const selectSlide = (slideId: string) => {
+    if (suppressSelectRef.current) return;
+    if (selectedId && selectedId !== slideId) void store.flushSlide(selectedId);
+    setSelectedId(slideId);
+    if (mobileView === "slides") setMobileView(lastWorkViewRef.current);
+    setSlidesDrawerOpen(false);
+  };
+
+  // Individual slide drag&drop in the sidebar (in addition to up/down buttons).
+  const onSlidesDragEnd = (e: DragEndEvent) => {
+    suppressSelectRef.current = true;
+    setTimeout(() => {
+      suppressSelectRef.current = false;
+    }, 100);
+    const { active, over } = e;
+    // A drop without change triggers no mutation.
+    if (!over || active.id === over.id) return;
+    const from = slides.findIndex((s) => s.id === active.id);
+    const to = slides.findIndex((s) => s.id === over.id);
+    if (from < 0 || to < 0) return;
+    setOrderedIds(arrayMove(slides.map((s) => s.id), from, to));
+    moveSlide.mutate({ deckId: id, slideId: String(active.id), toIndex: to });
+    // Selection is preserved: selectedId is untouched by the reorder.
+  };
+
+  // Deleting the active slide selects the next one (or the previous). A slide
+  // with an unconfirmed draft requires an explicit confirmation; its delayed
+  // writes are cancelled via dropSlide. A failed deletion keeps the draft.
+  const onDeleteSlide = (slide: DeckSlide) => {
+    const draft = snapshot.slides[slide.id];
+    const hasUnsaved = draft ? draft.dataDirty || draft.noteDirty : false;
+    if (hasUnsaved && !window.confirm(t("editor.confirm_delete_draft"))) return;
+    deleteSlide.mutate(
+      { deckId: id, slideId: slide.id },
+      {
+        onSuccess: () => {
+          const index = slides.findIndex((s) => s.id === slide.id);
+          const remaining = slides.filter((s) => s.id !== slide.id);
+          store.dropSlide(slide.id);
+          setSelectedId(remaining[Math.min(index, remaining.length - 1)]?.id ?? null);
+          void utils.decks.get.invalidate({ id });
+        },
+      },
+    );
+  };
+
+  // "Present": capture the last keystroke even without blur, wait for every
+  // write (data, notes, title), validate all drafts, then create exactly one
+  // session from the persisted state. On any problem no session is created
+  // and the editor conducts to the slide concerned.
+  const onPresent = async () => {
+    if (launchingRef.current) return;
+    launchingRef.current = true;
+    setPresenting(true);
+    setLaunchError(null);
+    try {
+      const result = await store.flushAll();
+      if (!result.ok) {
+        if (result.firstProblemSlideId) setSelectedId(result.firstProblemSlideId);
+        setLaunchError(t("editor.launch_blocked"));
+        return;
+      }
+      const session = await createSession.mutateAsync({ deckId: id });
+      router.push(`/host/${session.pin}`);
+    } catch (error) {
+      setLaunchError(error instanceof Error ? error.message : t("editor.launch_error"));
+    } finally {
+      launchingRef.current = false;
+      setPresenting(false);
+    }
+  };
+
+  // Back navigation guard: finalize fields and wait for writes; on failure
+  // stay in the editor with fix / retry / leave-without-saving options.
+  const onBack = async () => {
+    if (!snapshot.dirty) {
+      router.push("/presentations");
+      return;
+    }
+    const result = await store.flushAll();
+    if (result.ok) router.push("/presentations");
+    else setShowExitDialog(true);
+  };
+
+  // Native exit protection only while changes risk being lost.
+  useEffect(() => {
+    if (!snapshot.dirty) return;
+    const handler = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [snapshot.dirty]);
+
+  // Tab title follows the confirmed deck title.
+  useEffect(() => {
+    if (!snapshot.titleDirty && snapshot.title) {
+      document.title = `${snapshot.title} · ${APP_NAME}`;
+    }
+  }, [snapshot.title, snapshot.titleDirty]);
 
   // Modal lifecycle (WCAG 2.2): focus moves into the dialog on open and back
   // to the trigger on close; Escape closes; Tab/Shift+Tab are trapped inside
@@ -110,144 +349,259 @@ export default function DeckEditor({ id }: { id: string }) {
     };
   }, [showAddModal]);
 
-  if (deckQuery.isLoading) {
-    return <main className="min-h-screen bg-canvas p-8 text-ink">{t("editor.loading_deck")}</main>;
-  }
-  if (deckQuery.error || !deckQuery.data) {
-    return (
-      <main className="min-h-screen bg-canvas p-8 text-ink">
-        <p className="text-danger">
-          {deckQuery.error?.message ?? t("decks.not_found")}
-        </p>
-        <p className="mt-2">
-          <Link href="/presentations" className="text-primary underline underline-offset-2">
-            {t("decks.back")}
-          </Link>
-        </p>
-      </main>
-    );
-  }
+  // Slides drawer (900-1199px): Escape closes and focus returns to the
+  // trigger; the dialog keeps focus while open.
+  useEffect(() => {
+    if (!slidesDrawerOpen) return;
+    const trigger = drawerTriggerRef.current;
+    drawerRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setSlidesDrawerOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      trigger?.focus();
+    };
+  }, [slidesDrawerOpen]);
 
-  const deck = deckQuery.data;
-  const serverSlides = deck.slides as DeckSlide[];
-  // Display order: server order unless a drag reordered locally (optimistic,
-  // rolled back on mutation error).
-  const slides = orderedIds
-    ? orderedIds.map((sid) => serverSlides.find((s) => s.id === sid)).filter((s) => s !== undefined)
-    : serverSlides;
-  const selected = slides.find((s) => s.id === selectedId) ?? slides[0] ?? null;
+  // First slide with a save problem, for the contextual banner.
+  const problemId =
+    snapshot.order.find((sid) => {
+      const status = snapshot.slides[sid]?.status;
+      return status === "error" || status === "conflict";
+    }) ?? null;
+  const problem = problemId ? snapshot.slides[problemId] : null;
 
-  // Individual slide drag&drop in the sidebar (in addition to up/down buttons).
-  const onSlidesDragEnd = (e: DragEndEvent) => {
-    const { active, over } = e;
-    if (!over || active.id === over.id) return;
-    const from = slides.findIndex((s) => s.id === active.id);
-    const to = slides.findIndex((s) => s.id === over.id);
-    if (from < 0 || to < 0) return;
-    setOrderedIds(arrayMove(slides.map((s) => s.id), from, to));
-    moveSlide.mutate({ deckId: id, slideId: String(active.id), toIndex: to });
-    // Selection is preserved: selectedId is untouched by the reorder.
-  };
-
-  // Title edits save on blur only: no save button, no Enter handling.
-  const startEditTitle = () => {
-    setTitleDraft(deck.title);
-    setEditingTitle(true);
-  };
-  const saveTitle = () => {
-    const title = titleDraft.trim();
-    setEditingTitle(false);
-    if (title && title !== deck.title) rename.mutate({ id, title });
+  const reloadConflictedSlide = async (slideId: string) => {
+    const fresh = await utils.decks.get.fetch({ id });
+    store.syncFromServer({
+      title: fresh.title,
+      titleVersion: fresh.version,
+      slides: toSlideDraftInputs(fresh.slides),
+      forceSlideIds: [slideId],
+    });
   };
 
   return (
-    <>
-      <main
-        className="flex min-h-screen flex-col bg-canvas p-4 text-ink sm:p-8 md:h-dvh md:min-h-0 md:overflow-hidden"
-        inert={showAddModal ? true : undefined}
-      >
-      {/* Left column: editable deck title, add-slide button, then the slide
-          list (scrollable, thin separator with the right part). Right column:
-          preview + editor for the selected slide. */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto md:grid-cols-[280px_minmax(0,1fr)] md:overflow-hidden">
-        <aside className="flex min-h-0 flex-col gap-2 border-line md:border-r md:pr-4">
-          {editingTitle ? (
-            <input
-              autoFocus
-              value={titleDraft}
-              onChange={(e) => setTitleDraft(e.target.value)}
-              onBlur={saveTitle}
-              maxLength={DECK_TITLE_MAX_LENGTH}
-              aria-label={t("editor.title")}
-              className="w-full rounded-control border border-line-strong bg-surface px-2 py-1 text-xl font-bold text-ink"
-            />
+    <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-canvas text-ink" style={{ height: "100dvh" }}>
+      <EditorHeader
+        onBack={() => void onBack()}
+        userLabel={userLabel}
+        onPresent={() => void onPresent()}
+        presenting={presenting}
+        presentDisabled={slides.length === 0}
+      />
+      {problem && problemId && (
+        <div role="alert" className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2 text-sm text-danger">
+          <span className="min-w-0 flex-1 truncate">
+            {problem.conflict ? t("editor.save_status_conflict") : problem.error}
+          </span>
+          {problem.conflict ? (
+            <button
+              type="button"
+              onClick={() => void reloadConflictedSlide(problemId)}
+              className="shrink-0 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
+            >
+              {t("editor.conflict_reload")}
+            </button>
           ) : (
             <button
               type="button"
-              onClick={startEditTitle}
-              title={t("editor.title")}
-              className="block w-full truncate text-left text-xl font-bold text-ink transition-colors duration-fast hover:text-primary"
+              onClick={() => store.retrySlide(problemId)}
+              className="shrink-0 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
             >
-              {deck.title}
+              {t("editor.retry")}
             </button>
           )}
-          <div>
-            <div>
-              <Button type="button" ref={addSlideTriggerRef} onClick={() => setShowAddModal(true)}>
-                {t("editor.add_slide_button")}
+        </div>
+      )}
+      {launchError && (
+        <p role="alert" className="border-b border-line bg-surface px-4 py-2 text-sm text-danger">
+          {launchError}
+        </p>
+      )}
+      {moveError && (
+        <p role="alert" className="border-b border-line bg-surface px-4 py-2 text-sm text-danger">
+          {moveError}
+        </p>
+      )}
+      {/* Mobile view switcher (<900px): one zone at a time, title, status
+          and Present stay in the header. */}
+      <nav
+        className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface px-2 py-1 min-[900px]:hidden"
+        aria-label={t("editor.views")}
+      >
+        {mobileViews.map((view) => (
+          <button
+            key={view.id}
+            type="button"
+            aria-pressed={mobileView === view.id}
+            disabled={view.id !== "slides" && !selected}
+            onClick={() => {
+              setMobileView(view.id);
+              if (view.id !== "slides") lastWorkViewRef.current = view.id;
+            }}
+            className={`min-h-11 shrink-0 rounded-control px-3 py-2 text-sm font-medium transition-colors duration-fast ${
+              mobileView === view.id
+                ? "bg-primary-soft text-primary"
+                : "text-ink-muted hover:bg-surface-muted"
+            } disabled:opacity-40`}
+          >
+            {view.label}
+          </button>
+        ))}
+      </nav>
+      <main
+        className="flex min-h-0 flex-1 flex-col p-4 sm:p-6"
+        inert={showAddModal || showExitDialog || slidesDrawerOpen ? true : undefined}
+      >
+        {/* Fixed workspace grid: no document scroll, local scrolls only.
+            >=1200px: three columns (17% / rest / 29%). 900-1199px: center +
+            form, slides in a drawer. <900px: one active view. */}
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden min-[900px]:grid-cols-[minmax(0,1fr)_minmax(320px,29%)] min-[1200px]:grid-cols-[minmax(220px,17%)_minmax(0,1fr)_minmax(320px,29%)]">
+          <aside className="hidden min-h-0 flex-col gap-2 border-line min-[1200px]:flex min-[1200px]:border-r min-[1200px]:pr-4">
+            {isWide && (
+              <SlideNavList
+                slides={slides}
+                selectedId={selected?.id ?? null}
+                hasProblem={hasProblem}
+                onSelect={selectSlide}
+                onMove={(slideId, toIndex) => moveSlide.mutate({ deckId: id, slideId, toIndex })}
+                onDelete={onDeleteSlide}
+                onDragEnd={onSlidesDragEnd}
+                onAdd={() => setShowAddModal(true)}
+                addTriggerRef={addSlideTriggerRef}
+              />
+            )}
+          </aside>
+
+          {/* Mobile slides view (<900px). */}
+          <div
+            className={`${mobileView === "slides" ? "flex" : "hidden"} min-h-0 flex-col gap-2 min-[900px]:hidden`}
+          >
+            {!isMedium && mobileView === "slides" && (
+              <SlideNavList
+                slides={slides}
+                selectedId={selected?.id ?? null}
+                hasProblem={hasProblem}
+                onSelect={selectSlide}
+                onMove={(slideId, toIndex) => moveSlide.mutate({ deckId: id, slideId, toIndex })}
+                onDelete={onDeleteSlide}
+                onDragEnd={onSlidesDragEnd}
+                onAdd={() => setShowAddModal(true)}
+                addTriggerRef={addSlideTriggerRef}
+              />
+            )}
+          </div>
+
+          {/* Center: reactive 16:9 preview, notes anchored below. */}
+          <section
+            className={`${mobileView === "slides" || mobileView === "edit" ? "hidden" : "flex"} min-h-0 min-w-0 flex-col gap-4 min-[900px]:flex`}
+          >
+            <div className="hidden min-[900px]:flex min-[1200px]:hidden">
+              <Button
+                type="button"
+                ref={drawerTriggerRef}
+                variant="outline"
+                size="sm"
+                aria-expanded={slidesDrawerOpen}
+                onClick={() => setSlidesDrawerOpen(true)}
+              >
+                {t("editor.view_slides")}
               </Button>
             </div>
-          </div>
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
-            {t("editor.slides")}
-          </h2>
-          <DndKit
-            onDragEnd={onSlidesDragEnd}
-            overlay={(activeId) => {
-              const s = slides.find((x) => x.id === activeId);
-              return <DragOverlayCard>{s ? slideTypeName(s.type) : ""}</DragOverlayCard>;
-            }}
+            {selected ? (
+              <>
+                <div
+                  className={`${mobileView === "notes" ? "hidden" : "flex"} min-h-0 min-w-0 flex-1 flex-col min-[900px]:flex`}
+                >
+                  <SlideStage>
+                    <StageProjection
+                      slide={selected}
+                      position={slides.findIndex((s) => s.id === selected.id) + 1}
+                    />
+                  </SlideStage>
+                </div>
+                <div
+                  className={`${mobileView === "preview" ? "hidden" : "flex"} flex-col min-[900px]:flex`}
+                >
+                  <SpeakerNotesEditor key={selected.id} slide={selected} />
+                </div>
+              </>
+            ) : (
+              <p className="text-ink-muted">{t("editor.select_slide")}</p>
+            )}
+          </section>
+
+          {/* Right form panel: fixed type header, scrolling body. */}
+          <aside
+            className={`${mobileView === "edit" ? "flex" : "hidden"} min-h-0 flex-col overflow-hidden rounded-card border border-line bg-surface min-[900px]:flex`}
           >
-            <SortableContext items={slides.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-              <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
-                {slides.map((slide, index) => (
-                  <SortableSlideItem
-                    key={slide.id}
-                    slide={slide}
-                    index={index}
-                    total={slides.length}
-                    selected={selected?.id === slide.id}
-                    onSelect={() => setSelectedId(slide.id)}
-                    onMove={(toIndex) => moveSlide.mutate({ deckId: id, slideId: slide.id, toIndex })}
-                    onDelete={() => deleteSlide.mutate({ deckId: id, slideId: slide.id })}
-                  />
-                ))}
-                {slides.length === 0 && (
-                  <li className="text-sm text-ink-muted">{t("editor.no_slides")}</li>
-                )}
-              </ul>
-            </SortableContext>
-          </DndKit>
-        </aside>
-
-        <section className="flex min-h-0 min-w-0 flex-col gap-4 md:overflow-y-auto md:pr-1">
-          {selected && (
-            <SlidePreview
-              slide={selected}
-              position={slides.findIndex((s) => s.id === selected.id) + 1}
-            />
-          )}
-          {selected ? (
-            <SlideEditor key={selected.id} deckId={id} slide={selected} />
-          ) : (
-            <p className="text-ink-muted">{t("editor.select_slide")}</p>
-          )}
-        </section>
-      </div>
-
+            {selected ? (
+              <>
+                <div className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-3">
+                  <SlideTypeIcon type={selected.type} className="h-6 w-6 shrink-0 text-primary" />
+                  <h2 className="truncate text-sm font-semibold text-ink">
+                    {slideTypeName(selected.type)}
+                  </h2>
+                </div>
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+                  <SlideDetails slide={selected} />
+                  <SlideEditor key={selected.id} deckId={id} slide={selected} />
+                </div>
+              </>
+            ) : (
+              <p className="p-4 text-sm text-ink-muted">{t("editor.select_slide")}</p>
+            )}
+          </aside>
+        </div>
       </main>
-      {/* The modal must live OUTSIDE the inert main, otherwise its buttons
-          stay non-interactive while the dialog is open. */}
+      {/* Slides drawer (900-1199px): focus kept inside, Escape closes and
+          restores focus to the trigger. */}
+      {slidesDrawerOpen && isMedium && !isWide && (
+        <div
+          className="fixed inset-0 z-30 flex bg-black/40 min-[1200px]:hidden"
+          onClick={() => setSlidesDrawerOpen(false)}
+        >
+          <div
+            ref={drawerRef}
+            tabIndex={-1}
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("editor.view_slides")}
+            className="flex h-full w-80 max-w-[85vw] flex-col gap-2 border-r border-line bg-canvas p-4 shadow-raised focus:outline-none"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex justify-end">
+              <button
+                type="button"
+                aria-label={t("editor.close_panel")}
+                onClick={() => setSlidesDrawerOpen(false)}
+                className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-ink transition-colors duration-fast hover:bg-surface-muted"
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
+                  <path d="M18 6L6 18" />
+                  <path d="M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+            <SlideNavList
+              slides={slides}
+              selectedId={selected?.id ?? null}
+              hasProblem={hasProblem}
+              onSelect={selectSlide}
+              onMove={(slideId, toIndex) => moveSlide.mutate({ deckId: id, slideId, toIndex })}
+              onDelete={onDeleteSlide}
+              onDragEnd={onSlidesDragEnd}
+              onAdd={() => setShowAddModal(true)}
+              addTriggerRef={addSlideTriggerRef}
+            />
+          </div>
+        </div>
+      )}
+      {/* The modals must live OUTSIDE the inert main, otherwise their buttons
+          stay non-interactive while a dialog is open. */}
       <AddSlideModal
         open={showAddModal}
         onClose={() => setShowAddModal(false)}
@@ -256,18 +610,92 @@ export default function DeckEditor({ id }: { id: string }) {
         id={id}
         categoryLabelsMap={categoryLabelsMap}
       />
-    </>
+      {showExitDialog && (
+        <ExitDialog
+          onFix={() => {
+            setShowExitDialog(false);
+            const result = snapshot.order.find((sid) => {
+              const status = snapshot.slides[sid]?.status;
+              return status === "error" || status === "conflict" || status === "invalid";
+            });
+            if (result) setSelectedId(result);
+          }}
+          onRetry={() => {
+            void (async () => {
+              const result = await store.flushAll();
+              if (result.ok) router.push("/presentations");
+            })();
+          }}
+          onDiscard={() => router.push("/presentations")}
+        />
+      )}
+    </div>
   );
 }
 
-// One sortable row in the sidebar slide list: grip handle (mouse/touch/keyboard
-// drag via dnd-kit) + select button + up/down/delete icon buttons. The up/down
-// buttons stay as the accessible alternative to dragging.
+// Unsaved-changes exit dialog (spec §7): fix the problems, retry the writes,
+// or leave without saving the remaining changes (already-saved work is keep).
+function ExitDialog({
+  onFix,
+  onRetry,
+  onDiscard,
+}: {
+  onFix: () => void;
+  onRetry: () => void;
+  onDiscard: () => void;
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    dialogRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onFix();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onFix]);
+  return (
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={t("editor.exit_title")}
+        className="w-full max-w-md rounded-card border border-line bg-surface p-6 text-ink shadow-raised focus:outline-none"
+      >
+        <h2 className="text-lg font-bold">{t("editor.exit_title")}</h2>
+        <p className="mt-2 text-sm text-ink-muted">{t("editor.exit_message")}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button type="button" onClick={onFix}>
+            {t("editor.exit_correct")}
+          </Button>
+          <Button type="button" variant="outline" onClick={onRetry}>
+            {t("editor.retry")}
+          </Button>
+          <Button type="button" variant="destructive" onClick={onDiscard}>
+            {t("editor.exit_discard")}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// One sortable row in the slide list (spec §4). The whole non-interactive
+// surface (number, icon, label, margins) starts a pointer drag; the grip
+// remains the keyboard entry point with the full dnd-kit attributes. Click
+// selects, a move beyond the sensor threshold drags, a quick touch swipe
+// scrolls. The up/down/delete actions stop pointer propagation so they never
+// start a drag or a parasitic selection. Number and type are announced
+// orally; the full title stays consultable on hover/focus. Selection uses
+// the accent border AND a bold number (never color alone); the dragged
+// source is attenuated while the destination follows the pointer.
 function SortableSlideItem({
   slide,
   index,
   total,
   selected,
+  hasProblem,
   onSelect,
   onMove,
   onDelete,
@@ -276,6 +704,7 @@ function SortableSlideItem({
   index: number;
   total: number;
   selected: boolean;
+  hasProblem: boolean;
   onSelect: () => void;
   onMove: (toIndex: number) => void;
   onDelete: () => void;
@@ -284,65 +713,96 @@ function SortableSlideItem({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: slide.id,
   });
+  const itemRef = useRef<HTMLLIElement | null>(null);
+  // Keep the selected slide visible in the list (notably after an add).
+  useEffect(() => {
+    if (selected) itemRef.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
+  // Only the pointer activator goes on the row; keyboard activation stays
+  // on the grip (attributes + full listeners) so button keypresses inside
+  // the row never start a keyboard drag.
+  const pointerActivator: { onPointerDown?: PointerEventHandler<HTMLLIElement> } =
+    listeners?.onPointerDown
+      ? {
+          onPointerDown: listeners.onPointerDown as PointerEventHandler<HTMLLIElement>,
+        }
+      : {};
   return (
     <li
-      ref={setNodeRef}
+      ref={(node) => {
+        setNodeRef(node);
+        itemRef.current = node;
+      }}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`rounded-control border p-2 text-sm ${
+      {...pointerActivator}
+      className={`flex flex-col gap-1 rounded-control border p-2 text-sm transition-colors duration-fast min-[1200px]:min-h-28 ${
         isDragging ? "opacity-40" : ""
-      } ${selected ? "border-primary bg-primary-soft" : "border-line bg-surface"}`}
+      } ${
+        selected
+          ? "border-primary bg-primary-soft"
+          : "border-line bg-surface hover:bg-surface-muted"
+      }`}
     >
-      <div className="flex items-center gap-1">
-        <button
-          type="button"
-          aria-label={t("editor.drag_handle")}
-          {...attributes}
-          {...listeners}
-          className="flex h-7 w-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-control text-ink-muted transition-colors duration-fast hover:bg-surface-muted active:cursor-grabbing"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            className="h-3.5 w-3.5"
-            aria-hidden="true"
+      <div className="flex items-start gap-2">
+        <div className="flex w-6 shrink-0 flex-col items-center gap-1 pt-1">
+          <span
+            className={`font-mono text-xs ${
+              selected ? "font-bold text-primary" : "text-ink-muted"
+            }`}
           >
-            <circle cx="9" cy="6" r="1.6" />
-            <circle cx="15" cy="6" r="1.6" />
-            <circle cx="9" cy="12" r="1.6" />
-            <circle cx="15" cy="12" r="1.6" />
-            <circle cx="9" cy="18" r="1.6" />
-            <circle cx="15" cy="18" r="1.6" />
-          </svg>
-        </button>
+            {index + 1}
+          </span>
+          <button
+            type="button"
+            aria-label={t("editor.drag_handle")}
+            {...attributes}
+            {...listeners}
+            className="flex h-7 w-6 cursor-grab touch-none items-center justify-center rounded-control text-ink-muted transition-colors duration-fast hover:bg-surface-muted active:cursor-grabbing"
+          >
+            <svg viewBox="0 0 24 24" fill="currentColor" className="h-3.5 w-3.5" aria-hidden="true">
+              <circle cx="9" cy="6" r="1.6" />
+              <circle cx="15" cy="6" r="1.6" />
+              <circle cx="9" cy="12" r="1.6" />
+              <circle cx="15" cy="12" r="1.6" />
+              <circle cx="9" cy="18" r="1.6" />
+              <circle cx="15" cy="18" r="1.6" />
+            </svg>
+          </button>
+        </div>
         <button
           type="button"
           onClick={onSelect}
           // The title/question are not shown in the row; they stay available as
           // a tooltip on hover/focus (the preview always shows full content).
           title={slideDisplayTitle(slide.data)}
-          className="block min-w-0 flex-1 text-left"
+          aria-label={t("editor.slide_row_label", {
+            position: index + 1,
+            type: slideTypeName(slide.type),
+          })}
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-control py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
         >
-          <span className="flex items-center gap-2">
-            <span className="w-5 shrink-0 text-right font-mono text-xs text-ink-muted">
-              {index + 1}
-            </span>
-            <SlideTypeIcon type={slide.type} className="h-4 w-4 shrink-0 text-ink-muted" />
-            <span className="min-w-0 flex-1 truncate font-medium text-ink">
-              {slideTypeName(slide.type)}
-            </span>
-            {slide.timerSeconds != null && (
-              <span className="shrink-0 font-mono text-xs text-ink-muted">{slide.timerSeconds}s</span>
-            )}
+          <SlideTypeIcon type={slide.type} className="h-9 w-9 shrink-0 text-ink-muted" />
+          <span className="min-w-0 flex-1 break-words text-sm font-medium leading-snug text-ink">
+            {slideTypeName(slide.type)}
           </span>
+          {hasProblem && (
+            <span className="shrink-0 text-danger" aria-hidden="true">
+              ⚠
+            </span>
+          )}
+          {slide.timerSeconds != null && (
+            <span className="shrink-0 font-mono text-xs text-ink-muted">{slide.timerSeconds}s</span>
+          )}
         </button>
       </div>
-      <div className="mt-1 flex gap-1 text-xs">
+      {/* Actions keep ~44px touch targets and never start a drag. */}
+      <div className="flex gap-1 pl-8" onPointerDown={(e) => e.stopPropagation()}>
         <button
           type="button"
           aria-label={t("editor.up")}
           disabled={index === 0}
           onClick={() => onMove(index - 1)}
-          className="flex h-7 w-7 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
+          className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
             <path d="M18 15l-6-6-6 6" />
@@ -353,7 +813,7 @@ function SortableSlideItem({
           aria-label={t("editor.down")}
           disabled={index === total - 1}
           onClick={() => onMove(index + 1)}
-          className="flex h-7 w-7 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
+          className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
             <path d="M6 9l6 6 6-6" />
@@ -363,7 +823,7 @@ function SortableSlideItem({
           type="button"
           aria-label={t("editor.delete")}
           onClick={onDelete}
-          className="flex h-7 w-7 items-center justify-center rounded-control border border-line-strong text-danger transition-colors duration-fast hover:bg-danger/10"
+          className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-danger transition-colors duration-fast hover:bg-danger/10"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
             <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
@@ -385,7 +845,7 @@ function AddSlideModal({
   open: boolean;
   onClose: () => void;
   dialogRef: React.RefObject<HTMLDivElement | null>;
-  addSlide: { isPending: boolean; isError: boolean; error: { message: string } | null; mutate: (v: { id: string; type: SlideTypeName }) => void };
+  addSlide: { isPending: boolean; isError: boolean; error: { message: string } | null; mutate: (v: { id: string; type: SlideTypeName }, opts?: { onSuccess?: (created: { id: string }) => void }) => void };
   id: string;
   categoryLabelsMap: Record<SlideCategory, string>;
 }) {
@@ -476,47 +936,27 @@ function AddSlideModal({
   );
 }
 
-// Read-only summary of the selected slide's content, shown above the editor.
-function SlidePreview({ slide, position }: { slide: DeckSlide; position: number }) {
+// Textual summary of the selected slide, rendered in the scrolling body of
+// the right form panel above the type-specific form. Fed with the effective
+// (draft-merged) slide: it reflects typing immediately.
+function SlideDetails({ slide }: { slide: DeckSlide }) {
   const d = slide.data;
   return (
-    <Card>
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
-        {t("editor.preview")}
-      </h2>
-      <div className="mt-2 flex items-center gap-2 text-sm text-ink-muted">
-        <span className="font-mono tabular-nums">#{position}</span>
-        <Badge tone="primary">{slideTypeName(slide.type)}</Badge>
-        {slide.timerSeconds !== null && (
-          <span className="font-mono">{slide.timerSeconds}s</span>
-        )}
-      </div>
-      {/* Graphical preview: the real projector component with local-only dummy
-          props (no socket, nothing persisted). */}
-      {(() => {
-        const components = getSlideComponents(slide.type);
-        if (!components) return null;
-        const Projector = components.projector;
-        return (
-          <div className="mt-3 overflow-hidden rounded-card border border-line bg-canvas p-4">
-            <Projector {...slidePreviewProps(slide, position)} />
-          </div>
-        );
-      })()}
+    <div className="mb-4 flex flex-col gap-2 border-b border-line pb-4">
       {/* Heading already shows the question for title-less (quiz) slides —
           never render it twice. */}
-      <h3 className="mt-2 text-xl font-bold text-ink">{slideDisplayTitle(d)}</h3>
+      <h3 className="text-xl font-bold text-ink">{slideDisplayTitle(d)}</h3>
       {"question" in d && d.question !== slideDisplayTitle(d) && (
-        <p className="mt-1 text-ink">{d.question}</p>
+        <p className="text-ink">{d.question}</p>
       )}
       {"prompt" in d && d.prompt !== slideDisplayTitle(d) && (
-        <p className="mt-1 text-ink">{d.prompt}</p>
+        <p className="text-ink">{d.prompt}</p>
       )}
       {"body" in d && d.body && (
-        <p className="mt-1 whitespace-pre-wrap text-ink">{d.body}</p>
+        <p className="whitespace-pre-wrap text-ink">{d.body}</p>
       )}
       {"statements" in d && (
-        <div className="mt-2">
+        <div>
           <p className="text-sm text-ink-muted">{t("editor.statements")}</p>
           <ol className="mt-1 flex flex-col gap-1">
             {d.statements.map((statement, i) => (
@@ -528,7 +968,7 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
         </div>
       )}
       {"pairs" in d && (
-        <div className="mt-2">
+        <div>
           <p className="text-sm text-ink-muted">{t("editor.pairs")}</p>
           <ul className="mt-1 flex flex-col gap-1">
             {d.pairs.map((pair, i) => (
@@ -542,7 +982,7 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
         </div>
       )}
       {"acceptedAnswers" in d && (
-        <div className="mt-2">
+        <div>
           <p className="text-sm text-ink-muted">{t("editor.accepted_answers")}</p>
           <ul className="mt-1 flex flex-col gap-1">
             {d.acceptedAnswers.map((answer, i) => (
@@ -554,7 +994,7 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
         </div>
       )}
       {"options" in d && (
-        <div className="mt-2">
+        <div>
           <p className="text-sm text-ink-muted">{t("editor.options")}</p>
           <ul className="mt-1 flex flex-col gap-1">
             {d.options.map((option, i) => {
@@ -572,7 +1012,84 @@ function SlidePreview({ slide, position }: { slide: DeckSlide; position: number 
           </ul>
         </div>
       )}
-    </Card>
+    </div>
+  );
+}
+
+// The projection component rendered inside the reactive stage, with the
+// local-only dummy props (no socket, nothing persisted).
+function StageProjection({ slide, position }: { slide: DeckSlide; position: number }) {
+  const components = getSlideComponents(slide.type);
+  if (!components) return null;
+  const Projector = components.projector;
+  return <Projector {...slidePreviewProps(slide, position)} />;
+}
+
+// The slide navigation list (add button + sortable rows), mounted in exactly
+// one responsive container at a time: the desktop aside (>=1200px), the mobile
+// slides view (<900px) or the drawer (900-1199px).
+function SlideNavList({
+  slides,
+  selectedId,
+  hasProblem,
+  onSelect,
+  onMove,
+  onDelete,
+  onDragEnd,
+  onAdd,
+  addTriggerRef,
+}: {
+  slides: DeckSlide[];
+  selectedId: string | null;
+  hasProblem: (slideId: string) => boolean;
+  onSelect: (slideId: string) => void;
+  onMove: (slideId: string, toIndex: number) => void;
+  onDelete: (slide: DeckSlide) => void;
+  onDragEnd: (e: DragEndEvent) => void;
+  onAdd: () => void;
+  addTriggerRef: React.RefObject<HTMLButtonElement | null>;
+}) {
+  const sensors = useSlideListSensors();
+  return (
+    <>
+      <div>
+        <Button type="button" ref={addTriggerRef} onClick={onAdd}>
+          {t("editor.add_slide_button")}
+        </Button>
+      </div>
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
+        {t("editor.slides")}
+      </h2>
+      <DndKit
+        sensors={sensors}
+        onDragEnd={onDragEnd}
+        overlay={(activeId) => {
+          const s = slides.find((x) => x.id === activeId);
+          return <DragOverlayCard>{s ? slideTypeName(s.type) : ""}</DragOverlayCard>;
+        }}
+      >
+        <SortableContext items={slides.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+          <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
+            {slides.map((slide, index) => (
+              <SortableSlideItem
+                key={slide.id}
+                slide={slide}
+                index={index}
+                total={slides.length}
+                selected={selectedId === slide.id}
+                hasProblem={hasProblem(slide.id)}
+                onSelect={() => onSelect(slide.id)}
+                onMove={(toIndex) => onMove(slide.id, toIndex)}
+                onDelete={() => onDelete(slide)}
+              />
+            ))}
+            {slides.length === 0 && (
+              <li className="text-sm text-ink-muted">{t("editor.no_slides")}</li>
+            )}
+          </ul>
+        </SortableContext>
+      </DndKit>
+    </>
   );
 }
 

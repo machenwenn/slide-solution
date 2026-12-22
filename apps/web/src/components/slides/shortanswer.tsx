@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import {
   SHORT_ANSWER_MAX_ANSWERS,
@@ -19,16 +19,16 @@ import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types"
 
 function ShortAnswerEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
+  const { notify } = editor;
   const data = slide.data as ShortAnswerSlideData;
   const [question, setQuestion] = useState(data.question);
   const [acceptedAnswers, setAcceptedAnswers] = useState<string[]>([...data.acceptedAnswers]);
+  useEffect(() => {
+    notify({ type: "shortanswer", question, acceptedAnswers });
+  }, [notify, question, acceptedAnswers]);
   return (
     <SlideEditorFrame slide={slide}>
-      <EditorCommon
-        editor={editor}
-        showTitle={false}
-        onSave={() => editor.save({ type: "shortanswer", question, acceptedAnswers })}
-      >
+      <EditorCommon editor={editor} showTitle={false}>
         <label className="flex flex-col gap-1 text-sm">
           {t("editor.question")}
           <textarea

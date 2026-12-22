@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   effectiveSlideTimer,
   hasSlideTimer,
+  normalizeSpeakerNote,
   SLIDE_TYPES,
   deckTitleSchema,
   getSlideDefinition,
@@ -10,6 +11,7 @@ import {
   parseSlideData,
   slideDataSchema,
   slideTimerSchema,
+  speakerNoteSchema,
   type SlideData,
   type SlideTypeName,
 } from "@slide-solution/shared";
@@ -20,6 +22,10 @@ const idSchema = z.object({ id: z.string().min(1) });
 // Title bounds come from packages/shared (deckTitleSchema) so the editor UI
 // and this API enforce the same rule.
 const titleSchema = deckTitleSchema;
+// Expected entity version for optimistic concurrency. A mutation whose
+// version no longer matches is rejected with CONFLICT, never applied
+// last-write-win.
+const versionSchema = z.number().int().min(0);
 
 // Default authoring data comes from the slide type's own definition
 // (SlideTypeDefinition.defaultData); no per-type switch here.
@@ -93,13 +99,20 @@ export const decksRouter = router({
   }),
 
   rename: protectedProcedure
-    .input(idSchema.extend({ title: titleSchema }))
+    .input(idSchema.extend({ title: titleSchema, version: versionSchema }))
     .mutation(async ({ ctx, input }) => {
       await ownedDeck(ctx.user.id, input.id);
-      return prisma.deck.update({
-        where: { id: input.id },
-        data: { title: input.title },
+      const result = await prisma.deck.updateMany({
+        where: { id: input.id, ownerId: ctx.user.id, version: input.version },
+        data: { title: input.title, version: { increment: 1 } },
       });
+      if (!result.count) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "Deck was modified in another tab",
+        });
+      }
+      return prisma.deck.findUniqueOrThrow({ where: { id: input.id } });
     }),
 
   addSlide: protectedProcedure
@@ -141,6 +154,7 @@ export const decksRouter = router({
         slideId: z.string().min(1),
         data: slideDataSchema,
         timerSeconds: slideTimerSchema.nullish(),
+        version: versionSchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -161,12 +175,61 @@ export const decksRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
       }
       const timerSeconds = effectiveSlideTimer(slide.type, input.timerSeconds ?? null);
-      return prisma.slide.update({
-        where: { id: slide.id },
+      // Conditional increment: a stale version means another tab wrote first.
+      const result = await prisma.slide.updateMany({
+        where: { id: slide.id, deckId: deck.id, version: input.version },
         data: {
           data: input.data,
           timerSeconds,
+          version: { increment: 1 },
         },
+      });
+      if (!result.count) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "Slide was modified in another tab",
+        });
+      }
+      return prisma.slide.findUniqueOrThrow({ where: { id: slide.id } });
+    }),
+
+  /** Private speaker note of a deck slide. Owner-only, separate from
+   *  updateSlide so a note mutation can never overwrite the question data
+   *  (and inversely). Whitespace-only input erases the note (stored null). */
+  updateSpeakerNote: protectedProcedure
+    .input(
+      z.object({
+        deckId: z.string().min(1),
+        slideId: z.string().min(1),
+        note: speakerNoteSchema.nullable(),
+        version: versionSchema,
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const deck = await ownedDeck(ctx.user.id, input.deckId);
+      const slide = await prisma.slide.findUnique({
+        where: { id: input.slideId },
+        select: { id: true, deckId: true },
+      });
+      if (!slide || slide.deckId !== deck.id) {
+        throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
+      }
+      const result = await prisma.slide.updateMany({
+        where: { id: slide.id, deckId: deck.id, version: input.version },
+        data: {
+          speakerNotes: normalizeSpeakerNote(input.note),
+          version: { increment: 1 },
+        },
+      });
+      if (!result.count) {
+        throw new TRPCError({
+          code: "CONFLICT",
+          message: "Slide was modified in another tab",
+        });
+      }
+      return prisma.slide.findUniqueOrThrow({
+        where: { id: slide.id },
+        select: { id: true, speakerNotes: true, version: true },
       });
     }),
 

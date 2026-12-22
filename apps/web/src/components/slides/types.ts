@@ -15,13 +15,17 @@ import type {
 // look the type up here and render. Adding a slide type never touches the
 // pages. See docs/architecture.md §5.
 
-/** A deck slide as loaded by the editor page (typed data). */
+/** A deck slide as loaded by the editor page (typed data). Carries the
+ *  private speaker note and the optimistic-concurrency version; both are
+ *  owner-only fields, never sent to public/session flows. */
 export interface EditorSlide {
   id: string;
   position: number;
   type: string;
   timerSeconds: number | null;
   data: SlideData;
+  speakerNotes: string | null;
+  version: number;
 }
 
 export interface SlideEditorProps {

@@ -40,6 +40,36 @@ editor.options_poll: Options (2–8)
 editor.options_quiz: "Options (2–4, cochez chaque bonne réponse)"
 editor.poll_question: Question du sondage
 editor.preview: Aperçu
+editor.slide_row_label: "{position}. {type}"
+editor.move_error: Impossible d'enregistrer le nouvel ordre.
+editor.views: Vues de l’éditeur
+editor.view_slides: Diapos
+editor.view_preview: Aperçu
+editor.view_edit: Modifier
+editor.view_notes: Notes
+editor.collapse_notes: Replier les notes
+editor.expand_notes: Déplier les notes
+editor.close_panel: Fermer le panneau
+editor.save_status_saved: Toutes les modifications sont enregistrées
+editor.save_status_pending: Modifications en attente
+editor.save_status_saving: "Enregistrement en cours…"
+editor.save_status_invalid: Certains champs sont invalides
+editor.save_status_error: Modifications non enregistrées
+editor.save_status_conflict: Modifié dans un autre onglet
+editor.retry: Réessayer
+editor.conflict_reload: Recharger la diapositive (abandonner mon brouillon)
+editor.speaker_notes_label: Note de l'animateur
+editor.speaker_notes_placeholder: Saisissez votre note pour cette diapositive…
+editor.speaker_notes_private: Visible uniquement par l'animateur
+editor.speaker_notes_count: "{count}/{max}"
+editor.menu_unavailable: Menu (aucune action disponible pour le moment)
+editor.launch_blocked: Corrigez les problèmes signalés avant de présenter.
+editor.launch_error: "Impossible de démarrer la session."
+editor.exit_title: Modifications non enregistrées
+editor.exit_message: Certaines modifications n'ont pas pu être enregistrées. Le travail déjà enregistré est conservé.
+editor.exit_correct: Corriger
+editor.exit_discard: Quitter sans enregistrer
+editor.confirm_delete_draft: Cette diapositive a des modifications non enregistrées. La supprimer quand même ?
 editor.prompt: Consigne
 editor.question: Question
 editor.save: Enregistrer la diapositive
@@ -191,6 +221,9 @@ host.remove_from_wheel: "Retirer {name} de la roue"
 wheel.aria_one: "Roue avec {count} participant"
 wheel.aria_other: "Roue avec {count} participants"
 host.reveal: Révéler
+host.retry: Réessayer
+host.speaker_notes: Notes de l'animateur
+host.speaker_notes_error: Impossible de charger la note de l'animateur.
 editor.leaderboard_note: "Cette diapositive affiche uniquement le classement — sans titre ni minuteur."
 leaderboard.empty: Pas encore de scores
 slide_type_desc_content: "Présentez une information sans demander de réponse."

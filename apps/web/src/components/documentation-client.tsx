@@ -84,6 +84,8 @@ function DocSection({ type, position }: { type: string; position: number }) {
     type,
     timerSeconds: isQuizCategory(type) ? 30 : null,
     data: definition?.defaultData() ?? ({ type } as EditorSlide["data"]),
+    speakerNotes: null,
+    version: 0,
   };
   const Projector = components?.projector;
   return (

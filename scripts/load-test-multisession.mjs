@@ -132,6 +132,7 @@ async function main() {
       await trpc(
         "decks.updateSlide",
         {
+          version: 0,
           deckId,
           slideId,
           data: {

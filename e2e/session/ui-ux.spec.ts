@@ -31,16 +31,23 @@ test("timer min 5, option colors on 4 surfaces, projector countdown bar", async 
 
   // --- Deck editor: timer input enforces min=5; preview option boxes are colored ---
   const timer = host.getByRole("spinbutton", { name: /Duration/ });
-  const save = host.getByRole("button", { name: "Save slide" });
   await expect(timer).toHaveValue("10");
   await expect(host.getByText(/whole number from 5 to 300/)).toBeVisible();
+  // Invalid values keep the draft local: the save indicator flags the problem
+  // and no updateSlide write is sent.
   for (const value of ["", "4", "5.5", "301"]) {
     await timer.fill(value);
-    await expect(save).toBeDisabled();
+    await expect(timer).toHaveAttribute("aria-invalid", "true");
+    await expect(
+      host.getByRole("button", { name: "Some fields need attention", exact: true }),
+    ).toBeVisible();
   }
   for (const value of ["5", "300", "10"]) {
-    await timer.fill(value);
-    await expect(save).toBeEnabled();
+    await Promise.all([
+      host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok()),
+      timer.fill(value),
+    ]);
+    await expect(timer).toHaveAttribute("aria-invalid", "false");
   }
   const previewOpt1 = host.locator("li").filter({ hasText: "Option 1" });
   const previewOpt2 = host.locator("li").filter({ hasText: "Option 2" });

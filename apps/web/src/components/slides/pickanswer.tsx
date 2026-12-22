@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   correctIndexesOf,
   slideHeadingTitle,
@@ -15,6 +15,7 @@ import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types"
 
 function QuizEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
+  const { notify } = editor;
   const data = slide.data as PickAnswerSlideData;
   const [question, setQuestion] = useState(data.question);
   const [options, setOptions] = useState<string[]>([...data.options]);
@@ -22,21 +23,22 @@ function QuizEditor({ deckId, slide }: SlideEditorProps) {
   // is required to save. The legacy correctIndex is written alongside (first
   // entry) so old readers keep working.
   const [correctIndexes, setCorrectIndexes] = useState<number[]>(correctIndexesOf(data));
+  // Autosave: every change pushes the assembled payload to the draft
+  // controller; at least one correct option is required for a valid send.
+  useEffect(() => {
+    notify({
+      type: "pickanswer",
+      question,
+      options,
+      correctIndex: correctIndexes[0] ?? 0,
+      correctIndexes,
+    });
+  }, [notify, question, options, correctIndexes]);
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon
         showTitle={false}
         editor={editor}
-        canSave={correctIndexes.length > 0}
-        onSave={() =>
-          editor.save({
-            type: "pickanswer",
-            question,
-            options,
-            correctIndex: correctIndexes[0] ?? 0,
-            correctIndexes,
-          })
-        }
       >
         <label className="flex flex-col gap-1 text-sm">
           {t("editor.question")}

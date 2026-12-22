@@ -172,11 +172,9 @@ async function openLobbyProjector(browser: Browser, pin: string): Promise<Page> 
 
 async function setSlideTimer(host: Page, seconds: number): Promise<void> {
   const timer = host.getByRole("spinbutton", { name: /Duration/ });
-  await timer.fill(String(seconds));
-  const save = host.getByRole("button", { name: "Save slide", exact: true });
   await Promise.all([
     host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok()),
-    save.click(),
+    timer.fill(String(seconds)),
   ]);
   await expect(timer).toHaveValue(String(seconds));
 }

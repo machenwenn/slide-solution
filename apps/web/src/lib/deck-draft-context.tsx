@@ -1,0 +1,122 @@
+"use client";
+
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import type { SlideData } from "@slide-solution/shared";
+import { trpc } from "@/lib/trpc";
+import {
+  DeckDraftStore,
+  type DeckDraftSnapshot,
+  type SlideDraftInput,
+} from "./deck-draft-store";
+
+// React binding for the draft controller. The provider owns one store per
+// deck editor mount, wires the tRPC mutations into it and re-bases it from
+// fresh server fetches (syncFromServer preserves dirty drafts). Consumers
+// read the immutable snapshot through useSyncExternalStore.
+
+export interface DeckDraftServerData {
+  title: string;
+  version: number;
+  slides: readonly SlideDraftInput[];
+}
+
+interface DeckDraftContextValue {
+  store: DeckDraftStore;
+  snapshot: DeckDraftSnapshot;
+}
+
+const DeckDraftContext = createContext<DeckDraftContextValue | null>(null);
+
+// Placeholder mutations replaced by the provider's wiring effect after mount.
+const unwiredMutations = {
+  updateSlide: () => Promise.reject(new Error("draft store mutations not wired yet")),
+  updateSpeakerNote: () => Promise.reject(new Error("draft store mutations not wired yet")),
+  renameDeck: () => Promise.reject(new Error("draft store mutations not wired yet")),
+};
+
+export function DeckDraftProvider({
+  deckId,
+  deck,
+  children,
+}: {
+  deckId: string;
+  deck: DeckDraftServerData;
+  children: ReactNode;
+}) {
+  const updateSlide = trpc.decks.updateSlide.useMutation();
+  const updateSpeakerNote = trpc.decks.updateSpeakerNote.useMutation();
+  const rename = trpc.decks.rename.useMutation();
+
+  const [store] = useState(
+    () =>
+      new DeckDraftStore({
+        deckId,
+        title: deck.title,
+        titleVersion: deck.version,
+        slides: deck.slides,
+        // Replaced by the effect below immediately after mount, before any
+        // user input can schedule a write.
+        mutations: unwiredMutations,
+      }),
+  );
+
+  useEffect(() => {
+    store.setMutations({
+      updateSlide: (input) => updateSlide.mutateAsync(input),
+      updateSpeakerNote: (input) => updateSpeakerNote.mutateAsync(input),
+      renameDeck: (input) => rename.mutateAsync(input),
+    });
+  }, [store, updateSlide, updateSpeakerNote, rename]);
+
+  useEffect(() => () => store.dispose(), [store]);
+
+  // Re-base from fresh server data (after structural mutations invalidate the
+  // deck query). Dirty drafts are preserved by the store.
+  useEffect(() => {
+    store.syncFromServer({
+      title: deck.title,
+      titleVersion: deck.version,
+      slides: deck.slides,
+    });
+  }, [store, deck]);
+
+  const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
+  const [contextValue] = useState(() => ({ store }));
+  return (
+    <DeckDraftContext.Provider value={{ ...contextValue, snapshot }}>
+      {children}
+    </DeckDraftContext.Provider>
+  );
+}
+
+export function useDeckDraft(): DeckDraftContextValue {
+  const ctx = useContext(DeckDraftContext);
+  if (!ctx) throw new Error("useDeckDraft must be used within DeckDraftProvider");
+  return ctx;
+}
+
+/** Builds the store's slide inputs from a decks.get response. */
+export function toSlideDraftInputs(
+  slides: readonly {
+    id: string;
+    data: unknown;
+    timerSeconds: number | null;
+    speakerNotes: string | null;
+    version: number;
+  }[],
+): SlideDraftInput[] {
+  return slides.map((s) => ({
+    id: s.id,
+    data: s.data as SlideData,
+    timerSeconds: s.timerSeconds,
+    speakerNotes: s.speakerNotes,
+    version: s.version,
+  }));
+}

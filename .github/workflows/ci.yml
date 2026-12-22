@@ -193,6 +193,9 @@ jobs:
       - name: PIN reuse smoke test
         run: SMOKE_URL=http://localhost:3001 node scripts/smoke-pin-reuse.mjs
 
+      - name: Speaker notes smoke test (privacy, frozen copy, public-flow exclusion)
+        run: SMOKE_URL=http://localhost:3001 node scripts/smoke-notes.mjs
+
       - name: Realtime smoke test (full session flow over Socket.IO)
         run: SMOKE_URL=http://localhost:3001 SMOKE_GRACE_MS=15000 node scripts/smoke-session.mjs
 

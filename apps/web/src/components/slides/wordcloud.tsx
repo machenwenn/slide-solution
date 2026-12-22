@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   t,
   type WordCloudSlideData,
@@ -12,14 +12,15 @@ import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types"
 
 function WordCloudEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
+  const { notify } = editor;
   const data = slide.data as WordCloudSlideData;
   const [prompt, setPrompt] = useState(data.prompt);
+  useEffect(() => {
+    notify({ type: "wordcloud", prompt });
+  }, [notify, prompt]);
   return (
     <SlideEditorFrame slide={slide}>
-      <EditorCommon
-        editor={editor}
-        onSave={() => editor.save({ type: "wordcloud", prompt })}
-      >
+      <EditorCommon editor={editor}>
         <label className="flex flex-col gap-1 text-sm">
           {t("editor.prompt")}
           <textarea
