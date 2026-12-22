@@ -26,7 +26,7 @@ import { SessionMusic } from "@/components/session-music";
 
 import { getSlideComponents, UnknownSlide } from "@/components/slides";
 import { disconnectSocket, getSocket } from "@/lib/socket";
-import { useServerCountdown, useServerCountdownMs } from "@/lib/use-server-countdown";
+import { useServerCountdownReference } from "@/lib/use-server-countdown";
 import { ReactionBurst, useLocale } from "@slide-solution/ui";
 
 // Projector / big-screen view: read-only, joins the room as a viewer.
@@ -40,6 +40,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
   const [slideEvent, setSlideEvent] = useState<SlideEventPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [realtimeReady, setRealtimeReady] = useState(false);
   // Live reactions: server-counted tallies + transient float animations.
   const [reactionCounts, setReactionCounts] = useState<ReactionCounts>(emptyReactionCounts());
   const [bursts, setBursts] = useState<{ id: number; type: ReactionType }[]>([]);
@@ -53,12 +54,24 @@ export default function ProjectorClient({ pin }: { pin: string }) {
 
   useEffect(() => {
     const socket = getSocket();
-    socket.emit(SOCKET_EVENTS.VIEWER_HELLO, { pin }, (ack: ViewerHelloAck) => {
-      if (ack.ok) {
-        setState(ack.state);
-        setReactionCounts(ack.state.reactions);
-      } else setError(ack.reason);
-    });
+    setRealtimeReady(false);
+    const hello = () => {
+      socket.emit(SOCKET_EVENTS.VIEWER_HELLO, { pin }, (ack: ViewerHelloAck) => {
+        if (ack.ok) {
+          setState(ack.state);
+          setReactionCounts(ack.state.reactions);
+          setRealtimeReady(true);
+        } else {
+          setRealtimeReady(false);
+          setError(ack.reason);
+        }
+      });
+    };
+    const onConnect = () => {
+      setRealtimeReady(false);
+      hello();
+    };
+    const onDisconnect = () => setRealtimeReady(false);
     const onState = (s: SessionState) => {
       setState(s);
       setReactionCounts(s.reactions);
@@ -85,6 +98,9 @@ export default function ProjectorClient({ pin }: { pin: string }) {
     socket.on(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
     socket.on(SOCKET_EVENTS.STATE_DIFF, onDiff);
     socket.on(SOCKET_EVENTS.REACTION, onReaction);
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    if (socket.connected) onConnect();
     return () => {
       socket.off(SOCKET_EVENTS.STATE, onState);
       socket.off(SOCKET_EVENTS.RESULTS, setResults);
@@ -93,14 +109,15 @@ export default function ProjectorClient({ pin }: { pin: string }) {
       socket.off(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
       socket.off(SOCKET_EVENTS.STATE_DIFF, onDiff);
       socket.off(SOCKET_EVENTS.REACTION, onReaction);
+      socket.off("connect", onConnect);
+      socket.off("disconnect", onDisconnect);
       disconnectSocket();
     };
   }, [pin]);
 
-  const countdown = useServerCountdown(state);
-  // Millisecond-precision countdown so the time bar is continuously
-  // degressive, not stepped once per second.
-  const countdownMs = useServerCountdownMs(state);
+  const countdownReference = useServerCountdownReference(state);
+  const countdownMs = countdownReference.remainingMs;
+  const countdown = countdownMs === null ? null : Math.max(0, Math.ceil(countdownMs / 1000));
 
   const removeBurst = (id: number) => {
     setBursts((prev) => prev.filter((b) => b.id !== id));
@@ -141,6 +158,9 @@ export default function ProjectorClient({ pin }: { pin: string }) {
           phase={state.phase}
           slideType={state.slide?.type ?? null}
           occurrenceKey={musicOccurrenceKey}
+          remainingMs={countdownMs}
+          getRemainingMs={countdownReference.getRemainingMs}
+          enabled={realtimeReady}
         />
         {/* Decorative circles, like the login page's side panel — purely visual. */}
         <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary/5" />
@@ -204,6 +224,9 @@ export default function ProjectorClient({ pin }: { pin: string }) {
         phase={state.phase}
         slideType={state.slide?.type ?? null}
         occurrenceKey={musicOccurrenceKey}
+        remainingMs={countdownMs}
+        getRemainingMs={countdownReference.getRemainingMs}
+        enabled={realtimeReady}
       />
       {/* Decorative circles, like the login page's side panel — purely visual. */}
       <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary/5" />

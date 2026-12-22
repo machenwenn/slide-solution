@@ -21,22 +21,55 @@ describe("musicForPhase", () => {
 
   it("loops the tense track for answerable slides in show", () => {
     for (const slideType of answerableTypes) {
-      expect(musicForPhase("show", slideType)).toEqual({
+      expect(musicForPhase("show", slideType, 30_000)).toEqual({
         url: SESSION_AUDIO.slide,
         loop: true,
       });
     }
   });
 
-  it("is silent for content, spinner, unknown, or missing slides in show", () => {
-    for (const slideType of ["content", "spinner", "unknown", null]) {
-      expect(musicForPhase("show", slideType)).toBeNull();
+  it("selects the slide loop above five seconds, including the maximum duration", () => {
+    for (const remainingMs of [5001, 300_000]) {
+      expect(musicForPhase("show", "pickanswer", remainingMs)).toEqual({
+        url: SESSION_AUDIO.slide,
+        loop: true,
+      });
     }
   });
 
-  it("is silent in locked regardless of the slide", () => {
+  it("selects the countdown with the exact position at the lower boundaries", () => {
+    const cases = [
+      { remainingMs: 5000, offsetSeconds: 0 },
+      { remainingMs: 4999, offsetSeconds: 0.001 },
+      { remainingMs: 2300, offsetSeconds: 2.7 },
+      { remainingMs: 1, offsetSeconds: 4.999 },
+    ];
+    for (const { remainingMs, offsetSeconds } of cases) {
+      const selection = musicForPhase("show", "pickanswer", remainingMs);
+      expect(selection?.url).toBe(SESSION_AUDIO.countdown);
+      expect(selection?.loop).toBe(false);
+      expect(selection?.offsetSeconds).toBeCloseTo(offsetSeconds, 9);
+    }
+  });
+
+  it("is silent at expiry, beyond expiry, or without a reliable deadline", () => {
+    for (const remainingMs of [0, -1, null]) {
+      expect(musicForPhase("show", "pickanswer", remainingMs)).toBeNull();
+    }
+    expect(musicForPhase("show", "poll", null)).toBeNull();
+  });
+
+  it("is silent for content, spinner, unknown, or missing slides in show", () => {
+    for (const slideType of ["content", "spinner", "unknown", null]) {
+      expect(musicForPhase("show", slideType, 30_000)).toBeNull();
+    }
+  });
+
+  it("is silent in locked regardless of the slide and previous countdown state", () => {
     for (const slideType of [...answerableTypes, "content", "leaderboard", null]) {
-      expect(musicForPhase("locked", slideType)).toBeNull();
+      for (const remainingMs of [8000, 1800]) {
+        expect(musicForPhase("locked", slideType, remainingMs)).toBeNull();
+      }
     }
   });
 
@@ -55,11 +88,11 @@ describe("musicForPhase", () => {
   });
 
   it("prioritizes a leaderboard slide in show but not in locked", () => {
-    expect(musicForPhase("show", "leaderboard")).toEqual({
+    expect(musicForPhase("show", "leaderboard", 30_000)).toEqual({
       url: SESSION_AUDIO.leaderboard,
       loop: true,
     });
-    expect(musicForPhase("locked", "leaderboard")).toBeNull();
+    expect(musicForPhase("locked", "leaderboard", 2300)).toBeNull();
   });
 
   it("keeps phase-specific tracks independent of the slide type", () => {

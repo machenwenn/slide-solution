@@ -16,10 +16,13 @@ export const SESSION_AUDIO = {
 
 export type SessionAudioTrack = keyof typeof SESSION_AUDIO;
 
+export const COUNTDOWN_DURATION_MS = 5000;
+
 export interface MusicForPhase {
   url: string;
   /** Loops (lobby/slide/leaderboard) vs one-shot jingle (reveal). */
   loop: boolean;
+  offsetSeconds?: number;
 }
 
 /**
@@ -33,6 +36,7 @@ export interface MusicForPhase {
 export function musicForPhase(
   phase: SessionPhase,
   slideType: string | null = null,
+  remainingMs: number | null = null,
 ): MusicForPhase | null {
   if (phase === "locked" || phase === "ended") return null;
   if (slideType === "leaderboard" && phase === "show") {
@@ -44,9 +48,20 @@ export function musicForPhase(
     case "show": {
       if (!slideType) return null;
       const definition = getSlideDefinition(slideType);
-      return definition && definition.answerPolicy !== "none"
-        ? { url: SESSION_AUDIO.slide, loop: true }
-        : null;
+      if (!definition || definition.answerPolicy === "none" || remainingMs === null) {
+        return null;
+      }
+      if (remainingMs > COUNTDOWN_DURATION_MS) {
+        return { url: SESSION_AUDIO.slide, loop: true };
+      }
+      if (remainingMs > 0) {
+        return {
+          url: SESSION_AUDIO.countdown,
+          loop: false,
+          offsetSeconds: (COUNTDOWN_DURATION_MS - remainingMs) / 1000,
+        };
+      }
+      return null;
     }
     case "reveal":
       return { url: SESSION_AUDIO.reveal, loop: false };
