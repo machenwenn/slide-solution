@@ -77,5 +77,6 @@ test("password change: mismatch and wrong current password show localized errors
   await login(page, email, password);
   await expect(page.getByText(/Invalid credentials/)).toBeVisible();
   await login(page, email, "newpassword2");
-  await expect(page).toHaveURL(/\/profile$/);
+  // login redirects to the home page (register is the one that lands on /profile)
+  await expect(page).toHaveURL(/\/$/);
 });
