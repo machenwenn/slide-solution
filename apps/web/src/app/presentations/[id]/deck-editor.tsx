@@ -1,12 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { correctIndexesOf, DECK_TITLE_MAX_LENGTH, slideCategory, slideDisplayTitle, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { APP_NAME, correctIndexesOf, slideCategory, slideDisplayTitle, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { slidePreviewProps } from "@/components/slides/preview";
 import { optionColor } from "@/components/slides/option-colors";
+import { EditorHeader } from "@/components/editor/editor-header";
+import { SpeakerNotesEditor } from "@/components/editor/speaker-notes-editor";
+import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-draft-context";
 import { trpc } from "@/lib/trpc";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -32,44 +36,223 @@ function categoryLabels(): Record<SlideCategory, string> {
   };
 }
 
-export default function DeckEditor({ id }: { id: string }) {
+export default function DeckEditor({ id, userLabel }: { id: string; userLabel: string }) {
   useLocale();
-  const utils = trpc.useUtils();
   const deckQuery = trpc.decks.get.useQuery({ id });
+  const serverDeck = deckQuery.data;
+  // Stable identity unless the query data actually changes: the provider
+  // re-bases the draft store from this object (dirty drafts are preserved).
+  const draftDeck = useMemo(
+    () =>
+      serverDeck
+        ? {
+            title: serverDeck.title,
+            version: serverDeck.version,
+            slides: toSlideDraftInputs(serverDeck.slides),
+          }
+        : null,
+    [serverDeck],
+  );
+
+  if (deckQuery.isLoading || !draftDeck) {
+    return <main className="min-h-screen bg-canvas p-8 text-ink">{t("editor.loading_deck")}</main>;
+  }
+  if (deckQuery.error || !serverDeck) {
+    return (
+      <main className="min-h-screen bg-canvas p-8 text-ink">
+        <p className="text-danger">{deckQuery.error?.message ?? t("decks.not_found")}</p>
+        <p className="mt-2">
+          <Link href="/presentations" className="text-primary underline underline-offset-2">
+            {t("decks.back")}
+          </Link>
+        </p>
+      </main>
+    );
+  }
+
+  return (
+    <DeckDraftProvider deckId={id} deck={draftDeck}>
+      <DeckEditorInner id={id} userLabel={userLabel} serverDeck={serverDeck} />
+    </DeckDraftProvider>
+  );
+}
+
+function DeckEditorInner({
+  id,
+  userLabel,
+  serverDeck,
+}: {
+  id: string;
+  userLabel: string;
+  serverDeck: {
+    title: string;
+    version: number;
+    slides: unknown[];
+  };
+}) {
+  useLocale();
+  const router = useRouter();
+  const utils = trpc.useUtils();
+  const { store, snapshot } = useDeckDraft();
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [editingTitle, setEditingTitle] = useState(false);
-  const [titleDraft, setTitleDraft] = useState("");
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showExitDialog, setShowExitDialog] = useState(false);
+  const [presenting, setPresenting] = useState(false);
+  const [launchError, setLaunchError] = useState<string | null>(null);
+  const launchingRef = useRef(false);
   const categoryLabelsMap = categoryLabels();
   // Focus management for the add-slide modal (WCAG 2.2): move focus into the
   // dialog on open, restore it to the trigger on close.
   const addSlideTriggerRef = useRef<HTMLButtonElement>(null);
   const addModalRef = useRef<HTMLDivElement>(null);
 
+  const serverSlides = serverDeck.slides as DeckSlide[];
+  // Effective slides: server fields merged with the local drafts, so the
+  // preview and the forms reflect typing immediately without waiting for
+  // the database. Drafts are keyed by slide ID: reorders never transfer a
+  // modification to the element that takes the same position.
+  const draftSlides = useMemo(
+    () =>
+      snapshot.order
+        .map((sid) => {
+          const server = serverSlides.find((s) => s.id === sid);
+          const draft = snapshot.slides[sid];
+          if (!server || !draft) return undefined;
+          return {
+            ...server,
+            data: draft.data,
+            timerSeconds: draft.timerSeconds,
+            speakerNotes: draft.speakerNotes,
+            version: draft.version,
+          };
+        })
+        .filter((s): s is DeckSlide => s !== undefined),
+    [snapshot.order, snapshot.slides, serverSlides],
+  );
+
   const addSlide = trpc.decks.addSlide.useMutation({
     // Close only on success: on error the dialog stays open (position kept)
     // so the host can retry; double clicks are blocked while pending.
-    onSuccess: () => {
+    onSuccess: (created) => {
       setShowAddModal(false);
+      // Select the created slide (for quiz types this is the question, not
+      // the automatic leaderboard) and let the list scroll it into view.
+      setSelectedId(created.id);
       void utils.decks.get.invalidate({ id });
     },
   });
-  const deleteSlide = trpc.decks.deleteSlide.useMutation({
-    onSuccess: () => utils.decks.get.invalidate({ id }),
-  });
+  const deleteSlide = trpc.decks.deleteSlide.useMutation();
   const moveSlide = trpc.decks.moveSlide.useMutation({
     onSuccess: () => utils.decks.get.invalidate({ id }),
     // Roll back the optimistic local order on failure (server order wins).
     onError: () => setOrderedIds(null),
   });
+  const createSession = trpc.sessions.create.useMutation();
   // Optimistic display order while a drag is in flight / awaiting the server.
   const [orderedIds, setOrderedIds] = useState<string[] | null>(null);
   // Reset the optimistic order whenever the server data changes (must stay
   // above the early returns: hooks run unconditionally).
-  useEffect(() => setOrderedIds(null), [deckQuery.data?.slides]);
-  const rename = trpc.decks.rename.useMutation({
-    onSuccess: () => utils.decks.get.invalidate({ id }),
-  });
+  useEffect(() => setOrderedIds(null), [serverDeck.slides]);
+
+  const slides = orderedIds
+    ? orderedIds
+        .map((sid) => draftSlides.find((s) => s.id === sid))
+        .filter((s): s is DeckSlide => s !== undefined)
+    : draftSlides;
+  const selected = slides.find((s) => s.id === selectedId) ?? slides[0] ?? null;
+
+  // Changing the selection flushes the valid pending changes of the previous
+  // slide; navigation itself is immediate and the draft stays keyed by ID.
+  const selectSlide = (slideId: string) => {
+    if (selectedId && selectedId !== slideId) void store.flushSlide(selectedId);
+    setSelectedId(slideId);
+  };
+
+  // Individual slide drag&drop in the sidebar (in addition to up/down buttons).
+  const onSlidesDragEnd = (e: DragEndEvent) => {
+    const { active, over } = e;
+    if (!over || active.id === over.id) return;
+    const from = slides.findIndex((s) => s.id === active.id);
+    const to = slides.findIndex((s) => s.id === over.id);
+    if (from < 0 || to < 0) return;
+    setOrderedIds(arrayMove(slides.map((s) => s.id), from, to));
+    moveSlide.mutate({ deckId: id, slideId: String(active.id), toIndex: to });
+    // Selection is preserved: selectedId is untouched by the reorder.
+  };
+
+  // Deleting the active slide selects the next one (or the previous). A slide
+  // with an unconfirmed draft requires an explicit confirmation; its delayed
+  // writes are cancelled via dropSlide. A failed deletion keeps the draft.
+  const onDeleteSlide = (slide: DeckSlide) => {
+    const draft = snapshot.slides[slide.id];
+    const hasUnsaved = draft ? draft.dataDirty || draft.noteDirty : false;
+    if (hasUnsaved && !window.confirm(t("editor.confirm_delete_draft"))) return;
+    deleteSlide.mutate(
+      { deckId: id, slideId: slide.id },
+      {
+        onSuccess: () => {
+          const index = slides.findIndex((s) => s.id === slide.id);
+          const remaining = slides.filter((s) => s.id !== slide.id);
+          store.dropSlide(slide.id);
+          setSelectedId(remaining[Math.min(index, remaining.length - 1)]?.id ?? null);
+          void utils.decks.get.invalidate({ id });
+        },
+      },
+    );
+  };
+
+  // "Present": capture the last keystroke even without blur, wait for every
+  // write (data, notes, title), validate all drafts, then create exactly one
+  // session from the persisted state. On any problem no session is created
+  // and the editor conducts to the slide concerned.
+  const onPresent = async () => {
+    if (launchingRef.current) return;
+    launchingRef.current = true;
+    setPresenting(true);
+    setLaunchError(null);
+    try {
+      const result = await store.flushAll();
+      if (!result.ok) {
+        if (result.firstProblemSlideId) setSelectedId(result.firstProblemSlideId);
+        setLaunchError(t("editor.launch_blocked"));
+        return;
+      }
+      const session = await createSession.mutateAsync({ deckId: id });
+      router.push(`/host/${session.pin}`);
+    } catch (error) {
+      setLaunchError(error instanceof Error ? error.message : t("editor.launch_error"));
+    } finally {
+      launchingRef.current = false;
+      setPresenting(false);
+    }
+  };
+
+  // Back navigation guard: finalize fields and wait for writes; on failure
+  // stay in the editor with fix / retry / leave-without-saving options.
+  const onBack = async () => {
+    if (!snapshot.dirty) {
+      router.push("/presentations");
+      return;
+    }
+    const result = await store.flushAll();
+    if (result.ok) router.push("/presentations");
+    else setShowExitDialog(true);
+  };
+
+  // Native exit protection only while changes risk being lost.
+  useEffect(() => {
+    if (!snapshot.dirty) return;
+    const handler = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [snapshot.dirty]);
+
+  // Tab title follows the confirmed deck title.
+  useEffect(() => {
+    if (!snapshot.titleDirty && snapshot.title) {
+      document.title = `${snapshot.title} · ${APP_NAME}`;
+    }
+  }, [snapshot.title, snapshot.titleDirty]);
 
   // Modal lifecycle (WCAG 2.2): focus moves into the dialog on open and back
   // to the trigger on close; Escape closes; Tab/Shift+Tab are trapped inside
@@ -110,93 +293,75 @@ export default function DeckEditor({ id }: { id: string }) {
     };
   }, [showAddModal]);
 
-  if (deckQuery.isLoading) {
-    return <main className="min-h-screen bg-canvas p-8 text-ink">{t("editor.loading_deck")}</main>;
-  }
-  if (deckQuery.error || !deckQuery.data) {
-    return (
-      <main className="min-h-screen bg-canvas p-8 text-ink">
-        <p className="text-danger">
-          {deckQuery.error?.message ?? t("decks.not_found")}
-        </p>
-        <p className="mt-2">
-          <Link href="/presentations" className="text-primary underline underline-offset-2">
-            {t("decks.back")}
-          </Link>
-        </p>
-      </main>
-    );
-  }
+  // First slide with a save problem, for the contextual banner.
+  const problemId =
+    snapshot.order.find((sid) => {
+      const status = snapshot.slides[sid]?.status;
+      return status === "error" || status === "conflict";
+    }) ?? null;
+  const problem = problemId ? snapshot.slides[problemId] : null;
 
-  const deck = deckQuery.data;
-  const serverSlides = deck.slides as DeckSlide[];
-  // Display order: server order unless a drag reordered locally (optimistic,
-  // rolled back on mutation error).
-  const slides = orderedIds
-    ? orderedIds.map((sid) => serverSlides.find((s) => s.id === sid)).filter((s) => s !== undefined)
-    : serverSlides;
-  const selected = slides.find((s) => s.id === selectedId) ?? slides[0] ?? null;
-
-  // Individual slide drag&drop in the sidebar (in addition to up/down buttons).
-  const onSlidesDragEnd = (e: DragEndEvent) => {
-    const { active, over } = e;
-    if (!over || active.id === over.id) return;
-    const from = slides.findIndex((s) => s.id === active.id);
-    const to = slides.findIndex((s) => s.id === over.id);
-    if (from < 0 || to < 0) return;
-    setOrderedIds(arrayMove(slides.map((s) => s.id), from, to));
-    moveSlide.mutate({ deckId: id, slideId: String(active.id), toIndex: to });
-    // Selection is preserved: selectedId is untouched by the reorder.
-  };
-
-  // Title edits save on blur only: no save button, no Enter handling.
-  const startEditTitle = () => {
-    setTitleDraft(deck.title);
-    setEditingTitle(true);
-  };
-  const saveTitle = () => {
-    const title = titleDraft.trim();
-    setEditingTitle(false);
-    if (title && title !== deck.title) rename.mutate({ id, title });
+  const reloadConflictedSlide = async (slideId: string) => {
+    const fresh = await utils.decks.get.fetch({ id });
+    store.syncFromServer({
+      title: fresh.title,
+      titleVersion: fresh.version,
+      slides: toSlideDraftInputs(fresh.slides),
+      forceSlideIds: [slideId],
+    });
   };
 
   return (
-    <>
-      <main
-        className="flex min-h-screen flex-col bg-canvas p-4 text-ink sm:p-8 md:h-dvh md:min-h-0 md:overflow-hidden"
-        inert={showAddModal ? true : undefined}
-      >
-      {/* Left column: editable deck title, add-slide button, then the slide
-          list (scrollable, thin separator with the right part). Right column:
-          preview + editor for the selected slide. */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto md:grid-cols-[280px_minmax(0,1fr)] md:overflow-hidden">
-        <aside className="flex min-h-0 flex-col gap-2 border-line md:border-r md:pr-4">
-          {editingTitle ? (
-            <input
-              autoFocus
-              value={titleDraft}
-              onChange={(e) => setTitleDraft(e.target.value)}
-              onBlur={saveTitle}
-              maxLength={DECK_TITLE_MAX_LENGTH}
-              aria-label={t("editor.title")}
-              className="w-full rounded-control border border-line-strong bg-surface px-2 py-1 text-xl font-bold text-ink"
-            />
+    <div className="flex h-dvh min-h-0 flex-col bg-canvas text-ink">
+      <EditorHeader
+        onBack={() => void onBack()}
+        userLabel={userLabel}
+        onPresent={() => void onPresent()}
+        presenting={presenting}
+        presentDisabled={slides.length === 0}
+      />
+      {problem && problemId && (
+        <div role="alert" className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2 text-sm text-danger">
+          <span className="min-w-0 flex-1 truncate">
+            {problem.conflict ? t("editor.save_status_conflict") : problem.error}
+          </span>
+          {problem.conflict ? (
+            <button
+              type="button"
+              onClick={() => void reloadConflictedSlide(problemId)}
+              className="shrink-0 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
+            >
+              {t("editor.conflict_reload")}
+            </button>
           ) : (
             <button
               type="button"
-              onClick={startEditTitle}
-              title={t("editor.title")}
-              className="block w-full truncate text-left text-xl font-bold text-ink transition-colors duration-fast hover:text-primary"
+              onClick={() => store.retrySlide(problemId)}
+              className="shrink-0 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
             >
-              {deck.title}
+              {t("editor.retry")}
             </button>
           )}
+        </div>
+      )}
+      {launchError && (
+        <p role="alert" className="border-b border-line bg-surface px-4 py-2 text-sm text-danger">
+          {launchError}
+        </p>
+      )}
+      <main
+        className="flex min-h-0 flex-1 flex-col p-4 sm:p-6"
+        inert={showAddModal || showExitDialog ? true : undefined}
+      >
+      {/* Left column: add-slide button, then the slide list (scrollable, thin
+          separator with the right part). Right column: preview + notes +
+          editor for the selected slide. The deck title lives in the header. */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-y-auto md:grid-cols-[280px_minmax(0,1fr)] md:overflow-hidden">
+        <aside className="flex min-h-0 flex-col gap-2 border-line md:border-r md:pr-4">
           <div>
-            <div>
-              <Button type="button" ref={addSlideTriggerRef} onClick={() => setShowAddModal(true)}>
-                {t("editor.add_slide_button")}
-              </Button>
-            </div>
+            <Button type="button" ref={addSlideTriggerRef} onClick={() => setShowAddModal(true)}>
+              {t("editor.add_slide_button")}
+            </Button>
           </div>
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
             {t("editor.slides")}
@@ -217,9 +382,10 @@ export default function DeckEditor({ id }: { id: string }) {
                     index={index}
                     total={slides.length}
                     selected={selected?.id === slide.id}
-                    onSelect={() => setSelectedId(slide.id)}
+                    hasProblem={snapshot.slides[slide.id]?.status === "error" || snapshot.slides[slide.id]?.status === "conflict" || snapshot.slides[slide.id]?.status === "invalid"}
+                    onSelect={() => selectSlide(slide.id)}
                     onMove={(toIndex) => moveSlide.mutate({ deckId: id, slideId: slide.id, toIndex })}
-                    onDelete={() => deleteSlide.mutate({ deckId: id, slideId: slide.id })}
+                    onDelete={() => onDeleteSlide(slide)}
                   />
                 ))}
                 {slides.length === 0 && (
@@ -237,6 +403,7 @@ export default function DeckEditor({ id }: { id: string }) {
               position={slides.findIndex((s) => s.id === selected.id) + 1}
             />
           )}
+          {selected && <SpeakerNotesEditor key={selected.id} slide={selected} />}
           {selected ? (
             <SlideEditor key={selected.id} deckId={id} slide={selected} />
           ) : (
@@ -246,8 +413,8 @@ export default function DeckEditor({ id }: { id: string }) {
       </div>
 
       </main>
-      {/* The modal must live OUTSIDE the inert main, otherwise its buttons
-          stay non-interactive while the dialog is open. */}
+      {/* The modals must live OUTSIDE the inert main, otherwise their buttons
+          stay non-interactive while a dialog is open. */}
       <AddSlideModal
         open={showAddModal}
         onClose={() => setShowAddModal(false)}
@@ -256,7 +423,74 @@ export default function DeckEditor({ id }: { id: string }) {
         id={id}
         categoryLabelsMap={categoryLabelsMap}
       />
-    </>
+      {showExitDialog && (
+        <ExitDialog
+          onFix={() => {
+            setShowExitDialog(false);
+            const result = snapshot.order.find((sid) => {
+              const status = snapshot.slides[sid]?.status;
+              return status === "error" || status === "conflict" || status === "invalid";
+            });
+            if (result) setSelectedId(result);
+          }}
+          onRetry={() => {
+            void (async () => {
+              const result = await store.flushAll();
+              if (result.ok) router.push("/presentations");
+            })();
+          }}
+          onDiscard={() => router.push("/presentations")}
+        />
+      )}
+    </div>
+  );
+}
+
+// Unsaved-changes exit dialog (spec §7): fix the problems, retry the writes,
+// or leave without saving the remaining changes (already-saved work is keep).
+function ExitDialog({
+  onFix,
+  onRetry,
+  onDiscard,
+}: {
+  onFix: () => void;
+  onRetry: () => void;
+  onDiscard: () => void;
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    dialogRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onFix();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onFix]);
+  return (
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4">
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={t("editor.exit_title")}
+        className="w-full max-w-md rounded-card border border-line bg-surface p-6 text-ink shadow-raised focus:outline-none"
+      >
+        <h2 className="text-lg font-bold">{t("editor.exit_title")}</h2>
+        <p className="mt-2 text-sm text-ink-muted">{t("editor.exit_message")}</p>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button type="button" onClick={onFix}>
+            {t("editor.exit_correct")}
+          </Button>
+          <Button type="button" variant="outline" onClick={onRetry}>
+            {t("editor.retry")}
+          </Button>
+          <Button type="button" variant="destructive" onClick={onDiscard}>
+            {t("editor.exit_discard")}
+          </Button>
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -268,6 +502,7 @@ function SortableSlideItem({
   index,
   total,
   selected,
+  hasProblem,
   onSelect,
   onMove,
   onDelete,
@@ -276,6 +511,7 @@ function SortableSlideItem({
   index: number;
   total: number;
   selected: boolean;
+  hasProblem: boolean;
   onSelect: () => void;
   onMove: (toIndex: number) => void;
   onDelete: () => void;
@@ -284,9 +520,17 @@ function SortableSlideItem({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: slide.id,
   });
+  const itemRef = useRef<HTMLLIElement | null>(null);
+  // Keep the selected slide visible in the list (notably after an add).
+  useEffect(() => {
+    if (selected) itemRef.current?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
   return (
     <li
-      ref={setNodeRef}
+      ref={(node) => {
+        setNodeRef(node);
+        itemRef.current = node;
+      }}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={`rounded-control border p-2 text-sm ${
         isDragging ? "opacity-40" : ""
@@ -323,13 +567,18 @@ function SortableSlideItem({
           className="block min-w-0 flex-1 text-left"
         >
           <span className="flex items-center gap-2">
-            <span className="w-5 shrink-0 text-right font-mono text-xs text-ink-muted">
+            <span className={`w-5 shrink-0 text-right font-mono text-xs ${selected ? "font-bold text-primary" : "text-ink-muted"}`}>
               {index + 1}
             </span>
             <SlideTypeIcon type={slide.type} className="h-4 w-4 shrink-0 text-ink-muted" />
             <span className="min-w-0 flex-1 truncate font-medium text-ink">
               {slideTypeName(slide.type)}
             </span>
+            {hasProblem && (
+              <span className="text-danger" aria-label={t("editor.save_status_invalid")}>
+                ⚠
+              </span>
+            )}
             {slide.timerSeconds != null && (
               <span className="shrink-0 font-mono text-xs text-ink-muted">{slide.timerSeconds}s</span>
             )}
@@ -385,7 +634,7 @@ function AddSlideModal({
   open: boolean;
   onClose: () => void;
   dialogRef: React.RefObject<HTMLDivElement | null>;
-  addSlide: { isPending: boolean; isError: boolean; error: { message: string } | null; mutate: (v: { id: string; type: SlideTypeName }) => void };
+  addSlide: { isPending: boolean; isError: boolean; error: { message: string } | null; mutate: (v: { id: string; type: SlideTypeName }, opts?: { onSuccess?: (created: { id: string }) => void }) => void };
   id: string;
   categoryLabelsMap: Record<SlideCategory, string>;
 }) {
@@ -477,6 +726,7 @@ function AddSlideModal({
 }
 
 // Read-only summary of the selected slide's content, shown above the editor.
+// Fed with the effective (draft-merged) slide: it reflects typing immediately.
 function SlidePreview({ slide, position }: { slide: DeckSlide; position: number }) {
   const d = slide.data;
   return (

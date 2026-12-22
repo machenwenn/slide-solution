@@ -123,18 +123,22 @@ export async function settleAfterDrag(page: Page): Promise<void> {
 }
 
 /** On a deck editor with a slide selected: set its timer to the max (300s)
- *  and save, so slow drag&drop e2e steps never race the slide auto-lock.
- *  The timer field is the spinbutton labelled "Duration (seconds)" (English
- *  UI); success is proven by the updateSlide mutation response, not by a
- *  "Saved" toast that may already be on screen. */
+ *  and wait for the autosave, so slow drag&drop e2e steps never race the
+ *  slide auto-lock. The timer field is the spinbutton labelled "Duration
+ *  (seconds)" (English UI); success is proven by the updateSlide mutation
+ *  response (autosave fires after the debounce), not by a "Saved" toast. */
 export async function setSlideTimerMax(host: Page): Promise<void> {
   const timer = host.getByRole("spinbutton", { name: /Duration/ });
-  await timer.fill("300");
-  const save = host.getByRole("button", { name: "Save slide", exact: true });
   await Promise.all([
     host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok()),
-    save.click(),
+    timer.fill("300"),
   ]);
   await expect(timer).toHaveValue("300");
+}
+
+/** Waits for the autosave of the current slide (debounced updateSlide
+ *  mutation) after a field edit. Set the wait up BEFORE the edit. */
+export function waitForSlideSaved(host: Page): Promise<unknown> {
+  return host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
 }
 //

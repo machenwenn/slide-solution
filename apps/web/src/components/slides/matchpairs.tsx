@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { pointerWithin, useDraggable, useDroppable } from "@dnd-kit/core";
 import {
@@ -26,20 +26,23 @@ type Pair = MatchPair;
 
 function MatchPairsEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
+  const { notify } = editor;
   const data = slide.data as MatchPairsSlideData;
   const [question, setQuestion] = useState(data.question);
   const [pairs, setPairs] = useState<Pair[]>(data.pairs.map((p) => ({ ...p })));
+  useEffect(() => {
+    notify(
+      { type: "matchpairs", question, pairs },
+      question.trim() !== "" && pairs.every((p) => p.prompt.trim() !== "" && p.answer.trim() !== ""),
+    );
+  }, [notify, question, pairs]);
   const setPair = (i: number, field: keyof Pair, value: string) => {
     const next = pairs.map((p, j) => (j === i ? { ...p, [field]: value } : p));
     setPairs(next);
   };
   return (
     <SlideEditorFrame slide={slide}>
-      <EditorCommon
-        editor={editor}
-        showTitle={false}
-        onSave={() => editor.save({ type: "matchpairs", question, pairs })}
-      >
+      <EditorCommon editor={editor} showTitle={false}>
         <label className="flex flex-col gap-1 text-sm">
           {t("editor.question")}
           <textarea

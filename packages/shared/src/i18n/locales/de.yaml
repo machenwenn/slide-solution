@@ -40,6 +40,26 @@ editor.options_poll: Optionen (2–8)
 editor.options_quiz: "Optionen (2–4, jede richtige Antwort ankreuzen)"
 editor.poll_question: Umfragefrage
 editor.preview: Vorschau
+editor.save_status_saved: Alle Änderungen gespeichert
+editor.save_status_pending: Ungespeicherte Änderungen
+editor.save_status_saving: "Speichern…"
+editor.save_status_invalid: Einige Felder sind ungültig
+editor.save_status_error: Änderungen nicht gespeichert
+editor.save_status_conflict: In einem anderen Tab geändert
+editor.retry: Erneut versuchen
+editor.conflict_reload: Folie neu laden (Entwurf verwerfen)
+editor.speaker_notes_label: Moderationsnotiz
+editor.speaker_notes_placeholder: Notiz für diese Folie eingeben…
+editor.speaker_notes_private: Nur für den Moderator sichtbar
+editor.speaker_notes_count: "{count}/{max}"
+editor.menu_unavailable: Menü (noch keine Aktionen verfügbar)
+editor.launch_blocked: Behebe die markierten Probleme vor dem Präsentieren.
+editor.launch_error: Sitzung konnte nicht gestartet werden.
+editor.exit_title: Ungespeicherte Änderungen
+editor.exit_message: Einige Änderungen konnten nicht gespeichert werden. Bereits Gespeichertes bleibt erhalten.
+editor.exit_correct: Probleme beheben
+editor.exit_discard: Ohne Speichern verlassen
+editor.confirm_delete_draft: Diese Folie hat ungespeicherte Änderungen. Trotzdem löschen?
 editor.prompt: Aufforderung
 editor.question: Frage
 editor.save: Folie speichern

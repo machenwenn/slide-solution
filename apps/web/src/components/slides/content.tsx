@@ -1,20 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { t, type ContentSlideData } from "@slide-solution/shared";
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
 function ContentEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
+  const { notify } = editor;
   const data = slide.data as ContentSlideData;
   const [body, setBody] = useState(data.body);
+  useEffect(() => {
+    notify({ type: "content", body }, body.trim() !== "");
+  }, [notify, body]);
   return (
     <SlideEditorFrame slide={slide}>
-      <EditorCommon
-        editor={editor}
-        onSave={() => editor.save({ type: "content", body })}
-      >
+      <EditorCommon editor={editor}>
         <label className="flex flex-col gap-1 text-sm">
           {t("editor.body")}
           <textarea

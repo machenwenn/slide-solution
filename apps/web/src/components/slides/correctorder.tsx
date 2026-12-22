@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -24,9 +24,16 @@ import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types"
 
 function CorrectOrderEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
+  const { notify } = editor;
   const data = slide.data as CorrectOrderSlideData;
   const [question, setQuestion] = useState(data.question);
   const [statements, setStatements] = useState<string[]>([...data.statements]);
+  useEffect(() => {
+    notify(
+      { type: "correctorder", question, statements },
+      question.trim() !== "" && statements.every((s) => s.trim() !== ""),
+    );
+  }, [notify, question, statements]);
   const move = (i: number, dir: -1 | 1) => {
     const j = i + dir;
     if (j < 0 || j >= statements.length) return;
@@ -36,11 +43,7 @@ function CorrectOrderEditor({ deckId, slide }: SlideEditorProps) {
   };
   return (
     <SlideEditorFrame slide={slide}>
-      <EditorCommon
-        editor={editor}
-        showTitle={false}
-        onSave={() => editor.save({ type: "correctorder", question, statements })}
-      >
+      <EditorCommon editor={editor} showTitle={false}>
         <label className="flex flex-col gap-1 text-sm">
           {t("editor.question")}
           <textarea

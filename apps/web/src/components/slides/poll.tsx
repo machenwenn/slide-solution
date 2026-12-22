@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { slideHeadingTitle, t, tPlural, type PollAggregate, type PollSlideData } from "@slide-solution/shared";
 import { EditorCommon, OptionsEditor, SlideEditorFrame, useSlideEditor } from "./editor";
 import { RevealPending } from "./shared";
@@ -9,15 +9,19 @@ import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types"
 
 function PollEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
+  const { notify } = editor;
   const data = slide.data as PollSlideData;
   const [question, setQuestion] = useState(data.question);
   const [options, setOptions] = useState<string[]>([...data.options]);
+  useEffect(() => {
+    notify(
+      { type: "poll", question, options },
+      question.trim() !== "" && options.every((o) => o.trim() !== ""),
+    );
+  }, [notify, question, options]);
   return (
     <SlideEditorFrame slide={slide}>
-      <EditorCommon
-        editor={editor}
-        onSave={() => editor.save({ type: "poll", question, options })}
-      >
+      <EditorCommon editor={editor}>
         <label className="flex flex-col gap-1 text-sm">
           {t("editor.poll_question")}
           <textarea

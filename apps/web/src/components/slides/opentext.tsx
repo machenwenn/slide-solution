@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   t,
   tPlural,
@@ -20,14 +20,15 @@ function openTextAnswers(results: SlideViewProps["results"]): OpenTextAnswerView
 
 function OpenTextEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
+  const { notify } = editor;
   const data = slide.data as OpenTextSlideData;
   const [prompt, setPrompt] = useState(data.prompt);
+  useEffect(() => {
+    notify({ type: "opentext", prompt }, prompt.trim() !== "");
+  }, [notify, prompt]);
   return (
     <SlideEditorFrame slide={slide}>
-      <EditorCommon
-        editor={editor}
-        onSave={() => editor.save({ type: "opentext", prompt })}
-      >
+      <EditorCommon editor={editor}>
         <label className="flex flex-col gap-1 text-sm">
           {t("editor.prompt")}
           <textarea

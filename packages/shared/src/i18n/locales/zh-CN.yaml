@@ -40,6 +40,26 @@ editor.options_poll: 选项（2–8 个）
 editor.options_quiz: 选项（2–4 个，勾选所有正确答案）
 editor.poll_question: 投票问题
 editor.preview: 预览
+editor.save_status_saved: 所有更改已保存
+editor.save_status_pending: 有未保存的更改
+editor.save_status_saving: 正在保存…
+editor.save_status_invalid: 部分字段无效
+editor.save_status_error: 更改未保存
+editor.save_status_conflict: 已在另一个标签页中修改
+editor.retry: 重试
+editor.conflict_reload: 重新加载幻灯片（放弃我的草稿）
+editor.speaker_notes_label: 演讲者备注
+editor.speaker_notes_placeholder: 输入此幻灯片的备注…
+editor.speaker_notes_private: 仅演讲者可见
+editor.speaker_notes_count: "{count}/{max}"
+editor.menu_unavailable: 菜单（暂无可用操作）
+editor.launch_blocked: 请先修复标出的问题再演示。
+editor.launch_error: 无法启动会话。
+editor.exit_title: 未保存的更改
+editor.exit_message: 部分更改无法保存。已保存的内容会保留。
+editor.exit_correct: 修复问题
+editor.exit_discard: 不保存直接离开
+editor.confirm_delete_draft: 此幻灯片有未保存的更改。仍要删除吗？
 editor.prompt: 提示词
 editor.question: 问题
 editor.save: 保存幻灯片

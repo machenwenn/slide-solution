@@ -1,13 +1,16 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { effectiveSlideTimer, slideTimerSchema, slideTypeName, SLIDE_TIMER_MAX_SECONDS, SLIDE_TIMER_MIN_SECONDS, t, type SlideData } from "@slide-solution/shared";
-import { trpc } from "@/lib/trpc";
+import { useDeckDraft } from "@/lib/deck-draft-context";
 import { Button, Card, Input } from "@slide-solution/ui";
 import type { EditorSlide } from "./types";
 
-// Shared editor plumbing: title + timer fields and the save mutation, so
-// each slide type's editor only renders its own fields.
+// Shared editor plumbing: title + timer fields bound to the draft controller.
+// There is no save button anymore: every keystroke updates the local draft
+// (and the preview immediately) and the controller persists valid changes
+// after a debounce. Invalid intermediate states are kept locally and never
+// replace the last valid value in the database.
 
 // Omit distributes over the SlideData union so each call site can pass only
 // its own type's fields (excess property checks stay per-member).
@@ -22,25 +25,44 @@ export function useSlideEditor(
   slide: EditorSlide,
   opts?: { noTimer?: boolean },
 ) {
-  const utils = trpc.useUtils();
+  const { store } = useDeckDraft();
   const [title, setTitle] = useState(slide.data.title);
   const [timer, setTimer] = useState(String(effectiveSlideTimer(slide.type, slide.timerSeconds) ?? ""));
   const timerValid = opts?.noTimer || slideTimerSchema.safeParse(Number(timer)).success;
-  const update = trpc.decks.updateSlide.useMutation({
-    onSuccess: () => utils.decks.get.invalidate({ id: deckId }),
-  });
-  const save = (data: SlideDataWithoutTitle) => {
+  // Latest type-specific payload pushed by the concrete editor; re-emitted
+  // when the shared title/timer fields change.
+  const lastDataRef = useRef<{ data: SlideDataWithoutTitle; valid: boolean } | null>(null);
+
+  const emit = useCallback(() => {
+    const entry = lastDataRef.current;
+    if (!entry) return;
+    const timerSeconds = opts?.noTimer ? null : Number(timer);
     // The discriminated union is re-narrowed server-side by slideDataSchema;
     // here we only merge the shared title field into the type-specific data.
-    if (!timerValid) return;
-    update.mutate({
-      deckId,
-      slideId: slide.id,
-      data: { ...data, title },
-      timerSeconds: opts?.noTimer ? null : Number(timer),
-    });
-  };
-  return { title, setTitle, timer, setTimer, timerValid, save, update };
+    store.setSlideData(
+      slide.id,
+      { ...entry.data, title },
+      timerSeconds,
+      entry.valid && timerValid,
+    );
+  }, [store, slide.id, title, timer, timerValid, opts?.noTimer]);
+
+  // Re-emit the last payload when title/timer change. On mount lastDataRef
+  // is still null: nothing is written when the editor opens.
+  useEffect(() => {
+    emit();
+  }, [emit]);
+
+  /** Called by the concrete type editor whenever its own fields change. */
+  const notify = useCallback(
+    (data: SlideDataWithoutTitle, valid = true) => {
+      lastDataRef.current = { data, valid };
+      emit();
+    },
+    [emit],
+  );
+
+  return { title, setTitle, timer, setTimer, timerValid, notify };
 }
 
 export type SlideEditor = ReturnType<typeof useSlideEditor>;
@@ -64,19 +86,14 @@ export function SlideEditorFrame({
 
 export function EditorCommon({
   editor,
-  onSave,
   children,
   showTitle = true,
   showTimer = true,
-  canSave = true,
 }: {
   editor: SlideEditor;
-  onSave: () => void;
   children?: ReactNode;
   showTitle?: boolean;
   showTimer?: boolean;
-  /** Extra gate for the save button (e.g. quiz requires >= 1 correct option). */
-  canSave?: boolean;
 }) {
   return (
     <>
@@ -110,20 +127,6 @@ export function EditorCommon({
       </label>
       )}
       {children}
-      <div className="flex items-center gap-2">
-        <Button
-          type="button"
-          onClick={onSave}
-          disabled={!editor.timerValid || !canSave || editor.update.isPending}
-          loading={editor.update.isPending}
-        >
-          {t("editor.save")}
-        </Button>
-        {editor.update.error && (
-          <span role="alert" className="text-sm text-danger">{editor.update.error.message}</span>
-        )}
-        {editor.update.isSuccess && <span className="text-sm text-success">{t("editor.saved")}</span>}
-      </div>
     </>
   );
 }

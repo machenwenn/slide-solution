@@ -1,0 +1,96 @@
+"use client";
+
+import { useRef } from "react";
+import { DECK_TITLE_MAX_LENGTH, t } from "@slide-solution/shared";
+import { useDeckDraft } from "@/lib/deck-draft-context";
+import { Button } from "@slide-solution/ui";
+import { SaveStatusIndicator } from "./save-status-indicator";
+
+// Dedicated header for the editor route only (spec §3): back arrow, disabled
+// menu (no action yet — no fake entries), editable deck title with the save
+// indicator adjacent, flexible space, host identity, and the single primary
+// "Present" action. The generic UserHeader stays on all other pages.
+export function EditorHeader({
+  onBack,
+  userLabel,
+  onPresent,
+  presenting,
+  presentDisabled,
+}: {
+  onBack: () => void;
+  userLabel: string;
+  onPresent: () => void;
+  presenting: boolean;
+  presentDisabled: boolean;
+}) {
+  const { store, snapshot } = useDeckDraft();
+  // IME composition guard: Enter must not finalize while a composition
+  // (e.g. Chinese input) is in progress.
+  const composingRef = useRef(false);
+
+  return (
+    <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 sm:px-6">
+      <button
+        type="button"
+        onClick={onBack}
+        aria-label={t("decks.back")}
+        title={t("decks.back")}
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-line-strong text-ink transition-colors duration-fast hover:bg-surface-muted"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+          <path d="M19 12H5" />
+          <path d="M12 19l-7-7 7-7" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        disabled
+        aria-label={t("editor.menu_unavailable")}
+        title={t("editor.menu_unavailable")}
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-line-strong text-ink-muted disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
+          <path d="M4 7h16" />
+          <path d="M4 12h16" />
+          <path d="M4 17h16" />
+        </svg>
+      </button>
+      <div className="flex min-w-0 items-center gap-2">
+        <input
+          value={snapshot.title}
+          onChange={(e) => store.setTitle(e.target.value)}
+          onBlur={() => void store.flushTitle()}
+          onCompositionStart={() => {
+            composingRef.current = true;
+          }}
+          onCompositionEnd={() => {
+            composingRef.current = false;
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !composingRef.current) {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
+          maxLength={DECK_TITLE_MAX_LENGTH}
+          aria-label={t("editor.title")}
+          aria-invalid={!snapshot.titleValid}
+          className="w-48 min-w-0 truncate rounded-control border border-transparent bg-transparent px-2 py-1 text-lg font-bold text-ink transition-colors duration-fast hover:border-line-strong focus:border-line-strong focus:bg-surface focus:outline-none sm:w-64"
+        />
+        <SaveStatusIndicator />
+      </div>
+      <div className="flex-1" />
+      <span className="hidden max-w-40 truncate text-sm text-ink-muted md:inline" title={userLabel}>
+        {userLabel}
+      </span>
+      <Button
+        type="button"
+        onClick={onPresent}
+        disabled={presentDisabled || presenting}
+        loading={presenting}
+      >
+        {presenting ? t("editor.starting") : t("editor.start_live")}
+      </Button>
+    </header>
+  );
+}

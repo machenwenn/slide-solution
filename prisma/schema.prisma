@@ -31,6 +31,9 @@ model Deck {
   id        String        @id @default(cuid())
   title     String
   createdAt DateTime      @default(now())
+  // Optimistic-concurrency token: content mutations increment it atomically
+  // under a where-condition on the caller's expected version.
+  version   Int           @default(0)
   ownerId   String
   owner     User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
   slides    Slide[]
@@ -51,6 +54,9 @@ model Slide {
   // Private host note, never exposed in public/session flows.
   // Null = no note; whitespace-only is stored as null.
   speakerNotes String?
+  // Optimistic-concurrency token shared by data and note mutations so all
+  // writes to the same slide serialize on one version.
+  version      Int     @default(0)
 
   @@unique([deckId, position])
 }

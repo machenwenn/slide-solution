@@ -21,13 +21,13 @@ import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types"
 function SpinnerEditor({ deckId, slide }: SlideEditorProps) {
   // The spinner has no timer setting.
   const editor = useSlideEditor(deckId, slide, { noTimer: true });
+  const { notify } = editor;
+  useEffect(() => {
+    notify({ type: "spinner" });
+  }, [notify]);
   return (
     <SlideEditorFrame slide={slide}>
-      <EditorCommon
-        editor={editor}
-        onSave={() => editor.save({ type: "spinner" })}
-        showTimer={false}
-      />
+      <EditorCommon editor={editor} showTimer={false} />
     </SlideEditorFrame>
   );
 }
