@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { createDeckWithQuiz, joinPlayer, registerHost, startSession } from "../support/test-utils";
+import { createDeckWithQuiz, joinPlayer, registerHost, setSlideTimerMax, startSession } from "../support/test-utils";
 
 // Projector full-screen composition (spec lot 10): after the lobby the two top
 // header bars (QR + link, connected count) are gone; chrome lives in corners —
@@ -11,6 +11,8 @@ import { createDeckWithQuiz, joinPlayer, registerHost, startSession } from "../s
 test("projector live phase: corner layout, no top headers, no page scrollbar", async ({ browser }) => {
   const host = await registerHost(browser, "proj");
   await createDeckWithQuiz(host, "Layout deck");
+  // Long timer so the corner assertions never race the auto-lock.
+  await setSlideTimerMax(host);
   const pin = await startSession(host);
   const player = await joinPlayer(browser, pin, "P1");
   // Leave the lobby: the first slide goes live.
