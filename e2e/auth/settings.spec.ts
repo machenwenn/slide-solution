@@ -13,6 +13,10 @@ test("anonymous /settings redirects to /login", async ({ page }) => {
 test("display name: set, persist after reload, clear", async ({ page }) => {
   const email = uniqueEmail("set");
   await register(page, email);
+  // Wait for the post-register redirect: the session cookie is only set once
+  // the register mutation resolves, and goto("/settings") before that would
+  // bounce to /login.
+  await expect(page).toHaveURL(/\/profile$/);
   await page.goto("/settings");
   const field = page.getByLabel("Display name");
   await field.fill("QA Host");
@@ -34,6 +38,8 @@ test("password change: mismatch and wrong current password show localized errors
   const email = uniqueEmail("pw");
   const password = "oldpassword1";
   await register(page, email, password);
+  // Same as above: wait for the session to be established before /settings.
+  await expect(page).toHaveURL(/\/profile$/);
   await page.goto("/settings");
 
   const current = page.getByLabel("Current password");
