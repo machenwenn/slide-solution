@@ -1,5 +1,5 @@
 import type { Server } from "socket.io";
-import { listRooms, type RoomRuntime } from "../store";
+import { getRoom, listRooms, type RoomRuntime } from "../store";
 import { applyIntent } from "./session-engine";
 
 /**
@@ -20,6 +20,18 @@ export function armRoomTimer(io: Server, room: RoomRuntime, endsAt: number): voi
   if (room.timerHandle) clearTimeout(room.timerHandle);
   const delay = Math.max(0, endsAt - Date.now());
   room.timerHandle = setTimeout(() => {
-    void applyIntent(io, room, "tick");
+    void applyIntent(io, room, "tick").then((applied) => {
+      // A tick can fire a fraction early: Node truncates fractional setTimeout
+      // delays down and the monotonic timer clock can lead Date.now(), so the
+      // callback may run while now < phaseEndsAt. The machine refuses such a
+      // tick (it must not lock before the deadline) and nothing else would
+      // re-arm — the slide would stay answerable past its deadline forever.
+      // Re-arm for the remaining delay instead; the delay shrinks to 0 and
+      // the next firing applies. Dead rooms (removed from the store) and
+      // rooms that left "show" meanwhile are never re-armed.
+      if (!applied && room.phase === "show" && room.phaseEndsAt !== null && getRoom(room.pin) === room) {
+        armRoomTimer(io, room, room.phaseEndsAt);
+      }
+    });
   }, delay);
 }
