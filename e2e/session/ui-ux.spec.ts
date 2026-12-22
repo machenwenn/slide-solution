@@ -10,21 +10,20 @@ import {
 // UI/UX rules E2E: slide timer min 5s in the editor, the 4-color quiz option
 // palette (yellow/blue/green/red) on all four surfaces (deck preview, host,
 // projector, player), and the countdown bar on the projector. Colors are
-// asserted as COMPUTED styles (semantic opt-* theme variables): light tints
-// (50 bg / 900 text / 600 border) on workspace surfaces, deep 950 bg with
-// 300 text and 500 border on the dark stage (projector) theme.
+// asserted as COMPUTED styles (semantic opt-* theme variables). The projector
+// uses the light product theme like every other surface since lot 10 follow-up
+// (no more dark stage theme), so all surfaces expect the light tints:
+// 50 bg / 900 text / 600 border (see globals.css :root).
 // The 2..4 quiz option bound is enforced server-side and in the editor
 // buttons (unit-tested in packages/shared/src/slides.test.ts).
 
-// Light workspace theme values (see globals.css :root).
+// Light product theme values (see globals.css :root).
 const LIGHT = [
   { border: "rgb(202, 138, 4)", bg: "rgb(254, 252, 232)" }, // yellow
   { border: "rgb(37, 99, 235)", bg: "rgb(239, 246, 255)" }, // blue
   { border: "rgb(22, 163, 74)", bg: "rgb(240, 253, 244)" }, // green
   { border: "rgb(220, 38, 38)", bg: "rgb(254, 242, 242)" }, // red
 ] as const;
-// Stage (projector) theme values (see globals.css [data-theme="stage"]).
-const STAGE_1 = { border: "rgb(234, 179, 8)", bg: "rgb(66, 32, 6)" };
 
 test("timer min 5, option colors on 4 surfaces, projector countdown bar", async ({ browser }) => {
   const host = await registerHost(browser, "ux");
@@ -76,10 +75,10 @@ test("timer min 5, option colors on 4 surfaces, projector countdown bar", async 
   await expect(host.locator("li").filter({ hasText: "Option 1" })).toHaveCSS("border-color", LIGHT[0].border);
   await expect(host.locator("li").filter({ hasText: "Option 2" })).toHaveCSS("border-color", LIGHT[1].border);
 
-  // --- Projector (stage theme): deep backgrounds, vivid borders ---
+  // --- Projector: light product theme like the other surfaces ---
   const projOpt1 = projector.locator("div", { hasText: /^Option 1$/ });
-  await expect(projOpt1).toHaveCSS("border-color", STAGE_1.border);
-  await expect(projOpt1).toHaveCSS("background-color", STAGE_1.bg);
+  await expect(projOpt1).toHaveCSS("border-color", LIGHT[0].border);
+  await expect(projOpt1).toHaveCSS("background-color", LIGHT[0].bg);
   const bar = projector.getByRole("progressbar");
   await expect(bar).toBeVisible();
   await expect(bar).toHaveAttribute("aria-valuemax", "10");
