@@ -1,0 +1,121 @@
+import type { Prisma } from "@prisma/client";
+
+export interface MediaDescriptor {
+  readonly assetId: string;
+  readonly width: number;
+  readonly height: number;
+  readonly mime: string;
+}
+
+export interface MediaRecord {
+  readonly id: string;
+  readonly ownerId: string | null;
+  readonly storageKey: string | null;
+  readonly width: number | null;
+  readonly height: number | null;
+  readonly mime: string;
+  readonly size: number;
+  readonly state: string;
+}
+
+export type MediaServiceErrorCode =
+  | "MEDIA_NOT_FOUND"
+  | "MEDIA_NOT_READY"
+  | "MEDIA_INCOMPLETE"
+  | "MEDIA_INVALID_INPUT"
+  | "MEDIA_UNSUPPORTED_FORMAT"
+  | "MEDIA_ANIMATED"
+  | "MEDIA_TOO_LARGE"
+  | "MEDIA_PIXELS_EXCEEDED"
+  | "MEDIA_QUOTA_EXCEEDED"
+  | "MEDIA_OPERATION_CONFLICT"
+  | "MEDIA_IMPORT_IN_PROGRESS"
+  | "MEDIA_IMPORT_FAILED"
+  | "MEDIA_DECODE_FAILED"
+  | "MEDIA_STORAGE_UNAVAILABLE"
+  | "MEDIA_STORAGE_CONFLICT"
+  | "MEDIA_API_DISABLED";
+
+export class MediaServiceError extends Error {
+  readonly code: MediaServiceErrorCode;
+
+  constructor(code: MediaServiceErrorCode, message: string) {
+    super(message);
+    this.name = "MediaServiceError";
+    this.code = code;
+  }
+}
+
+export function toMediaDescriptor(media: MediaRecord): MediaDescriptor {
+  if (media.state !== "ready") {
+    throw new MediaServiceError("MEDIA_NOT_READY", "Media is not available");
+  }
+  if (
+    !media.storageKey ||
+    media.width === null ||
+    media.height === null ||
+    media.width <= 0 ||
+    media.height <= 0 ||
+    media.size <= 0
+  ) {
+    throw new MediaServiceError("MEDIA_INCOMPLETE", "Media metadata is incomplete");
+  }
+  return {
+    assetId: media.id,
+    width: media.width,
+    height: media.height,
+    mime: media.mime,
+  };
+}
+
+const mediaRecordSelect = {
+  id: true,
+  ownerId: true,
+  storageKey: true,
+  width: true,
+  height: true,
+  mime: true,
+  size: true,
+  state: true,
+} satisfies Prisma.MediaSelect;
+
+export async function getOwnedMedia(
+  tx: Prisma.TransactionClient,
+  ownerId: string,
+  assetId: string,
+): Promise<MediaRecord> {
+  const media = await tx.media.findFirst({
+    where: { id: assetId, ownerId },
+    select: mediaRecordSelect,
+  });
+  if (!media) {
+    throw new MediaServiceError("MEDIA_NOT_FOUND", "Media not found");
+  }
+  return media;
+}
+
+export async function getOwnedMediaDescriptor(
+  tx: Prisma.TransactionClient,
+  ownerId: string,
+  assetId: string,
+): Promise<MediaDescriptor> {
+  return toMediaDescriptor(await getOwnedMedia(tx, ownerId, assetId));
+}
+
+export interface OrphanedSessionMediaReference {
+  readonly sessionId: string;
+  readonly slideId: string;
+  readonly imageId: string;
+}
+
+export async function listOrphanedSessionMediaReferences(
+  tx: Prisma.TransactionClient,
+): Promise<OrphanedSessionMediaReference[]> {
+  return tx.$queryRaw<OrphanedSessionMediaReference[]>`
+    SELECT ss."sessionId", ss.id AS "slideId", ss."imageId"
+    FROM "SessionSlide" ss
+    LEFT JOIN "Media" m ON m.id = ss."mediaId"
+    WHERE ss."imageId" IS NOT NULL AND m.id IS NULL
+    ORDER BY ss."sessionId", ss.position, ss.id
+  `;
+}

@@ -25,6 +25,7 @@ model User {
   createdAt      DateTime      @default(now())
   decks          Deck[]
   hostedSessions GameSession[]
+  media          Media[]
 }
 
 model Deck {
@@ -67,14 +68,24 @@ model Slide {
 }
 
 model Media {
-  id          String   @id @default(cuid())
-  path        String
-  mime        String
-  size        Int
-  createdAt   DateTime @default(now())
-  ownerDeckId String
-  ownerDeck   Deck     @relation(fields: [ownerDeckId], references: [id], onDelete: Cascade)
-  slides      Slide[]
+  id            String         @id @default(cuid())
+  path          String
+  storageKey    String?
+  mime          String
+  size          Int
+  width         Int?
+  height        Int?
+  state         String         @default("ready")
+  createdAt     DateTime       @default(now())
+  ownerId       String?
+  owner         User?          @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  ownerDeckId   String?
+  ownerDeck     Deck?          @relation(fields: [ownerDeckId], references: [id], onDelete: SetNull)
+  slides        Slide[]
+  sessionSlides SessionSlide[]
+
+  @@index([ownerId])
+  @@index([ownerDeckId])
 }
 
 // The original slide ID is stable on the wire and scoped to a single run.
@@ -87,6 +98,8 @@ model SessionSlide {
   data         Json
   timerSeconds Int?
   imageId      String?
+  mediaId      String?
+  media        Media?      @relation(fields: [mediaId], references: [id], onDelete: Restrict)
   // Frozen copy of the slide's speaker note at launch time. Readable only by
   // the authenticated host through sessions.getSpeakerNote; never broadcast.
   speakerNotes String?
@@ -94,6 +107,7 @@ model SessionSlide {
 
   @@id([sessionId, id])
   @@unique([sessionId, position])
+  @@index([mediaId])
 }
 
 model GameSession {
@@ -202,4 +216,21 @@ model StructuralOperation {
 
   @@index([deckId])
   @@index([createdAt])
+}
+
+model MediaImportOperation {
+  ownerId     String
+  key         String
+  deckId      String
+  payloadHash String
+  assetId     String?
+  storageKey  String?
+  state       String   @default("processing")
+  errorCode   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@id([ownerId, key])
+  @@index([assetId])
+  @@index([state, createdAt])
 }
