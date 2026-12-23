@@ -1,6 +1,6 @@
 # Media storage and retention
 
-Status: schema and lifecycle foundation only. Import and reading endpoints remain disabled until their service, persistent volume, and integration are ready.
+Status: schema, lifecycle, import, and authorized reading services are implemented. Both dedicated endpoints are disabled by default; activation requires D's integration and an attested persistent volume.
 
 ## Ownership and compatibility
 
@@ -53,7 +53,9 @@ Sharp 0.35.5 (Apache-2.0) is a direct, self-hosted dependency. JPEG, PNG, and We
 | `MEDIA_IMPORT_POLL_MS` | `50` | Retry polling interval. |
 | `MEDIA_IMPORT_STALE_MS` | `300000` | Abandoned operation lease before controlled takeover. |
 
-The route returns 503 when enabled without an attested persistent volume. Setting these variables is an activation decision for the integration work, not part of this branch. Ephemeral or public directories must not be used.
+Without configuration, both `POST /api/media` and `GET /api/media/{assetId}` return 404 with `MEDIA_API_DISABLED`. Setting `MEDIA_API_ENABLED=true` without both persistent-storage flags returns 503 with `MEDIA_STORAGE_UNAVAILABLE`; enabling the API alone never makes files available. Setting these variables is an activation decision for the integration work, not part of this branch. Ephemeral or public directories must not be used.
+
+The import route rejects a declared `Content-Length` above `MEDIA_MAX_INPUT_BYTES + 1 MiB` before parsing multipart data, then checks the actual file size. The additional 1 MiB is bounded multipart overhead, not extra image capacity. The reverse proxy must enforce the same request-body bound, including for chunked requests or requests without `Content-Length`, and must configure suitable request timeouts. Import rate limits are 60 requests/minute/IP and `MEDIA_IMPORTS_PER_MINUTE` per authenticated user; reads are limited to 120 requests/minute/IP. Excess requests return 429 with `MEDIA_RATE_LIMITED`.
 
 ## Idempotency and files
 
@@ -70,3 +72,59 @@ Stable error codes include `MEDIA_INVALID_INPUT` (400), `MEDIA_UNSUPPORTED_FORMA
 `authorizeMediaRead` and `PrismaMediaAccessStore` accept a Prisma transaction client for D's transactional integration. Successful immutable bytes use `Cache-Control: private, max-age=3600, immutable` and `X-Content-Type-Options: nosniff`; errors use `no-store`. The response contains only the authorized MIME type and bytes, never the storage key or a filesystem path. Reads are rate-limited to 120 requests/minute/IP.
 
 No physical deletion endpoint is provided. `MediaStorage.inventory()` and `listOrphanedSessionMediaReferences()` are read-only reconciliation inputs. Automatic purging remains disabled because frozen sessions, source slides, and Undo restorations can still reference prior bytes.
+
+## Permissions and coordinated backup
+
+The application requests mode `0750` when creating the storage root and `0600` for new files. The operations owner must also verify existing directories and files after provisioning or restoration; creation modes do not repair pre-existing permissions. The storage root must be outside every public directory and on the persistent volume attested by `MEDIA_STORAGE_PERSISTENT=true`.
+
+The following is an operations runbook with placeholders, not a command executed by this branch. Set `APP_USER`, `APP_GROUP`, and `MEDIA_STORAGE_DIR` to the deployment's actual values:
+
+```bash
+sudo install -d -m 0750 -o "$APP_USER" -g "$APP_GROUP" "$MEDIA_STORAGE_DIR"
+sudo find "$MEDIA_STORAGE_DIR" -type d -exec chmod 0750 {} +
+sudo find "$MEDIA_STORAGE_DIR" -type f -exec chmod 0600 {} +
+stat -c '%a %U:%G %n' "$MEDIA_STORAGE_DIR" "$MEDIA_STORAGE_DIR"/*
+```
+
+Database rows and file bytes form one logical backup and must be captured while application writes are quiesced. Do not restore only one side: a database restore without its exact files creates unavailable media, while files without their rows are unreferenced and cannot be authorized. Use the same backup identifier for both artifacts and record a checksum manifest.
+
+```bash
+sudo systemctl stop "$APP_SERVICE"
+pg_dump --format=custom --dbname="$DATABASE_URL" --file="/var/backups/slide-solution/$BACKUP_ID.db.dump"
+sudo tar --create --preserve-permissions --numeric-owner \
+  --file="/var/backups/slide-solution/$BACKUP_ID.files.tar" \
+  --directory="$(dirname "$MEDIA_STORAGE_DIR")" "$(basename "$MEDIA_STORAGE_DIR")"
+sudo systemctl start "$APP_SERVICE"
+```
+
+Restore both artifacts from the same `BACKUP_ID` into an isolated or intentionally replaced environment, then verify ownership, modes, migration status, descriptors, and file checksums before starting writes. The restore is a coordinated maintenance operation, not an in-place rollback of the additive migrations:
+
+```bash
+sudo systemctl stop "$APP_SERVICE"
+pg_restore --clean --if-exists --dbname="$DATABASE_URL" "/var/backups/slide-solution/$BACKUP_ID.db.dump"
+sudo tar --extract --preserve-permissions --numeric-owner \
+  --file="/var/backups/slide-solution/$BACKUP_ID.files.tar" \
+  --directory="$(dirname "$MEDIA_STORAGE_DIR")"
+sudo chown -R "$APP_USER:$APP_GROUP" "$MEDIA_STORAGE_DIR"
+sudo find "$MEDIA_STORAGE_DIR" -type d -exec chmod 0750 {} +
+sudo find "$MEDIA_STORAGE_DIR" -type f -exec chmod 0600 {} +
+pnpm exec prisma migrate status
+sudo systemctl start "$APP_SERVICE"
+```
+
+Never reinstate the old deck cascade during recovery. Historical references that cannot be matched to restored bytes remain visible in the orphan report and require an explicit unavailable-media fallback.
+
+## Control commands
+
+Run controls against the intended isolated environment and explicit `DATABASE_URL`:
+
+```bash
+pnpm exec prisma migrate status
+pnpm exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+pnpm exec tsx scripts/smoke-media.mjs
+find "$MEDIA_STORAGE_DIR" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
+```
+
+The smoke command requires a migrated test database, creates its own temporary storage directory, and removes its test rows and files. It never enables the HTTP routes. Use the orphan SQL report above for read-only reconciliation; no automatic purge or physical deletion command is provided.
+
+See `docs/media-storage-verification.md` for the executed empty-database, historical-fixture, migration-drift, and persistent-read results.

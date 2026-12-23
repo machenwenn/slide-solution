@@ -69,6 +69,20 @@ describe("image pipeline", () => {
     expect((await sharp(result.data).metadata()).orientation).toBeUndefined();
   });
 
+  it("accepts static WebP and rejects input above the byte bound", async () => {
+    const staticWebp = await sharp({
+      create: { width: 64, height: 32, channels: 4, background: { r: 20, g: 40, b: 60, alpha: 0.5 } },
+    })
+      .webp()
+      .toBuffer();
+    const result = await processImage(staticWebp, config, new DecodeLimiter(1));
+    expect(result).toMatchObject({ width: 64, height: 32, mime: "image/webp" });
+
+    await expect(
+      processImage(Buffer.alloc(17), { ...config, maxInputBytes: 16 }, new DecodeLimiter(1)),
+    ).rejects.toMatchObject({ code: "MEDIA_TOO_LARGE" });
+  });
+
   it("rejects SVG, truncated data, animation, and excess pixels", async () => {
     await expect(
       processImage(
