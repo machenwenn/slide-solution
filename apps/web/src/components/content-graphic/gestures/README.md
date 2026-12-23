@@ -1,0 +1,44 @@
+# Graphic gesture overlay
+
+## Contract
+
+`GraphicGestureOverlay` is a controlled React layer. It has no store, slide-model, image-geometry, socket, or persistence dependency.
+
+- `items`: ordered from bottom to top. Each item contains `id`, logical `rect`, logical `zone`, minimum dimensions, optional `groupId`, and `operations`. Later items win overlap.
+- `selectedId`, `disabled`, and `editingId`: controlled selection and interaction state. Editing and disabled zones do not intercept pointers or focus.
+- `viewport`: `logicalSize` plus the actual displayed `content` rectangle in CSS pixels, excluding letterbox bands. Uniform aspect ratio is required.
+- `scopeId`: slide identity. Changing it cancels an active gesture without a commit.
+- `lockRatio`: optional frame-ratio lock for pointer resizing. Keyboard resizing remains in D's properties panel.
+- `labels`: accessible background, element, edit, and resize-handle labels supplied by the caller.
+- `onSelect(id | null)`: selection changed.
+- `onPreview(rectangles)`: temporary rectangles keyed by id. Pointer previews are limited to one animation frame and always start from the gesture's initial rectangles.
+- `onCommit({ before, after, kind })`: one command for a completed move or resize. No command is emitted for an unchanged result.
+- `onCancel()`: Escape, pointer cancellation, unexpected capture loss, blur, disable, editing, or slide-scope change cancelled a gesture.
+- `onEditRequest(id)`: double-click or Enter requested text editing.
+
+Pointer movement starts after 4 displayed pixels. One primary pointer is captured; other pointers are ignored. Arrow keys move by 1 logical unit, Shift+arrows by 10. Repeated keys and multiple held arrows form one gesture until all arrow keys are released. Shortcuts are ignored during text entry and IME composition. Background touch scrolling remains enabled; only interactive item cards use `touchAction: none`.
+
+## Integration example
+
+```tsx
+const fixture = createGraphicGestureFixture();
+
+<GraphicGestureOverlay
+  items={fixture.items}
+  selectedId={selectedId}
+  viewport={fixture.viewport}
+  scopeId={slideId}
+  labels={labels}
+  onSelect={setSelectedId}
+  onPreview={setTemporaryRectangles}
+  onCommit={(command) => store.applyRectangles(command.after)}
+  onCancel={() => setTemporaryRectangles(null)}
+  onEditRequest={(id) => setEditingId(id)}
+/>;
+```
+
+`createGraphicGestureFixture()` returns a fresh two-item grouped-quote fixture and an 800×450 viewport with a 100×50 origin offset. D must map A's `getElementConstraints` results into `GestureItem` and keep temporary gestures outside the document.
+
+## Verification
+
+See `VERIFICATION.md`. Real integration with A's renderer and D's store, text-editing hit testing, physical mobile devices, and comparisons on actual application screens remain D work.
