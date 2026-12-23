@@ -51,6 +51,10 @@ A future numeric graphic version is preserved for reading and receives a localiz
 - Activation requires migrations `20261223040000_media_ownership_and_session_retention` and `20261223050000_media_import_operations`, the attested persistent volume and permissions, and `GRAPHIC_WRITES_ENABLED=true`, `MEDIA_API_ENABLED=true`, `MEDIA_STORAGE_PERSISTENT=true`, with an absolute private `MEDIA_STORAGE_DIR`. The reverse-proxy body bound and timeouts must match B's import limits. See `media-storage.md` for provisioning, control commands, orphan reporting, and the coordinated database-plus-files backup/restore runbook; both artifacts must share one backup id and checksum manifest.
 - Roll back only the application and disable `GRAPHIC_WRITES_ENABLED` first. Keep the additive migrations, frozen rows, media records, and reader storage available so existing graphics and historical sessions remain readable. If bytes are unavailable, readers stay up with the explicit fallback. Never strip `graphic`, erase orphaned references, or restore the old deck cascade. No production or VPS activation is performed by this PR.
 
+## Final acceptance
+
+`recette/content-graphic-acceptance/VERIFICATION.md` records the requirement matrix, eleven integrated visual captures, real process-restart proof, privacy inspection, and raw 100/500-slide results. Acceptance exposed and fixed a nested-transform measurement bug: the renderer now uses untransformed `clientWidth`/`clientHeight`, with a mobile touch regression proof. The local sample shows no classic base/D regression; the known 500-unique-graphic sequential present cost (about 10.5 s locally), Chromium-only coverage, and disabled automatic purging are explicit limits.
+
 ## Delivery status
 
 - Commit 1: compatible reading, derived legacy fields, media identity, write guards, authorized resolver, and renderer on editor/projector/player.
@@ -58,8 +62,8 @@ A future numeric graphic version is preserved for reading and receives a localiz
 - Commit 3 (`f7cadb9f64ee79b61367f79990655bba7bedc1ac`): direct structured editing, C gestures in the editor only, object/field history, numeric properties, mobile selection, column inversion, and cached overflow launch guards. Full CI run `51431416742` is green.
 - Commit 4 (`746431e2a594afb033968ecc328c49fb5efd910e`): generation-safe image import/retry/replacement, atomic media association, alt/fit/focal editing, global operation tracking, and media lifecycle CI.
 - Test fix (`250ac150bdafaea889602846f2ec18e7d5279bcf`): the quote gesture assertion now uses a tight floating-point tolerance. Full CI run `51440269887` is green on this SHA, including all 145 E2E tests. The preceding run `51438521394` failed only because two equivalent subtraction orders differed by `3×10⁻¹⁴`; all seven new media scenarios passed and no check was disabled.
-- Commit 5: launch media guards, frozen session binding proofs, reconnect/historical authorization, localized byte-failure fallback, and activation/rollback runbooks.
-- Later commits: end-to-end delivery proofs.
+- Commit 5 (`01a155f6968e03f1988d2b2416a90c42039ca2e9`): launch media guards, frozen session binding proofs, reconnect/historical authorization, localized byte-failure fallback, and activation/rollback runbooks. Full CI run `51447137878` is green, including all 148 E2E tests.
+- Commit 6: responsive measurement correction, real restart proof, integrated desktop/mobile captures, socket/HTTP privacy proofs, and base/D plus graphic 100/500-slide acceptance results.
 
 ## E2E race found during commit 1 CI
 

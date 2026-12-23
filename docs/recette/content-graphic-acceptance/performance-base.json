@@ -1,0 +1,30 @@
+[
+  {
+    "label": "base-57ae116",
+    "count": 100,
+    "loadMs": [
+      100.12246000000005,
+      108.59169199999997,
+      114.01287900000011
+    ],
+    "medianLoadMs": 108.59169199999997,
+    "typingMs": 376.89294900000027,
+    "typingMsPerCharacter": 31.40774575000002,
+    "typingSaveRequests": 1,
+    "selectionResizeSaveRequests": 0
+  },
+  {
+    "label": "base-57ae116",
+    "count": 500,
+    "loadMs": [
+      248.09867200000008,
+      252.06657299999915,
+      275.41163099999994
+    ],
+    "medianLoadMs": 252.06657299999915,
+    "typingMs": 557.6629510000002,
+    "typingMsPerCharacter": 46.471912583333356,
+    "typingSaveRequests": 1,
+    "selectionResizeSaveRequests": 0
+  }
+]

@@ -39,8 +39,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
     if (viewport || !containerRef.current) return;
     const container = containerRef.current;
     const update = () => {
-      const bounds = container.getBoundingClientRect();
-      setMeasured({ width: bounds.width, height: bounds.height });
+      setMeasured({ width: container.clientWidth, height: container.clientHeight });
     };
     update();
     if (typeof ResizeObserver === "undefined") return;
