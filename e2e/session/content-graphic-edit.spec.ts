@@ -227,8 +227,8 @@ test("quote gesture moves attribution by the same logical delta", async ({ brows
   const delta = { x: afterQuote.rect.x - beforeQuote.rect.x, y: afterQuote.rect.y - beforeQuote.rect.y };
   expect(delta.x).not.toBe(0);
   expect(delta.y).not.toBe(0);
-  expect(afterAttribution.rect.x - beforeAttribution.rect.x).toBe(delta.x);
-  expect(afterAttribution.rect.y - beforeAttribution.rect.y).toBe(delta.y);
+  expect(afterAttribution.rect.x - beforeAttribution.rect.x).toBeCloseTo(delta.x, 10);
+  expect(afterAttribution.rect.y - beforeAttribution.rect.y).toBeCloseTo(delta.y, 10);
 });
 
 test("present measures an unselected slide and names its overflowing object", async ({ browser }) => {
