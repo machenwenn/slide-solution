@@ -63,7 +63,7 @@ A future numeric graphic version is preserved for reading and receives a localiz
 - Commit 4 (`746431e2a594afb033968ecc328c49fb5efd910e`): generation-safe image import/retry/replacement, atomic media association, alt/fit/focal editing, global operation tracking, and media lifecycle CI.
 - Test fix (`250ac150bdafaea889602846f2ec18e7d5279bcf`): the quote gesture assertion now uses a tight floating-point tolerance. Full CI run `51440269887` is green on this SHA, including all 145 E2E tests. The preceding run `51438521394` failed only because two equivalent subtraction orders differed by `3×10⁻¹⁴`; all seven new media scenarios passed and no check was disabled.
 - Commit 5 (`01a155f6968e03f1988d2b2416a90c42039ca2e9`): launch media guards, frozen session binding proofs, reconnect/historical authorization, localized byte-failure fallback, and activation/rollback runbooks. Full CI run `51447137878` is green, including all 148 E2E tests.
-- Commit 6: responsive measurement correction, real restart proof, integrated desktop/mobile captures, socket/HTTP privacy proofs, and base/D plus graphic 100/500-slide acceptance results.
+- Commit 6 (`38dfef76f48c47aac14c60dac2fb8ed162429943`): responsive measurement correction, real restart proof, integrated desktop/mobile captures, socket/HTTP privacy proofs, and base/D plus graphic 100/500-slide acceptance results. Full CI run `51454256008` is green, including all 151 E2E tests.
 
 ## E2E race found during commit 1 CI
 

@@ -5,7 +5,7 @@
 - Starting base: `57ae11648294ce494262a1bb123bd72e2640be1b` after A/B/C merged.
 - Last fully green functional prerequisite: `01a155f6968e03f1988d2b2416a90c42039ca2e9`, CI `51447137878` (148/148 E2E tests).
 - This acceptance also covers the responsive renderer correction in the final commit: layout measurement now uses `clientWidth`/`clientHeight`, avoiding a second scale inside the already transformed `SlideStage`.
-- Final commit SHA and its exact-SHA CI result are recorded in PR #53 after the run completes.
+- Functional acceptance SHA: `38dfef76f48c47aac14c60dac2fb8ed162429943`. Exact-SHA CI run `51454256008` is green: `changes`, `check`, `integration`, `e2e` (151/151), and `load-test`; `deploy` skipped. The documentation-only recording commit and its own CI are linked in PR #53.
 - Local proofs used production builds, Chromium, PostgreSQL, isolated `/tmp` media, and loopback listeners only. The restart smoke manages its own process on `127.0.0.1:3102`; no public listener, tunnel, production configuration, or VPS change was used.
 
 ## Responsive defect found by acceptance
