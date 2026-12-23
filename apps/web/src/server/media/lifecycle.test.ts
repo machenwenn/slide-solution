@@ -1,0 +1,82 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { MediaServiceError, toMediaDescriptor } from "./lifecycle";
+
+const migration = readFileSync(
+  new URL(
+    "../../../../../prisma/migrations/20261223040000_media_ownership_and_session_retention/migration.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
+
+describe("media ownership migration", () => {
+  it("keeps additive compatibility fields and backfills independent owners", () => {
+    expect(migration).toContain('ADD COLUMN "ownerId" TEXT');
+    expect(migration).toContain('ADD COLUMN "storageKey" TEXT');
+    expect(migration).toContain('SET "ownerId" = d."ownerId"');
+    expect(migration).toContain('ALTER COLUMN "ownerDeckId" DROP NOT NULL');
+    expect(migration).not.toContain("DROP COLUMN");
+  });
+
+  it("removes deck cascade and protects session media references", () => {
+    expect(migration).toMatch(
+      /"Media_ownerDeckId_fkey"[\s\S]*?ON DELETE SET NULL/,
+    );
+    expect(migration).toMatch(
+      /"SessionSlide_mediaId_fkey"[\s\S]*?ON DELETE RESTRICT/,
+    );
+  });
+
+  it("preserves slide data, notes, titles, and orphaned historical references", () => {
+    expect(migration).toContain('s.data, s."timerSeconds", s."imageId", m.id, s."speakerNotes"');
+    expect(migration).toContain('LEFT JOIN "Media" m ON m.id = s."imageId"');
+    expect(migration).not.toMatch(/DELETE\s+FROM\s+"(Media|SessionSlide|Slide|GameSession)"/i);
+    expect(migration).toContain('NEW."imageId" IS DISTINCT FROM NEW."mediaId"');
+  });
+
+  it("makes replacement identities mandatory for content changes", () => {
+    expect(migration).toContain("Media content and ownership are immutable");
+    expect(migration).toContain('OR NEW."storageKey" IS DISTINCT FROM OLD."storageKey"');
+    expect(migration).toContain('OR NEW."ownerId" IS DISTINCT FROM OLD."ownerId"');
+  });
+});
+
+describe("media descriptors", () => {
+  const readyMedia = {
+    id: "media-1",
+    ownerId: "user-1",
+    storageKey: "opaque-key",
+    width: 1920,
+    height: 1080,
+    mime: "image/webp",
+    size: 1024,
+    state: "ready",
+  };
+
+  it("returns the common normalized descriptor", () => {
+    expect(toMediaDescriptor(readyMedia)).toEqual({
+      assetId: "media-1",
+      width: 1920,
+      height: 1080,
+      mime: "image/webp",
+    });
+  });
+
+  it("rejects unavailable and incomplete historical metadata", () => {
+    try {
+      toMediaDescriptor({ ...readyMedia, state: "processing" });
+    } catch (error) {
+      expect(error).toBeInstanceOf(MediaServiceError);
+      if (error instanceof MediaServiceError) expect(error.code).toBe("MEDIA_NOT_READY");
+      return;
+    }
+    throw new Error("Expected unavailable media to be rejected");
+  });
+
+  it("rejects incomplete historical metadata", () => {
+    expect(() => toMediaDescriptor({ ...readyMedia, width: null })).toThrowError(
+      MediaServiceError,
+    );
+  });
+});
