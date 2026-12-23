@@ -108,8 +108,9 @@ export interface DeckDraftMutations {
     slideId: string;
     data: SlideData;
     timerSeconds: number | null;
+    imageId?: string | null;
     version: number;
-  }): Promise<{ version: number; data: SlideData; timerSeconds: number | null }>;
+  }): Promise<{ version: number; data: SlideData; timerSeconds: number | null; imageId?: string | null }>;
   updateSpeakerNote(input: {
     deckId: string;
     slideId: string;
@@ -172,6 +173,7 @@ export interface SlideBusinessSnapshot {
   timerSeconds: number | null;
   timerText: string;
   valid: boolean;
+  imageId?: string | null;
 }
 
 /** A business change applied through the store's input methods. Server
@@ -206,7 +208,7 @@ export type BusinessChangeListener = (change: BusinessChange) => void;
 /** Structural comparison of two slide business snapshots (key-order
  *  independent, array-order sensitive, timer text included). */
 export function slideSnapshotJson(s: SlideBusinessSnapshot): string {
-  return dataJson(s.data, s.timerSeconds, s.timerText);
+  return dataJson(s.data, s.timerSeconds, s.timerText, s.imageId ?? null);
 }
 
 /** Snapshot key of the deck-title entity (used for forced title reloads). */
@@ -274,13 +276,18 @@ export function timerTextOf(data: SlideData, timerSeconds: number | null): strin
   return effective == null ? "" : String(effective);
 }
 
-function dataJson(data: SlideData, timerSeconds: number | null, timerText?: string): string {
+function dataJson(
+  data: SlideData,
+  timerSeconds: number | null,
+  timerText?: string,
+  imageId?: string | null,
+): string {
   let json = dataJsonCache.get(data);
   if (json === undefined) {
     json = stableStringify(data);
     dataJsonCache.set(data, json);
   }
-  return json + "|" + String(timerSeconds) + "|" + (timerText ?? timerTextOf(data, timerSeconds));
+  return json + "|" + String(timerSeconds) + "|" + (timerText ?? timerTextOf(data, timerSeconds)) + "|" + String(imageId ?? null);
 }
 
 /** Top-level business fields that changed between two data payloads, plus
@@ -387,7 +394,7 @@ export class DeckDraftStore {
         status: "saved",
       };
       order.push(s.id);
-      this.confirmedData.set(s.id, dataJson(s.data, s.timerSeconds));
+      this.confirmedData.set(s.id, dataJson(s.data, s.timerSeconds, undefined, s.imageId ?? null));
       this.confirmedNote.set(s.id, normalizeSpeakerNote(s.speakerNotes));
     }
     this.snapshot = {
@@ -575,12 +582,14 @@ export class DeckDraftStore {
     timerSeconds: number | null,
     valid: boolean,
     timerText?: string,
+    imageId?: string | null,
   ): void {
     const d = this.snapshot.slides[slideId];
     if (!d) return;
     const text = timerText ?? timerTextOf(data, timerSeconds);
-    const json = dataJson(data, timerSeconds, text);
-    const changed = json !== dataJson(d.data, d.timerSeconds, d.timerText);
+    const nextImageId = imageId === undefined ? d.imageId : imageId;
+    const json = dataJson(data, timerSeconds, text, nextImageId);
+    const changed = json !== dataJson(d.data, d.timerSeconds, d.timerText, d.imageId);
     if (changed) this.intent(`${slideId}:data`).gen += 1;
     const dataDirty = json !== this.confirmedData.get(slideId);
     const before: SlideBusinessSnapshot = {
@@ -588,11 +597,13 @@ export class DeckDraftStore {
       timerSeconds: d.timerSeconds,
       timerText: d.timerText,
       valid: d.valid,
+      imageId: d.imageId,
     };
     this.mutateSlide(slideId, (copy) => {
       copy.data = data;
       copy.timerSeconds = timerSeconds;
       copy.timerText = text;
+      copy.imageId = nextImageId;
       copy.valid = valid;
       copy.dataDirty = dataDirty;
       if (valid) {
@@ -605,12 +616,14 @@ export class DeckDraftStore {
     this.updateSchedule(slideId, changed);
     this.publish();
     if (changed) {
+      const changedFields = changedDataFields(before.data, data, before.timerText, text);
+      if (d.imageId !== nextImageId) changedFields.push("imageId");
       this.emitBusinessChange({
         kind: "slide",
         slideId,
         before,
-        after: { data, timerSeconds, timerText: text, valid },
-        changedFields: changedDataFields(before.data, data, before.timerText, text),
+        after: { data, timerSeconds, timerText: text, valid, imageId: nextImageId },
+        changedFields: changedFields.sort(),
       });
     }
   }
@@ -746,20 +759,22 @@ export class DeckDraftStore {
       const dataSnapshot = d.data;
       const timerSnapshot = d.timerSeconds;
       const timerTextSnapshot = d.timerText;
-      const sentJson = dataJson(dataSnapshot, timerSnapshot, timerTextSnapshot);
+      const imageIdSnapshot = d.imageId;
+      const sentJson = dataJson(dataSnapshot, timerSnapshot, timerTextSnapshot, imageIdSnapshot);
       const dataIntent = this.intent(this.channelKey(key, "data"));
       jobs.push({
         channel: "data",
         run: async () => {
           // Memorize the send context for a possible indeterminate outcome.
           dataIntent.sentGen = dataIntent.gen;
-          dataIntent.sentValue = dataJson(dataSnapshot, timerSnapshot);
+          dataIntent.sentValue = dataJson(dataSnapshot, timerSnapshot, undefined, imageIdSnapshot);
           dataIntent.sentVersion = this.snapshot.slides[key]?.version ?? d.version;
           const res = await this.mutations.updateSlide({
             deckId: this.deckId,
             slideId: key,
             data: dataSnapshot,
             timerSeconds: timerSnapshot,
+            imageId: imageIdSnapshot,
             version: this.snapshot.slides[key]?.version ?? d.version,
           });
           if (this.disposed) return;
@@ -768,22 +783,24 @@ export class DeckDraftStore {
           dataIntent.verifying = false;
         // Confirmed reference = the value ACTUALLY persisted (canonical).
         const canonicalTimerText = timerTextOf(res.data, res.timerSeconds);
-        const canonicalJson = dataJson(res.data, res.timerSeconds, canonicalTimerText);
+        const confirmedImageId = res.imageId === undefined ? imageIdSnapshot : res.imageId;
+        const canonicalJson = dataJson(res.data, res.timerSeconds, canonicalTimerText, confirmedImageId);
         this.confirmedData.set(key, canonicalJson);
         this.mutateSlide(key, (copy) => {
           copy.version = res.version;
-          if (dataJson(copy.data, copy.timerSeconds, copy.timerText) === sentJson) {
+          if (dataJson(copy.data, copy.timerSeconds, copy.timerText, copy.imageId) === sentJson) {
             // No newer keystroke: adopt the canonical persisted value so
             // server normalization cannot cause a write loop.
             copy.data = res.data;
             copy.timerSeconds = res.timerSeconds;
             copy.timerText = canonicalTimerText;
+            copy.imageId = confirmedImageId;
             copy.dataDirty = false;
           } else {
             // Newer keystrokes are preserved; recompute dirty in both
             // directions against the new confirmed reference.
             copy.dataDirty =
-              dataJson(copy.data, copy.timerSeconds, copy.timerText) !== canonicalJson;
+              dataJson(copy.data, copy.timerSeconds, copy.timerText, copy.imageId) !== canonicalJson;
           }
           copy.error = null;
         });
@@ -939,7 +956,7 @@ export class DeckDraftStore {
     const d = this.snapshot.slides[key];
     if (!d) return "";
     return channel === "data"
-      ? dataJson(d.data, d.timerSeconds)
+      ? dataJson(d.data, d.timerSeconds, undefined, d.imageId)
       : (normalizeSpeakerNote(d.speakerNotes) ?? "");
   }
 
@@ -967,7 +984,7 @@ export class DeckDraftStore {
     const row = fresh.slides.find((s) => s.id === key);
     if (!row) return null;
     return channel === "data"
-      ? { value: dataJson(row.data, row.timerSeconds), version: row.version }
+      ? { value: dataJson(row.data, row.timerSeconds, undefined, row.imageId ?? null), version: row.version }
       : { value: normalizeSpeakerNote(row.speakerNotes) ?? "", version: row.version };
   }
 
@@ -992,7 +1009,7 @@ export class DeckDraftStore {
       this.confirmedData.set(key, value);
       this.mutateSlide(key, (copy) => {
         copy.version = version;
-        copy.dataDirty = dataJson(copy.data, copy.timerSeconds) !== value;
+        copy.dataDirty = dataJson(copy.data, copy.timerSeconds, undefined, copy.imageId) !== value;
       });
       return;
     }
@@ -1284,7 +1301,7 @@ export class DeckDraftStore {
         conflict: false,
         status: "saved",
       };
-      this.confirmedData.set(server.id, dataJson(server.data, server.timerSeconds));
+      this.confirmedData.set(server.id, dataJson(server.data, server.timerSeconds, undefined, server.imageId ?? null));
       this.confirmedNote.set(server.id, normalizeSpeakerNote(server.speakerNotes));
     }
     for (const id of prev.order) {
@@ -1358,7 +1375,7 @@ export class DeckDraftStore {
       copy.valid = draft.valid;
       copy.speakerNotes = draft.speakerNotes;
       copy.noteValid = draft.noteValid;
-      copy.dataDirty = dataJson(draft.data, draft.timerSeconds, draft.timerText) !== this.confirmedData.get(slideId);
+      copy.dataDirty = dataJson(draft.data, draft.timerSeconds, draft.timerText, d.imageId) !== this.confirmedData.get(slideId);
       copy.noteDirty = normalizeSpeakerNote(draft.speakerNotes) !== this.confirmedNote.get(slideId);
       if (!copy.conflict) copy.error = null;
     });

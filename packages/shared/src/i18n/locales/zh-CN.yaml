@@ -71,6 +71,9 @@ editor.action_delete_slide: 删除幻灯片
 editor.undo: 撤销
 editor.redo: 重做
 editor.unknown_document_format: 此文档使用了更高版本的格式，当前版本无法读取。
+editor.graphic_unsupported: 此图形使用了更高版本的格式。保留读取，但禁止编辑和演示。
+editor.graphic_readonly: 图形编辑尚未启用。现有布局保持只读。
+editor.media_unavailable: 此图片不可用。仍可演示幻灯片的其余内容。
 editor.replay_failed: 无法应用此操作。请重试或重新加载幻灯片。
 editor.speaker_notes_label: 演讲者备注
 editor.speaker_notes_placeholder: 输入此幻灯片的备注…

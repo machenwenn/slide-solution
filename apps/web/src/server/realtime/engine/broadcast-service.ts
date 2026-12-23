@@ -74,7 +74,7 @@ function publicSlide(room: RoomRuntime, index: number): PublicSlide | null {
     data: s.data,
     timerSeconds: s.timerSeconds,
     speakerNotes: null,
-    imageId: null,
+    imageId: s.imageId ?? null,
   });
   if (docSlide.success) {
     return projectPublicSlide(docSlide.data, s.position, room.phase, s.imageUrl, "public");

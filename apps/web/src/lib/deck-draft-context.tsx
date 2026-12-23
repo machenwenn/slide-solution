@@ -127,6 +127,7 @@ export function DeckDraftProvider({
           version: row.version,
           data: parseSlideData(row.data),
           timerSeconds: row.timerSeconds,
+          imageId: row.imageId,
         };
       },
       updateSpeakerNote: async (input) => {

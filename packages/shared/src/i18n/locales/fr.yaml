@@ -71,6 +71,9 @@ editor.action_delete_slide: Supprimer la diapositive
 editor.undo: Annuler
 editor.redo: Rétablir
 editor.unknown_document_format: Ce document utilise un format plus récent que cette version ne peut pas lire.
+editor.graphic_unsupported: Ce graphique utilise un format plus récent. Sa lecture est préservée, mais son édition et sa présentation sont désactivées.
+editor.graphic_readonly: L’édition graphique n’est pas activée. La mise en page existante reste en lecture seule.
+editor.media_unavailable: Cette image est indisponible. Le reste de la diapositive peut encore être présenté.
 editor.replay_failed: Cette action n’a pas pu être appliquée. Réessayez ou rechargez la diapositive.
 editor.speaker_notes_label: Note de l'animateur
 editor.speaker_notes_placeholder: Saisissez votre note pour cette diapositive…

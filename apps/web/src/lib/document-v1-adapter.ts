@@ -236,6 +236,7 @@ export function buildUpdateSlideInput(
   slideId: string;
   data: SlideData;
   timerSeconds: number | null;
+  imageId: string | null;
   version: number;
 } {
   assertWritableDocument(document);
@@ -246,6 +247,7 @@ export function buildUpdateSlideInput(
     slideId,
     data: slide.data,
     timerSeconds: slide.timerSeconds,
+    imageId: slide.imageId,
     version,
   };
 }

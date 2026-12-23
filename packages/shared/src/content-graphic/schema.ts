@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { assetIdSchema } from "../document-v1";
+import { assetIdSchema } from "../asset-id";
 
 export const GRAPHIC_SURFACE_WIDTH = 1600;
 export const GRAPHIC_SURFACE_HEIGHT = 900;

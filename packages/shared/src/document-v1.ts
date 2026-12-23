@@ -1,7 +1,12 @@
 import { z } from "zod";
 
+import { assetIdSchema, type AssetId } from "./asset-id";
 import { deckTitleSchema } from "./deck";
-import { slideDataSchema, type SlideData } from "./slides";
+import {
+  contentMediaConcordanceError,
+  slideDataSchema,
+  type SlideData,
+} from "./slides";
 import { speakerNoteSchema } from "./speaker-notes";
 import { hasSlideTimer, slideTimerSchema } from "./timer";
 
@@ -26,10 +31,7 @@ import { hasSlideTimer, slideTimerSchema } from "./timer";
  *  logical identities (documented limit). A duplication gets its own ids. */
 export type SlideId = string;
 
-/** Stable reference to a media asset. Never a temporary URL, a disk path or
- *  bytes: a future image object will own its id and reference the media
- *  separately, and several objects may share one media. */
-export type AssetId = string;
+export { assetIdSchema, type AssetId } from "./asset-id";
 
 /** One slide of the document. The position is deduced from the order, never
  *  stored here. `data.type` is the single source of the slide type. */
@@ -62,15 +64,6 @@ export interface DocumentState {
   readonly revision: number;
 }
 
-/** Media reference bound: a stable opaque id, never a URL, a path or inline
- *  bytes (no "://", no leading "/", no data:/blob: scheme). */
-export const assetIdSchema = z
-  .string()
-  .min(1)
-  .refine((v) => !v.includes("://") && !v.startsWith("/") && !/^(data|blob):/.test(v), {
-    message: "Asset reference must be a stable id, not a URL, path or inline data",
-  });
-
 const slideIdSchema = z.string().min(1);
 
 /** One slide of the document. The timer follows the existing rules: timed
@@ -87,6 +80,16 @@ export const slideDocumentV1Schema = z
     imageId: z.union([assetIdSchema, z.null()]),
   })
   .superRefine((slide, ctx) => {
+    if (slide.data.type === "content") {
+      const mediaError = contentMediaConcordanceError(slide.data, slide.imageId);
+      if (mediaError) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["imageId"],
+          message: mediaError,
+        });
+      }
+    }
     if (!hasSlideTimer(slide.data.type) && slide.timerSeconds !== null) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

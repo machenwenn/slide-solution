@@ -72,6 +72,9 @@ editor.action_delete_slide: Delete slide
 editor.undo: Undo
 editor.redo: Redo
 editor.unknown_document_format: This document uses a newer format that this version cannot read.
+editor.graphic_unsupported: This graphic uses a newer format. Reading is preserved, but editing and presenting are disabled.
+editor.graphic_readonly: Graphic editing is not activated. The existing layout remains read-only.
+editor.media_unavailable: This image is unavailable. The rest of the slide can still be presented.
 editor.replay_failed: This action could not be applied. Retry, or reload the slide.
 editor.speaker_notes_label: Speaker note
 editor.speaker_notes_placeholder: Type your note for this slide…

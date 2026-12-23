@@ -4,6 +4,7 @@ import { z } from "zod";
 import { buildSessionCsv, parseSlideData, pinPayloadSchema } from "@slide-solution/shared";
 import { parseHistoricalSlideRow } from "../../lib/document-v1-adapter";
 import { prisma } from "../db";
+import { assertGraphicLaunchReadable } from "../graphic-writes";
 import { protectedProcedure, router } from "../trpc";
 
 /** Resolves the session a host console is attached to: the most recent row
@@ -51,8 +52,8 @@ export const sessionsRouter = router({
         }
         // Lock the slide rows and verify every expected version: these exact
         // rows are copied into the frozen snapshot by the insert trigger.
-        const slides = await tx.$queryRaw<{ id: string; version: number }[]>`
-          SELECT id, version FROM "Slide" WHERE "deckId" = ${input.deckId}
+        const slides = await tx.$queryRaw<{ id: string; version: number; data: unknown }[]>`
+          SELECT id, version, data FROM "Slide" WHERE "deckId" = ${input.deckId}
           ORDER BY position FOR UPDATE`;
         if (slides.length === 0) {
           throw new TRPCError({
@@ -67,6 +68,7 @@ export const sessionsRouter = router({
         if (!coherent) {
           throw new TRPCError({ code: "CONFLICT", message: "Slides modified in another tab" });
         }
+        for (const slide of slides) assertGraphicLaunchReadable(parseSlideData(slide.data));
         let pin = "";
         for (let attempt = 0; attempt < 20; attempt++) {
           pin = randomInt(0, 1_000_000).toString().padStart(6, "0");
