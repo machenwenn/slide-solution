@@ -4,16 +4,27 @@ import {
   type SlideData,
 } from "@slide-solution/shared";
 
-// Draft controller for the presentation editor (spec §7). Pure TypeScript,
-// no React: the React binding lives in deck-draft-context.tsx and the unit
-// tests drive this class directly with fake timers and deferred mutations.
+// Draft controller for the presentation editor. Pure TypeScript, no React:
+// the React binding lives in deck-draft-context.tsx and the unit tests drive
+// this class directly with fake timers and deferred mutations.
 //
 // Model: per entity (deck title, each slide) the store distinguishes the
 // last confirmed version, the local draft, the version being sent and the
-// errors. Mutations are serialized per entity through a promise queue;
-// acknowledgements are tied to the submitted payload so a late response
-// never overwrites a newer keystroke; a version mismatch raised by the
-// server surfaces as a conflict, never a silent last-write-win.
+// errors. Mutations are serialized per entity through a promise queue.
+//
+// Reliability rules (reliability spec commit 1):
+// - Acknowledgements update the confirmed reference with the value ACTUALLY
+//   persisted (canonical server value) and recompute the dirty marker in
+//   BOTH directions against it, so an A→B→A regression can never show
+//   "saved" while B is in the database. Newer keystrokes are preserved.
+// - Scheduling is decided per slide from the aggregate state: a valid change
+//   on either channel (data or note) keeps the work scheduled; an identical
+//   re-emission neither cancels nor postpones another channel's write.
+// - flushAll drains work that appeared while waiting, and stops cleanly on
+//   error, conflict or invalid data, naming the entity concerned.
+// - When a write fails with an indeterminate result (the server may have
+//   applied it) and the local draft has no unsaved work of its own, the
+//   confirmed truth is reloaded before anything declares the work saved.
 
 export type SaveStatus = "saved" | "pending" | "saving" | "invalid" | "error" | "conflict";
 
@@ -68,6 +79,9 @@ export interface DeckDraftSnapshot {
   dirty: boolean;
 }
 
+/** Mutation responses carry the value ACTUALLY persisted (canonical server
+ *  value after normalization) plus the new version, so the store can
+ *  reconcile its confirmed reference without a write loop. */
 export interface DeckDraftMutations {
   updateSlide(input: {
     deckId: string;
@@ -75,14 +89,24 @@ export interface DeckDraftMutations {
     data: SlideData;
     timerSeconds: number | null;
     version: number;
-  }): Promise<{ version: number }>;
+  }): Promise<{ version: number; data: SlideData; timerSeconds: number | null }>;
   updateSpeakerNote(input: {
     deckId: string;
     slideId: string;
     note: string | null;
     version: number;
-  }): Promise<{ version: number }>;
-  renameDeck(input: { id: string; title: string; version: number }): Promise<{ version: number }>;
+  }): Promise<{ version: number; speakerNotes: string | null }>;
+  renameDeck(input: {
+    id: string;
+    title: string;
+    version: number;
+  }): Promise<{ version: number; title: string }>;
+}
+
+export interface DeckDraftServerState {
+  title: string;
+  titleVersion: number;
+  slides: readonly SlideDraftInput[];
 }
 
 export interface DeckDraftStoreOptions {
@@ -95,6 +119,10 @@ export interface DeckDraftStoreOptions {
   /** Classifies a mutation failure as a version conflict. Defaults to a
    *  heuristic over tRPC-shaped errors. */
   isConflict?: (error: unknown) => boolean;
+  /** Reloads the confirmed server state. Invoked after an indeterminate
+   *  write failure (response lost) when the local draft has no unsaved work
+   *  of its own, so the truth is reloaded before declaring anything saved. */
+  refetch?: () => Promise<DeckDraftServerState>;
 }
 
 export interface FlushResult {
@@ -103,6 +131,9 @@ export interface FlushResult {
 }
 
 const TITLE_KEY = "$title";
+/** Bound on flushAll drain rounds: a continuously typing user must not keep
+ *  the flush alive forever. */
+const FLUSH_MAX_ROUNDS = 100;
 
 function defaultIsConflict(error: unknown): boolean {
   if (typeof error !== "object" || error === null) return false;
@@ -135,8 +166,33 @@ function slideStatus(d: StatusFields): SaveStatus {
   return "saved";
 }
 
+/** Structural equality independent of object key order; array order is
+ *  significant (answer options keep their meaning by position). Mirrors
+ *  JSON.stringify semantics for undefined (dropped in objects, null in
+ *  arrays) so it can replace it for comparison purposes. */
+export function stableStringify(value: unknown): string {
+  if (value === undefined) return "null";
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) {
+    return "[" + value.map((v) => stableStringify(v)).join(",") + "]";
+  }
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, v]) => v !== undefined)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return "{" + entries.map(([k, v]) => JSON.stringify(k) + ":" + stableStringify(v)).join(",") + "}";
+}
+
+// Cache full serializations per data object identity: acknowledgements and
+// scheduling compare the same references repeatedly.
+const dataJsonCache = new WeakMap<object, string>();
+
 function dataJson(data: SlideData, timerSeconds: number | null): string {
-  return JSON.stringify({ data, timerSeconds });
+  let json = dataJsonCache.get(data);
+  if (json === undefined) {
+    json = stableStringify(data);
+    dataJsonCache.set(data, json);
+  }
+  return json + "|" + String(timerSeconds);
 }
 
 export class DeckDraftStore {
@@ -144,22 +200,25 @@ export class DeckDraftStore {
   private mutations: DeckDraftMutations;
   private readonly debounceMs: number;
   private readonly isConflict: (error: unknown) => boolean;
+  private refetch?: () => Promise<DeckDraftServerState>;
   private readonly listeners = new Set<() => void>();
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly queues = new Map<string, Promise<void>>();
-  // Last confirmed payloads, used both for change detection (no write when
-  // the value is unchanged) and for acknowledgement comparison.
+  // Last confirmed payloads (canonical persisted values), used for change
+  // detection and acknowledgement comparison.
   private readonly confirmedData = new Map<string, string>();
   private readonly confirmedNote = new Map<string, string | null>();
   private confirmedTitle: string;
   private snapshot: DeckDraftSnapshot;
   private disposed = false;
+  private rebasing = false;
 
   constructor(opts: DeckDraftStoreOptions) {
     this.deckId = opts.deckId;
     this.mutations = opts.mutations;
     this.debounceMs = opts.debounceMs ?? 600;
     this.isConflict = opts.isConflict ?? defaultIsConflict;
+    this.refetch = opts.refetch;
     this.confirmedTitle = opts.title;
     const slides: Record<string, SlideDraftState> = {};
     const order: string[] = [];
@@ -208,6 +267,12 @@ export class DeckDraftStore {
    *  tRPC mutateAsync identities after mount, before any user input). */
   setMutations(mutations: DeckDraftMutations): void {
     this.mutations = mutations;
+  }
+
+  /** Wires the confirmed-state reload used after indeterminate write
+   *  failures (same post-mount wiring pattern as setMutations). */
+  setRefetch(refetch: () => Promise<DeckDraftServerState>): void {
+    this.refetch = refetch;
   }
 
   getSnapshot = (): DeckDraftSnapshot => this.snapshot;
@@ -276,12 +341,15 @@ export class DeckDraftStore {
 
   // --- Draft inputs -------------------------------------------------------
 
-  /** Local data/timer edit. No-ops when the value matches the last confirmed
-   *  payload (mount, revert). Invalid drafts are kept locally and never sent. */
+  /** Local data/timer edit. Invalid drafts are kept locally and never sent.
+   *  The dirty marker compares against the confirmed reference in both
+   *  directions, so returning to the confirmed value cleans the entity while
+   *  diverging from it (after an in-flight write landed) marks it dirty. */
   setSlideData(slideId: string, data: SlideData, timerSeconds: number | null, valid: boolean): void {
     const d = this.snapshot.slides[slideId];
     if (!d) return;
     const json = dataJson(data, timerSeconds);
+    const changed = json !== dataJson(d.data, d.timerSeconds);
     const dataDirty = json !== this.confirmedData.get(slideId);
     this.mutateSlide(slideId, (copy) => {
       copy.data = data;
@@ -290,30 +358,30 @@ export class DeckDraftStore {
       copy.dataDirty = dataDirty;
       if (!copy.conflict) copy.error = null;
     });
-    if (dataDirty && valid && !d.conflict) this.schedulePump(slideId);
-    else if (!dataDirty) this.clearTimer(slideId);
+    this.updateSchedule(slideId, changed);
     this.publish();
   }
 
   /** Local note edit, independent from the data channel: a valid note saves
-   *  even while the form is momentarily invalid. */
+   *  even while the form is momentarily invalid. Notes compare after the
+   *  common normalization (whitespace-only equals null). */
   setSpeakerNote(slideId: string, note: string, valid = true): void {
     const d = this.snapshot.slides[slideId];
     if (!d) return;
-    const normalized = normalizeSpeakerNote(note);
-    const noteDirty = normalized !== this.confirmedNote.get(slideId);
+    const changed = note !== d.speakerNotes;
+    const noteDirty = normalizeSpeakerNote(note) !== this.confirmedNote.get(slideId);
     this.mutateSlide(slideId, (copy) => {
       copy.speakerNotes = note;
       copy.noteValid = valid;
       copy.noteDirty = noteDirty;
       if (!copy.conflict) copy.error = null;
     });
-    if (noteDirty && valid && !d.conflict) this.schedulePump(slideId);
-    else if (!noteDirty) this.clearTimer(slideId);
+    this.updateSchedule(slideId, changed);
     this.publish();
   }
 
   setTitle(title: string): void {
+    const changed = title !== this.snapshot.title;
     const valid = deckTitleSchema.safeParse(title).success;
     const titleDirty = title !== this.confirmedTitle;
     this.mutateTitle((copy) => {
@@ -322,8 +390,7 @@ export class DeckDraftStore {
       copy.titleDirty = titleDirty;
       if (!copy.titleConflict) copy.titleError = null;
     });
-    if (titleDirty && valid && !this.snapshot.titleConflict) this.schedulePump(TITLE_KEY);
-    else if (!titleDirty) this.clearTimer(TITLE_KEY);
+    this.updateSchedule(TITLE_KEY, changed);
     this.publish();
   }
 
@@ -344,6 +411,32 @@ export class DeckDraftStore {
         void this.pump(key);
       }, this.debounceMs),
     );
+  }
+
+  /** Centralized per-entity scheduling decision. A valid change on EITHER
+   *  channel keeps the work scheduled; an invalid channel never blocks the
+   *  other valid one. `reset` (a real value change) restarts the debounce
+   *  window; an identical re-emission leaves an existing schedule untouched
+   *  so it can neither cancel nor indefinitely postpone another write. */
+  private updateSchedule(key: string, reset: boolean): void {
+    const shouldSend =
+      key === TITLE_KEY
+        ? this.snapshot.titleDirty &&
+          this.snapshot.titleValid &&
+          !this.snapshot.titleConflict
+        : (() => {
+            const d = this.snapshot.slides[key];
+            return (
+              !!d &&
+              !d.conflict &&
+              ((d.dataDirty && d.valid) || (d.noteDirty && d.noteValid))
+            );
+          })();
+    if (!shouldSend) {
+      this.clearTimer(key);
+      return;
+    }
+    if (reset || !this.timers.has(key)) this.schedulePump(key);
   }
 
   /** Serializes behind any in-flight mutation for the same entity. */
@@ -370,7 +463,7 @@ export class DeckDraftStore {
     if (d.dataDirty && d.valid && !d.conflict) {
       const dataSnapshot = d.data;
       const timerSnapshot = d.timerSeconds;
-      const json = dataJson(dataSnapshot, timerSnapshot);
+      const sentJson = dataJson(dataSnapshot, timerSnapshot);
       jobs.push(async () => {
         const res = await this.mutations.updateSlide({
           deckId: this.deckId,
@@ -379,12 +472,22 @@ export class DeckDraftStore {
           timerSeconds: timerSnapshot,
           version: this.snapshot.slides[key]?.version ?? d.version,
         });
-        this.confirmedData.set(key, json);
+        // Confirmed reference = the value ACTUALLY persisted (canonical).
+        const canonicalJson = dataJson(res.data, res.timerSeconds);
+        this.confirmedData.set(key, canonicalJson);
         this.mutateSlide(key, (copy) => {
           copy.version = res.version;
-          // Acknowledgement tied to the submitted payload: only clear the
-          // dirty flag when no newer keystroke arrived during the request.
-          if (dataJson(copy.data, copy.timerSeconds) === json) copy.dataDirty = false;
+          if (dataJson(copy.data, copy.timerSeconds) === sentJson) {
+            // No newer keystroke: adopt the canonical persisted value so
+            // server normalization cannot cause a write loop.
+            copy.data = res.data;
+            copy.timerSeconds = res.timerSeconds;
+            copy.dataDirty = false;
+          } else {
+            // Newer keystrokes are preserved; recompute dirty in both
+            // directions against the new confirmed reference.
+            copy.dataDirty = dataJson(copy.data, copy.timerSeconds) !== canonicalJson;
+          }
           copy.error = null;
         });
       });
@@ -398,10 +501,16 @@ export class DeckDraftStore {
           note: noteSnapshot,
           version: this.snapshot.slides[key]?.version ?? d.version,
         });
-        this.confirmedNote.set(key, noteSnapshot);
+        const canonical = normalizeSpeakerNote(res.speakerNotes);
+        this.confirmedNote.set(key, canonical);
         this.mutateSlide(key, (copy) => {
           copy.version = res.version;
-          if (normalizeSpeakerNote(copy.speakerNotes) === noteSnapshot) copy.noteDirty = false;
+          if (normalizeSpeakerNote(copy.speakerNotes) === noteSnapshot) {
+            copy.speakerNotes = res.speakerNotes ?? "";
+            copy.noteDirty = false;
+          } else {
+            copy.noteDirty = normalizeSpeakerNote(copy.speakerNotes) !== canonical;
+          }
           copy.error = null;
         });
       });
@@ -418,12 +527,14 @@ export class DeckDraftStore {
       try {
         await job();
       } catch (error) {
+        const conflict = this.isConflict(error);
         this.mutateSlide(key, (copy) => {
           copy.saving = false;
           copy.error = errorMessage(error);
-          if (this.isConflict(error)) copy.conflict = true;
+          if (conflict) copy.conflict = true;
         });
         this.publish();
+        if (!conflict) this.rebaseIfIndeterminate(key);
         return;
       }
     }
@@ -432,15 +543,9 @@ export class DeckDraftStore {
     });
     this.publish();
     // Changes that arrived during the request are coalesced into a follow-up
-    // send of the latest state.
-    const current = this.snapshot.slides[key];
-    if (
-      current &&
-      !current.conflict &&
-      ((current.dataDirty && current.valid) || (current.noteDirty && current.noteValid))
-    ) {
-      this.schedulePump(key);
-    }
+    // send of the latest state (scheduled centrally, never postponed by
+    // identical re-emissions).
+    this.updateSchedule(key, false);
   }
 
   private async pumpTitleNow(): Promise<void> {
@@ -461,27 +566,63 @@ export class DeckDraftStore {
         title: titleSnapshot,
         version,
       });
-      this.confirmedTitle = titleSnapshot;
+      this.confirmedTitle = res.title;
       this.mutateTitle((copy) => {
         copy.titleVersion = res.version;
-        if (copy.title === titleSnapshot) copy.titleDirty = false;
+        if (copy.title === titleSnapshot) {
+          copy.title = res.title;
+          copy.titleDirty = false;
+        } else {
+          copy.titleDirty = copy.title !== res.title;
+        }
         copy.titleError = null;
         copy.titleSaving = false;
       });
     } catch (error) {
+      const conflict = this.isConflict(error);
       this.mutateTitle((copy) => {
         copy.titleSaving = false;
         copy.titleError = errorMessage(error);
-        if (this.isConflict(error)) copy.titleConflict = true;
+        if (conflict) copy.titleConflict = true;
       });
       this.publish();
+      if (!conflict) this.rebaseIfIndeterminate(TITLE_KEY);
       return;
     }
     this.publish();
-    const current = this.snapshot;
-    if (current.titleDirty && current.titleValid && !current.titleConflict) {
-      this.schedulePump(TITLE_KEY);
-    }
+    this.updateSchedule(TITLE_KEY, false);
+  }
+
+  /** After a write failure whose result is indeterminate (the response may
+   *  have been lost after the server applied it), reload the confirmed truth
+   *  — but only when the local draft has no unsaved work of its own to
+   *  protect. Conflicts never rebase automatically. */
+  private rebaseIfIndeterminate(key: string): void {
+    if (!this.refetch || this.rebasing || this.disposed) return;
+    const hasLocalWork =
+      key === TITLE_KEY
+        ? this.snapshot.titleDirty
+        : (() => {
+            const d = this.snapshot.slides[key];
+            return !!d && (d.dataDirty || d.noteDirty);
+          })();
+    if (hasLocalWork) return;
+    this.rebasing = true;
+    void this.refetch()
+      .then((fresh) => {
+        if (this.disposed) return;
+        this.syncFromServer({
+          title: fresh.title,
+          titleVersion: fresh.titleVersion,
+          slides: fresh.slides,
+        });
+      })
+      .catch(() => {
+        // Network still down: keep the local state and the visible error.
+      })
+      .finally(() => {
+        this.rebasing = false;
+      });
   }
 
   // --- Public flush / retry / sync ----------------------------------------
@@ -496,38 +637,57 @@ export class DeckDraftStore {
     return this.pump(TITLE_KEY);
   }
 
-  /** Flushes every entity and reports whether the deck is fully persisted.
-   *  Used by "Present" and the back navigation guard. */
-  async flushAll(): Promise<FlushResult> {
-    for (const key of [...this.timers.keys()]) this.clearTimer(key);
-    const pumps: Promise<void>[] = [this.pump(TITLE_KEY)];
-    for (const id of this.snapshot.order) pumps.push(this.pump(id));
-    await Promise.all(pumps);
+  /** First entity blocked by a conflict, error or invalid data, or null. */
+  private firstProblem(): FlushResult | null {
     const s = this.snapshot;
     for (const id of s.order) {
       const d = s.slides[id];
       if (!d) continue;
       const status = slideStatus(d);
-      if (
-        status === "conflict" ||
-        status === "error" ||
-        status === "invalid" ||
-        d.dataDirty ||
-        d.noteDirty ||
-        d.saving
-      ) {
+      if (status === "conflict" || status === "error" || status === "invalid") {
         return { ok: false, firstProblemSlideId: id };
       }
     }
-    if (
-      s.titleConflict ||
-      s.titleError ||
-      s.titleDirty ||
-      s.titleSaving
-    ) {
+    if (s.titleConflict || s.titleError || (s.titleDirty && !s.titleValid)) {
       return { ok: false, firstProblemSlideId: null };
     }
-    return { ok: true, firstProblemSlideId: null };
+    return null;
+  }
+
+  /** Valid unsaved work or writes still in flight. */
+  private hasPendingWork(): boolean {
+    const s = this.snapshot;
+    if ((s.titleDirty && s.titleValid && !s.titleConflict) || s.titleSaving) return true;
+    for (const id of s.order) {
+      const d = s.slides[id];
+      if (
+        d &&
+        (d.saving ||
+          (!d.conflict && ((d.dataDirty && d.valid) || (d.noteDirty && d.noteValid))))
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Flushes every entity and reports whether the deck is fully persisted.
+   *  Drains work that appeared while waiting (bounded rounds); stops cleanly
+   *  on error, conflict or invalid data, naming the entity concerned. Used
+   *  by "Present" and the back navigation guard. */
+  async flushAll(): Promise<FlushResult> {
+    for (let round = 0; round < FLUSH_MAX_ROUNDS; round++) {
+      for (const key of [...this.timers.keys()]) this.clearTimer(key);
+      const pumps: Promise<void>[] = [this.pump(TITLE_KEY)];
+      for (const id of this.snapshot.order) pumps.push(this.pump(id));
+      await Promise.all(pumps);
+      const problem = this.firstProblem();
+      if (problem) return problem;
+      if (!this.hasPendingWork()) return { ok: true, firstProblemSlideId: null };
+      // Valid work appeared during the wait: drain it in the next round.
+    }
+    const s = this.snapshot;
+    return { ok: false, firstProblemSlideId: s.order[0] ?? null };
   }
 
   /** Retries a failed (non-conflict) slide save with the local draft. */
@@ -537,8 +697,8 @@ export class DeckDraftStore {
     this.mutateSlide(slideId, (copy) => {
       copy.error = null;
     });
+    this.updateSchedule(slideId, true);
     this.publish();
-    if ((d.dataDirty && d.valid) || (d.noteDirty && d.noteValid)) this.schedulePump(slideId);
   }
 
   retryTitle(): void {
@@ -547,13 +707,15 @@ export class DeckDraftStore {
     this.mutateTitle((copy) => {
       copy.titleError = null;
     });
+    this.updateSchedule(TITLE_KEY, true);
     this.publish();
-    if (s.titleDirty && s.titleValid) this.schedulePump(TITLE_KEY);
   }
 
-  /** Re-bases from a fresh server fetch. Dirty drafts are preserved (a cache
-   *  invalidation never destroys local work); clean entities take the server
-   *  values. `forceSlideIds` re-bases even dirty slides (explicit conflict
+  /** Re-bases from a fresh server fetch. Dirty or conflicted drafts are
+   *  preserved (a cache invalidation never destroys local work); clean
+   *  entities take the server values — including entities whose only marker
+   *  was an error, since a fresh fetch is the truth after an indeterminate
+   *  write. `forceSlideIds` re-bases even dirty slides (explicit conflict
    *  resolution: discard the local copy). Removed slides are dropped and
    *  their pending writes cancelled. */
   syncFromServer(input: {
@@ -572,7 +734,7 @@ export class DeckDraftStore {
       const keepLocal =
         existing &&
         !force.has(server.id) &&
-        (existing.dataDirty || existing.noteDirty || existing.conflict || existing.error !== null);
+        (existing.dataDirty || existing.noteDirty || existing.conflict);
       if (keepLocal && existing) {
         slides[server.id] = existing;
         continue;

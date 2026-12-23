@@ -8,7 +8,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import type { SlideData } from "@slide-solution/shared";
+import { parseSlideData, type SlideData } from "@slide-solution/shared";
 import { trpc } from "@/lib/trpc";
 import {
   DeckDraftStore,
@@ -50,10 +50,10 @@ export function DeckDraftProvider({
   deck: DeckDraftServerData;
   children: ReactNode;
 }) {
+  const utils = trpc.useUtils();
   const updateSlide = trpc.decks.updateSlide.useMutation();
   const updateSpeakerNote = trpc.decks.updateSpeakerNote.useMutation();
   const rename = trpc.decks.rename.useMutation();
-
   const [store] = useState(
     () =>
       new DeckDraftStore({
@@ -61,17 +61,41 @@ export function DeckDraftProvider({
         title: deck.title,
         titleVersion: deck.version,
         slides: deck.slides,
-        // Replaced by the effect below immediately after mount, before any
+        // Replaced by the effects below immediately after mount, before any
         // user input can schedule a write.
         mutations: unwiredMutations,
       }),
   );
 
   useEffect(() => {
+    store.setRefetch(async () => {
+      const fresh = await utils.decks.get.fetch({ id: deckId });
+      return {
+        title: fresh.title,
+        titleVersion: fresh.version,
+        slides: toSlideDraftInputs(fresh.slides),
+      };
+    });
+  }, [store, utils, deckId]);
+
+  useEffect(() => {
     store.setMutations({
-      updateSlide: (input) => updateSlide.mutateAsync(input),
-      updateSpeakerNote: (input) => updateSpeakerNote.mutateAsync(input),
-      renameDeck: (input) => rename.mutateAsync(input),
+      updateSlide: async (input) => {
+        const row = await updateSlide.mutateAsync(input);
+        return {
+          version: row.version,
+          data: parseSlideData(row.data),
+          timerSeconds: row.timerSeconds,
+        };
+      },
+      updateSpeakerNote: async (input) => {
+        const row = await updateSpeakerNote.mutateAsync(input);
+        return { version: row.version, speakerNotes: row.speakerNotes };
+      },
+      renameDeck: async (input) => {
+        const row = await rename.mutateAsync(input);
+        return { version: row.version, title: row.title };
+      },
     });
   }, [store, updateSlide, updateSpeakerNote, rename]);
 
