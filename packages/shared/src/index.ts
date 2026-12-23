@@ -2,6 +2,7 @@ export * from "./audio";
 
 export * from "./brand";
 export * from "./constants";
+export * as contentGraphic from "./content-graphic";
 
 export * from "./csv";
 
@@ -10,6 +11,7 @@ export * from "./deck";
 export * from "./document-v1";
 
 export * from "./i18n";
+export * as imageGeometry from "./image-geometry";
 
 export * from "./pin";
 export * from "./rate-limit";
