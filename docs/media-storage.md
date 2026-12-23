@@ -62,3 +62,11 @@ Migration `20261223050000_media_import_operations` stores the operation key scop
 Files are written mode `0600` under a mode `0750` root, synced, and published with an atomic hard link that refuses to overwrite an existing key. Temporary files are removed on failure. The database row and operation completion share one transaction, so a file never intentionally becomes available before its metadata commits. Interrupted writes remain visible to the file inventory for later reconciliation; automatic purging is deliberately not enabled.
 
 Stable error codes include `MEDIA_INVALID_INPUT` (400), `MEDIA_UNSUPPORTED_FORMAT`, `MEDIA_ANIMATED`, and `MEDIA_DECODE_FAILED` (415), `MEDIA_TOO_LARGE` and `MEDIA_PIXELS_EXCEEDED` (413), `MEDIA_QUOTA_EXCEEDED` (507), `MEDIA_OPERATION_CONFLICT` and `MEDIA_IMPORT_IN_PROGRESS` (409), and `MEDIA_STORAGE_UNAVAILABLE` (503). Responses contain no storage path, internal error, or binary data. Successful responses have the common shape `{ "assetId", "width", "height", "mime" }`.
+
+## Reading and authorization
+
+`GET /api/media/{assetId}` uses the same activation locks as import. An authenticated owner reads with the session cookie alone. Historical host access requires `host=1&sessionId=...` and verifies both `GameSession.hostId` and the exact session, so two sessions sharing a PIN are never confused. Public projection requires `pin` and `slideId`, optionally accompanied by an exact `sessionId`; the SQL grant also requires a running session, phase `show`, `locked`, or `reveal`, and `currentSlideIndex = SessionSlide.position`. A media id alone grants no access, and no query selects notes or another slide's data.
+
+`authorizeMediaRead` and `PrismaMediaAccessStore` accept a Prisma transaction client for D's transactional integration. Successful immutable bytes use `Cache-Control: private, max-age=3600, immutable` and `X-Content-Type-Options: nosniff`; errors use `no-store`. The response contains only the authorized MIME type and bytes, never the storage key or a filesystem path. Reads are rate-limited to 120 requests/minute/IP.
+
+No physical deletion endpoint is provided. `MediaStorage.inventory()` and `listOrphanedSessionMediaReferences()` are read-only reconciliation inputs. Automatic purging remains disabled because frozen sessions, source slides, and Undo restorations can still reference prior bytes.

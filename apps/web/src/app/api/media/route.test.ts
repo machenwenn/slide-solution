@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { GET } from "./[assetId]/route";
 import { POST } from "./route";
 
 const original = {
@@ -31,5 +32,14 @@ describe("POST /api/media activation", () => {
     const response = await POST(new Request("http://localhost/api/media", { method: "POST" }));
     expect(response.status).toBe(503);
     expect(await response.json()).toMatchObject({ error: { code: "MEDIA_STORAGE_UNAVAILABLE" } });
+  });
+
+  it("keeps media reading disabled by default", async () => {
+    delete process.env.MEDIA_API_ENABLED;
+    const response = await GET(new Request("http://localhost/api/media/media-1"), {
+      params: Promise.resolve({ assetId: "media-1" }),
+    });
+    expect(response.status).toBe(404);
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 });
