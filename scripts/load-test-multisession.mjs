@@ -75,6 +75,33 @@ async function trpc(path, input, cookie) {
     status: res.status,
   };
 }
+async function trpcQuery(path, input, cookie) {
+  const inputParam = encodeURIComponent(JSON.stringify({ "0": { json: input } }));
+  const res = await fetch(`${BASE}/api/trpc/${path}?batch=1&input=${inputParam}`, {
+    headers: cookie ? { cookie } : {},
+  });
+  const body = await res.json();
+  const entry = body?.[0];
+  return {
+    data: entry?.result?.data?.json ?? null,
+    error: entry?.error?.json ?? null,
+    status: res.status,
+  };
+}
+
+// Session creation requires the versions the caller just flushed; build them
+// from a fresh deck read (deck content version, structure token, and every
+// slide version the snapshot trigger will copy).
+async function sessionCreateInput(cookie, deckId) {
+  const g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  return {
+    deckId,
+    deckVersion: g.data?.version ?? 0,
+    structureVersion: g.data?.structureVersion ?? 0,
+    slideVersions: Object.fromEntries((g.data?.slides ?? []).map((s) => [s.id, s.version])),
+  };
+}
+
 
 const emitAck = (socket, event, payload) =>
   new Promise((resolve) => {
@@ -151,7 +178,7 @@ async function main() {
         cookie,
       );
     }
-    r = await trpc("sessions.create", { deckId }, cookie);
+    r = await trpc("sessions.create", await sessionCreateInput(cookie, deckId), cookie);
     sessions.push({ s, pin: r.data.pin, slideIds, correctIndex });
   }
   const allSlideIds = new Map(); // slideId -> session index

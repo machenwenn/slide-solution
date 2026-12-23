@@ -204,3 +204,81 @@ test("a structural change from another tab is refused, announced and resynced", 
   await movedB;
   await expect(slideRows(other).first()).toHaveAccessibleName("1. Content");
 });
+
+/** Reads a session snapshot through the host API (cookies from the browser
+ *  context), to assert what was actually frozen at launch. */
+interface SessionSnapshot {
+  deck?: { slides?: Array<{ data?: { body?: string } }> };
+}
+
+async function readSessionSnapshot(host: Page, pin: string): Promise<SessionSnapshot | null> {
+  const cookies = await host.context().cookies();
+  const cookieHeader = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
+  const input = encodeURIComponent(JSON.stringify({ "0": { json: { pin } } }));
+  const res = await host.request.get(
+    `/api/trpc/sessions.getByPin?batch=1&input=${input}`,
+    { headers: { cookie: cookieHeader } },
+  );
+  const body = (await res.json()) as Array<{ result?: { data?: { json?: SessionSnapshot } } }>;
+  return body?.[0]?.result?.data?.json ?? null;
+}
+
+test("present immediately after typing launches the validated latest text", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "draft-launch");
+  await createDeckWithSlide(host, "content", "Launch deck");
+  const body = host.getByRole("textbox", { name: "Body" });
+  await body.click();
+  // Type and click Present IMMEDIATELY, without waiting for the debounce:
+  // the launch must integrate the latest keystroke (flush before create).
+  await body.pressSequentially("Urgent update");
+  await host.getByRole("button", { name: "Present", exact: true }).click();
+  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  const pin = new URL(host.url()).pathname.split("/").pop() ?? "";
+  const snapshot = await readSessionSnapshot(host, pin);
+  const first = snapshot?.deck?.slides?.[0];
+  expect(first?.data?.body).toBe("Urgent update");
+});
+
+test("a launch from a stale revision is refused, announced and retryable", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "draft-stale-launch");
+  await createDeckWithSlide(host, "content", "Stale launch deck");
+
+  // Second editor page holding the stale revision.
+  const other = await host.context().newPage();
+  await other.goto(host.url());
+  await expect(other.getByRole("textbox", { name: "Body" })).toBeVisible();
+
+  // Page A edits and saves; page B still holds the previous slide version.
+  const bodyA = host.getByRole("textbox", { name: "Body" });
+  const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
+  await bodyA.click();
+  await bodyA.pressSequentially("Newer revision");
+  await saved;
+
+  // Page B presents from its stale revision: the server refuses the launch.
+  await other.getByRole("button", { name: "Present", exact: true }).click();
+  await expect(
+    other.getByText("This presentation changed in another tab. Reloaded — please present again."),
+  ).toBeVisible();
+  await expect(other).not.toHaveURL(/\/host\//);
+
+  // After the resync, presenting again succeeds from the fresh revision.
+  await other.getByRole("button", { name: "Present", exact: true }).click();
+  await expect(other).toHaveURL(/\/host\/\d{6}$/);
+  const pin = new URL(other.url()).pathname.split("/").pop() ?? "";
+  const snapshot = await readSessionSnapshot(other, pin);
+  expect(snapshot?.deck?.slides?.[0]?.data?.body).toBe("Newer revision");
+});
+
+test("double-clicking Present launches exactly one session", async ({ browser }) => {
+  const host = await registerHost(browser, "draft-dblclick");
+  await createDeckWithSlide(host, "content", "Double click deck");
+  await host.getByRole("button", { name: "Present", exact: true }).dblclick();
+  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  // No launch error is shown and the host console loads.
+  await expect(host.getByText("This presentation changed in another tab. Reloaded — please present again.")).toHaveCount(0);
+});

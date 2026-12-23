@@ -19,46 +19,77 @@ async function ownedSessionByPin(userId: string, pin: string) {
 }
 
 export const sessionsRouter = router({
-  /** Creates a lobby session for one of the caller's decks and returns its PIN. */
+  /** Creates a lobby session for one of the caller's decks and returns its PIN.
+   *  The caller sends the versions it just flushed; the server verifies them
+   *  under row locks in the SAME transaction as the insert, so another tab
+   *  cannot slip a write between the flush and the frozen SessionSlide
+   *  snapshot (copied by the capture_session_slides trigger). A stale version
+   *  is refused with CONFLICT rather than launching unexpected content. */
   create: protectedProcedure
-    .input(z.object({ deckId: z.string().min(1) }))
+    .input(
+      z.object({
+        deckId: z.string().min(1),
+        deckVersion: z.number().int().min(0),
+        structureVersion: z.number().int().min(0),
+        slideVersions: z.record(z.string(), z.number().int().min(0)),
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
-      const deck = await prisma.deck.findUnique({
-        where: { id: input.deckId },
-        include: { slides: { orderBy: { position: "asc" } } },
-      });
-      if (!deck || deck.ownerId !== ctx.user.id) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Deck not found" });
-      }
-      if (deck.slides.length === 0) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Deck has no slides yet",
-        });
-      }
-      let pin = "";
-      for (let attempt = 0; attempt < 20; attempt++) {
-        pin = randomInt(0, 1_000_000).toString().padStart(6, "0");
-        // PINs are unique only among OPEN sessions (partial unique index), so
-        // a PIN used by an ended session is free to reuse.
-        const existing = await prisma.gameSession.findFirst({
-          where: { pin, status: { not: "ended" } },
-          select: { id: true },
-        });
-        if (!existing) break;
-        if (attempt === 19) {
+      return prisma.$transaction(async (tx) => {
+        // Lock the deck row and verify both tokens.
+        const decks = await tx.$queryRaw<{ version: number; structureVersion: number }[]>`
+          SELECT version, "structureVersion" FROM "Deck"
+          WHERE id = ${input.deckId} AND "ownerId" = ${ctx.user.id}
+          FOR UPDATE`;
+        const deck = decks[0];
+        if (!deck) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Deck not found" });
+        }
+        if (deck.version !== input.deckVersion || deck.structureVersion !== input.structureVersion) {
+          throw new TRPCError({ code: "CONFLICT", message: "Deck modified in another tab" });
+        }
+        // Lock the slide rows and verify every expected version: these exact
+        // rows are copied into the frozen snapshot by the insert trigger.
+        const slides = await tx.$queryRaw<{ id: string; version: number }[]>`
+          SELECT id, version FROM "Slide" WHERE "deckId" = ${input.deckId}
+          ORDER BY position FOR UPDATE`;
+        if (slides.length === 0) {
           throw new TRPCError({
-            code: "INTERNAL_SERVER_ERROR",
-            message: "Could not allocate a session PIN",
+            code: "BAD_REQUEST",
+            message: "Deck has no slides yet",
           });
         }
-      }
-      // Only the DB row is created here; the realtime process materializes
-      // the in-memory room lazily on first socket hello (single module graph).
-      const session = await prisma.gameSession.create({
-        data: { deckId: deck.id, hostId: ctx.user.id, pin },
+        const expected = input.slideVersions;
+        const coherent =
+          slides.length === Object.keys(expected).length &&
+          slides.every((s) => expected[s.id] === s.version);
+        if (!coherent) {
+          throw new TRPCError({ code: "CONFLICT", message: "Slides modified in another tab" });
+        }
+        let pin = "";
+        for (let attempt = 0; attempt < 20; attempt++) {
+          pin = randomInt(0, 1_000_000).toString().padStart(6, "0");
+          // PINs are unique only among OPEN sessions (partial unique index), so
+          // a PIN used by an ended session is free to reuse.
+          const existing = await tx.gameSession.findFirst({
+            where: { pin, status: { not: "ended" } },
+            select: { id: true },
+          });
+          if (!existing) break;
+          if (attempt === 19) {
+            throw new TRPCError({
+              code: "INTERNAL_SERVER_ERROR",
+              message: "Could not allocate a session PIN",
+            });
+          }
+        }
+        // Only the DB row is created here; the realtime process materializes
+        // the in-memory room lazily on first socket hello (single module graph).
+        const session = await tx.gameSession.create({
+          data: { deckId: input.deckId, hostId: ctx.user.id, pin },
+        });
+        return { sessionId: session.id, pin: session.pin };
       });
-      return { sessionId: session.id, pin: session.pin };
     }),
 
   /** Host view of a session: session row + deck + typed slides. Session host only.

@@ -57,6 +57,7 @@ export function EditorHeader({
       </button>
       <div className="flex min-w-0 items-center gap-2">
         <input
+          id="deck-title-input"
           value={snapshot.title}
           onChange={(e) => store.setTitle(e.target.value)}
           onBlur={() => void store.flushTitle()}

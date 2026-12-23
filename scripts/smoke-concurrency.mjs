@@ -196,6 +196,67 @@ async function main() {
   const winnerRename = r1.data ? r1 : r2;
   check("rename response carries its own version", winnerRename.data?.version === deckV + 1, winnerRename.data);
 
+  // 9. Session creation verifies the flushed versions under row locks, in
+  //    the same transaction as the frozen snapshot.
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  const buildInput = (overrides = {}) => ({
+    deckId,
+    deckVersion: g.data.version,
+    structureVersion: g.data.structureVersion,
+    slideVersions: Object.fromEntries(g.data.slides.map((s) => [s.id, s.version])),
+    ...overrides,
+  });
+  const sessionsBefore = await prisma.gameSession.count({ where: { deckId } });
+  r = await trpc("sessions.create", buildInput({ deckVersion: g.data.version - 1 }), cookie);
+  check("stale deck version refuses session creation", isConflict(r), r.error);
+  check(
+    "no session row created on refusal",
+    (await prisma.gameSession.count({ where: { deckId } })) === sessionsBefore,
+  );
+  const firstSlideId = g.data.slides[0].id;
+  const staleSlideVersions = { ...buildInput().slideVersions, [firstSlideId]: 999 };
+  r = await trpc("sessions.create", buildInput({ slideVersions: staleSlideVersions }), cookie);
+  check("stale slide version refuses session creation", isConflict(r), r.error);
+  check(
+    "still no session row after slide-version refusal",
+    (await prisma.gameSession.count({ where: { deckId } })) === sessionsBefore,
+  );
+  // Correct versions: the session is created and the frozen snapshot matches.
+  r = await trpc("sessions.create", buildInput(), cookie);
+  check("session created from the validated revision", !!r.data?.pin, r.error);
+  const sessionRow = await prisma.gameSession.findUnique({
+    where: { id: r.data?.sessionId },
+    include: { slides: { orderBy: { position: "asc" } } },
+  });
+  check(
+    "snapshot order matches the deck",
+    JSON.stringify(sessionRow?.slides.map((s) => s.id)) ===
+      JSON.stringify(g.data.slides.map((s) => s.id)),
+    sessionRow?.slides.map((s) => s.id),
+  );
+  // Later deck edits do not change the launched snapshot.
+  const snapBody = sessionRow?.slides[0]?.data?.body;
+  await trpc(
+    "decks.updateSlide",
+    {
+      deckId,
+      slideId: firstSlideId,
+      data: { type: "content", title: "T", body: "edited after launch" },
+      timerSeconds: 30,
+      version: g.data.slides[0].version,
+    },
+    cookie,
+  );
+  const sessionRowAfter = await prisma.gameSession.findUnique({
+    where: { id: r.data?.sessionId },
+    include: { slides: true },
+  });
+  check(
+    "launched snapshot is frozen against later deck edits",
+    sessionRowAfter?.slides.find((s) => s.id === firstSlideId)?.data?.body === snapBody,
+    sessionRowAfter?.slides.find((s) => s.id === firstSlideId)?.data,
+  );
+
   await prisma.$disconnect();
   const failed = results.filter(([, ok]) => !ok).length;
   console.log(`\n${results.length - failed}/${results.length} checks passed`);

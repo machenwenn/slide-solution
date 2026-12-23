@@ -200,6 +200,34 @@ function DeckEditorInner({
     setMoveError(t("editor.structure_conflict"));
   };
 
+  // Global tracking of in-flight structural operations (add, delete, move by
+  // buttons and drag): "Present" and the back navigation wait for all of
+  // them — including created identifiers — before flushing and launching.
+  const pendingStructuralRef = useRef<Set<Promise<unknown>>>(new Set());
+  const trackStructural = (p: Promise<unknown>) => {
+    const tracked = p.catch(() => undefined);
+    pendingStructuralRef.current.add(tracked);
+    void tracked.finally(() => {
+      pendingStructuralRef.current.delete(tracked);
+    });
+  };
+  const waitForStructuralOps = async () => {
+    while (pendingStructuralRef.current.size > 0) {
+      await Promise.all([...pendingStructuralRef.current]);
+    }
+  };
+
+  // IME composition: "Present" waits for the end of an ongoing composition
+  // (e.g. Chinese input) so the validated text is the committed one.
+  const composingRef = useRef(false);
+  const compositionEndRef = useRef<(() => void) | null>(null);
+  const waitForCompositionEnd = () => {
+    if (!composingRef.current) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      compositionEndRef.current = resolve;
+    });
+  };
+
   const addSlideMutation = trpc.decks.addSlide.useMutation({
     // Close only on success: on error the dialog stays open (position kept)
     // so the host can retry; double clicks are blocked while pending.
@@ -221,11 +249,14 @@ function DeckEditorInner({
     mutate: (
       v: { id: string; type: SlideTypeName },
       opts?: { onSuccess?: (created: { id: string }) => void },
-    ) =>
-      addSlideMutation.mutate(
-        { ...v, structureVersion: structureVersionRef.current },
-        opts,
-      ),
+    ) => {
+      trackStructural(
+        addSlideMutation.mutateAsync(
+          { ...v, structureVersion: structureVersionRef.current },
+          opts,
+        ),
+      );
+    },
   };
   const deleteSlideMutation = trpc.decks.deleteSlide.useMutation({
     onSuccess: () => {
@@ -237,11 +268,14 @@ function DeckEditorInner({
   });
   const deleteSlide = {
     ...deleteSlideMutation,
-    mutate: (v: { deckId: string; slideId: string }, opts?: Parameters<typeof deleteSlideMutation.mutate>[1]) =>
-      deleteSlideMutation.mutate(
-        { ...v, structureVersion: structureVersionRef.current },
-        opts,
-      ),
+    mutate: (v: { deckId: string; slideId: string }, opts?: Parameters<typeof deleteSlideMutation.mutate>[1]) => {
+      trackStructural(
+        deleteSlideMutation.mutateAsync(
+          { ...v, structureVersion: structureVersionRef.current },
+          opts,
+        ),
+      );
+    },
   };
   const moveSlideMutation = trpc.decks.moveSlide.useMutation({
     onSuccess: () => {
@@ -262,8 +296,11 @@ function DeckEditorInner({
   });
   const moveSlide = {
     ...moveSlideMutation,
-    mutate: (v: { deckId: string; slideId: string; toIndex: number }) =>
-      moveSlideMutation.mutate({ ...v, structureVersion: structureVersionRef.current }),
+    mutate: (v: { deckId: string; slideId: string; toIndex: number }) => {
+      trackStructural(
+        moveSlideMutation.mutateAsync({ ...v, structureVersion: structureVersionRef.current }),
+      );
+    },
   };
   const createSession = trpc.sessions.create.useMutation();
   // Optimistic display order while a drag is in flight / awaiting the server.
@@ -327,39 +364,85 @@ function DeckEditorInner({
     );
   };
 
-  // "Present": capture the last keystroke even without blur, wait for every
-  // write (data, notes, title), validate all drafts, then create exactly one
-  // session from the persisted state. On any problem no session is created
-  // and the editor conducts to the slide concerned.
+  // Focus the row of a slide (used to conduct the host to the entity that
+  // blocks a launch).
+  const focusSlideRow = (slideId: string) => {
+    setTimeout(() => {
+      document.querySelector<HTMLElement>(`[data-slide-row="${slideId}"]`)?.focus();
+    }, 0);
+  };
+
+  // "Present": wait for the IME composition end, for every in-flight
+  // structural operation (add, delete, move — buttons and drag) and for all
+  // saves, validate every draft, then create exactly one session from the
+  // validated revision. The server re-verifies the expected versions under
+  // row locks in the same transaction as the snapshot, so a concurrent tab
+  // cannot launch unexpected content. On any problem no session is created
+  // and the editor conducts to the entity concerned.
   const onPresent = async () => {
     if (launchingRef.current) return;
     launchingRef.current = true;
     setPresenting(true);
     setLaunchError(null);
     try {
+      await waitForCompositionEnd();
+      await waitForStructuralOps();
       const result = await store.flushAll();
       if (!result.ok) {
-        if (result.firstProblemSlideId) setSelectedId(result.firstProblemSlideId);
+        if (result.firstProblemSlideId) {
+          setSelectedId(result.firstProblemSlideId);
+          if (mobileView === "slides") setMobileView(lastWorkViewRef.current);
+          focusSlideRow(result.firstProblemSlideId);
+        } else {
+          document.getElementById("deck-title-input")?.focus();
+        }
         setLaunchError(t("editor.launch_blocked"));
         return;
       }
-      const session = await createSession.mutateAsync({ deckId: id });
-      router.push(`/host/${session.pin}`);
-    } catch (error) {
-      setLaunchError(error instanceof Error ? error.message : t("editor.launch_error"));
+      if (slides.length === 0) {
+        setLaunchError(t("editor.launch_blocked"));
+        return;
+      }
+      // Read the FRESH snapshot after the flush: acknowledgements may have
+      // advanced the confirmed versions while waiting.
+      const fresh = store.getSnapshot();
+      const slideVersions = Object.fromEntries(
+        fresh.order.map((sid) => [sid, fresh.slides[sid]?.version ?? 0]),
+      );
+      try {
+        const session = await createSession.mutateAsync({
+          deckId: id,
+          deckVersion: fresh.titleVersion,
+          structureVersion: structureVersionRef.current,
+          slideVersions,
+        });
+        router.push(`/host/${session.pin}`);
+      } catch (error) {
+        if ((error as { data?: { code?: string } })?.data?.code === "CONFLICT") {
+          // Another tab wrote between the flush and the creation: resync and
+          // let the host present again from the fresh revision.
+          void utils.decks.get.invalidate({ id });
+          setLaunchError(t("editor.launch_conflict"));
+        } else {
+          setLaunchError(error instanceof Error ? error.message : t("editor.launch_error"));
+        }
+      }
     } finally {
       launchingRef.current = false;
       setPresenting(false);
     }
   };
 
-  // Back navigation guard: finalize fields and wait for writes; on failure
-  // stay in the editor with fix / retry / leave-without-saving options.
+  // Back navigation guard: same waiting as "Present" (composition, structural
+  // operations, all saves); on failure stay in the editor with fix / retry /
+  // leave-without-saving options.
   const onBack = async () => {
-    if (!snapshot.dirty) {
+    if (!snapshot.dirty && pendingStructuralRef.current.size === 0) {
       router.push("/presentations");
       return;
     }
+    await waitForCompositionEnd();
+    await waitForStructuralOps();
     const result = await store.flushAll();
     if (result.ok) router.push("/presentations");
     else setShowExitDialog(true);
@@ -466,7 +549,22 @@ function DeckEditorInner({
   };
 
   return (
-    <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-canvas text-ink" style={{ height: "100dvh" }}>
+    <div
+      className="flex h-screen min-h-0 flex-col overflow-hidden bg-canvas text-ink"
+      style={{ height: "100dvh" }}
+      // While a launch is in flight the whole workspace is inert: no new
+      // edits, no double clicks — the host watches the single launch through.
+      inert={presenting}
+      aria-busy={presenting}
+      onCompositionStart={() => {
+        composingRef.current = true;
+      }}
+      onCompositionEnd={() => {
+        composingRef.current = false;
+        compositionEndRef.current?.();
+        compositionEndRef.current = null;
+      }}
+    >
       <EditorHeader
         onBack={() => void onBack()}
         userLabel={userLabel}
@@ -878,6 +976,7 @@ function SortableSlideItem({
         <button
           type="button"
           onClick={onSelect}
+          data-slide-row={slide.id}
           // The title/question are not shown in the row; they stay available as
           // a tooltip on hover/focus (the preview always shows full content).
           title={slideDisplayTitle(slide.data)}
