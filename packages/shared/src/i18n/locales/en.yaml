@@ -69,6 +69,8 @@ editor.action_edit_note: Edit speaker note
 editor.action_move_slide: Move slide
 editor.action_add_slide: Add slide
 editor.action_delete_slide: Delete slide
+editor.undo: Undo
+editor.redo: Redo
 editor.speaker_notes_label: Speaker note
 editor.speaker_notes_placeholder: Type your note for this slide…
 editor.speaker_notes_private: Visible only by the host

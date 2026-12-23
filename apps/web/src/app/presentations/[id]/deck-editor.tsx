@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type PointerEventHandler } from "react";
+import { useEffect, useMemo, useReducer, useRef, useState, type PointerEventHandler } from "react";
 import { APP_NAME, correctIndexesOf, parseSlideData, slideCategory, slideDisplayTitle, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { SlideTypeIcon } from "@/components/slides/icons";
@@ -15,6 +15,7 @@ import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-
 import { TITLE_KEY, timerTextOf } from "@/lib/deck-draft-store";
 import {
   type CommandEntry,
+  type CommandLabelKey,
   type StructuralSlideSnapshot,
 } from "@/lib/editor-commands";
 import { trpc } from "@/lib/trpc";
@@ -134,6 +135,18 @@ function DeckEditorInner({
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
   const [historyNotice, setHistoryNotice] = useState<string | null>(null);
+  // Screen-reader announcement of the last undo/redo (polite, one per
+  // action — never per keystroke).
+  const [historyAnnouncement, setHistoryAnnouncement] = useState("");
+  // The history is a mutable object outside React: this tick re-renders the
+  // header after the structural records and the undo/redo replays (content
+  // records already re-render through the store snapshot).
+  const [, forceHistoryRender] = useReducer((v: number) => v + 1, 0);
+  // Shortcut modifier label for the tooltips (⌘ on Apple platforms).
+  const [modKeyLabel, setModKeyLabel] = useState("Ctrl");
+  useEffect(() => {
+    if (/Mac|iPhone|iPad|iPod/.test(navigator.userAgent)) setModKeyLabel("⌘");
+  }, []);
   // Set when a drag ends: the click that follows a pointer drop must not
   // select the row (distinguishing click from drag).
   const suppressSelectRef = useRef(false);
@@ -424,6 +437,7 @@ function DeckEditorInner({
             position: created.position,
           }),
         );
+        forceHistoryRender();
       });
     },
   };
@@ -440,6 +454,7 @@ function DeckEditorInner({
       ).then((deleted) => {
         if (!deleted || !snapshot) return;
         history.record(buildDeleteEntry(v.slideId, snapshot));
+        forceHistoryRender();
       });
     },
   };
@@ -453,6 +468,7 @@ function DeckEditorInner({
         // One command per completed move; a no-change gesture records none.
         if (!moved || fromIndex < 0 || fromIndex === v.toIndex) return;
         history.record(buildMoveEntry(v.slideId, fromIndex, v.toIndex));
+        forceHistoryRender();
       });
     },
   };
@@ -526,6 +542,71 @@ function DeckEditorInner({
       document.querySelector<HTMLElement>(`[data-slide-row="${slideId}"]`)?.focus();
     }, 0);
   };
+
+  // Undo/redo (header buttons and keyboard shortcuts): exactly one history
+  // step per activation. After the replay the selection follows the entity
+  // concerned — a restored slide resolves to its NEW server identity through
+  // the history's identity map — and screen readers get a polite
+  // announcement of the action undone/redone.
+  const announceHistory = (actionKey: "editor.undo" | "editor.redo", labelKey: CommandLabelKey | null) => {
+    setHistoryAnnouncement(labelKey ? `${t(actionKey)} — ${t(labelKey)}` : t(actionKey));
+  };
+  const followEntry = (entry: CommandEntry) => {
+    if (entry.entityId === TITLE_KEY) {
+      document.getElementById("deck-title-input")?.focus();
+      return;
+    }
+    const resolved = history.resolveEntity(entry.entityId);
+    // A redone deletion leaves no slide to select.
+    if (!store.getSnapshot().slides[resolved]) return;
+    selectSlide(resolved);
+    focusSlideRow(resolved);
+  };
+  const onUndo = async () => {
+    const entry = await history.undo();
+    forceHistoryRender();
+    if (!entry) return;
+    announceHistory("editor.undo", entry.labelKey);
+    followEntry(entry);
+  };
+  const onRedo = async () => {
+    const entry = await history.redo();
+    forceHistoryRender();
+    if (!entry) return;
+    announceHistory("editor.redo", entry.labelKey);
+    followEntry(entry);
+  };
+  const undoTooltip = `${t("editor.undo")} (${modKeyLabel}+Z)${
+    history.undoLabelKey ? ` — ${t(history.undoLabelKey)}` : ""
+  }`;
+  const redoTooltip = `${t("editor.redo")} (${modKeyLabel}+Shift+Z)${
+    history.redoLabelKey ? ` — ${t(history.redoLabelKey)}` : ""
+  }`;
+
+  // Global editor shortcuts: Ctrl/Cmd+Z (undo), Ctrl/Cmd+Shift+Z and
+  // Ctrl/Cmd+Y (redo) — exactly one step per press. Listened on the window
+  // (not the container) so the shortcut still works when focus left the
+  // editor, e.g. after deleting the last slide. Ignored during IME
+  // composition, on key repeat, while a launch is in flight, and while a
+  // modal is open (the dialog keeps its own keyboard semantics). Re-bound
+  // after every render so the closures always see the current state.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || composingRef.current) return;
+      if (showAddModal || showExitDialog || presenting) return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        void onUndo();
+      } else if ((key === "z" && e.shiftKey) || key === "y") {
+        e.preventDefault();
+        void onRedo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
 
   // "Present": wait for the IME composition end, for every in-flight
   // structural operation (add, delete, move — buttons and drag) and for all
@@ -740,6 +821,12 @@ function DeckEditorInner({
         onPresent={() => void onPresent()}
         presenting={presenting}
         presentDisabled={slides.length === 0}
+        onUndo={() => void onUndo()}
+        onRedo={() => void onRedo()}
+        canUndo={history.canUndo}
+        canRedo={history.canRedo}
+        undoTooltip={undoTooltip}
+        redoTooltip={redoTooltip}
       />
       {problem && problemId && (
         <div role="alert" className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2 text-sm text-danger">
@@ -804,6 +891,10 @@ function DeckEditorInner({
           {historyNotice}
         </p>
       )}
+      {/* Polite screen-reader announcement of the last undo/redo action. */}
+      <p aria-live="polite" className="sr-only">
+        {historyAnnouncement}
+      </p>
       {/* Mobile view switcher (<900px): one zone at a time, title, status
           and Present stay in the header. */}
       <nav

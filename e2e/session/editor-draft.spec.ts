@@ -282,3 +282,199 @@ test("double-clicking Present launches exactly one session", async ({ browser })
   // No launch error is shown and the host console loads.
   await expect(host.getByText("This presentation changed in another tab. Reloaded — please present again.")).toHaveCount(0);
 });
+
+// Commit 7: undo/redo header buttons, global keyboard shortcuts, typing
+// groups, selection follow, structural undo and screen-reader announcements.
+
+test("undo/redo buttons round-trip an edit and disable on empty stacks", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "undo-buttons");
+  await createDeckWithSlide(host, "content", "Undo buttons deck");
+  // Wait for the creation add to complete before reloading (the reload would
+  // otherwise cancel the in-flight mutation).
+  await expect(slideRows(host)).toHaveCount(1);
+  // The history is in-memory: a reload resets it (the deck-creation add is
+  // no longer undoable), so the stacks start empty here.
+  await host.reload();
+  const body = host.getByRole("textbox", { name: "Body" });
+  await expect(body).toBeVisible();
+
+  const undo = host.getByRole("button", { name: "Undo", exact: true });
+  const redo = host.getByRole("button", { name: "Redo", exact: true });
+  await expect(undo).toBeDisabled();
+  await expect(redo).toBeDisabled();
+  // The tooltip carries the shortcut.
+  await expect(undo).toHaveAttribute("title", /Ctrl\+Z/);
+  await expect(redo).toHaveAttribute("title", /Ctrl\+Shift\+Z/);
+
+  const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
+  await body.click();
+  await body.pressSequentially("hello");
+  await saved;
+  await expect(undo).toBeEnabled();
+  await expect(redo).toBeDisabled();
+  // The tooltip names the action concerned.
+  await expect(undo).toHaveAttribute("title", /Edit slide/);
+
+  await undo.click();
+  await expect(body).toHaveValue("");
+  await expect(redo).toBeEnabled();
+  await expect(undo).toBeDisabled();
+
+  await redo.click();
+  await expect(body).toHaveValue("hello");
+  await expect(undo).toBeEnabled();
+  await expect(redo).toBeDisabled();
+});
+
+test("keyboard shortcuts undo and redo: Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "undo-keys");
+  await createDeckWithSlide(host, "content", "Undo keys deck");
+  const body = host.getByRole("textbox", { name: "Body" });
+  await expect(body).toBeVisible();
+  const undo = host.getByRole("button", { name: "Undo", exact: true });
+
+  await body.click();
+  await body.pressSequentially("abc");
+  await expect(body).toHaveValue("abc");
+  await expect(undo).toBeEnabled();
+
+  await body.press("Control+z");
+  await expect(body).toHaveValue("");
+  await body.press("Control+Shift+z");
+  await expect(body).toHaveValue("abc");
+  await body.press("Control+z");
+  await expect(body).toHaveValue("");
+  await body.press("Control+y");
+  await expect(body).toHaveValue("abc");
+});
+
+test("successive keystrokes fold into one undo step, a pause starts a new one", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "undo-groups");
+  await createDeckWithSlide(host, "content", "Undo groups deck");
+  await expect(slideRows(host)).toHaveCount(1);
+  // Reload: the in-memory history starts empty (see the buttons test).
+  await host.reload();
+  const body = host.getByRole("textbox", { name: "Body" });
+  await expect(body).toBeVisible();
+  const undo = host.getByRole("button", { name: "Undo", exact: true });
+
+  await body.click();
+  await body.pressSequentially("one");
+  // Beyond the 750ms grouping window: the next keystrokes start a new entry.
+  await host.waitForTimeout(900);
+  await body.pressSequentially("two");
+  await expect(body).toHaveValue("onetwo");
+  await expect(undo).toBeEnabled();
+
+  await body.press("Control+z");
+  await expect(body).toHaveValue("one");
+  await body.press("Control+z");
+  await expect(body).toHaveValue("");
+  await expect(undo).toBeDisabled();
+});
+
+test("undo selects the concerned slide and announces the action", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "undo-select");
+  await createDeckWithSlide(host, "content", "Undo select deck");
+  await addSlideOfType(host, "content");
+  const rows = slideRows(host);
+  await expect(rows).toHaveCount(2);
+
+  // Edit the second slide, then go back to the first one.
+  await rows.nth(1).click();
+  const body = host.getByRole("textbox", { name: "Body" });
+  await body.click();
+  await body.pressSequentially("second slide text");
+  await rows.nth(0).click();
+  await expect(host.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
+
+  // The undo targets the second slide: the selection follows it and its row
+  // receives focus, whatever field currently has focus.
+  await host.keyboard.press("Control+z");
+  await expect(rows.nth(1)).toBeFocused();
+  await expect(host.getByRole("textbox", { name: "Body" })).toHaveValue("");
+
+  // Screen readers get a polite announcement of the action undone.
+  const announcement = host.locator('p[aria-live="polite"]');
+  await expect(announcement).toContainText("Undo");
+  await expect(announcement).toContainText("Edit slide");
+});
+
+test("the add-slide dialog blocks the undo shortcuts", async ({ browser }) => {
+  const host = await registerHost(browser, "undo-modal");
+  await createDeckWithSlide(host, "content", "Undo modal deck");
+  const body = host.getByRole("textbox", { name: "Body" });
+  await expect(body).toBeVisible();
+
+  await body.click();
+  await body.pressSequentially("abc");
+  await expect(host.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
+
+  await host.getByRole("button", { name: "Add slide", exact: true }).click();
+  const dialog = host.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  // Focus is inside the dialog: the shortcut must not reach the history.
+  await host.keyboard.press("Control+z");
+  await expect(dialog).toBeVisible();
+  await host.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(body).toHaveValue("abc");
+});
+
+test("keyboard undo restores a deleted slide with its full content", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "undo-delete");
+  await createDeckWithSlide(host, "content", "Undo delete deck");
+  const body = host.getByRole("textbox", { name: "Body" });
+  await expect(body).toBeVisible();
+
+  const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
+  await body.click();
+  await body.pressSequentially("precious");
+  await saved;
+  await expect(host.getByText("All changes saved")).toBeVisible();
+
+  const deleted = host.waitForResponse((r) => r.url().includes("decks.deleteSlide") && r.ok());
+  await host.getByRole("button", { name: "Delete", exact: true }).first().click();
+  await deleted;
+  await expect(slideRows(host)).toHaveCount(0);
+  // The delete command is recorded: undo becomes available.
+  await expect(host.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
+
+  // Focus left the editor with the removed row: the window-level shortcut
+  // still works and restores the slide with its content.
+  await host.keyboard.press("Control+z");
+  await expect(slideRows(host)).toHaveCount(1);
+  await expect(host.getByRole("textbox", { name: "Body" })).toHaveValue("precious");
+
+  // And redo deletes it again.
+  await host.keyboard.press("Control+Shift+z");
+  await expect(slideRows(host)).toHaveCount(0);
+});
+
+test("keyboard undo restores the slide order after a move", async ({ browser }) => {
+  const host = await registerHost(browser, "undo-move");
+  await createDeckWithSlide(host, "content", "Undo move deck");
+  await addSlideOfType(host, "truefalse");
+  await expect(slideRows(host).first()).toHaveAccessibleName("1. Content");
+
+  const moved = host.waitForResponse((r) => r.url().includes("decks.moveSlide") && r.ok());
+  await host.getByRole("button", { name: "Down", exact: true }).first().click();
+  await moved;
+  await expect(slideRows(host).first()).toHaveAccessibleName("1. True or False");
+  await expect(host.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
+
+  await host.keyboard.press("Control+z");
+  await expect(slideRows(host).first()).toHaveAccessibleName("1. Content");
+  await host.keyboard.press("Control+y");
+  await expect(slideRows(host).first()).toHaveAccessibleName("1. True or False");
+});

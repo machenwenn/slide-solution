@@ -68,6 +68,8 @@ editor.action_edit_note: Modifier la note orateur
 editor.action_move_slide: Déplacer la diapositive
 editor.action_add_slide: Ajouter une diapositive
 editor.action_delete_slide: Supprimer la diapositive
+editor.undo: Annuler
+editor.redo: Rétablir
 editor.speaker_notes_label: Note de l'animateur
 editor.speaker_notes_placeholder: Saisissez votre note pour cette diapositive…
 editor.speaker_notes_private: Visible uniquement par l'animateur

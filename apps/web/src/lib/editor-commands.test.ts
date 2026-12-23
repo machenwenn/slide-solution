@@ -205,6 +205,55 @@ describe("CommandHistory", () => {
     expect((await history.undo())?.entityId).toBe("a");
   });
 
+  it("lets the guard decide per direction: restores run while the slide is absent", async () => {
+    const { history } = makeHistory();
+    let present = false;
+    // Provider-style guard (deck-draft-context): a restore re-creates the
+    // slide, so it must be allowed while the slide is absent; a delete needs
+    // it present.
+    history.setGuard((entry, direction) => {
+      if (entry.labelKey === "editor.action_delete_slide") {
+        return direction === "undo" ? !present : present;
+      }
+      if (entry.labelKey === "editor.action_add_slide") {
+        return direction === "undo" ? present : !present;
+      }
+      return present;
+    });
+    const structural = (labelKey: CommandEntry["labelKey"]): CommandEntry => ({
+      entityId: "s1",
+      groupKey: `${labelKey}:s1`,
+      labelKey,
+      afterValue: null,
+      undo: () => {},
+      redo: () => {},
+      merge: () => null,
+    });
+
+    // Delete entry, slide absent: undo (restore) allowed.
+    history.record(structural("editor.action_delete_slide"));
+    expect(history.canUndo).toBe(true);
+    await history.undo();
+    // Redo (delete again) needs the slide back.
+    expect(history.canRedo).toBe(false);
+    present = true;
+    expect(history.canRedo).toBe(true);
+    await history.redo();
+    // Back on the undo stack, the slide is gone again: restore allowed.
+    present = false;
+    expect(history.canUndo).toBe(true);
+
+    // Add entry, slide present: undo (delete) allowed, redo (restore) blocked.
+    history.clear();
+    present = true;
+    history.record(structural("editor.action_add_slide"));
+    expect(history.canUndo).toBe(true);
+    await history.undo();
+    expect(history.canRedo).toBe(false);
+    present = false;
+    expect(history.canRedo).toBe(true);
+  });
+
   it("invalidates the entries of an explicitly reloaded entity on both stacks", async () => {
     const { history } = makeHistory();
     history.handle(titleChange("a", "b"));

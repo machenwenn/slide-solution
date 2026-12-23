@@ -23,6 +23,11 @@ export type CommandLabelKey =
   | "editor.action_add_slide"
   | "editor.action_delete_slide";
 
+/** Replay direction, passed to the guard: the same entry can be compatible
+ *  in one direction and not in the other (a restore needs the slide absent,
+ *  a delete needs it present). */
+export type HistoryDirection = "undo" | "redo";
+
 /** Full business content of a slide for structural commands (add/delete
  *  restore): everything needed to re-create the slide server-side. */
 export interface StructuralSlideSnapshot {
@@ -106,7 +111,7 @@ export class CommandHistory {
   private suspended = false;
   private applying = false;
   private busyCount = 0;
-  private guard: ((entry: CommandEntry) => boolean) | null = null;
+  private guard: ((entry: CommandEntry, direction: HistoryDirection) => boolean) | null = null;
   /** Logical → current server identity. A restored slide gets a new server
    *  id; prior commands keep targeting the logical id and resolve through
    *  this map (chains are followed). */
@@ -146,8 +151,10 @@ export class CommandHistory {
   }
 
   /** Blocks undo/redo of incompatible entries (e.g. an entity in conflict
-   *  until the conflict is resolved). */
-  setGuard(guard: ((entry: CommandEntry) => boolean) | null): void {
+   *  until the conflict is resolved). The direction matters: a restore
+   *  (undo of a delete, redo of an add) is exactly the replay that must
+   *  run while the slide is absent. */
+  setGuard(guard: ((entry: CommandEntry, direction: HistoryDirection) => boolean) | null): void {
     this.guard = guard;
   }
 
@@ -157,26 +164,29 @@ export class CommandHistory {
     this.applier = { ...this.applier, ...extension };
   }
 
-  private allowed(entry: CommandEntry | undefined): entry is CommandEntry {
-    return this.busyCount === 0 && !!entry && (!this.guard || this.guard(entry));
+  private allowed(
+    entry: CommandEntry | undefined,
+    direction: HistoryDirection,
+  ): entry is CommandEntry {
+    return this.busyCount === 0 && !!entry && (!this.guard || this.guard(entry, direction));
   }
 
   get canUndo(): boolean {
-    return this.allowed(this.undoStack[this.undoStack.length - 1]);
+    return this.allowed(this.undoStack[this.undoStack.length - 1], "undo");
   }
 
   get canRedo(): boolean {
-    return this.allowed(this.redoStack[this.redoStack.length - 1]);
+    return this.allowed(this.redoStack[this.redoStack.length - 1], "redo");
   }
 
   get undoLabelKey(): CommandLabelKey | null {
     const entry = this.undoStack[this.undoStack.length - 1];
-    return this.allowed(entry) ? entry.labelKey : null;
+    return this.allowed(entry, "undo") ? entry.labelKey : null;
   }
 
   get redoLabelKey(): CommandLabelKey | null {
     const entry = this.redoStack[this.redoStack.length - 1];
-    return this.allowed(entry) ? entry.labelKey : null;
+    return this.allowed(entry, "redo") ? entry.labelKey : null;
   }
 
   get undoDepth(): number {
@@ -327,7 +337,7 @@ export class CommandHistory {
 
   async undo(): Promise<CommandEntry | null> {
     const entry = this.undoStack[this.undoStack.length - 1];
-    if (!this.allowed(entry)) return null;
+    if (!this.allowed(entry, "undo")) return null;
     this.undoStack.pop();
     this.closeGroup();
     const ok = await this.replay(() => entry.undo());
@@ -343,7 +353,7 @@ export class CommandHistory {
 
   async redo(): Promise<CommandEntry | null> {
     const entry = this.redoStack[this.redoStack.length - 1];
-    if (!this.allowed(entry)) return null;
+    if (!this.allowed(entry, "redo")) return null;
     this.redoStack.pop();
     this.closeGroup();
     const ok = await this.replay(() => entry.redo());

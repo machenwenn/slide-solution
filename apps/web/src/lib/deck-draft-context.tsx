@@ -79,14 +79,27 @@ export function DeckDraftProvider({
   useEffect(() => store.onBusinessChange((change) => history.handle(change)), [store, history]);
 
   // Commands targeting an entity in conflict (or gone) are suspended until
-  // the conflict is resolved. Entity ids resolve through the history's
-  // identity map (a restored slide gets a new server identity).
+  // the conflict is resolved — EXCEPT the restores: undoing a delete and
+  // redoing an add are exactly the replays that must run while the slide is
+  // absent (they re-create it server-side). Entity ids resolve through the
+  // history's identity map (a restored slide gets a new server identity).
   useEffect(() => {
-    history.setGuard((entry) => {
+    history.setGuard((entry, direction) => {
       const snap = store.getSnapshot();
       if (entry.entityId === TITLE_KEY) return !snap.titleConflict;
       const slide = snap.slides[history.resolveEntity(entry.entityId)];
-      return !!slide && !slide.conflict;
+      const present = !!slide && !slide.conflict;
+      if (entry.labelKey === "editor.action_delete_slide") {
+        // Undo re-creates the slide (allowed while absent); redo deletes it
+        // again (needs it present and conflict-free).
+        return direction === "undo" ? !slide : present;
+      }
+      if (entry.labelKey === "editor.action_add_slide") {
+        // Undo deletes the created slide (needs it present); redo re-creates
+        // it (allowed while absent).
+        return direction === "undo" ? present : !slide;
+      }
+      return present;
     });
   }, [store, history]);
 
