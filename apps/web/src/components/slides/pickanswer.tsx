@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   correctIndexesOf,
   slideHeadingTitle,
@@ -15,25 +15,15 @@ import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types"
 
 function QuizEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
-  const { notify } = editor;
-  const data = slide.data as PickAnswerSlideData;
-  const [question, setQuestion] = useState(data.question);
-  const [options, setOptions] = useState<string[]>([...data.options]);
+  const data = editor.data as PickAnswerSlideData;
+  const question = data.question;
+  const options = data.options;
   // Multi-correct (lot 12): checkboxes mark every correct option; at least one
   // is required to save. The legacy correctIndex is written alongside (first
-  // entry) so old readers keep working.
-  const [correctIndexes, setCorrectIndexes] = useState<number[]>(correctIndexesOf(data));
-  // Autosave: every change pushes the assembled payload to the draft
-  // controller; at least one correct option is required for a valid send.
-  useEffect(() => {
-    notify({
-      type: "pickanswer",
-      question,
-      options,
-      correctIndex: correctIndexes[0] ?? 0,
-      correctIndexes,
-    });
-  }, [notify, question, options, correctIndexes]);
+  // entry) so old readers keep working. The raw correctIndexes array wins when
+  // present — even empty (the invalid "no correct option" intermediate state
+  // must stay visible) — correctIndexesOf only normalizes legacy data.
+  const correctIndexes = data.correctIndexes ?? correctIndexesOf(data);
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon
@@ -44,16 +34,18 @@ function QuizEditor({ deckId, slide }: SlideEditorProps) {
           {t("editor.question")}
           <textarea
             value={question}
-            onChange={(e) => setQuestion(e.target.value)}
+            onChange={(e) => editor.update({ question: e.target.value })}
             className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
         </label>
         <OptionsEditor
           options={options}
-          setOptions={setOptions}
+          setOptions={(v) => editor.update({ options: v })}
           correctIndexes={correctIndexes}
-          setCorrectIndexes={setCorrectIndexes}
+          setCorrectIndexes={(v) =>
+            editor.update({ correctIndexes: v, correctIndex: v[0] ?? 0 })
+          }
           maxOptions={4}
           withCorrect
           labels={{ options: t("editor.options_quiz"), addOption: t("editor.add_option") }}

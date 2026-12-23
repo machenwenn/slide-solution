@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type PointerEventHandler } from "react";
-import { APP_NAME, correctIndexesOf, slideCategory, slideDisplayTitle, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
+import { useEffect, useMemo, useReducer, useRef, useState, type PointerEventHandler } from "react";
+import { APP_NAME, correctIndexesOf, parseSlideData, slideCategory, slideDisplayTitle, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { slidePreviewProps } from "@/components/slides/preview";
@@ -12,6 +12,13 @@ import { EditorHeader } from "@/components/editor/editor-header";
 import { SpeakerNotesEditor } from "@/components/editor/speaker-notes-editor";
 import { SlideStage } from "@/components/editor/slide-stage";
 import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-draft-context";
+import { EffectiveSlideMerge } from "@/lib/effective-slides";
+import { TITLE_KEY, timerTextOf } from "@/lib/deck-draft-store";
+import {
+  type CommandEntry,
+  type CommandLabelKey,
+  type StructuralSlideSnapshot,
+} from "@/lib/editor-commands";
 import { trpc } from "@/lib/trpc";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -89,7 +96,7 @@ export default function DeckEditor({ id, userLabel }: { id: string; userLabel: s
   }
 
   return (
-    <DeckDraftProvider deckId={id} deck={draftDeck}>
+    <DeckDraftProvider key={id} deckId={id} deck={draftDeck}>
       <DeckEditorInner id={id} userLabel={userLabel} serverDeck={serverDeck} />
     </DeckDraftProvider>
   );
@@ -105,13 +112,14 @@ function DeckEditorInner({
   serverDeck: {
     title: string;
     version: number;
+    structureVersion: number;
     slides: unknown[];
   };
 }) {
   useLocale();
   const router = useRouter();
   const utils = trpc.useUtils();
-  const { store, snapshot } = useDeckDraft();
+  const { store, snapshot, history } = useDeckDraft();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showExitDialog, setShowExitDialog] = useState(false);
@@ -127,6 +135,19 @@ function DeckEditorInner({
   const [presenting, setPresenting] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
+  const [historyNotice, setHistoryNotice] = useState<string | null>(null);
+  // Screen-reader announcement of the last undo/redo (polite, one per
+  // action — never per keystroke).
+  const [historyAnnouncement, setHistoryAnnouncement] = useState("");
+  // The history is a mutable object outside React: this tick re-renders the
+  // header after the structural records and the undo/redo replays (content
+  // records already re-render through the store snapshot).
+  const [, forceHistoryRender] = useReducer((v: number) => v + 1, 0);
+  // Shortcut modifier label for the tooltips (⌘ on Apple platforms).
+  const [modKeyLabel, setModKeyLabel] = useState("Ctrl");
+  useEffect(() => {
+    if (/Mac|iPhone|iPad|iPod/.test(navigator.userAgent)) setModKeyLabel("⌘");
+  }, []);
   // Set when a drag ends: the click that follows a pointer drop must not
   // select the row (distinguishing click from drag).
   const suppressSelectRef = useRef(false);
@@ -148,72 +169,317 @@ function DeckEditorInner({
   const addModalRef = useRef<HTMLDivElement>(null);
 
   const serverSlides = serverDeck.slides as DeckSlide[];
+  // Server slides indexed by id: the merge is O(n) instead of a repeated
+  // find per slide and per keystroke (spec commit 8 — decks of 100 and 500
+  // slides stay responsive).
+  const serverById = useMemo(
+    () => new Map(serverSlides.map((s) => [s.id, s] as const)),
+    [serverSlides],
+  );
   // Effective slides: server fields merged with the local drafts, so the
   // preview and the forms reflect typing immediately without waiting for
-  // the database. Drafts are keyed by slide ID: reorders never transfer a
-  // modification to the element that takes the same position.
+  // the database. The merge is a pure class (one per editor, like the store
+  // and the history) that preserves the object identity of unmodified
+  // slides: a keystroke in one slide re-creates only that row.
+  const [slideMerge] = useState(() => new EffectiveSlideMerge());
   const draftSlides = useMemo(
-    () =>
-      snapshot.order
-        .map((sid) => {
-          const server = serverSlides.find((s) => s.id === sid);
-          const draft = snapshot.slides[sid];
-          if (!server || !draft) return undefined;
-          return {
-            ...server,
-            data: draft.data,
-            timerSeconds: draft.timerSeconds,
-            speakerNotes: draft.speakerNotes,
-            version: draft.version,
-          };
-        })
-        .filter((s): s is DeckSlide => s !== undefined),
-    [snapshot.order, snapshot.slides, serverSlides],
+    () => slideMerge.compute(snapshot.order, snapshot.slides, serverById),
+    [slideMerge, snapshot.order, snapshot.slides, serverById],
   );
 
-  const addSlide = trpc.decks.addSlide.useMutation({
+  // Structure concurrency token: re-synced from the server data and
+  // optimistically incremented after each successful structural operation so
+  // rapid consecutive operations do not conflict with themselves. A CONFLICT
+  // response resyncs from a fresh fetch (another tab changed the structure).
+  const structureVersionRef = useRef(serverDeck.structureVersion);
+  useEffect(() => {
+    structureVersionRef.current = serverDeck.structureVersion;
+  }, [serverDeck.structureVersion]);
+  const onStructuralConflict = () => {
+    void utils.decks.get.invalidate({ id });
+    setMoveError(t("editor.structure_conflict"));
+  };
+
+  const [orderedIds, setOrderedIds] = useState<string[] | null>(null);
+
+  const restoreSlideMutation = trpc.decks.restoreSlide.useMutation();
+
+  const addSlideMutation = trpc.decks.addSlide.useMutation({
     // Close only on success: on error the dialog stays open (position kept)
     // so the host can retry; double clicks are blocked while pending.
     onSuccess: (created) => {
+      structureVersionRef.current += 1;
       setShowAddModal(false);
       // Select the created slide (for quiz types this is the question, not
       // the automatic leaderboard) and let the list scroll it into view.
       setSelectedId(created.id);
       void utils.decks.get.invalidate({ id });
     },
+    onError: (error) => {
+      if (error.data?.code === "CONFLICT") onStructuralConflict();
+    },
   });
-  const deleteSlide = trpc.decks.deleteSlide.useMutation();
-  const moveSlide = trpc.decks.moveSlide.useMutation({
+  // The modal only knows { id, type }; the structure token is injected here.
+
+  const deleteSlideMutation = trpc.decks.deleteSlide.useMutation({
     onSuccess: () => {
+      structureVersionRef.current += 1;
+    },
+    onError: (error) => {
+      if (error.data?.code === "CONFLICT") onStructuralConflict();
+    },
+  });
+
+  const moveSlideMutation = trpc.decks.moveSlide.useMutation({
+    onSuccess: () => {
+      structureVersionRef.current += 1;
       setMoveError(null);
       void utils.decks.get.invalidate({ id });
     },
     // Roll back the optimistic local order on failure (server order wins)
     // and announce the error.
-    onError: () => {
+    onError: (error) => {
       setOrderedIds(null);
-      setMoveError(t("editor.move_error"));
+      if (error.data?.code === "CONFLICT") {
+        onStructuralConflict();
+      } else {
+        setMoveError(t("editor.move_error"));
+      }
     },
   });
+
   const createSession = trpc.sessions.create.useMutation();
+
+  // Global tracking of in-flight structural operations (add, delete, move by
+  // buttons and drag): "Present" and the back navigation wait for all of
+  // them — including created identifiers — before flushing and launching.
+  // Resolves with the operation's value on success, null on failure.
+  const pendingStructuralRef = useRef<Set<Promise<unknown>>>(new Set());
+  const trackStructural = <T,>(p: Promise<T>): Promise<T | null> => {
+    // A structural command closes the typing group.
+    history.closeGroup();
+    const tracked = p.then(
+      (value) => value,
+      () => null,
+    );
+    pendingStructuralRef.current.add(tracked);
+    void tracked.finally(() => {
+      pendingStructuralRef.current.delete(tracked);
+    });
+    return tracked;
+  };
+  const waitForStructuralOps = async () => {
+    while (pendingStructuralRef.current.size > 0) {
+      await Promise.all([...pendingStructuralRef.current]);
+    }
+  };
+
+  // IME composition: "Present" waits for the end of an ongoing composition
+  // (e.g. Chinese input) so the validated text is the committed one.
+  const composingRef = useRef(false);
+  const compositionEndRef = useRef<(() => void) | null>(null);
+  const waitForCompositionEnd = () => {
+    if (!composingRef.current) return Promise.resolve();
+    return new Promise<void>((resolve) => {
+      compositionEndRef.current = resolve;
+    });
+  };
+
+  // Structural applier for undo/redo: server round-trips with a fresh
+  // structure token, then a resync. A restore returns the NEW server identity
+  // so the history can remap the logical entity.
+  const structuralApplyMove = async (slideId: string, toIndex: number): Promise<void> => {
+    const fresh = await utils.decks.get.fetch({ id });
+    structureVersionRef.current = fresh.structureVersion;
+    await moveSlideMutation.mutateAsync({
+      deckId: id,
+      slideId,
+      toIndex,
+      structureVersion: fresh.structureVersion,
+    });
+    structureVersionRef.current = fresh.structureVersion + 1;
+    setOrderedIds(null);
+    await utils.decks.get.invalidate({ id });
+  };
+  const structuralApplyDelete = async (slideId: string): Promise<void> => {
+    const fresh = await utils.decks.get.fetch({ id });
+    structureVersionRef.current = fresh.structureVersion;
+    await deleteSlideMutation.mutateAsync({
+      deckId: id,
+      slideId,
+      structureVersion: fresh.structureVersion,
+    });
+    structureVersionRef.current = fresh.structureVersion + 1;
+    store.dropSlide(slideId);
+    await utils.decks.get.invalidate({ id });
+  };
+  const structuralApplyRestore = async (snapshot: StructuralSlideSnapshot): Promise<string> => {
+    const fresh = await utils.decks.get.fetch({ id });
+    const created = await restoreSlideMutation.mutateAsync({
+      deckId: id,
+      structureVersion: fresh.structureVersion,
+      position: snapshot.position,
+      type: snapshot.type as SlideTypeName,
+      data: snapshot.data,
+      timerSeconds: snapshot.timerSeconds,
+      speakerNotes: snapshot.speakerNotes,
+    });
+    structureVersionRef.current = fresh.structureVersion + 1;
+    await utils.decks.get.invalidate({ id });
+    return created.id;
+  };
+  useEffect(() => {
+    history.extendApplier({
+      applyMove: structuralApplyMove,
+      applyDelete: structuralApplyDelete,
+      applyRestore: structuralApplyRestore,
+    });
+  });
+
+  // Structural command entries. A completed drag or button move produces ONE
+  // entry at drop; a cancelled or unchanged gesture produces none (the
+  // mutation is never fired). Entries resolve the entity through the history's
+  // identity map, so a restored slide keeps its prior commands.
+  const buildMoveEntry = (slideId: string, fromIndex: number, toIndex: number): CommandEntry => ({
+    entityId: slideId,
+    groupKey: `move:${slideId}`,
+    labelKey: "editor.action_move_slide",
+    afterValue: toIndex,
+    undo: () => structuralApplyMove(history.resolveEntity(slideId), fromIndex),
+    redo: () => structuralApplyMove(history.resolveEntity(slideId), toIndex),
+    merge: () => null,
+  });
+  const buildDeleteEntry = (slideId: string, snapshot: StructuralSlideSnapshot): CommandEntry => ({
+    entityId: slideId,
+    groupKey: `delete:${slideId}`,
+    labelKey: "editor.action_delete_slide",
+    afterValue: null,
+    undo: async () => {
+      const newId = await structuralApplyRestore(snapshot);
+      // The restored slide gets a new server identity: remap so this entry's
+      // redo and all prior commands target it.
+      history.remapEntity(slideId, newId);
+      setSelectedId(newId);
+    },
+    redo: () => structuralApplyDelete(history.resolveEntity(slideId)),
+    merge: () => null,
+  });
+  const buildAddEntry = (created: { id: string }, snapshot: StructuralSlideSnapshot): CommandEntry => ({
+    entityId: created.id,
+    groupKey: `add:${created.id}`,
+    labelKey: "editor.action_add_slide",
+    afterValue: created.id,
+    undo: () => structuralApplyDelete(history.resolveEntity(created.id)),
+    redo: async () => {
+      const newId = await structuralApplyRestore(snapshot);
+      history.remapEntity(created.id, newId);
+      setSelectedId(newId);
+    },
+    merge: () => null,
+  });
+
+  // Captures the full business content of a slide for structural commands.
+  const captureStructuralSnapshot = (slideId: string): StructuralSlideSnapshot | null => {
+    const draft = store.getSnapshot().slides[slideId];
+    if (!draft) return null;
+    const index = slides.findIndex((s) => s.id === slideId);
+    return {
+      type: draft.data.type,
+      data: draft.data,
+      timerSeconds: draft.timerSeconds,
+      timerText: draft.timerText,
+      speakerNotes: draft.speakerNotes,
+      position: index >= 0 ? index : 0,
+    };
+  };
+
+  const addSlide = {
+    ...addSlideMutation,
+    mutate: (
+      v: { id: string; type: SlideTypeName },
+      opts?: { onSuccess?: (created: { id: string }) => void },
+    ) => {
+      void trackStructural(
+        addSlideMutation.mutateAsync(
+          { ...v, structureVersion: structureVersionRef.current },
+          opts,
+        ),
+      ).then((created) => {
+        // Record the add command only on success (a rejected op records
+        // nothing); the created row carries the full default content.
+        if (!created) return;
+        const data = parseSlideData(created.data);
+        history.record(
+          buildAddEntry(created, {
+            type: created.type,
+            data,
+            timerSeconds: created.timerSeconds,
+            timerText: timerTextOf(data, created.timerSeconds),
+            speakerNotes: created.speakerNotes,
+            position: created.position,
+          }),
+        );
+        forceHistoryRender();
+      });
+    },
+  };
+  const deleteSlide = {
+    ...deleteSlideMutation,
+    mutate: (v: { deckId: string; slideId: string }, opts?: Parameters<typeof deleteSlideMutation.mutate>[1]) => {
+      // Capture the full content BEFORE the deletion so undo can restore it.
+      const snapshot = captureStructuralSnapshot(v.slideId);
+      void trackStructural(
+        deleteSlideMutation.mutateAsync(
+          { ...v, structureVersion: structureVersionRef.current },
+          opts,
+        ),
+      ).then((deleted) => {
+        if (!deleted || !snapshot) return;
+        history.record(buildDeleteEntry(v.slideId, snapshot));
+        forceHistoryRender();
+      });
+    },
+  };
+  const moveSlide = {
+    ...moveSlideMutation,
+    mutate: (v: { deckId: string; slideId: string; toIndex: number }) => {
+      const fromIndex = slides.findIndex((s) => s.id === v.slideId);
+      void trackStructural(
+        moveSlideMutation.mutateAsync({ ...v, structureVersion: structureVersionRef.current }),
+      ).then((moved) => {
+        // One command per completed move; a no-change gesture records none.
+        if (!moved || fromIndex < 0 || fromIndex === v.toIndex) return;
+        history.record(buildMoveEntry(v.slideId, fromIndex, v.toIndex));
+        forceHistoryRender();
+      });
+    },
+  };
   // Optimistic display order while a drag is in flight / awaiting the server.
-  const [orderedIds, setOrderedIds] = useState<string[] | null>(null);
   // Reset the optimistic order whenever the server data changes (must stay
   // above the early returns: hooks run unconditionally).
   useEffect(() => setOrderedIds(null), [serverDeck.slides]);
 
+  // Index the effective slides by id: the optimistic order and the
+  // selection resolve through the map instead of a repeated find.
+  const slidesById = useMemo(
+    () => new Map(draftSlides.map((s) => [s.id, s] as const)),
+    [draftSlides],
+  );
   const slides = orderedIds
     ? orderedIds
-        .map((sid) => draftSlides.find((s) => s.id === sid))
+        .map((sid) => slidesById.get(sid))
         .filter((s): s is DeckSlide => s !== undefined)
     : draftSlides;
-  const selected = slides.find((s) => s.id === selectedId) ?? slides[0] ?? null;
+  const selected = (selectedId ? slidesById.get(selectedId) : undefined) ?? slides[0] ?? null;
 
   // Changing the selection flushes the valid pending changes of the previous
   // slide; navigation itself is immediate and the draft stays keyed by ID.
   const selectSlide = (slideId: string) => {
     if (suppressSelectRef.current) return;
     if (selectedId && selectedId !== slideId) void store.flushSlide(selectedId);
+    // Changing slide closes the typing group: the next keystroke starts a
+    // new history entry.
+    history.closeGroup();
     setSelectedId(slideId);
     if (mobileView === "slides") setMobileView(lastWorkViewRef.current);
     setSlidesDrawerOpen(false);
@@ -257,39 +523,150 @@ function DeckEditorInner({
     );
   };
 
-  // "Present": capture the last keystroke even without blur, wait for every
-  // write (data, notes, title), validate all drafts, then create exactly one
-  // session from the persisted state. On any problem no session is created
-  // and the editor conducts to the slide concerned.
+  // Focus the row of a slide (used to conduct the host to the entity that
+  // blocks a launch).
+  const focusSlideRow = (slideId: string) => {
+    setTimeout(() => {
+      document.querySelector<HTMLElement>(`[data-slide-row="${slideId}"]`)?.focus();
+    }, 0);
+  };
+
+  // Undo/redo (header buttons and keyboard shortcuts): exactly one history
+  // step per activation. After the replay the selection follows the entity
+  // concerned — a restored slide resolves to its NEW server identity through
+  // the history's identity map — and screen readers get a polite
+  // announcement of the action undone/redone.
+  const announceHistory = (actionKey: "editor.undo" | "editor.redo", labelKey: CommandLabelKey | null) => {
+    setHistoryAnnouncement(labelKey ? `${t(actionKey)} — ${t(labelKey)}` : t(actionKey));
+  };
+  const followEntry = (entry: CommandEntry) => {
+    if (entry.entityId === TITLE_KEY) {
+      document.getElementById("deck-title-input")?.focus();
+      return;
+    }
+    const resolved = history.resolveEntity(entry.entityId);
+    // A redone deletion leaves no slide to select.
+    if (!store.getSnapshot().slides[resolved]) return;
+    selectSlide(resolved);
+    focusSlideRow(resolved);
+  };
+  const onUndo = async () => {
+    const entry = await history.undo();
+    forceHistoryRender();
+    if (!entry) return;
+    announceHistory("editor.undo", entry.labelKey);
+    followEntry(entry);
+  };
+  const onRedo = async () => {
+    const entry = await history.redo();
+    forceHistoryRender();
+    if (!entry) return;
+    announceHistory("editor.redo", entry.labelKey);
+    followEntry(entry);
+  };
+  const undoTooltip = `${t("editor.undo")} (${modKeyLabel}+Z)${
+    history.undoLabelKey ? ` — ${t(history.undoLabelKey)}` : ""
+  }`;
+  const redoTooltip = `${t("editor.redo")} (${modKeyLabel}+Shift+Z)${
+    history.redoLabelKey ? ` — ${t(history.redoLabelKey)}` : ""
+  }`;
+
+  // Global editor shortcuts: Ctrl/Cmd+Z (undo), Ctrl/Cmd+Shift+Z and
+  // Ctrl/Cmd+Y (redo) — exactly one step per press. Listened on the window
+  // (not the container) so the shortcut still works when focus left the
+  // editor, e.g. after deleting the last slide. Ignored during IME
+  // composition, on key repeat, while a launch is in flight, and while a
+  // modal is open (the dialog keeps its own keyboard semantics). Re-bound
+  // after every render so the closures always see the current state.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat || composingRef.current) return;
+      if (showAddModal || showExitDialog || presenting) return;
+      if (!(e.ctrlKey || e.metaKey)) return;
+      const key = e.key.toLowerCase();
+      if (key === "z" && !e.shiftKey) {
+        e.preventDefault();
+        void onUndo();
+      } else if ((key === "z" && e.shiftKey) || key === "y") {
+        e.preventDefault();
+        void onRedo();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
+
+  // "Present": wait for the IME composition end, for every in-flight
+  // structural operation (add, delete, move — buttons and drag) and for all
+  // saves, validate every draft, then create exactly one session from the
+  // validated revision. The server re-verifies the expected versions under
+  // row locks in the same transaction as the snapshot, so a concurrent tab
+  // cannot launch unexpected content. On any problem no session is created
+  // and the editor conducts to the entity concerned.
   const onPresent = async () => {
     if (launchingRef.current) return;
     launchingRef.current = true;
     setPresenting(true);
     setLaunchError(null);
     try {
+      await waitForCompositionEnd();
+      await waitForStructuralOps();
       const result = await store.flushAll();
       if (!result.ok) {
-        if (result.firstProblemSlideId) setSelectedId(result.firstProblemSlideId);
+        if (result.firstProblemSlideId) {
+          setSelectedId(result.firstProblemSlideId);
+          if (mobileView === "slides") setMobileView(lastWorkViewRef.current);
+          focusSlideRow(result.firstProblemSlideId);
+        } else {
+          document.getElementById("deck-title-input")?.focus();
+        }
         setLaunchError(t("editor.launch_blocked"));
         return;
       }
-      const session = await createSession.mutateAsync({ deckId: id });
-      router.push(`/host/${session.pin}`);
-    } catch (error) {
-      setLaunchError(error instanceof Error ? error.message : t("editor.launch_error"));
+      if (slides.length === 0) {
+        setLaunchError(t("editor.launch_blocked"));
+        return;
+      }
+      // Read the FRESH snapshot after the flush: acknowledgements may have
+      // advanced the confirmed versions while waiting.
+      const fresh = store.getSnapshot();
+      const slideVersions = Object.fromEntries(
+        fresh.order.map((sid) => [sid, fresh.slides[sid]?.version ?? 0]),
+      );
+      try {
+        const session = await createSession.mutateAsync({
+          deckId: id,
+          deckVersion: fresh.titleVersion,
+          structureVersion: structureVersionRef.current,
+          slideVersions,
+        });
+        router.push(`/host/${session.pin}`);
+      } catch (error) {
+        if ((error as { data?: { code?: string } })?.data?.code === "CONFLICT") {
+          // Another tab wrote between the flush and the creation: resync and
+          // let the host present again from the fresh revision.
+          void utils.decks.get.invalidate({ id });
+          setLaunchError(t("editor.launch_conflict"));
+        } else {
+          setLaunchError(error instanceof Error ? error.message : t("editor.launch_error"));
+        }
+      }
     } finally {
       launchingRef.current = false;
       setPresenting(false);
     }
   };
 
-  // Back navigation guard: finalize fields and wait for writes; on failure
-  // stay in the editor with fix / retry / leave-without-saving options.
+  // Back navigation guard: same waiting as "Present" (composition, structural
+  // operations, all saves); on failure stay in the editor with fix / retry /
+  // leave-without-saving options.
   const onBack = async () => {
-    if (!snapshot.dirty) {
+    if (!snapshot.dirty && pendingStructuralRef.current.size === 0) {
       router.push("/presentations");
       return;
     }
+    await waitForCompositionEnd();
+    await waitForStructuralOps();
     const result = await store.flushAll();
     if (result.ok) router.push("/presentations");
     else setShowExitDialog(true);
@@ -381,16 +758,63 @@ function DeckEditorInner({
       slides: toSlideDraftInputs(fresh.slides),
       forceSlideIds: [slideId],
     });
+    // The explicit server-version replacement invalidates the incompatible
+    // history entries for this entity and informs the user.
+    history.invalidateEntity(slideId);
+    setHistoryNotice(t("editor.history_invalidated"));
+  };
+
+  // Explicit title reload (conflict resolution): discards the local title
+  // draft only; slide drafts are preserved by the store.
+  const reloadConflictedTitle = async () => {
+    const fresh = await utils.decks.get.fetch({ id });
+    store.syncFromServer({
+      title: fresh.title,
+      titleVersion: fresh.version,
+      slides: toSlideDraftInputs(fresh.slides),
+      forceSlideIds: [TITLE_KEY],
+    });
+    history.invalidateEntity(TITLE_KEY);
+    setHistoryNotice(t("editor.history_invalidated"));
   };
 
   return (
-    <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-canvas text-ink" style={{ height: "100dvh" }}>
+    <div
+      className="flex h-screen min-h-0 flex-col overflow-hidden bg-canvas text-ink"
+      style={{ height: "100dvh" }}
+      // While a launch is in flight the whole workspace is inert: no new
+      // edits, no double clicks — the host watches the single launch through.
+      inert={presenting}
+      aria-busy={presenting}
+      onCompositionStart={() => {
+        composingRef.current = true;
+        // A validated composition counts as ONE history action: interim
+        // updates fold into the open typing group.
+        history.suspend();
+      }}
+      onCompositionEnd={() => {
+        composingRef.current = false;
+        history.resume();
+        compositionEndRef.current?.();
+        compositionEndRef.current = null;
+      }}
+      onPaste={() => {
+        // A distinct paste closes the typing group.
+        history.closeGroup();
+      }}
+    >
       <EditorHeader
         onBack={() => void onBack()}
         userLabel={userLabel}
         onPresent={() => void onPresent()}
         presenting={presenting}
         presentDisabled={slides.length === 0}
+        onUndo={() => void onUndo()}
+        onRedo={() => void onRedo()}
+        canUndo={history.canUndo}
+        canRedo={history.canRedo}
+        undoTooltip={undoTooltip}
+        redoTooltip={redoTooltip}
       />
       {problem && problemId && (
         <div role="alert" className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2 text-sm text-danger">
@@ -416,6 +840,30 @@ function DeckEditorInner({
           )}
         </div>
       )}
+      {!problem && (snapshot.titleConflict || snapshot.titleError) && (
+        <div role="alert" className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2 text-sm text-danger">
+          <span className="min-w-0 flex-1 truncate">
+            {snapshot.titleConflict ? t("editor.save_status_conflict") : snapshot.titleError}
+          </span>
+          {snapshot.titleConflict ? (
+            <button
+              type="button"
+              onClick={() => void reloadConflictedTitle()}
+              className="shrink-0 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
+            >
+              {t("editor.conflict_reload_title")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => store.retryTitle()}
+              className="shrink-0 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
+            >
+              {t("editor.retry")}
+            </button>
+          )}
+        </div>
+      )}
       {launchError && (
         <p role="alert" className="border-b border-line bg-surface px-4 py-2 text-sm text-danger">
           {launchError}
@@ -426,6 +874,15 @@ function DeckEditorInner({
           {moveError}
         </p>
       )}
+      {historyNotice && (
+        <p role="status" className="border-b border-line bg-surface px-4 py-2 text-sm text-ink-muted">
+          {historyNotice}
+        </p>
+      )}
+      {/* Polite screen-reader announcement of the last undo/redo action. */}
+      <p aria-live="polite" className="sr-only">
+        {historyAnnouncement}
+      </p>
       {/* Mobile view switcher (<900px): one zone at a time, title, status
           and Present stay in the header. */}
       <nav
@@ -772,6 +1229,7 @@ function SortableSlideItem({
         <button
           type="button"
           onClick={onSelect}
+          data-slide-row={slide.id}
           // The title/question are not shown in the row; they stay available as
           // a tooltip on hover/focus (the preview always shows full content).
           title={slideDisplayTitle(slide.data)}

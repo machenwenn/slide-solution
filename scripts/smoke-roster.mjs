@@ -46,6 +46,28 @@ async function trpcQuery(path, input, cookie) {
   const entry = body?.[0];
   return { data: entry?.result?.data?.json ?? null, error: entry?.error?.json ?? null, status: res.status };
 }
+
+// Session creation requires the versions the caller just flushed; build them
+// from a fresh deck read (deck content version, structure token, and every
+// slide version the snapshot trigger will copy).
+async function sessionCreateInput(cookie, deckId) {
+  const g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  return {
+    deckId,
+    deckVersion: g.data?.version ?? 0,
+    structureVersion: g.data?.structureVersion ?? 0,
+    slideVersions: Object.fromEntries((g.data?.slides ?? []).map((s) => [s.id, s.version])),
+  };
+}
+
+
+// Structural mutations require the deck's current structure token; fetch it
+// fresh before each call so the smoke stays correct after any prior op.
+async function structureVersion(cookie, deckId) {
+  const r = await trpcQuery("decks.get", { id: deckId }, cookie);
+  return r.data?.structureVersion ?? 0;
+}
+
 function connectSocket(extraHeaders) {
   return new Promise((res, rej) => {
     const s = io(BASE, { transports: ["websocket", "polling"], extraHeaders });
@@ -96,7 +118,7 @@ async function main() {
   check("auth.register", r.data?.user?.email === email, r.error);
   r = await trpc("decks.create", { title: "Roster deck" }, cookie);
   const deckId = r.data?.id;
-  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer" }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookie, deckId) }, cookie);
   const slideId = r.data?.id;
   r = await trpc("decks.updateSlide", {
     deckId, slideId, version: 0,
@@ -105,7 +127,7 @@ async function main() {
   }, cookie);
   // Second quiz slide: needed to test the stale-socket guard while a slide
   // is still in "show" (after step 2 the session sits in "reveal").
-  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer" }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookie, deckId) }, cookie);
   const slideId2 = r.data?.id;
   r = await trpc("decks.updateSlide", {
     deckId, slideId: slideId2, version: 0,
@@ -113,7 +135,7 @@ async function main() {
     timerSeconds: 30,
   }, cookie);
   check("deck with two quiz slides ready", !!deckId && !!slideId && !!slideId2 && !r.error, r.error);
-  r = await trpc("sessions.create", { deckId }, cookie);
+  r = await trpc("sessions.create", await sessionCreateInput(cookie, deckId), cookie);
   const pin = r.data?.pin;
   check("sessions.create returns 6-digit pin", !!pin && /^\d{6}$/.test(pin), r.error ?? pin);
 

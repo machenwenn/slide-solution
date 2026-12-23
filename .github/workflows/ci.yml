@@ -196,6 +196,9 @@ jobs:
       - name: Speaker notes smoke test (privacy, frozen copy, public-flow exclusion)
         run: SMOKE_URL=http://localhost:3001 node scripts/smoke-notes.mjs
 
+      - name: Concurrency smoke test (same-version writes, structure token, note privacy)
+        run: SMOKE_URL=http://localhost:3001 node scripts/smoke-concurrency.mjs
+
       - name: Realtime smoke test (full session flow over Socket.IO)
         run: SMOKE_URL=http://localhost:3001 SMOKE_GRACE_MS=15000 node scripts/smoke-session.mjs
 

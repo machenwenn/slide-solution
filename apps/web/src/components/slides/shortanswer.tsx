@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
   SHORT_ANSWER_MAX_ANSWERS,
@@ -19,13 +19,10 @@ import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types"
 
 function ShortAnswerEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
-  const { notify } = editor;
-  const data = slide.data as ShortAnswerSlideData;
-  const [question, setQuestion] = useState(data.question);
-  const [acceptedAnswers, setAcceptedAnswers] = useState<string[]>([...data.acceptedAnswers]);
-  useEffect(() => {
-    notify({ type: "shortanswer", question, acceptedAnswers });
-  }, [notify, question, acceptedAnswers]);
+  const data = editor.data as ShortAnswerSlideData;
+  const question = data.question;
+  const acceptedAnswers = data.acceptedAnswers;
+  const setAcceptedAnswers = (v: string[]) => editor.update({ acceptedAnswers: v });
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon editor={editor} showTitle={false}>
@@ -33,7 +30,7 @@ function ShortAnswerEditor({ deckId, slide }: SlideEditorProps) {
           {t("editor.question")}
           <textarea
             value={question}
-            onChange={(e) => setQuestion(e.target.value)}
+            onChange={(e) => editor.update({ question: e.target.value })}
             className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />

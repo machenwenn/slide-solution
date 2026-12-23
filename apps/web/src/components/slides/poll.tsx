@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { slideHeadingTitle, t, tPlural, type PollAggregate, type PollSlideData } from "@slide-solution/shared";
 import { EditorCommon, OptionsEditor, SlideEditorFrame, useSlideEditor } from "./editor";
 import { RevealPending } from "./shared";
@@ -9,13 +8,9 @@ import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types"
 
 function PollEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
-  const { notify } = editor;
-  const data = slide.data as PollSlideData;
-  const [question, setQuestion] = useState(data.question);
-  const [options, setOptions] = useState<string[]>([...data.options]);
-  useEffect(() => {
-    notify({ type: "poll", question, options });
-  }, [notify, question, options]);
+  const data = editor.data as PollSlideData;
+  const question = data.question;
+  const options = data.options;
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon editor={editor}>
@@ -23,14 +18,14 @@ function PollEditor({ deckId, slide }: SlideEditorProps) {
           {t("editor.poll_question")}
           <textarea
             value={question}
-            onChange={(e) => setQuestion(e.target.value)}
+            onChange={(e) => editor.update({ question: e.target.value })}
             className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
         </label>
         <OptionsEditor
           options={options}
-          setOptions={setOptions}
+          setOptions={(v) => editor.update({ options: v })}
           maxOptions={8}
           withCorrect={false}
           labels={{ options: t("editor.options_poll"), addOption: t("editor.add_option") }}

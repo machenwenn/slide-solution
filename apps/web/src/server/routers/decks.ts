@@ -1,4 +1,5 @@
 import { TRPCError } from "@trpc/server";
+import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import {
   effectiveSlideTimer,
@@ -45,16 +46,39 @@ async function ownedDeck(userId: string, deckId: string) {
   return deck;
 }
 
-/** Reassigns positions 0..n-1 in a collision-safe two-phase transaction. */
-async function reposition(ordered: { id: string }[]) {
-  await prisma.$transaction([
-    ...ordered.map((s, i) =>
-      prisma.slide.update({ where: { id: s.id }, data: { position: -(i + 1) } }),
-    ),
-    ...ordered.map((s, i) =>
-      prisma.slide.update({ where: { id: s.id }, data: { position: i } }),
-    ),
-  ]);
+/** Maps a failed conditional update (no row matched the expected version) to
+ *  a CONFLICT. The atomic UPDATE ... RETURNING itself produces the returned
+ *  row, so no independent read can pick up a version another tab wrote
+ *  meanwhile. */
+function conflictOnStaleWrite(error: unknown): never {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: "Modified in another tab",
+    });
+  }
+  throw error;
+}
+
+/** Verifies the caller's structure token and increments it inside the same
+ *  transaction as the structural operation. Throws CONFLICT when another tab
+ *  changed the order, add or delete set meanwhile. */
+async function claimStructureVersion(
+  tx: Prisma.TransactionClient,
+  deckId: string,
+  ownerId: string,
+  expected: number,
+) {
+  const result = await tx.deck.updateMany({
+    where: { id: deckId, ownerId, structureVersion: expected },
+    data: { structureVersion: { increment: 1 } },
+  });
+  if (!result.count) {
+    throw new TRPCError({
+      code: "CONFLICT",
+      message: "Slide structure modified in another tab",
+    });
+  }
 }
 
 export const decksRouter = router({
@@ -102,49 +126,59 @@ export const decksRouter = router({
     .input(idSchema.extend({ title: titleSchema, version: versionSchema }))
     .mutation(async ({ ctx, input }) => {
       await ownedDeck(ctx.user.id, input.id);
-      const result = await prisma.deck.updateMany({
-        where: { id: input.id, ownerId: ctx.user.id, version: input.version },
-        data: { title: input.title, version: { increment: 1 } },
-      });
-      if (!result.count) {
-        throw new TRPCError({
-          code: "CONFLICT",
-          message: "Deck was modified in another tab",
+      try {
+        // Atomic conditional write: the returned row is the one THIS write
+        // produced (UPDATE ... RETURNING), never an independent re-read that
+        // could pick up a version another tab wrote meanwhile.
+        return await prisma.deck.update({
+          where: { id: input.id, ownerId: ctx.user.id, version: input.version },
+          data: { title: input.title, version: { increment: 1 } },
         });
+      } catch (error) {
+        conflictOnStaleWrite(error);
       }
-      return prisma.deck.findUniqueOrThrow({ where: { id: input.id } });
     }),
 
   addSlide: protectedProcedure
-    .input(idSchema.extend({ type: z.enum(SLIDE_TYPES) }))
+    .input(
+      idSchema.extend({
+        type: z.enum(SLIDE_TYPES),
+        structureVersion: versionSchema,
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
       const deck = await ownedDeck(ctx.user.id, input.id);
-      const count = await prisma.slide.count({ where: { deckId: deck.id } });
-      const timerSeconds = effectiveSlideTimer(input.type, null);
-      const slide = await prisma.slide.create({
-        data: {
-          deckId: deck.id,
-          position: count,
-          type: input.type,
-          data: defaultSlideData(input.type),
-          timerSeconds,
-        },
-      });
-      // Every quiz-category slide (scored question type) automatically gets a
-      // leaderboard slide right after it in the panel (the user can freely
-      // delete it or add more).
-      if (isQuizCategory(input.type)) {
-        await prisma.slide.create({
+      return prisma.$transaction(async (tx) => {
+        // Token verified and incremented in the same transaction as the
+        // creation: two tabs cannot interleave adds silently.
+        await claimStructureVersion(tx, deck.id, ctx.user.id, input.structureVersion);
+        const count = await tx.slide.count({ where: { deckId: deck.id } });
+        const timerSeconds = effectiveSlideTimer(input.type, null);
+        const slide = await tx.slide.create({
           data: {
             deckId: deck.id,
-            position: count + 1,
-            type: "leaderboard",
-            data: defaultSlideData("leaderboard"),
-            timerSeconds: null,
+            position: count,
+            type: input.type,
+            data: defaultSlideData(input.type),
+            timerSeconds,
           },
         });
-      }
-      return slide;
+        // Every quiz-category slide (scored question type) automatically gets a
+        // leaderboard slide right after it in the panel (the user can freely
+        // delete it or add more).
+        if (isQuizCategory(input.type)) {
+          await tx.slide.create({
+            data: {
+              deckId: deck.id,
+              position: count + 1,
+              type: "leaderboard",
+              data: defaultSlideData("leaderboard"),
+              timerSeconds: null,
+            },
+          });
+        }
+        return slide;
+      });
     }),
 
   updateSlide: protectedProcedure
@@ -175,22 +209,19 @@ export const decksRouter = router({
         throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
       }
       const timerSeconds = effectiveSlideTimer(slide.type, input.timerSeconds ?? null);
-      // Conditional increment: a stale version means another tab wrote first.
-      const result = await prisma.slide.updateMany({
-        where: { id: slide.id, deckId: deck.id, version: input.version },
-        data: {
-          data: input.data,
-          timerSeconds,
-          version: { increment: 1 },
-        },
-      });
-      if (!result.count) {
-        throw new TRPCError({
-          code: "CONFLICT",
-          message: "Slide was modified in another tab",
+      try {
+        // Atomic conditional write returning the row this write produced.
+        return await prisma.slide.update({
+          where: { id: slide.id, deckId: deck.id, version: input.version },
+          data: {
+            data: input.data,
+            timerSeconds,
+            version: { increment: 1 },
+          },
         });
+      } catch (error) {
+        conflictOnStaleWrite(error);
       }
-      return prisma.slide.findUniqueOrThrow({ where: { id: slide.id } });
     }),
 
   /** Private speaker note of a deck slide. Owner-only, separate from
@@ -214,27 +245,88 @@ export const decksRouter = router({
       if (!slide || slide.deckId !== deck.id) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
       }
-      const result = await prisma.slide.updateMany({
-        where: { id: slide.id, deckId: deck.id, version: input.version },
-        data: {
-          speakerNotes: normalizeSpeakerNote(input.note),
-          version: { increment: 1 },
-        },
-      });
-      if (!result.count) {
-        throw new TRPCError({
-          code: "CONFLICT",
-          message: "Slide was modified in another tab",
+      try {
+        const updated = await prisma.slide.update({
+          where: { id: slide.id, deckId: deck.id, version: input.version },
+          data: {
+            speakerNotes: normalizeSpeakerNote(input.note),
+            version: { increment: 1 },
+          },
+          select: { id: true, speakerNotes: true, version: true },
         });
+        return updated;
+      } catch (error) {
+        conflictOnStaleWrite(error);
       }
-      return prisma.slide.findUniqueOrThrow({
-        where: { id: slide.id },
-        select: { id: true, speakerNotes: true, version: true },
+    }),
+
+  /** Restores a deleted slide with its full business content (data, duration,
+   *  private note) at a given position — used by undo. The server verifies
+   *  ownership and the structure token, and creates a NEW slide identity:
+   *  callers map their logical identity to the returned id. SessionSlide
+   *  copies of already-launched sessions are never touched. */
+  restoreSlide: protectedProcedure
+    .input(
+      z.object({
+        deckId: z.string().min(1),
+        structureVersion: versionSchema,
+        position: z.number().int().min(0),
+        type: z.enum(SLIDE_TYPES),
+        data: slideDataSchema,
+        timerSeconds: slideTimerSchema.nullish(),
+        speakerNotes: speakerNoteSchema.nullable(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const deck = await ownedDeck(ctx.user.id, input.deckId);
+      if (input.data.type !== input.type) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
+      }
+      if (hasSlideTimer(input.type) && input.timerSeconds == null) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
+      }
+      return prisma.$transaction(async (tx) => {
+        await claimStructureVersion(tx, deck.id, ctx.user.id, input.structureVersion);
+        const existing = await tx.slide.findMany({
+          where: { deckId: deck.id },
+          orderBy: { position: "asc" },
+          select: { id: true },
+        });
+        const pos = Math.max(0, Math.min(input.position, existing.length));
+        // Collision-safe two-phase repositioning around the restored slide.
+        for (const [i, s] of existing.entries()) {
+          await tx.slide.update({ where: { id: s.id }, data: { position: -(i + 1) } });
+        }
+        const created = await tx.slide.create({
+          data: {
+            deckId: deck.id,
+            position: -(existing.length + 1),
+            type: input.type,
+            data: input.data,
+            timerSeconds: effectiveSlideTimer(input.type, input.timerSeconds ?? null),
+            speakerNotes: normalizeSpeakerNote(input.speakerNotes),
+          },
+        });
+        const order = [
+          ...existing.slice(0, pos).map((s) => s.id),
+          created.id,
+          ...existing.slice(pos).map((s) => s.id),
+        ];
+        for (const [i, id] of order.entries()) {
+          await tx.slide.update({ where: { id }, data: { position: i } });
+        }
+        return tx.slide.findUniqueOrThrow({ where: { id: created.id } });
       });
     }),
 
   deleteSlide: protectedProcedure
-    .input(z.object({ deckId: z.string().min(1), slideId: z.string().min(1) }))
+    .input(
+      z.object({
+        deckId: z.string().min(1),
+        slideId: z.string().min(1),
+        structureVersion: versionSchema,
+      }),
+    )
     .mutation(async ({ ctx, input }) => {
       const deck = await ownedDeck(ctx.user.id, input.deckId);
       const slide = await prisma.slide.findUnique({
@@ -243,22 +335,21 @@ export const decksRouter = router({
       if (!slide || slide.deckId !== deck.id) {
         throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
       }
-      const remaining = await prisma.slide.findMany({
-        where: { deckId: deck.id, id: { not: slide.id } },
-        orderBy: { position: "asc" },
+      await prisma.$transaction(async (tx) => {
+        await claimStructureVersion(tx, deck.id, ctx.user.id, input.structureVersion);
+        const remaining = await tx.slide.findMany({
+          where: { deckId: deck.id, id: { not: slide.id } },
+          orderBy: { position: "asc" },
+        });
+        await tx.slide.delete({ where: { id: slide.id } });
+        // Collision-safe two-phase repositioning inside the same transaction.
+        for (const [i, s] of remaining.entries()) {
+          await tx.slide.update({ where: { id: s.id }, data: { position: -(i + 1) } });
+        }
+        for (const [i, s] of remaining.entries()) {
+          await tx.slide.update({ where: { id: s.id }, data: { position: i } });
+        }
       });
-      await prisma.$transaction([
-        prisma.slide.delete({ where: { id: slide.id } }),
-        ...remaining.map((s, i) =>
-          prisma.slide.update({
-            where: { id: s.id },
-            data: { position: -(i + 1) },
-          }),
-        ),
-        ...remaining.map((s, i) =>
-          prisma.slide.update({ where: { id: s.id }, data: { position: i } }),
-        ),
-      ]);
       return { ok: true as const };
     }),
 
@@ -268,26 +359,35 @@ export const decksRouter = router({
         deckId: z.string().min(1),
         slideId: z.string().min(1),
         toIndex: z.number().int().min(0),
+        structureVersion: versionSchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const deck = await ownedDeck(ctx.user.id, input.deckId);
-      const slides = await prisma.slide.findMany({
-        where: { deckId: deck.id },
-        orderBy: { position: "asc" },
+      await prisma.$transaction(async (tx) => {
+        await claimStructureVersion(tx, deck.id, ctx.user.id, input.structureVersion);
+        const slides = await tx.slide.findMany({
+          where: { deckId: deck.id },
+          orderBy: { position: "asc" },
+        });
+        const from = slides.findIndex((s) => s.id === input.slideId);
+        if (from === -1) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
+        }
+        const to = Math.max(0, Math.min(slides.length - 1, input.toIndex));
+        if (from !== to) {
+          const reordered = [...slides];
+          const [moved] = reordered.splice(from, 1);
+          if (!moved) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
+          reordered.splice(to, 0, moved);
+          for (const [i, s] of reordered.entries()) {
+            await tx.slide.update({ where: { id: s.id }, data: { position: -(i + 1) } });
+          }
+          for (const [i, s] of reordered.entries()) {
+            await tx.slide.update({ where: { id: s.id }, data: { position: i } });
+          }
+        }
       });
-      const from = slides.findIndex((s) => s.id === input.slideId);
-      if (from === -1) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
-      }
-      const to = Math.max(0, Math.min(slides.length - 1, input.toIndex));
-      if (from !== to) {
-        const reordered = [...slides];
-        const [moved] = reordered.splice(from, 1);
-        if (!moved) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-        reordered.splice(to, 0, moved);
-        await reposition(reordered);
-      }
       return { ok: true as const };
     }),
 });

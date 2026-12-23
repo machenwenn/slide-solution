@@ -8,10 +8,12 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import type { SlideData } from "@slide-solution/shared";
+import { parseSlideData, type SlideData } from "@slide-solution/shared";
 import { trpc } from "@/lib/trpc";
+import { CommandHistory, createStoreApplier } from "./editor-commands";
 import {
   DeckDraftStore,
+  TITLE_KEY,
   type DeckDraftSnapshot,
   type SlideDraftInput,
 } from "./deck-draft-store";
@@ -19,7 +21,9 @@ import {
 // React binding for the draft controller. The provider owns one store per
 // deck editor mount, wires the tRPC mutations into it and re-bases it from
 // fresh server fetches (syncFromServer preserves dirty drafts). Consumers
-// read the immutable snapshot through useSyncExternalStore.
+// read the immutable snapshot through useSyncExternalStore. It also owns the
+// local command history (undo/redo): pure TypeScript, fed by the store's
+// business-change emissions, reset when the deck changes (keyed provider).
 
 export interface DeckDraftServerData {
   title: string;
@@ -30,6 +34,7 @@ export interface DeckDraftServerData {
 interface DeckDraftContextValue {
   store: DeckDraftStore;
   snapshot: DeckDraftSnapshot;
+  history: CommandHistory;
 }
 
 const DeckDraftContext = createContext<DeckDraftContextValue | null>(null);
@@ -50,10 +55,10 @@ export function DeckDraftProvider({
   deck: DeckDraftServerData;
   children: ReactNode;
 }) {
+  const utils = trpc.useUtils();
   const updateSlide = trpc.decks.updateSlide.useMutation();
   const updateSpeakerNote = trpc.decks.updateSpeakerNote.useMutation();
   const rename = trpc.decks.rename.useMutation();
-
   const [store] = useState(
     () =>
       new DeckDraftStore({
@@ -61,21 +66,85 @@ export function DeckDraftProvider({
         title: deck.title,
         titleVersion: deck.version,
         slides: deck.slides,
-        // Replaced by the effect below immediately after mount, before any
+        // Replaced by the effects below immediately after mount, before any
         // user input can schedule a write.
         mutations: unwiredMutations,
       }),
   );
+  // Local undo/redo history for this presentation (in-memory: a page reload
+  // or a deck change resets the stacks). Fed by the store's business-change
+  // emissions; replays go back through the store's input methods.
+  const [history] = useState(() => new CommandHistory(createStoreApplier(store)));
+
+  useEffect(() => store.onBusinessChange((change) => history.handle(change)), [store, history]);
+
+  // Commands targeting an entity in conflict (or gone) are suspended until
+  // the conflict is resolved — EXCEPT the restores: undoing a delete and
+  // redoing an add are exactly the replays that must run while the slide is
+  // absent (they re-create it server-side). Entity ids resolve through the
+  // history's identity map (a restored slide gets a new server identity).
+  useEffect(() => {
+    history.setGuard((entry, direction) => {
+      const snap = store.getSnapshot();
+      if (entry.entityId === TITLE_KEY) return !snap.titleConflict;
+      const slide = snap.slides[history.resolveEntity(entry.entityId)];
+      const present = !!slide && !slide.conflict;
+      if (entry.labelKey === "editor.action_delete_slide") {
+        // Undo re-creates the slide (allowed while absent); redo deletes it
+        // again (needs it present and conflict-free).
+        return direction === "undo" ? !slide : present;
+      }
+      if (entry.labelKey === "editor.action_add_slide") {
+        // Undo deletes the created slide (needs it present); redo re-creates
+        // it (allowed while absent).
+        return direction === "undo" ? present : !slide;
+      }
+      return present;
+    });
+  }, [store, history]);
+
+  useEffect(() => {
+    store.setRefetch(async () => {
+      const fresh = await utils.decks.get.fetch({ id: deckId });
+      return {
+        title: fresh.title,
+        titleVersion: fresh.version,
+        slides: toSlideDraftInputs(fresh.slides),
+      };
+    });
+  }, [store, utils, deckId]);
 
   useEffect(() => {
     store.setMutations({
-      updateSlide: (input) => updateSlide.mutateAsync(input),
-      updateSpeakerNote: (input) => updateSpeakerNote.mutateAsync(input),
-      renameDeck: (input) => rename.mutateAsync(input),
+      updateSlide: async (input) => {
+        const row = await updateSlide.mutateAsync(input);
+        return {
+          version: row.version,
+          data: parseSlideData(row.data),
+          timerSeconds: row.timerSeconds,
+        };
+      },
+      updateSpeakerNote: async (input) => {
+        const row = await updateSpeakerNote.mutateAsync(input);
+        return { version: row.version, speakerNotes: row.speakerNotes };
+      },
+      renameDeck: async (input) => {
+        const row = await rename.mutateAsync(input);
+        return { version: row.version, title: row.title };
+      },
     });
   }, [store, updateSlide, updateSpeakerNote, rename]);
 
-  useEffect(() => () => store.dispose(), [store]);
+  // Reversible cleanup vs definitive destruction: the cleanup schedules the
+  // disposal on the next tick; the StrictMode remount re-attaches
+  // synchronously and cancels it. Only a real unmount destroys the store,
+  // releasing subscriptions and delays. A late response of a previous deck
+  // can never touch the new deck: the provider is keyed by deck id and the
+  // store ignores everything after its definitive disposal.
+  useEffect(() => {
+    store.attach();
+    return () => store.detach();
+  }, [store]);
 
   // Re-base from fresh server data (after structural mutations invalidate the
   // deck query). Dirty drafts are preserved by the store.
@@ -88,7 +157,7 @@ export function DeckDraftProvider({
   }, [store, deck]);
 
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  const [contextValue] = useState(() => ({ store }));
+  const [contextValue] = useState(() => ({ store, history }));
   return (
     <DeckDraftContext.Provider value={{ ...contextValue, snapshot }}>
       {children}
