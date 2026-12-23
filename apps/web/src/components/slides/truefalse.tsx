@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 
 import {
   t,
@@ -19,13 +18,9 @@ import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types"
 
 function TrueFalseEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
-  const { notify } = editor;
-  const data = slide.data as TrueFalseSlideData;
-  const [question, setQuestion] = useState(data.question);
-  const [correctAnswer, setCorrectAnswer] = useState(data.correctAnswer);
-  useEffect(() => {
-    notify({ type: "truefalse", question, correctAnswer });
-  }, [notify, question, correctAnswer]);
+  const data = editor.data as TrueFalseSlideData;
+  const question = data.question;
+  const correctAnswer = data.correctAnswer;
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon editor={editor} showTitle={false}>
@@ -33,7 +28,7 @@ function TrueFalseEditor({ deckId, slide }: SlideEditorProps) {
           {t("editor.question")}
           <textarea
             value={question}
-            onChange={(e) => setQuestion(e.target.value)}
+            onChange={(e) => editor.update({ question: e.target.value })}
             className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
@@ -46,7 +41,7 @@ function TrueFalseEditor({ deckId, slide }: SlideEditorProps) {
                 type="radio"
                 name="correctAnswer"
                 checked={correctAnswer}
-                onChange={() => setCorrectAnswer(true)}
+                onChange={() => editor.update({ correctAnswer: true })}
               />
               {t("editor.answer_true")}
             </label>
@@ -55,7 +50,7 @@ function TrueFalseEditor({ deckId, slide }: SlideEditorProps) {
                 type="radio"
                 name="correctAnswer"
                 checked={!correctAnswer}
-                onChange={() => setCorrectAnswer(false)}
+                onChange={() => editor.update({ correctAnswer: false })}
               />
               {t("editor.answer_false")}
             </label>

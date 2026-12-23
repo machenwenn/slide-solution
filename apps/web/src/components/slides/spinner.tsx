@@ -19,12 +19,8 @@ import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
 function SpinnerEditor({ deckId, slide }: SlideEditorProps) {
-  // The spinner has no timer setting.
+  // The spinner has no timer setting and no type-specific fields.
   const editor = useSlideEditor(deckId, slide, { noTimer: true });
-  const { notify } = editor;
-  useEffect(() => {
-    notify({ type: "spinner" });
-  }, [notify]);
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon editor={editor} showTimer={false} />

@@ -1,72 +1,103 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { effectiveSlideTimer, slideDataSchema, slideTimerSchema, SLIDE_TIMER_MAX_SECONDS, SLIDE_TIMER_MIN_SECONDS, t, type SlideData } from "@slide-solution/shared";
+import { useCallback, type ReactNode } from "react";
+import {
+  slideDataSchema,
+  slideTimerSchema,
+  SLIDE_TIMER_MAX_SECONDS,
+  SLIDE_TIMER_MIN_SECONDS,
+  t,
+  type SlideData,
+} from "@slide-solution/shared";
 import { useDeckDraft } from "@/lib/deck-draft-context";
+import { timerTextOf } from "@/lib/deck-draft-store";
 import { Button, Card, Input } from "@slide-solution/ui";
 import type { EditorSlide } from "./types";
 
 // Shared editor plumbing: title + timer fields bound to the draft controller.
-// There is no save button anymore: every keystroke updates the local draft
-// (and the preview immediately) and the controller persists valid changes
-// after a debounce. Invalid intermediate states are kept locally and never
-// replace the last valid value in the database.
+// The DRAFT is the single source of business data for every form field: inputs
+// render the draft values and user events write through to the store. Nothing
+// emits on mount, so opening or navigating between slide types produces zero
+// write mutations and zero version increments. Invalid intermediate states
+// (e.g. an emptied duration) stay in the draft, keep their exact raw text and
+// are never persisted until valid again.
 
-// Omit distributes over the SlideData union so each call site can pass only
-// its own type's fields (excess property checks stay per-member).
-type SlideDataWithoutTitle = SlideData extends infer D
-  ? D extends SlideData
-    ? Omit<D, "title">
-    : never
-  : never;
+function parseTimerText(text: string): { seconds: number | null; valid: boolean } {
+  const trimmed = text.trim();
+  if (trimmed === "") return { seconds: null, valid: false };
+  const n = Number(trimmed);
+  if (!Number.isFinite(n)) return { seconds: null, valid: false };
+  return { seconds: n, valid: slideTimerSchema.safeParse(n).success };
+}
 
 export function useSlideEditor(
   deckId: string,
   slide: EditorSlide,
   opts?: { noTimer?: boolean },
 ) {
-  const { store } = useDeckDraft();
-  const [title, setTitle] = useState(slide.data.title);
-  const [timer, setTimer] = useState(String(effectiveSlideTimer(slide.type, slide.timerSeconds) ?? ""));
-  const timerValid = opts?.noTimer || slideTimerSchema.safeParse(Number(timer)).success;
-  // Latest type-specific payload pushed by the concrete editor; re-emitted
-  // when the shared title/timer fields change.
-  const lastDataRef = useRef<{ data: SlideDataWithoutTitle; valid: boolean } | null>(null);
+  const { store, snapshot } = useDeckDraft();
+  const slideId = slide.id;
+  const noTimer = opts?.noTimer ?? false;
+  const draft = snapshot.slides[slideId];
+  const data = draft?.data ?? slide.data;
+  const timerText = noTimer
+    ? ""
+    : (draft?.timerText ?? timerTextOf(data, draft?.timerSeconds ?? slide.timerSeconds));
+  const timerValid = noTimer || parseTimerText(timerText).valid;
 
-  const emit = useCallback(() => {
-    const entry = lastDataRef.current;
-    if (!entry) return;
-    const timerSeconds = opts?.noTimer ? null : Number(timer);
-    // The discriminated union is re-narrowed server-side by slideDataSchema;
-    // here we only merge the shared title field into the type-specific data.
-    // Validity mirrors the server schema exactly (single source of truth):
-    // an invalid intermediate state never replaces the last valid value.
-    const merged = { ...entry.data, title };
-    const schemaValid = slideDataSchema.safeParse(merged).success;
-    store.setSlideData(
-      slide.id,
-      merged,
-      timerSeconds,
-      entry.valid && timerValid && schemaValid,
-    );
-  }, [store, slide.id, title, timer, timerValid, opts?.noTimer]);
-
-  // Re-emit the last payload when title/timer change. On mount lastDataRef
-  // is still null: nothing is written when the editor opens.
-  useEffect(() => {
-    emit();
-  }, [emit]);
-
-  /** Called by the concrete type editor whenever its own fields change. */
-  const notify = useCallback(
-    (data: SlideDataWithoutTitle, valid = true) => {
-      lastDataRef.current = { data, valid };
-      emit();
+  /** Read-modify-write against the LATEST store state (sequential updates in
+   *  one event handler must not overwrite each other), then validate exactly
+   *  like the server schema and push to the draft. */
+  const commit = useCallback(
+    (
+      mutate: (d: SlideData, text: string) => { data: SlideData; timerText: string },
+      extraValid = true,
+    ) => {
+      const current = store.getSnapshot().slides[slideId];
+      const baseData = current?.data ?? slide.data;
+      const baseText = noTimer
+        ? ""
+        : (current?.timerText ??
+          timerTextOf(baseData, current?.timerSeconds ?? slide.timerSeconds));
+      const next = mutate(baseData, baseText);
+      const text = noTimer ? "" : next.timerText;
+      const parsed = parseTimerText(text);
+      const timerSeconds = noTimer ? null : parsed.seconds;
+      const schemaValid = slideDataSchema.safeParse(next.data).success;
+      store.setSlideData(
+        slideId,
+        next.data,
+        timerSeconds,
+        extraValid && (noTimer || parsed.valid) && schemaValid,
+        text,
+      );
     },
-    [emit],
+    [store, slideId, slide, noTimer],
   );
 
-  return { title, setTitle, timer, setTimer, timerValid, notify };
+  const setTitle = useCallback(
+    (value: string) => {
+      commit((d, text) => ({ data: { ...d, title: value }, timerText: text }));
+    },
+    [commit],
+  );
+
+  const setTimer = useCallback(
+    (value: string) => {
+      commit((d) => ({ data: d, timerText: value }));
+    },
+    [commit],
+  );
+
+  /** Called by the concrete type editor from its own field events. */
+  const update = useCallback(
+    (patch: Record<string, unknown>, extraValid = true) => {
+      commit((d, text) => ({ data: { ...d, ...patch }, timerText: text }), extraValid);
+    },
+    [commit],
+  );
+
+  return { data, title: data.title, setTitle, timer: timerText, setTimer, timerValid, update };
 }
 
 export type SlideEditor = ReturnType<typeof useSlideEditor>;

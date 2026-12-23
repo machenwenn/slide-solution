@@ -89,7 +89,7 @@ export default function DeckEditor({ id, userLabel }: { id: string; userLabel: s
   }
 
   return (
-    <DeckDraftProvider deckId={id} deck={draftDeck}>
+    <DeckDraftProvider key={id} deckId={id} deck={draftDeck}>
       <DeckEditorInner id={id} userLabel={userLabel} serverDeck={serverDeck} />
     </DeckDraftProvider>
   );

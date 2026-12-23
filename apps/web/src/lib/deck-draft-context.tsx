@@ -99,7 +99,16 @@ export function DeckDraftProvider({
     });
   }, [store, updateSlide, updateSpeakerNote, rename]);
 
-  useEffect(() => () => store.dispose(), [store]);
+  // Reversible cleanup vs definitive destruction: the cleanup schedules the
+  // disposal on the next tick; the StrictMode remount re-attaches
+  // synchronously and cancels it. Only a real unmount destroys the store,
+  // releasing subscriptions and delays. A late response of a previous deck
+  // can never touch the new deck: the provider is keyed by deck id and the
+  // store ignores everything after its definitive disposal.
+  useEffect(() => {
+    store.attach();
+    return () => store.detach();
+  }, [store]);
 
   // Re-base from fresh server data (after structural mutations invalidate the
   // deck query). Dirty drafts are preserved by the store.

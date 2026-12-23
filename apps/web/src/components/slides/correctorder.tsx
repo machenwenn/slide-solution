@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -24,13 +24,10 @@ import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types"
 
 function CorrectOrderEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
-  const { notify } = editor;
-  const data = slide.data as CorrectOrderSlideData;
-  const [question, setQuestion] = useState(data.question);
-  const [statements, setStatements] = useState<string[]>([...data.statements]);
-  useEffect(() => {
-    notify({ type: "correctorder", question, statements });
-  }, [notify, question, statements]);
+  const data = editor.data as CorrectOrderSlideData;
+  const question = data.question;
+  const statements = data.statements;
+  const setStatements = (v: string[]) => editor.update({ statements: v });
   const move = (i: number, dir: -1 | 1) => {
     const j = i + dir;
     if (j < 0 || j >= statements.length) return;
@@ -45,7 +42,7 @@ function CorrectOrderEditor({ deckId, slide }: SlideEditorProps) {
           {t("editor.question")}
           <textarea
             value={question}
-            onChange={(e) => setQuestion(e.target.value)}
+            onChange={(e) => editor.update({ question: e.target.value })}
             className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />

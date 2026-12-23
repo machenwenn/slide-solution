@@ -1,5 +1,6 @@
 import {
   deckTitleSchema,
+  effectiveSlideTimer,
   normalizeSpeakerNote,
   type SlideData,
 } from "@slide-solution/shared";
@@ -51,6 +52,10 @@ export interface SlideDraftState {
   id: string;
   data: SlideData;
   timerSeconds: number | null;
+  /** Raw timer input text. The source of truth for the duration field: an
+   *  emptied or momentarily invalid input keeps its exact text here instead
+   *  of being silently transformed (e.g. empty becoming zero). */
+  timerText: string;
   speakerNotes: string | null;
   version: number;
   dataDirty: boolean;
@@ -186,13 +191,21 @@ export function stableStringify(value: unknown): string {
 // scheduling compare the same references repeatedly.
 const dataJsonCache = new WeakMap<object, string>();
 
-function dataJson(data: SlideData, timerSeconds: number | null): string {
+/** Display text of the timer channel: the raw persisted value, or the type
+ *  default for legacy slides saved without a duration (the editor shows the
+ *  effective value there). No-timer types always render empty. */
+export function timerTextOf(data: SlideData, timerSeconds: number | null): string {
+  const effective = effectiveSlideTimer(data.type, timerSeconds);
+  return effective == null ? "" : String(effective);
+}
+
+function dataJson(data: SlideData, timerSeconds: number | null, timerText?: string): string {
   let json = dataJsonCache.get(data);
   if (json === undefined) {
     json = stableStringify(data);
     dataJsonCache.set(data, json);
   }
-  return json + "|" + String(timerSeconds);
+  return json + "|" + String(timerSeconds) + "|" + (timerText ?? timerTextOf(data, timerSeconds));
 }
 
 export class DeckDraftStore {
@@ -212,6 +225,7 @@ export class DeckDraftStore {
   private snapshot: DeckDraftSnapshot;
   private disposed = false;
   private rebasing = false;
+  private disposeTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(opts: DeckDraftStoreOptions) {
     this.deckId = opts.deckId;
@@ -227,6 +241,7 @@ export class DeckDraftStore {
         id: s.id,
         data: s.data,
         timerSeconds: s.timerSeconds,
+        timerText: timerTextOf(s.data, s.timerSeconds),
         speakerNotes: s.speakerNotes,
         version: s.version,
         dataDirty: false,
@@ -277,8 +292,35 @@ export class DeckDraftStore {
 
   getSnapshot = (): DeckDraftSnapshot => this.snapshot;
 
+  /** Cancels a pending definitive disposal. Called on every provider effect
+   *  setup: the StrictMode remount that follows a simulated cleanup
+   *  re-attaches synchronously, before the deferred disposal can fire. */
+  attach(): void {
+    if (this.disposeTimer) {
+      clearTimeout(this.disposeTimer);
+      this.disposeTimer = null;
+    }
+  }
+
+  /** Reversible cleanup: schedules the definitive disposal on the next tick.
+   *  A synchronous re-setup (StrictMode installation cycle) cancels it via
+   *  attach(); a real unmount lets it fire, releasing subscriptions and
+   *  delays for good. Separates reversible subscription handling from
+   *  definitive store destruction. */
+  detach(): void {
+    if (this.disposeTimer) clearTimeout(this.disposeTimer);
+    this.disposeTimer = setTimeout(() => {
+      this.disposeTimer = null;
+      this.dispose();
+    }, 0);
+  }
+
   dispose(): void {
     this.disposed = true;
+    if (this.disposeTimer) {
+      clearTimeout(this.disposeTimer);
+      this.disposeTimer = null;
+    }
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
     this.listeners.clear();
@@ -345,15 +387,23 @@ export class DeckDraftStore {
    *  The dirty marker compares against the confirmed reference in both
    *  directions, so returning to the confirmed value cleans the entity while
    *  diverging from it (after an in-flight write landed) marks it dirty. */
-  setSlideData(slideId: string, data: SlideData, timerSeconds: number | null, valid: boolean): void {
+  setSlideData(
+    slideId: string,
+    data: SlideData,
+    timerSeconds: number | null,
+    valid: boolean,
+    timerText?: string,
+  ): void {
     const d = this.snapshot.slides[slideId];
     if (!d) return;
-    const json = dataJson(data, timerSeconds);
-    const changed = json !== dataJson(d.data, d.timerSeconds);
+    const text = timerText ?? timerTextOf(data, timerSeconds);
+    const json = dataJson(data, timerSeconds, text);
+    const changed = json !== dataJson(d.data, d.timerSeconds, d.timerText);
     const dataDirty = json !== this.confirmedData.get(slideId);
     this.mutateSlide(slideId, (copy) => {
       copy.data = data;
       copy.timerSeconds = timerSeconds;
+      copy.timerText = text;
       copy.valid = valid;
       copy.dataDirty = dataDirty;
       if (!copy.conflict) copy.error = null;
@@ -419,6 +469,7 @@ export class DeckDraftStore {
    *  window; an identical re-emission leaves an existing schedule untouched
    *  so it can neither cancel nor indefinitely postpone another write. */
   private updateSchedule(key: string, reset: boolean): void {
+    if (this.disposed) return;
     const shouldSend =
       key === TITLE_KEY
         ? this.snapshot.titleDirty &&
@@ -463,7 +514,8 @@ export class DeckDraftStore {
     if (d.dataDirty && d.valid && !d.conflict) {
       const dataSnapshot = d.data;
       const timerSnapshot = d.timerSeconds;
-      const sentJson = dataJson(dataSnapshot, timerSnapshot);
+      const timerTextSnapshot = d.timerText;
+      const sentJson = dataJson(dataSnapshot, timerSnapshot, timerTextSnapshot);
       jobs.push(async () => {
         const res = await this.mutations.updateSlide({
           deckId: this.deckId,
@@ -472,21 +524,25 @@ export class DeckDraftStore {
           timerSeconds: timerSnapshot,
           version: this.snapshot.slides[key]?.version ?? d.version,
         });
+        if (this.disposed) return;
         // Confirmed reference = the value ACTUALLY persisted (canonical).
-        const canonicalJson = dataJson(res.data, res.timerSeconds);
+        const canonicalTimerText = timerTextOf(res.data, res.timerSeconds);
+        const canonicalJson = dataJson(res.data, res.timerSeconds, canonicalTimerText);
         this.confirmedData.set(key, canonicalJson);
         this.mutateSlide(key, (copy) => {
           copy.version = res.version;
-          if (dataJson(copy.data, copy.timerSeconds) === sentJson) {
+          if (dataJson(copy.data, copy.timerSeconds, copy.timerText) === sentJson) {
             // No newer keystroke: adopt the canonical persisted value so
             // server normalization cannot cause a write loop.
             copy.data = res.data;
             copy.timerSeconds = res.timerSeconds;
+            copy.timerText = canonicalTimerText;
             copy.dataDirty = false;
           } else {
             // Newer keystrokes are preserved; recompute dirty in both
             // directions against the new confirmed reference.
-            copy.dataDirty = dataJson(copy.data, copy.timerSeconds) !== canonicalJson;
+            copy.dataDirty =
+              dataJson(copy.data, copy.timerSeconds, copy.timerText) !== canonicalJson;
           }
           copy.error = null;
         });
@@ -501,6 +557,7 @@ export class DeckDraftStore {
           note: noteSnapshot,
           version: this.snapshot.slides[key]?.version ?? d.version,
         });
+        if (this.disposed) return;
         const canonical = normalizeSpeakerNote(res.speakerNotes);
         this.confirmedNote.set(key, canonical);
         this.mutateSlide(key, (copy) => {
@@ -527,6 +584,7 @@ export class DeckDraftStore {
       try {
         await job();
       } catch (error) {
+        if (this.disposed) return;
         const conflict = this.isConflict(error);
         this.mutateSlide(key, (copy) => {
           copy.saving = false;
@@ -566,6 +624,7 @@ export class DeckDraftStore {
         title: titleSnapshot,
         version,
       });
+      if (this.disposed) return;
       this.confirmedTitle = res.title;
       this.mutateTitle((copy) => {
         copy.titleVersion = res.version;
@@ -579,6 +638,7 @@ export class DeckDraftStore {
         copy.titleSaving = false;
       });
     } catch (error) {
+      if (this.disposed) return;
       const conflict = this.isConflict(error);
       this.mutateTitle((copy) => {
         copy.titleSaving = false;
@@ -744,6 +804,7 @@ export class DeckDraftStore {
         id: server.id,
         data: server.data,
         timerSeconds: server.timerSeconds,
+        timerText: timerTextOf(server.data, server.timerSeconds),
         speakerNotes: server.speakerNotes,
         version: server.version,
         dataDirty: false,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { pointerWithin, useDraggable, useDroppable } from "@dnd-kit/core";
 import {
@@ -26,13 +26,10 @@ type Pair = MatchPair;
 
 function MatchPairsEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
-  const { notify } = editor;
-  const data = slide.data as MatchPairsSlideData;
-  const [question, setQuestion] = useState(data.question);
-  const [pairs, setPairs] = useState<Pair[]>(data.pairs.map((p) => ({ ...p })));
-  useEffect(() => {
-    notify({ type: "matchpairs", question, pairs });
-  }, [notify, question, pairs]);
+  const data = editor.data as MatchPairsSlideData;
+  const question = data.question;
+  const pairs = data.pairs;
+  const setPairs = (v: Pair[]) => editor.update({ pairs: v });
   const setPair = (i: number, field: keyof Pair, value: string) => {
     const next = pairs.map((p, j) => (j === i ? { ...p, [field]: value } : p));
     setPairs(next);
@@ -44,7 +41,7 @@ function MatchPairsEditor({ deckId, slide }: SlideEditorProps) {
           {t("editor.question")}
           <textarea
             value={question}
-            onChange={(e) => setQuestion(e.target.value)}
+            onChange={(e) => editor.update({ question: e.target.value })}
             className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
