@@ -12,6 +12,7 @@ import { EditorHeader } from "@/components/editor/editor-header";
 import { SpeakerNotesEditor } from "@/components/editor/speaker-notes-editor";
 import { SlideStage } from "@/components/editor/slide-stage";
 import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-draft-context";
+import { EffectiveSlideMerge } from "@/lib/effective-slides";
 import { TITLE_KEY, timerTextOf } from "@/lib/deck-draft-store";
 import {
   type CommandEntry,
@@ -168,41 +169,22 @@ function DeckEditorInner({
   const addModalRef = useRef<HTMLDivElement>(null);
 
   const serverSlides = serverDeck.slides as DeckSlide[];
+  // Server slides indexed by id: the merge is O(n) instead of a repeated
+  // find per slide and per keystroke (spec commit 8 — decks of 100 and 500
+  // slides stay responsive).
+  const serverById = useMemo(
+    () => new Map(serverSlides.map((s) => [s.id, s] as const)),
+    [serverSlides],
+  );
   // Effective slides: server fields merged with the local drafts, so the
   // preview and the forms reflect typing immediately without waiting for
-  // the database. Drafts are keyed by slide ID: reorders never transfer a
-  // modification to the element that takes the same position.
+  // the database. The merge is a pure class (one per editor, like the store
+  // and the history) that preserves the object identity of unmodified
+  // slides: a keystroke in one slide re-creates only that row.
+  const [slideMerge] = useState(() => new EffectiveSlideMerge());
   const draftSlides = useMemo(
-    () =>
-      snapshot.order
-        .map((sid, index) => {
-          const server = serverSlides.find((s) => s.id === sid);
-          const draft = snapshot.slides[sid];
-          if (!draft) return undefined;
-          if (!server) {
-            // Kept locally after disappearing server-side (conflict): the row
-            // is synthesized from the draft so the content stays visible and
-            // recoverable until the user explicitly abandons it.
-            return {
-              id: sid,
-              position: index,
-              type: draft.data.type,
-              data: draft.data,
-              timerSeconds: draft.timerSeconds,
-              speakerNotes: draft.speakerNotes,
-              version: draft.version,
-            };
-          }
-          return {
-            ...server,
-            data: draft.data,
-            timerSeconds: draft.timerSeconds,
-            speakerNotes: draft.speakerNotes,
-            version: draft.version,
-          };
-        })
-        .filter((s): s is DeckSlide => s !== undefined),
-    [snapshot.order, snapshot.slides, serverSlides],
+    () => slideMerge.compute(snapshot.order, snapshot.slides, serverById),
+    [slideMerge, snapshot.order, snapshot.slides, serverById],
   );
 
   // Structure concurrency token: re-synced from the server data and
@@ -477,12 +459,18 @@ function DeckEditorInner({
   // above the early returns: hooks run unconditionally).
   useEffect(() => setOrderedIds(null), [serverDeck.slides]);
 
+  // Index the effective slides by id: the optimistic order and the
+  // selection resolve through the map instead of a repeated find.
+  const slidesById = useMemo(
+    () => new Map(draftSlides.map((s) => [s.id, s] as const)),
+    [draftSlides],
+  );
   const slides = orderedIds
     ? orderedIds
-        .map((sid) => draftSlides.find((s) => s.id === sid))
+        .map((sid) => slidesById.get(sid))
         .filter((s): s is DeckSlide => s !== undefined)
     : draftSlides;
-  const selected = slides.find((s) => s.id === selectedId) ?? slides[0] ?? null;
+  const selected = (selectedId ? slidesById.get(selectedId) : undefined) ?? slides[0] ?? null;
 
   // Changing the selection flushes the valid pending changes of the previous
   // slide; navigation itself is immediate and the draft stays keyed by ID.

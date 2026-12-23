@@ -208,7 +208,7 @@ test("a structural change from another tab is refused, announced and resynced", 
 /** Reads a session snapshot through the host API (cookies from the browser
  *  context), to assert what was actually frozen at launch. */
 interface SessionSnapshot {
-  deck?: { slides?: Array<{ data?: { body?: string } }> };
+  deck?: { slides?: Array<{ data?: { body?: string; type?: string } }> };
 }
 
 async function readSessionSnapshot(host: Page, pin: string): Promise<SessionSnapshot | null> {
@@ -477,4 +477,54 @@ test("keyboard undo restores the slide order after a move", async ({ browser }) 
   await expect(slideRows(host).first()).toHaveAccessibleName("1. Content");
   await host.keyboard.press("Control+y");
   await expect(slideRows(host).first()).toHaveAccessibleName("1. True or False");
+});
+
+test("reference scenario: edit, move, undo both, present immediately launches the undone state", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "ref-scenario");
+  await createDeckWithSlide(host, "content", "Reference deck");
+  await addSlideOfType(host, "truefalse");
+  const rows = slideRows(host);
+  // A quiz add auto-inserts its leaderboard slide (known limit, outside the
+  // add-undo unit): the deck holds 3 slides.
+  await expect(rows).toHaveCount(3);
+
+  // Original content, saved.
+  await rows.nth(0).click();
+  const body = host.getByRole("textbox", { name: "Body" });
+  const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
+  await body.fill("Original question");
+  await saved;
+  await expect(host.getByText("All changes saved")).toBeVisible();
+  // Beyond the 750ms typing-group window: the next edit is its own command.
+  await host.waitForTimeout(900);
+
+  // 1. Modify the question, 2. move the slide down.
+  await body.fill("Modified question");
+  const moved = host.waitForResponse((r) => r.url().includes("decks.moveSlide") && r.ok());
+  await host.getByRole("button", { name: "Down", exact: true }).first().click();
+  await moved;
+  await expect(rows.first()).toHaveAccessibleName("1. True or False");
+
+  // 3. Undo both actions (move, then edit) via the keyboard.
+  await expect(host.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
+  await host.keyboard.press("Control+z");
+  await expect(rows.first()).toHaveAccessibleName("1. Content");
+  await host.keyboard.press("Control+z");
+  await expect(body).toHaveValue("Original question");
+  // The preview reflects the undone state too.
+  await expect(host.locator("p.text-2xl").filter({ hasText: "Original question" })).toBeVisible();
+
+  // 4. Present IMMEDIATELY, without waiting for the debounce: the launch
+  // must flush the undo's pending save and freeze the undone state.
+  await host.getByRole("button", { name: "Present", exact: true }).click();
+  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  const pin = new URL(host.url()).pathname.split("/").pop() ?? "";
+  const snapshot = await readSessionSnapshot(host, pin);
+  const slides = snapshot?.deck?.slides ?? [];
+  expect(slides).toHaveLength(3);
+  // Order restored and content undone in the frozen session snapshot.
+  expect(slides[0]?.data?.type).toBe("content");
+  expect(slides[0]?.data?.body).toBe("Original question");
 });
