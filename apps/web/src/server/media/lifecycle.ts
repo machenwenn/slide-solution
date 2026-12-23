@@ -21,7 +21,20 @@ export interface MediaRecord {
 export type MediaServiceErrorCode =
   | "MEDIA_NOT_FOUND"
   | "MEDIA_NOT_READY"
-  | "MEDIA_INCOMPLETE";
+  | "MEDIA_INCOMPLETE"
+  | "MEDIA_INVALID_INPUT"
+  | "MEDIA_UNSUPPORTED_FORMAT"
+  | "MEDIA_ANIMATED"
+  | "MEDIA_TOO_LARGE"
+  | "MEDIA_PIXELS_EXCEEDED"
+  | "MEDIA_QUOTA_EXCEEDED"
+  | "MEDIA_OPERATION_CONFLICT"
+  | "MEDIA_IMPORT_IN_PROGRESS"
+  | "MEDIA_IMPORT_FAILED"
+  | "MEDIA_DECODE_FAILED"
+  | "MEDIA_STORAGE_UNAVAILABLE"
+  | "MEDIA_STORAGE_CONFLICT"
+  | "MEDIA_API_DISABLED";
 
 export class MediaServiceError extends Error {
   readonly code: MediaServiceErrorCode;

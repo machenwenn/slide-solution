@@ -217,3 +217,20 @@ model StructuralOperation {
   @@index([deckId])
   @@index([createdAt])
 }
+
+model MediaImportOperation {
+  ownerId     String
+  key         String
+  deckId      String
+  payloadHash String
+  assetId     String?
+  storageKey  String?
+  state       String   @default("processing")
+  errorCode   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+
+  @@id([ownerId, key])
+  @@index([assetId])
+  @@index([state, createdAt])
+}

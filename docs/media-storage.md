@@ -31,3 +31,34 @@ A rolling application rollback is safe: the previous writer can still use `path`
 ## Verification
 
 The migration is applied by the existing CI integration job on an empty PostgreSQL database. Fixture-based verification with a historical deck, ended session, note, image, and orphan report must run against an isolated PostgreSQL instance before activation. No production activation or manual VPS change is part of this change.
+
+## Import pipeline
+
+`POST /api/media` accepts authenticated multipart fields `deckId`, `operationKey`, and `file`. The server checks deck ownership, IP and per-user rate limits, the HTTP content length, and the decoded file size before image processing. The declared multipart MIME type is never trusted as proof of format.
+
+Sharp 0.35.5 (Apache-2.0) is a direct, self-hosted dependency. JPEG, PNG, and WebP static images are decoded with a 24 MP input ceiling and at most two concurrent decodes by default. Animation, SVG, truncated data, and inconsistent output are rejected. EXIF orientation is applied before measuring the result. Metadata is stripped, alpha is preserved for PNG/WebP, and the long output side is limited to 2560 px without upscaling.
+
+| Variable | Default | Purpose |
+| --- | ---: | --- |
+| `MEDIA_API_ENABLED` | `false` | Enables the route only when set to `true`; otherwise it returns 404. |
+| `MEDIA_STORAGE_PERSISTENT` | `false` | Must be `true` after the operations team verifies a persistent volume. |
+| `MEDIA_STORAGE_DIR` | unset | Absolute directory outside every public directory, for example `/var/lib/slide-solution/media`. |
+| `MEDIA_MAX_INPUT_BYTES` | `10485760` | Maximum input size (10 MiB). |
+| `MEDIA_MAX_INPUT_PIXELS` | `24000000` | Maximum decoded input pixels, including all frames. |
+| `MEDIA_MAX_OUTPUT_LONG_SIDE` | `2560` | Maximum normalized long side. |
+| `MEDIA_MAX_DECODE_CONCURRENCY` | `2` | Process-wide decode bound. |
+| `MEDIA_MAX_OWNER_BYTES` | `1073741824` | Per-owner storage quota (1 GiB). |
+| `MEDIA_IMPORTS_PER_MINUTE` | `30` | Per-user import budget; the IP budget is 60/min. |
+| `MEDIA_IMPORT_WAIT_MS` | `30000` | Maximum wait for an identical in-flight retry. |
+| `MEDIA_IMPORT_POLL_MS` | `50` | Retry polling interval. |
+| `MEDIA_IMPORT_STALE_MS` | `300000` | Abandoned operation lease before controlled takeover. |
+
+The route returns 503 when enabled without an attested persistent volume. Setting these variables is an activation decision for the integration work, not part of this branch. Ephemeral or public directories must not be used.
+
+## Idempotency and files
+
+Migration `20261223050000_media_import_operations` stores the operation key scoped by owner, deck id, SHA-256 payload hash, generated asset/storage ids, state, and error code. An identical retry returns the original descriptor without another decode or file. Different bytes or a different deck with the same owner/key returns `MEDIA_OPERATION_CONFLICT` (409). Identical concurrent retries wait for the existing claim; a stale claim can be replaced only with an optimistic version check. A failed operation can be retried with the same payload and receives a new identity.
+
+Files are written mode `0600` under a mode `0750` root, synced, and published with an atomic hard link that refuses to overwrite an existing key. Temporary files are removed on failure. The database row and operation completion share one transaction, so a file never intentionally becomes available before its metadata commits. Interrupted writes remain visible to the file inventory for later reconciliation; automatic purging is deliberately not enabled.
+
+Stable error codes include `MEDIA_INVALID_INPUT` (400), `MEDIA_UNSUPPORTED_FORMAT`, `MEDIA_ANIMATED`, and `MEDIA_DECODE_FAILED` (415), `MEDIA_TOO_LARGE` and `MEDIA_PIXELS_EXCEEDED` (413), `MEDIA_QUOTA_EXCEEDED` (507), `MEDIA_OPERATION_CONFLICT` and `MEDIA_IMPORT_IN_PROGRESS` (409), and `MEDIA_STORAGE_UNAVAILABLE` (503). Responses contain no storage path, internal error, or binary data. Successful responses have the common shape `{ "assetId", "width", "height", "mime" }`.
