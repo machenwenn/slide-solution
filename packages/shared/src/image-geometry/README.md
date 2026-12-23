@@ -27,6 +27,28 @@ For a 1600 × 900 source and a 400 × 400 frame at `(0, 0)`:
 | `cover` | centered | `(350, 0, 900, 900)` | `(0, 0, 400, 400)` | `400 / 900` |
 | `cover` | right edge | `(700, 0, 900, 900)` | `(0, 0, 400, 400)` | `400 / 900` |
 
+## Cropping and normalized rectangles
+
+`NormalizedRect` is also readonly. Its coordinates and dimensions are fractions of the original source width and height.
+
+```ts
+sourceRectToNormalized(rect: Rect, source: Size): NormalizedRect
+normalizedRectToSource(rect: NormalizedRect, source: Size): Rect
+```
+
+Both conversions require a positive-area crop contained by the source. Pixel crops must stay inside `(0, 0, source.width, source.height)`; normalized crops must stay inside `(0, 0, 1, 1)`. Empty, non-finite, and overflowing crops throw `RangeError`.
+
+Boundary checks tolerate `32 * Number.EPSILON`, scaled by the largest involved magnitude (with a minimum of 1), to absorb a few ulps of arithmetic drift. This tolerance applies only to comparisons: returned coordinates are not rounded, snapped, or clamped. Material overflows remain invalid.
+
+## Point conversion
+
+```ts
+sourcePointToDestination(point: Point, placement: ImagePlacement): Point | null
+destinationPointToSource(point: Point, placement: ImagePlacement): Point | null
+```
+
+These functions use the visible source rectangle, destination rectangle, and uniform scale returned by `placeImage`. Points outside the relevant rectangle return `null`; this includes the empty bands around a `contain` destination. Points on any edge are included. Mapping clamps only roundoff at an already-validated destination or source boundary, and non-finite inputs or results throw `RangeError`.
+
 ## Tests
 
 ```sh

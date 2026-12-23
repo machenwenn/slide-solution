@@ -23,6 +23,13 @@ export function assertRect(rect: Rect): void {
   assertFinite(rect.y, "rectangle y");
   assertPositive(rect.width, "rectangle width");
   assertPositive(rect.height, "rectangle height");
+  const right = rect.x + rect.width;
+  const bottom = rect.y + rect.height;
+  assertFinite(right, "rectangle right edge");
+  assertFinite(bottom, "rectangle bottom edge");
+  if (right <= rect.x || bottom <= rect.y) {
+    throw new RangeError("rectangle edges must be representable");
+  }
 }
 
 export function assertPoint(point: Point): void {
