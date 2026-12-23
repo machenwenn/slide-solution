@@ -1,0 +1,71 @@
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { contentGraphic } from "@slide-solution/shared";
+import { describe, expect, it } from "vitest";
+import { ContentGraphicRenderer } from "./ContentGraphicRenderer";
+
+function fixture() {
+  const graphic = contentGraphic.createGraphicPreset("text-image", {
+    labels: { title: "Bonjour 世界", text: "Accents : éàç", imageAlt: "Image locale" },
+    createId: (role) => role,
+  });
+  const title = graphic.elements.title;
+  if (!title || title.kind !== "text") throw new Error("Missing title");
+  title.paragraphs = [
+    { segments: [{ text: "Bonjour ", bold: true, italic: false }, { text: "世界", bold: false, italic: true }] },
+    { segments: [] },
+  ];
+  return graphic;
+}
+
+const resolveMedia = () => Promise.resolve(null);
+
+describe("ContentGraphicRenderer", () => {
+  it("renders rich React text and an explicit empty image at 16:9 scale", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(ContentGraphicRenderer, {
+        document: fixture(),
+        resolveMedia,
+        viewport: { width: 1280, height: 720 },
+      }),
+    );
+    expect(html).toContain("transform:scale(0.8)");
+    expect(html).toContain('data-element-id="title"');
+    expect(html).toContain('data-media-state="empty"');
+    expect(html).toContain("font-weight:700");
+    expect(html).toContain("font-style:italic");
+    expect(html).toContain("Bonjour ");
+    expect(html).toContain("世界");
+    expect(html).toContain("<br/>");
+  });
+
+  it("centers the logical surface inside a 4:3 viewport", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(ContentGraphicRenderer, {
+        document: fixture(),
+        resolveMedia,
+        viewport: { width: 1024, height: 768 },
+      }),
+    );
+    expect(html).toContain("top:96px");
+    expect(html).toContain("width:1024px");
+    expect(html).toContain("height:576px");
+    expect(html).toContain("transform:scale(0.64)");
+  });
+
+  it("uses temporary rectangles without mutating the document", () => {
+    const graphic = fixture();
+    const before = structuredClone(graphic);
+    const html = renderToStaticMarkup(
+      React.createElement(ContentGraphicRenderer, {
+        document: graphic,
+        resolveMedia,
+        viewport: { width: 1600, height: 900 },
+        temporaryRects: { title: { x: 999, y: 64, width: 500, height: 128 } },
+      }),
+    );
+    expect(html).toContain("left:999px");
+    expect(html).toContain("width:500px");
+    expect(graphic).toEqual(before);
+  });
+});
