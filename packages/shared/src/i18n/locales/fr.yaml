@@ -71,6 +71,7 @@ editor.action_delete_slide: Supprimer la diapositive
 editor.undo: Annuler
 editor.redo: Rétablir
 editor.unknown_document_format: Ce document utilise un format plus récent que cette version ne peut pas lire.
+editor.replay_failed: Cette action n’a pas pu être appliquée. Réessayez ou rechargez la diapositive.
 editor.speaker_notes_label: Note de l'animateur
 editor.speaker_notes_placeholder: Saisissez votre note pour cette diapositive…
 editor.speaker_notes_private: Visible uniquement par l'animateur

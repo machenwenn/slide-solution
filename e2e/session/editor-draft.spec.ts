@@ -528,3 +528,86 @@ test("reference scenario: edit, move, undo both, present immediately launches th
   expect(slides[0]?.data?.type).toBe("content");
   expect(slides[0]?.data?.body).toBe("Original question");
 });
+
+test("a launch waits for an in-flight undo: delayed restore then Present (spec commit 4)", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "coord-launch");
+  await createDeckWithSlide(host, "content", "Coord deck");
+  await addSlideOfType(host, "content");
+  const rows = slideRows(host);
+  await expect(rows).toHaveCount(2);
+
+  // Edit the second slide and save.
+  await rows.nth(1).click();
+  const body = host.getByRole("textbox", { name: "Body" });
+  const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
+  await body.fill("precious");
+  await saved;
+  await expect(host.getByText("All changes saved")).toBeVisible();
+
+  // Delete the second slide, then undo: the restore is deliberately slowed.
+  const deleted = host.waitForResponse((r) => r.url().includes("decks.deleteSlide") && r.ok());
+  await host.getByRole("button", { name: "Delete", exact: true }).nth(1).click();
+  await deleted;
+  await expect(rows).toHaveCount(1);
+
+  let releaseRestore: () => void = () => {};
+  const gate = new Promise<void>((r) => {
+    releaseRestore = r;
+  });
+  await host.route("**/api/trpc/decks.restoreSlide**", async (route) => {
+    await gate;
+    await route.continue();
+  });
+
+  let sessionCreates = 0;
+  host.on("request", (r) => {
+    if (r.url().includes("sessions.create")) sessionCreates += 1;
+  });
+
+  // Ctrl+Z starts the restore; Present is clicked IMMEDIATELY while the
+  // replay is in flight. The launch must wait for it.
+  await host.keyboard.press("Control+z");
+  await host.getByRole("button", { name: "Present", exact: true }).click();
+  await host.waitForTimeout(400);
+  expect(sessionCreates).toBe(0);
+  releaseRestore();
+  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  // Exactly one session, launched from the re-read document: both slides,
+  // the restored one with its content.
+  expect(sessionCreates).toBe(1);
+  const pin = new URL(host.url()).pathname.split("/").pop() ?? "";
+  const snapshot = await readSessionSnapshot(host, pin);
+  const slides = snapshot?.deck?.slides ?? [];
+  expect(slides).toHaveLength(2);
+  expect(slides[1]?.data?.body).toBe("precious");
+  await host.unroute("**/api/trpc/decks.restoreSlide**");
+});
+
+test("a refused restore is announced and never becomes a silent success (spec commit 4)", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "coord-refused");
+  await createDeckWithSlide(host, "content", "Refused deck");
+  await addSlideOfType(host, "content");
+  const rows = slideRows(host);
+  await expect(rows).toHaveCount(2);
+
+  await host.route("**/api/trpc/decks.restoreSlide**", (route) => route.abort());
+
+  const deleted = host.waitForResponse((r) => r.url().includes("decks.deleteSlide") && r.ok());
+  await host.getByRole("button", { name: "Delete", exact: true }).nth(1).click();
+  await deleted;
+  await expect(rows).toHaveCount(1);
+
+  await host.keyboard.press("Control+z");
+  // The replay fails: the problem is announced and the command stays
+  // available for a retry — no silent success.
+  await expect(
+    host.getByText("This action could not be applied. Retry, or reload the slide."),
+  ).toBeVisible();
+  await expect(host.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
+  await expect(rows).toHaveCount(1);
+  await host.unroute("**/api/trpc/decks.restoreSlide**");
+});

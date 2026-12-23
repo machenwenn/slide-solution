@@ -267,6 +267,116 @@ describe("CommandHistory", () => {
     expect((await history.redo())?.entityId).toBe("a");
   });
 
+  it("does not resurrect an old action in Redo when typing happens during an async replay (spec commit 4)", async () => {
+    const { history } = makeHistory();
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const structural: CommandEntry = {
+      entityId: "s1",
+      groupKey: "move:s1",
+      labelKey: "editor.action_move_slide",
+      afterValue: 1,
+      undo: () => gate,
+      redo: () => {},
+      merge: () => null,
+    };
+    history.record(structural);
+    const undoPromise = history.undo();
+    // Typing during the replay: a new effective change is recorded and
+    // clears the redo stack.
+    history.handle(titleChange("a", "b"));
+    release();
+    await undoPromise;
+    // The finished replay must NOT push the old action back into Redo.
+    expect(history.redoDepth).toBe(0);
+    expect(history.undoDepth).toBe(1);
+  });
+
+  it("refuses a second undo while a replay is in flight (no double step)", async () => {
+    const { history } = makeHistory();
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    history.record({
+      entityId: "s1",
+      groupKey: "move:s1",
+      labelKey: "editor.action_move_slide",
+      afterValue: 1,
+      undo: () => gate,
+      redo: () => {},
+      merge: () => null,
+    });
+    const first = history.undo();
+    expect(history.busy).toBe(true);
+    expect(await history.undo()).toBeNull();
+    release();
+    await first;
+    expect(history.busy).toBe(false);
+  });
+
+  it("a failed replay re-pushes the entry and announces the problem (spec commit 4)", async () => {
+    const errors: CommandEntry[] = [];
+    const history = new CommandHistory(new FakeApplier(), {
+      onReplayError: (e) => errors.push(e),
+    });
+    history.record({
+      entityId: "s1",
+      groupKey: "restore:s1",
+      labelKey: "editor.action_delete_slide",
+      afterValue: null,
+      undo: () => Promise.reject(new Error("restore refused")),
+      redo: () => {},
+      merge: () => null,
+    });
+    expect(await history.undo()).toBeNull();
+    expect(errors).toHaveLength(1);
+    // The command stays available for a retry: no loss, no duplicate.
+    expect(history.undoDepth).toBe(1);
+    expect(history.redoDepth).toBe(0);
+  });
+
+  it("waitForIdle resolves only after in-flight replays finish (spec commit 4)", async () => {
+    const { history } = makeHistory();
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    history.record({
+      entityId: "s1",
+      groupKey: "move:s1",
+      labelKey: "editor.action_move_slide",
+      afterValue: 1,
+      undo: () => gate,
+      redo: () => {},
+      merge: () => null,
+    });
+    const undoPromise = history.undo();
+    let idle = false;
+    const idlePromise = history.waitForIdle().then(() => {
+      idle = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(idle).toBe(false);
+    release();
+    await idlePromise;
+    await undoPromise;
+    expect(idle).toBe(true);
+  });
+
+  it("groups per logical field: two options of a quiz are two entries (spec commit 4)", () => {
+    const { history } = makeHistory();
+    history.handle(slideChange("a", "", "h", ["options[0]"]));
+    history.handle(slideChange("a", "h", "h2", ["options[1]"]));
+    expect(history.undoDepth).toBe(2);
+    // Same field twice within the window still folds into one entry.
+    history.handle(slideChange("a", "h2", "h3", ["options[1]"]));
+    expect(history.undoDepth).toBe(2);
+  });
+
   it("exposes label keys for tooltips", async () => {
     const { history } = makeHistory();
     history.handle(noteChange("a", null, "n"));

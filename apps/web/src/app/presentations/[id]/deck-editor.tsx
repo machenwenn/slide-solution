@@ -289,6 +289,22 @@ function DeckEditorInner({
   // Structural applier for undo/redo: server round-trips with a fresh
   // structure token, then a resync. A restore returns the NEW server identity
   // so the history can remap the logical entity.
+  // Re-base the store on the server truth after a structural mutation, so a
+  // COMPLETED replay leaves the document consistent (order, identities,
+  // slide count) before Present/Back read it (spec commit 4: re-read the
+  // document after waiting). The launch itself keeps the server-side
+  // stale-revision refusal: no forced re-read at launch time.
+  const rebaseFromServer = async (): Promise<void> => {
+    const freshDeck = await utils.decks.get.fetch({ id });
+    structureVersionRef.current = freshDeck.structureVersion;
+    store.syncFromServer({
+      title: freshDeck.title,
+      titleVersion: freshDeck.version,
+      slides: toSlideDraftInputs(freshDeck.slides),
+    });
+    await utils.decks.get.invalidate({ id });
+  };
+
   const structuralApplyMove = async (slideId: string, toIndex: number): Promise<void> => {
     const fresh = await utils.decks.get.fetch({ id });
     structureVersionRef.current = fresh.structureVersion;
@@ -298,9 +314,8 @@ function DeckEditorInner({
       toIndex,
       structureVersion: fresh.structureVersion,
     });
-    structureVersionRef.current = fresh.structureVersion + 1;
     setOrderedIds(null);
-    await utils.decks.get.invalidate({ id });
+    await rebaseFromServer();
   };
   const structuralApplyDelete = async (slideId: string): Promise<void> => {
     const fresh = await utils.decks.get.fetch({ id });
@@ -310,9 +325,8 @@ function DeckEditorInner({
       slideId,
       structureVersion: fresh.structureVersion,
     });
-    structureVersionRef.current = fresh.structureVersion + 1;
     store.dropSlide(slideId);
-    await utils.decks.get.invalidate({ id });
+    await rebaseFromServer();
   };
   const structuralApplyRestore = async (
     snapshot: StructuralSlideSnapshot,
@@ -342,8 +356,7 @@ function DeckEditorInner({
     const created = await restoreSlideMutation.mutateAsync(
       buildRestoreSlideInput(doc, logicalId, fresh.structureVersion, snapshot.position),
     );
-    structureVersionRef.current = fresh.structureVersion + 1;
-    await utils.decks.get.invalidate({ id });
+    await rebaseFromServer();
     return created.id;
   };
   useEffect(() => {
@@ -353,6 +366,12 @@ function DeckEditorInner({
       applyRestore: structuralApplyRestore,
     });
   });
+  // A failed replay keeps its entry (retry stays possible) and announces
+  // the problem instead of failing silently (spec commit 4).
+  useEffect(() => {
+    history.setReplayErrorHandler(() => setHistoryNotice(t("editor.replay_failed")));
+    return () => history.setReplayErrorHandler(undefined);
+  }, [history]);
 
   // Structural command entries. A completed drag or button move produces ONE
   // entry at drop; a cancelled or unchanged gesture produces none (the
@@ -418,6 +437,9 @@ function DeckEditorInner({
       v: { id: string; type: SlideTypeName },
       opts?: { onSuccess?: (created: { id: string }) => void },
     ) => {
+      // Structural mutations are locked while a replay is in flight (spec
+      // commit 4); normal typing is never blocked.
+      if (history.busy) return;
       void trackStructural(
         addSlideMutation.mutateAsync(
           { ...v, structureVersion: structureVersionRef.current },
@@ -446,6 +468,7 @@ function DeckEditorInner({
   const deleteSlide = {
     ...deleteSlideMutation,
     mutate: (v: { deckId: string; slideId: string }, opts?: Parameters<typeof deleteSlideMutation.mutate>[1]) => {
+      if (history.busy) return;
       // Capture the full content BEFORE the deletion so undo can restore it.
       const snapshot = captureStructuralSnapshot(v.slideId);
       void trackStructural(
@@ -463,6 +486,7 @@ function DeckEditorInner({
   const moveSlide = {
     ...moveSlideMutation,
     mutate: (v: { deckId: string; slideId: string; toIndex: number }) => {
+      if (history.busy) return;
       const fromIndex = slides.findIndex((s) => s.id === v.slideId);
       void trackStructural(
         moveSlideMutation.mutateAsync({ ...v, structureVersion: structureVersionRef.current }),
@@ -631,6 +655,9 @@ function DeckEditorInner({
     try {
       await waitForCompositionEnd();
       await waitForStructuralOps();
+      // A launch never overtakes an undo/redo: wait for every in-flight
+      // replay (spec commit 4), then flush and re-read the document.
+      await history.waitForIdle();
       const result = await store.flushAll();
       if (!result.ok) {
         if (result.firstProblemSlideId) {
@@ -690,24 +717,30 @@ function DeckEditorInner({
   // operations, all saves); on failure stay in the editor with fix / retry /
   // leave-without-saving options.
   const onBack = async () => {
-    if (!snapshot.dirty && pendingStructuralRef.current.size === 0) {
+    if (!snapshot.dirty && pendingStructuralRef.current.size === 0 && !history.busy) {
       router.push("/presentations");
       return;
     }
     await waitForCompositionEnd();
     await waitForStructuralOps();
+    await history.waitForIdle();
     const result = await store.flushAll();
     if (result.ok) router.push("/presentations");
     else setShowExitDialog(true);
   };
 
-  // Native exit protection only while changes risk being lost.
+  // Native exit protection while anything risks being lost — evaluated at
+  // event time so an in-flight replay or structural operation also protects
+  // the close (spec commit 4).
   useEffect(() => {
-    if (!snapshot.dirty) return;
-    const handler = (e: BeforeUnloadEvent) => e.preventDefault();
+    const handler = (e: BeforeUnloadEvent) => {
+      if (store.getSnapshot().dirty || history.busy || pendingStructuralRef.current.size > 0) {
+        e.preventDefault();
+      }
+    };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [snapshot.dirty]);
+  }, [store, history]);
 
   // Tab title follows the confirmed deck title.
   useEffect(() => {

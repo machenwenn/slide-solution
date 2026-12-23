@@ -1148,6 +1148,33 @@ describe("DeckDraftStore business-change emissions (spec commit 5)", () => {
   });
 });
 
+describe("logical field grouping (spec commit 4)", () => {
+  it("reports each changed array item as its own logical field", () => {
+    const pick = (options: string[]): SlideData => ({
+      type: "pickanswer",
+      title: "",
+      question: "Q",
+      options,
+      correctIndex: 0,
+      correctIndexes: [0],
+    });
+    const m = new FakeMutations();
+    const store = makeStore(m, [
+      { id: "a", data: pick(["A", "B"]), timerSeconds: null, speakerNotes: null, version: 0 },
+    ]);
+    const events: BusinessChange[] = [];
+    store.onBusinessChange((c) => events.push(c));
+    store.setSlideData("a", pick(["A2", "B"]), null, true);
+    store.setSlideData("a", pick(["A2", "B2"]), null, true);
+    const slideEvents = events.filter((e) => e.kind === "slide");
+    expect(slideEvents).toHaveLength(2);
+    const first = slideEvents[0];
+    const second = slideEvents[1];
+    if (first?.kind === "slide") expect(first.changedFields).toEqual(["options[0]"]);
+    if (second?.kind === "slide") expect(second.changedFields).toEqual(["options[1]"]);
+  });
+});
+
 describe("getDocument (V1 contract projection, spec commit 2)", () => {
   it("projects the current drafts into a validated document", () => {
     const m = new FakeMutations();

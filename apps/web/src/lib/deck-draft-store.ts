@@ -289,6 +289,18 @@ function changedDataFields(
   for (const key of keys) {
     const b = (before as Record<string, unknown>)[key];
     const a = (after as Record<string, unknown>)[key];
+    if (Array.isArray(b) && Array.isArray(a)) {
+      // Each array item is its OWN logical field (spec commit 4): two options
+      // of a quiz are two distinct fields even though they share the array,
+      // so editing one then the other creates two history entries.
+      const len = Math.max(b.length, a.length);
+      for (let i = 0; i < len; i++) {
+        if (stableStringify(b[i] ?? null) !== stableStringify(a[i] ?? null)) {
+          fields.push(`${key}[${i}]`);
+        }
+      }
+      continue;
+    }
     if (stableStringify(b) !== stableStringify(a)) fields.push(key);
   }
   if (beforeTimerText !== afterTimerText) fields.push("timer");

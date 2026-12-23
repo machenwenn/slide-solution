@@ -72,6 +72,7 @@ editor.action_delete_slide: Delete slide
 editor.undo: Undo
 editor.redo: Redo
 editor.unknown_document_format: This document uses a newer format that this version cannot read.
+editor.replay_failed: This action could not be applied. Retry, or reload the slide.
 editor.speaker_notes_label: Speaker note
 editor.speaker_notes_placeholder: Type your note for this slide…
 editor.speaker_notes_private: Visible only by the host
