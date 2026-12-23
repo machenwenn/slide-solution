@@ -49,6 +49,18 @@ destinationPointToSource(point: Point, placement: ImagePlacement): Point | null
 
 These functions use the visible source rectangle, destination rectangle, and uniform scale returned by `placeImage`. Points outside the relevant rectangle return `null`; this includes the empty bands around a `contain` destination. Points on any edge are included. Mapping clamps only roundoff at an already-validated destination or source boundary, and non-finite inputs or results throw `RangeError`.
 
+## Deterministic property coverage
+
+`properties.test.ts` uses a fixed matrix of landscape, portrait, square, equal-ratio, fractional, offset, extreme-ratio, and very small geometries. It has no random input and needs no property-testing dependency. The suite checks:
+
+- uniform scale and absence of deformation;
+- source inclusion, `contain` conservation, and integral `cover` frame coverage;
+- source/destination coordinate round trips, including edges and exterior `null` results;
+- normalized crop round trips at original and doubled resolutions;
+- stable normalized geometry under resolution and uniform scale changes;
+- input and placement immutability;
+- invalid numeric inputs and the documented numerical examples.
+
 ## Tests
 
 ```sh
