@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   clientDeltaToLogical,
   clientToLogicalPoint,
+  logicalRectToClient,
   moveGesture,
   moveItemsByLogicalDelta,
   resizeGesture,
@@ -43,6 +44,16 @@ describe("gesture coordinate conversion", () => {
         { x: 0, y: 0 },
       ),
     ).toThrow(RangeError);
+  });
+
+  it("maps logical rectangles back to the displayed content", () => {
+    const offset = { ...viewport, content: { x: 100, y: 50, width: 800, height: 450 } };
+    expect(logicalRectToClient(offset, { x: 60, y: 30, width: 200, height: 100 })).toEqual({
+      x: 130,
+      y: 65,
+      width: 100,
+      height: 50,
+    });
   });
 });
 

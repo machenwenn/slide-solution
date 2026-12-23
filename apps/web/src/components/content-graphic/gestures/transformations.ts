@@ -35,21 +35,48 @@ export function rectanglesFromItems(items: readonly GestureItem[]): GestureRecta
   return Object.fromEntries(items.map((item) => [item.id, copyRect(item.rect)]));
 }
 
-export function clientToLogicalPoint(viewport: GestureViewport, point: GesturePoint): GesturePoint {
+function viewportScale(viewport: GestureViewport): GesturePoint {
   const { logicalSize, content } = viewport;
   assertPositive(logicalSize.width, "Logical width");
   assertPositive(logicalSize.height, "Logical height");
   assertRect(content, "Displayed content");
-  assertFinite(point.x, "Client x");
-  assertFinite(point.y, "Client y");
   const scaleX = content.width / logicalSize.width;
   const scaleY = content.height / logicalSize.height;
   if (Math.abs(scaleX - scaleY) > 1e-9) {
     throw new RangeError("Displayed content must preserve the logical aspect ratio");
   }
+  return { x: scaleX, y: scaleY };
+}
+
+export function clientToLogicalPoint(viewport: GestureViewport, point: GesturePoint): GesturePoint {
+  const scale = viewportScale(viewport);
+  assertFinite(point.x, "Client x");
+  assertFinite(point.y, "Client y");
   return {
-    x: (point.x - content.x) / scaleX,
-    y: (point.y - content.y) / scaleY,
+    x: (point.x - viewport.content.x) / scale.x,
+    y: (point.y - viewport.content.y) / scale.y,
+  };
+}
+
+export function logicalPointToClient(viewport: GestureViewport, point: GesturePoint): GesturePoint {
+  const scale = viewportScale(viewport);
+  assertFinite(point.x, "Logical x");
+  assertFinite(point.y, "Logical y");
+  return {
+    x: viewport.content.x + point.x * scale.x,
+    y: viewport.content.y + point.y * scale.y,
+  };
+}
+
+export function logicalRectToClient(viewport: GestureViewport, rect: GestureRect): GestureRect {
+  assertRect(rect, "Logical rectangle");
+  const scale = viewportScale(viewport);
+  const origin = logicalPointToClient(viewport, rect);
+  return {
+    x: origin.x,
+    y: origin.y,
+    width: rect.width * scale.x,
+    height: rect.height * scale.y,
   };
 }
 
