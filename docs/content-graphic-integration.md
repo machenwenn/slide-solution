@@ -29,11 +29,19 @@ A future numeric graphic version is preserved for reading and receives a localiz
 - Conversion Undo and Redo each restore one complete business snapshot. The store tracks the confirmed graphic state and marks only graphic-to-legacy conversion Undo for the server guard. Data, timer, image identity, notes, and the slide version remain in their existing transactional channels.
 - CI integration and Playwright servers opt into graphic writes with isolated absolute `/tmp` media directories. This is test-only activation; production and local defaults remain disabled.
 
+## Direct editing and properties
+
+- C's gesture overlay is mounted only in the deck editor. A fixed, clipped portal aligns it with A's real logical viewport; the height is derived at exactly 1600×900 to avoid aspect-ratio errors from nested CSS rounding. Pointer and keyboard previews stay in temporary rectangles and reach the store only once on commit. Projector and player never mount the overlay.
+- Structured text editing preserves segment styles outside the edited range and supports accents, Chinese, emoji, newlines, and IME composition. No HTML is persisted. Font size, color, alignment, bold, italic, and logical rectangle fields use the same store commit path as gestures. Invalid numeric drafts remain visible but are not sent; the stage keeps the last valid rendering.
+- History keys include object id and field, so typing in separate objects or properties does not merge. Selection changes close the group. Quote movement includes attribution, column inversion is one isolated command, and the existing global Undo/Redo queue remains the only replay path. Mobile properties open from the selected object and returning to Preview preserves that selection.
+- The selected renderer reports overflowing object ids. Present additionally measures every current graphic in the validated document sequentially with fonts ready, using one offscreen container and a content/render-parameter cache rather than mounting hundreds of slides. The first overflow selects its slide and object and blocks launch with a localized explanation.
+
 ## Delivery status
 
 - Commit 1: compatible reading, derived legacy fields, media identity, write guards, authorized resolver, and renderer on editor/projector/player.
-- Commit 2: localized creation of all three presets, idempotent initial data, voluntary conversion with exact one-step Undo/Redo, and launch guards. Direct graphic editing and image import remain disabled.
-- Later commits: direct editing, media association, session activation, and end-to-end delivery proofs.
+- Commit 2 (`187f0b0f259617744cbad9cc8b9b46279b01803b`): localized creation of all three presets, idempotent initial data, voluntary conversion with exact one-step Undo/Redo, and launch guards. Full CI run `51424281164` is green.
+- Commit 3: direct structured editing, C gestures in the editor only, object/field history, numeric properties, mobile selection, column inversion, and cached overflow launch guards. Image import remains disabled.
+- Later commits: media association, session activation, and end-to-end delivery proofs.
 
 ## E2E race found during commit 1 CI
 

@@ -111,7 +111,7 @@ test("graphic picker cancel writes nothing and all three presets survive reload"
 
   for (const slide of deck.slides.slice(1)) {
     await host.locator(`[data-slide-row="${slide.id}"]`).click();
-    await expect(host.getByText("Graphic editing is not activated. The existing layout remains read-only.")).toBeVisible();
+    await expect(host.getByText("Select an object on the slide to edit its properties.")).toBeVisible();
   }
 });
 

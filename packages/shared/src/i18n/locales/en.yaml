@@ -94,6 +94,37 @@ editor.graphic_conversion_image_incompatible: An existing image can only be pres
 editor.graphic_activation_required: Activate persistent media and graphic writes to create or convert graphic slides.
 editor.graphic_image_required: Add an image to every Text and image slide before presenting.
 editor.graphic_launch_unsupported: This graphic cannot be presented with the current media or format.
+editor.graphic_role_title: Title
+editor.graphic_role_subtitle: Subtitle
+editor.graphic_role_text: Text
+editor.graphic_role_quote: Quote
+editor.graphic_role_attribution: Attribution
+editor.graphic_role_image: Image
+editor.graphic_select_object: Select an object on the slide to edit its properties.
+editor.graphic_properties: Properties
+editor.graphic_edit_text: Text
+editor.graphic_font_size: Font size
+editor.graphic_color: Color
+editor.graphic_alignment: Alignment
+editor.graphic_align_left: Left
+editor.graphic_align_center: Center
+editor.graphic_align_right: Right
+editor.graphic_bold: Bold
+editor.graphic_italic: Italic
+editor.graphic_position_size: Position and size (logical units)
+editor.graphic_x: X
+editor.graphic_y: Y
+editor.graphic_width: Width
+editor.graphic_height: Height
+editor.graphic_invert_columns: Invert columns
+editor.graphic_overflow: This object overflows its area. Shorten the text or resize the object.
+editor.graphic_overflow_launch: Graphic object “{element}” overflows on slide {position}. Correct it before presenting.
+editor.graphic_edit_hint: Double-click or press Enter to edit the selected object.
+editor.graphic_background: Graphic slide background
+editor.graphic_select_element: Select {element}
+editor.graphic_edit_element: Double-click or press Enter to edit {element}
+editor.graphic_resize_corner: Resize {corner}
+editor.graphic_invalid: Some graphic fields need attention. Invalid values are kept locally and are not saved.
 editor.replay_failed: This action could not be applied. Retry, or reload the slide.
 editor.speaker_notes_label: Speaker note
 editor.speaker_notes_placeholder: Type your note for this slide…

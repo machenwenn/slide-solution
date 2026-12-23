@@ -1,0 +1,297 @@
+import { expect, test, type Page } from "@playwright/test";
+import { createDeckWithSlide, registerHost } from "../support/test-utils";
+
+interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface GraphicElement {
+  id: string;
+  kind: string;
+  role: string;
+  rect: Rect;
+  fontSize?: number;
+  color?: string;
+  align?: string;
+  paragraphs?: Array<{ segments: Array<{ text: string; bold: boolean; italic: boolean }> }>;
+}
+
+interface GraphicDocument {
+  preset: string;
+  imageSide?: string;
+  elements: Record<string, GraphicElement>;
+  elementOrder: string[];
+}
+
+interface DeckSlide {
+  id: string;
+  data: {
+    type: string;
+    title: string;
+    body: string;
+    graphic?: GraphicDocument;
+  };
+  timerSeconds: number | null;
+  speakerNotes: string | null;
+  imageId: string | null;
+  version: number;
+}
+
+interface DeckResponse {
+  id: string;
+  version: number;
+  structureVersion: number;
+  slides: DeckSlide[];
+}
+
+async function readDeck(host: Page): Promise<DeckResponse> {
+  const deckId = new URL(host.url()).pathname.split("/").pop();
+  const cookies = await host.context().cookies();
+  const cookie = cookies.map((entry) => `${entry.name}=${entry.value}`).join("; ");
+  const input = encodeURIComponent(JSON.stringify({ "0": { json: { id: deckId } } }));
+  const response = await host.request.get(`/api/trpc/decks.get?batch=1&input=${input}`, {
+    headers: { cookie },
+  });
+  const body = await response.json() as Array<{ result?: { data?: { json?: DeckResponse } } }>;
+  const deck = body[0]?.result?.data?.json;
+  if (!deck) throw new Error("Deck response missing");
+  return deck;
+}
+
+async function addGraphic(host: Page, preset: "title" | "text-image" | "quote"): Promise<void> {
+  await host.getByRole("button", { name: "Add slide", exact: true }).click();
+  const dialog = host.getByRole("dialog");
+  await dialog.locator("[data-graphic-models]").click();
+  const created = host.waitForResponse((response) =>
+    response.url().includes("decks.addSlide") && response.ok(),
+  );
+  await dialog.locator(`[data-graphic-preset="${preset}"]`).click();
+  await created;
+  await expect(dialog).toHaveCount(0);
+}
+
+function waitForSave(host: Page) {
+  return host.waitForResponse((response) =>
+    response.url().includes("decks.updateSlide") && response.ok(),
+  );
+}
+
+function element(slide: DeckSlide | undefined, role: string): GraphicElement {
+  const found = Object.values(slide?.data.graphic?.elements ?? {}).find((candidate) => candidate.role === role);
+  if (!found) throw new Error(`Missing ${role} element`);
+  return found;
+}
+
+test("direct text, style and numeric editing persist with isolated undo and redo", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-edit");
+  await createDeckWithSlide(host, "content", "Graphic direct editing");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addGraphic(host, "title");
+  const gesture = host.locator("[data-gesture-id^='title-']");
+  await expect(gesture).toBeVisible();
+  await gesture.click();
+  await gesture.press("Enter");
+  const text = host.locator("[data-graphic-text-input^='title-']");
+  await expect(text).toBeVisible();
+  await expect(text).toBeFocused();
+  let saved = waitForSave(host);
+  await text.fill("Hello 和 😀\nSecond line");
+  await saved;
+  await expect(text).toBeFocused();
+  await expect(text).toHaveValue("Hello 和 😀\nSecond line");
+
+  await text.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(0, 5));
+  saved = waitForSave(host);
+  await host.getByRole("button", { name: "Bold", exact: true }).click();
+  await saved;
+  const partial = element((await readDeck(host)).slides[1], "title");
+  expect(partial.paragraphs?.[0]?.segments[0]).toMatchObject({ text: "Hello", bold: true });
+  expect(partial.paragraphs?.flatMap((paragraph) => paragraph.segments).every((segment) => segment.bold)).toBe(false);
+  await text.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(element.value.length, element.value.length));
+  saved = waitForSave(host);
+  await host.getByRole("button", { name: "Bold", exact: true }).click();
+  await saved;
+  saved = waitForSave(host);
+  await host.getByRole("button", { name: "Italic", exact: true }).click();
+  await saved;
+  saved = waitForSave(host);
+  await host.getByRole("combobox", { name: "Alignment" }).selectOption("right");
+  await saved;
+  saved = waitForSave(host);
+  await host.getByLabel("Color", { exact: true }).fill("#112233");
+  await saved;
+  saved = waitForSave(host);
+  await host.locator("[data-graphic-number-field$='.fontSize']").fill("64");
+  await saved;
+  saved = waitForSave(host);
+  const x = host.locator("[data-graphic-number-field^='title-'][data-graphic-number-field$='.x']");
+  await x.fill("140");
+  await saved;
+  await expect(host.getByText("All changes saved")).toBeVisible();
+
+  let slide = (await readDeck(host)).slides[1];
+  let title = element(slide, "title");
+  expect(title.rect.x).toBe(140);
+  expect(title.fontSize).toBe(64);
+  expect(title.color).toBe("#112233");
+  expect(title.align).toBe("right");
+  expect(title.paragraphs?.flatMap((paragraph) => paragraph.segments).every((segment) => segment.bold && segment.italic)).toBe(true);
+  expect(slide?.data.title).toBe("Hello 和 😀\nSecond line");
+
+  saved = waitForSave(host);
+  await host.keyboard.press("Control+z");
+  await saved;
+  slide = (await readDeck(host)).slides[1];
+  expect(element(slide, "title").rect.x).toBe(120);
+  expect(element(slide, "title").fontSize).toBe(64);
+  await expect(x).toHaveValue("120");
+  saved = waitForSave(host);
+  await host.keyboard.press("Control+Shift+z");
+  await saved;
+  expect(element((await readDeck(host)).slides[1], "title").rect.x).toBe(140);
+  await expect(x).toHaveValue("140");
+
+  await host.reload();
+  slide = (await readDeck(host)).slides[1];
+  title = element(slide, "title");
+  expect(title.rect.x).toBe(140);
+  expect(title.fontSize).toBe(64);
+  expect(slide?.data.title).toBe("Hello 和 😀\nSecond line");
+});
+
+test("pointer movement saves only on commit and column inversion is one command", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-gesture");
+  await createDeckWithSlide(host, "content", "Graphic gestures");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addGraphic(host, "text-image");
+  const before = element((await readDeck(host)).slides[1], "title");
+  const writes: string[] = [];
+  host.on("request", (request) => {
+    if (request.url().includes("decks.updateSlide")) writes.push(request.url());
+  });
+  const gesture = host.locator("[data-gesture-id^='title-']");
+  const box = await gesture.boundingBox();
+  if (!box) throw new Error("Missing title gesture box");
+  const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await host.mouse.move(start.x, start.y);
+  await host.mouse.down();
+  await host.mouse.move(start.x + 60, start.y + 35, { steps: 8 });
+  expect(writes).toEqual([]);
+  const saved = waitForSave(host);
+  await host.mouse.up();
+  await saved;
+  expect(writes).toHaveLength(1);
+  const moved = element((await readDeck(host)).slides[1], "title");
+  expect(moved.rect.x).not.toBe(before.rect.x);
+  expect(moved.rect.y).not.toBe(before.rect.y);
+
+  const inverted = waitForSave(host);
+  await host.locator("[data-invert-graphic-columns]").click();
+  await inverted;
+  expect((await readDeck(host)).slides[1]?.data.graphic?.imageSide).toBe("left");
+  const undone = waitForSave(host);
+  await host.keyboard.press("Control+z");
+  await undone;
+  const restored = (await readDeck(host)).slides[1];
+  expect(restored?.data.graphic?.imageSide).toBe("right");
+  expect(element(restored, "title").rect).toEqual(moved.rect);
+  const redone = waitForSave(host);
+  await host.keyboard.press("Control+Shift+z");
+  await redone;
+  expect((await readDeck(host)).slides[1]?.data.graphic?.imageSide).toBe("left");
+});
+
+test("quote gesture moves attribution by the same logical delta", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-quote");
+  await createDeckWithSlide(host, "content", "Graphic quote");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addGraphic(host, "quote");
+  const beforeSlide = (await readDeck(host)).slides[1];
+  const beforeQuote = element(beforeSlide, "quote");
+  const beforeAttribution = element(beforeSlide, "attribution");
+  const gesture = host.locator("[data-gesture-id^='quote-']");
+  const box = await gesture.boundingBox();
+  if (!box) throw new Error("Missing quote gesture box");
+  const saved = waitForSave(host);
+  await host.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await host.mouse.down();
+  await host.mouse.move(box.x + box.width / 2 + 50, box.y + box.height / 2 + 25, { steps: 8 });
+  await host.mouse.up();
+  await saved;
+  const afterSlide = (await readDeck(host)).slides[1];
+  const afterQuote = element(afterSlide, "quote");
+  const afterAttribution = element(afterSlide, "attribution");
+  const delta = { x: afterQuote.rect.x - beforeQuote.rect.x, y: afterQuote.rect.y - beforeQuote.rect.y };
+  expect(delta.x).not.toBe(0);
+  expect(delta.y).not.toBe(0);
+  expect(afterAttribution.rect.x - beforeAttribution.rect.x).toBe(delta.x);
+  expect(afterAttribution.rect.y - beforeAttribution.rect.y).toBe(delta.y);
+});
+
+test("present measures an unselected slide and names its overflowing object", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-overflow");
+  await createDeckWithSlide(host, "content", "Graphic overflow");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addGraphic(host, "title");
+  await host.locator("[data-gesture-id^='title-']").dblclick();
+  const text = host.locator("[data-graphic-text-input^='title-']");
+  await expect(text).toBeFocused();
+  const saved = waitForSave(host);
+  await text.fill("W".repeat(200));
+  await saved;
+  await expect(host.getByText("All changes saved")).toBeVisible();
+
+  await host.getByRole("button", { name: "Add slide", exact: true }).click();
+  const dialog = host.getByRole("dialog");
+  const added = host.waitForResponse((response) => response.url().includes("decks.addSlide") && response.ok());
+  await dialog.locator("[data-slide-type='content']").click();
+  await added;
+  await expect(dialog).toHaveCount(0);
+  await host.getByRole("button", { name: "Present", exact: true }).click();
+  await expect(host.getByText(/overflows on slide 2/)).toBeVisible();
+  await expect(host).toHaveURL(/\/presentations\/[^/]+$/);
+});
+
+test("invalid numeric input stays local and recovers without an invalid save", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-invalid");
+  await createDeckWithSlide(host, "content", "Graphic invalid input");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addGraphic(host, "title");
+  await host.locator("[data-gesture-id^='title-']").click();
+  const x = host.locator("[data-graphic-number-field^='title-'][data-graphic-number-field$='.x']");
+  const writes: string[] = [];
+  host.on("request", (request) => {
+    if (request.url().includes("decks.updateSlide")) writes.push(request.url());
+  });
+  await x.fill("");
+  await expect(x).toHaveValue("");
+  await expect(host.getByText(/Some graphic fields need attention/)).toBeVisible();
+  await host.waitForTimeout(1200);
+  expect(writes).toEqual([]);
+  const saved = waitForSave(host);
+  await x.fill("140");
+  await saved;
+  expect(writes).toHaveLength(1);
+  expect(element((await readDeck(host)).slides[1], "title").rect.x).toBe(140);
+});
+
+test("mobile properties open from the selected object and preserve selection on return", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-mobile");
+  await createDeckWithSlide(host, "content", "Graphic mobile");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addGraphic(host, "title");
+  await host.setViewportSize({ width: 390, height: 844 });
+  await host.locator("[data-gesture-id^='title-']").click();
+  const properties = host.locator("[data-graphic-properties]");
+  await expect(properties).toBeVisible();
+  await properties.click();
+  await expect(host.locator("[data-graphic-text-input^='title-']")).toBeVisible();
+  await host.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(host.locator("[data-graphic-text-input^='title-']")).toBeHidden();
+  await expect(properties).toBeVisible();
+  await properties.click();
+  await expect(host.locator("[data-graphic-text-input^='title-']")).toBeVisible();
+});

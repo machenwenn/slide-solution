@@ -590,6 +590,7 @@ export class DeckDraftStore {
     valid: boolean,
     timerText?: string,
     imageId?: string | null,
+    historyFields?: readonly string[],
   ): void {
     const d = this.snapshot.slides[slideId];
     if (!d) return;
@@ -623,8 +624,10 @@ export class DeckDraftStore {
     this.updateSchedule(slideId, changed);
     this.publish();
     if (changed) {
-      const changedFields = changedDataFields(before.data, data, before.timerText, text);
-      if (d.imageId !== nextImageId) changedFields.push("imageId");
+      const changedFields = historyFields
+        ? [...historyFields]
+        : changedDataFields(before.data, data, before.timerText, text);
+      if (d.imageId !== nextImageId && !changedFields.includes("imageId")) changedFields.push("imageId");
       this.emitBusinessChange({
         kind: "slide",
         slideId,

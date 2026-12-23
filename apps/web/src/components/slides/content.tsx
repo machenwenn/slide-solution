@@ -2,28 +2,28 @@
 
 import { useState } from "react";
 import {
-  currentGraphic,
   t,
   type ContentSlideData,
 } from "@slide-solution/shared";
 import { Button } from "@slide-solution/ui";
 import { GraphicContentView } from "@/components/content-graphic/GraphicContentView";
 import { GraphicPresetPicker } from "@/components/content-graphic/GraphicPresetPicker";
+import { GraphicPropertiesPanel } from "@/components/content-graphic/GraphicPropertiesPanel";
+import { useGraphicCommit } from "@/components/content-graphic/useGraphicCommit";
 import { useDeckDraft } from "@/lib/deck-draft-context";
-import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
+import { EditorCommon, SlideEditorFrame } from "./editor";
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
 function ContentEditor({ deckId, slide }: SlideEditorProps) {
-  const editor = useSlideEditor(deckId, slide);
+  const state = useGraphicCommit(deckId, slide);
+  const editor = state.editor;
   const { store, history, graphicWritesEnabled } = useDeckDraft();
   const [converting, setConverting] = useState(false);
-  const data = editor.data as ContentSlideData;
+  const data = state.data;
   if (data.graphic !== undefined) {
     return (
       <SlideEditorFrame slide={slide}>
-        <p role="note" className="text-sm text-ink-muted">
-          {currentGraphic(data.graphic) ? t("editor.graphic_readonly") : t("editor.graphic_unsupported")}
-        </p>
+        <GraphicPropertiesPanel state={state} />
       </SlideEditorFrame>
     );
   }

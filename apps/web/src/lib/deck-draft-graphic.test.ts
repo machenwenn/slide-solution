@@ -3,11 +3,13 @@ import {
   contentDataFromGraphic,
   contentGraphic,
   convertLegacyContentToGraphic,
+  currentGraphic,
   type ContentSlideData,
   type SlideData,
 } from "@slide-solution/shared";
 import { DeckDraftStore, type DeckDraftMutations } from "./deck-draft-store";
 import { CommandHistory, createStoreApplier } from "./editor-commands";
+import { patchGraphicTextElement } from "./graphic-editing";
 
 const initial = contentGraphic.createGraphicPreset("text-image", {
   labels: { title: "Title", text: "Body" },
@@ -150,6 +152,78 @@ describe("graphic draft persistence", () => {
     await store.flushAll();
     expect(updateSlide).toHaveBeenCalledTimes(3);
     expect(updateSlide.mock.calls[2]?.[0].graphicConversionUndo).toBe(false);
+    unsubscribe();
+  });
+
+  it("groups graphic typing by object and field instead of the root graphic property", async () => {
+    const { store } = setup();
+    const history = new CommandHistory(createStoreApplier(store));
+    const unsubscribe = store.onBusinessChange((change) => history.handle(change));
+    const edit = (elementId: "title" | "text", text: string) => {
+      const data = store.getSnapshot().slides.slide?.data as ContentSlideData;
+      const graphic = currentGraphic(data.graphic);
+      if (!graphic) throw new Error("Missing current graphic");
+      const next = patchGraphicTextElement(graphic, elementId, { text });
+      store.setSlideData(
+        "slide",
+        contentDataFromGraphic(next),
+        30,
+        true,
+        undefined,
+        "media-1",
+        [`graphic:${elementId}:text`],
+      );
+    };
+    edit("title", "A");
+    edit("title", "Ab");
+    expect(history.undoDepth).toBe(1);
+    edit("text", "Updated body");
+    expect(history.undoDepth).toBe(2);
+    history.closeGroup();
+    edit("title", "Final");
+    expect(history.undoDepth).toBe(3);
+    await history.undo();
+    const data = store.getSnapshot().slides.slide?.data as ContentSlideData;
+    const graphic = currentGraphic(data.graphic);
+    expect(graphic?.elements.title).toMatchObject({
+      paragraphs: [{ segments: [{ text: "Ab" }] }],
+    });
+    expect(graphic?.elements.text).toMatchObject({
+      paragraphs: [{ segments: [{ text: "Updated body" }] }],
+    });
+    unsubscribe();
+  });
+
+  it("keeps an IME composition in one graphic object field action", async () => {
+    const { store } = setup();
+    const history = new CommandHistory(createStoreApplier(store));
+    const unsubscribe = store.onBusinessChange((change) => history.handle(change));
+    const edit = (text: string) => {
+      const data = store.getSnapshot().slides.slide?.data as ContentSlideData;
+      const graphic = currentGraphic(data.graphic);
+      if (!graphic) throw new Error("Missing current graphic");
+      store.setSlideData(
+        "slide",
+        contentDataFromGraphic(patchGraphicTextElement(graphic, "title", { text })),
+        30,
+        true,
+        undefined,
+        "media-1",
+        ["graphic:title:text"],
+      );
+    };
+    history.suspend();
+    edit("你");
+    edit("你好");
+    edit("你好世界");
+    history.resume();
+    expect(history.undoDepth).toBe(1);
+    await history.undo();
+    const data = store.getSnapshot().slides.slide?.data as ContentSlideData;
+    expect(currentGraphic(data.graphic)?.elements.title).toMatchObject({
+      paragraphs: [{ segments: [{ text: "Title" }] }],
+    });
+    expect(history.redoDepth).toBe(1);
     unsubscribe();
   });
 });

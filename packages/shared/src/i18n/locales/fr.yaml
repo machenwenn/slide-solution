@@ -93,6 +93,37 @@ editor.graphic_conversion_image_incompatible: Une image existante ne peut être 
 editor.graphic_activation_required: Activez le stockage persistant et les écritures graphiques pour créer ou convertir des diapositives.
 editor.graphic_image_required: Ajoutez une image à chaque diapositive Texte et image avant de présenter.
 editor.graphic_launch_unsupported: Ce graphique ne peut pas être présenté avec le média ou le format actuel.
+editor.graphic_role_title: Titre
+editor.graphic_role_subtitle: Sous-titre
+editor.graphic_role_text: Texte
+editor.graphic_role_quote: Citation
+editor.graphic_role_attribution: Attribution
+editor.graphic_role_image: Image
+editor.graphic_select_object: Sélectionnez un objet sur la diapositive pour modifier ses propriétés.
+editor.graphic_properties: Propriétés
+editor.graphic_edit_text: Texte
+editor.graphic_font_size: Taille de police
+editor.graphic_color: Couleur
+editor.graphic_alignment: Alignement
+editor.graphic_align_left: Gauche
+editor.graphic_align_center: Centre
+editor.graphic_align_right: Droite
+editor.graphic_bold: Gras
+editor.graphic_italic: Italique
+editor.graphic_position_size: Position et dimensions (unités logiques)
+editor.graphic_x: X
+editor.graphic_y: Y
+editor.graphic_width: Largeur
+editor.graphic_height: Hauteur
+editor.graphic_invert_columns: Inverser les colonnes
+editor.graphic_overflow: Cet objet dépasse de sa zone. Raccourcissez le texte ou redimensionnez l’objet.
+editor.graphic_overflow_launch: L’objet graphique « {element} » déborde sur la diapositive {position}. Corrigez-le avant de présenter.
+editor.graphic_edit_hint: Double-cliquez ou appuyez sur Entrée pour modifier l’objet sélectionné.
+editor.graphic_background: Arrière-plan de la diapositive graphique
+editor.graphic_select_element: Sélectionner {element}
+editor.graphic_edit_element: Double-cliquez ou appuyez sur Entrée pour modifier {element}
+editor.graphic_resize_corner: Redimensionner {corner}
+editor.graphic_invalid: Certains champs graphiques sont invalides. Les valeurs sont conservées localement et ne sont pas enregistrées.
 editor.replay_failed: Cette action n’a pas pu être appliquée. Réessayez ou rechargez la diapositive.
 editor.speaker_notes_label: Note de l'animateur
 editor.speaker_notes_placeholder: Saisissez votre note pour cette diapositive…

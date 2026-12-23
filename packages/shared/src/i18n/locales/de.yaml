@@ -93,6 +93,37 @@ editor.graphic_conversion_image_incompatible: Ein vorhandenes Bild bleibt nur mi
 editor.graphic_activation_required: Aktivieren Sie persistenten Speicher und Grafikschreibzugriff, um Grafiken zu erstellen oder umzuwandeln.
 editor.graphic_image_required: Fügen Sie vor der Präsentation jeder Folie mit Text und Bild ein Bild hinzu.
 editor.graphic_launch_unsupported: Diese Grafik kann mit dem aktuellen Medium oder Format nicht präsentiert werden.
+editor.graphic_role_title: Titel
+editor.graphic_role_subtitle: Untertitel
+editor.graphic_role_text: Text
+editor.graphic_role_quote: Zitat
+editor.graphic_role_attribution: Quellenangabe
+editor.graphic_role_image: Bild
+editor.graphic_select_object: Wählen Sie ein Objekt auf der Folie aus, um seine Eigenschaften zu bearbeiten.
+editor.graphic_properties: Eigenschaften
+editor.graphic_edit_text: Text
+editor.graphic_font_size: Schriftgröße
+editor.graphic_color: Farbe
+editor.graphic_alignment: Ausrichtung
+editor.graphic_align_left: Links
+editor.graphic_align_center: Zentriert
+editor.graphic_align_right: Rechts
+editor.graphic_bold: Fett
+editor.graphic_italic: Kursiv
+editor.graphic_position_size: Position und Größe (logische Einheiten)
+editor.graphic_x: X
+editor.graphic_y: Y
+editor.graphic_width: Breite
+editor.graphic_height: Höhe
+editor.graphic_invert_columns: Spalten umkehren
+editor.graphic_overflow: Dieses Objekt überschreitet seinen Bereich. Kürzen Sie den Text oder ändern Sie die Größe.
+editor.graphic_overflow_launch: Das Grafikobjekt „{element}“ überschreitet auf Folie {position} seinen Bereich. Korrigieren Sie es vor der Präsentation.
+editor.graphic_edit_hint: Doppelklicken Sie oder drücken Sie die Eingabetaste, um das ausgewählte Objekt zu bearbeiten.
+editor.graphic_background: Hintergrund der Grafikfolie
+editor.graphic_select_element: "{element} auswählen"
+editor.graphic_edit_element: Doppelklicken Sie oder drücken Sie die Eingabetaste, um {element} zu bearbeiten
+editor.graphic_resize_corner: "Größe ändern: {corner}"
+editor.graphic_invalid: Einige Grafikfelder sind ungültig. Die Werte bleiben lokal erhalten und werden nicht gespeichert.
 editor.replay_failed: Diese Aktion konnte nicht angewendet werden. Erneut versuchen oder Folie neu laden.
 editor.speaker_notes_label: Moderationsnotiz
 editor.speaker_notes_placeholder: Notiz für diese Folie eingeben…

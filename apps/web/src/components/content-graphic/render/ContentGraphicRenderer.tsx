@@ -4,11 +4,11 @@ import React from "react";
 import { useEffect, useRef, useState } from "react";
 import { contentGraphic } from "@slide-solution/shared";
 import { GraphicImage } from "./GraphicImage";
+import { GRAPHIC_FONT_FAMILY } from "./shared";
 import type { ContentGraphicRendererProps, GraphicViewport } from "./types";
 
 const logicalWidth = contentGraphic.GRAPHIC_SURFACE_WIDTH;
 const logicalHeight = contentGraphic.GRAPHIC_SURFACE_HEIGHT;
-const fontFamily = '"DM Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
 
 function hasOverflow(element: Pick<HTMLElement, "scrollWidth" | "scrollHeight" | "clientWidth" | "clientHeight">) {
   return element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1;
@@ -107,7 +107,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
             transform: `scale(${scale})`,
             transformOrigin: "top left",
             background: graphic.background,
-            fontFamily,
+            fontFamily: GRAPHIC_FONT_FAMILY,
           }}
         >
           {graphic.elementOrder.map((id) => {

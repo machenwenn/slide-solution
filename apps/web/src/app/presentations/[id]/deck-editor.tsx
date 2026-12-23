@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useReducer, useRef, useState, type PointerEventHandler } from "react";
-import { APP_NAME, contentLaunchError, correctIndexesOf, normalizeSpeakerNote, parsePresentationDocumentV1, parseSlideData, slideCategory, slideDisplayTitle, slideDocumentV1Schema, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type ContentSlideData, type SlideCategory, type SlideDocumentV1, type SlideTypeName } from "@slide-solution/shared";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type PointerEventHandler } from "react";
+import { APP_NAME, contentLaunchError, correctIndexesOf, currentGraphic, normalizeSpeakerNote, parsePresentationDocumentV1, parseSlideData, slideCategory, slideDisplayTitle, slideDocumentV1Schema, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type ContentSlideData, type SlideCategory, type SlideDocumentV1, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
+import { GraphicEditorStage } from "@/components/content-graphic/GraphicEditorStage";
 import { GraphicPresetPicker } from "@/components/content-graphic/GraphicPresetPicker";
+import { GraphicEditorContext, graphicRoleName } from "@/lib/graphic-editor-context";
+import { measureGraphicOverflow } from "@/lib/graphic-overflow";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { slidePreviewProps } from "@/components/slides/preview";
 import { optionColor } from "@/components/slides/option-colors";
@@ -130,6 +133,9 @@ function DeckEditorInner({
   const utils = trpc.useUtils();
   const { store, snapshot, history } = useDeckDraft();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [graphicSelection, setGraphicSelection] = useState<{ slideId: string; elementId: string } | null>(null);
+  const [graphicEditing, setGraphicEditing] = useState<{ slideId: string; elementId: string } | null>(null);
+  const [graphicOverflow, setGraphicOverflow] = useState<Record<string, readonly string[]>>({});
   const [showAddModal, setShowAddModal] = useState(false);
   const [showExitDialog, setShowExitDialog] = useState(false);
   // Responsive workspace (spec §9): one active view below 900px, slides
@@ -711,6 +717,63 @@ function DeckEditorInner({
         .filter((s): s is DeckSlide => s !== undefined)
     : draftSlides;
   const selected = (selectedId ? slidesById.get(selectedId) : undefined) ?? slides[0] ?? null;
+  const selectedSlideId = selected?.id ?? null;
+  const selectedGraphicElementId = graphicSelection && graphicSelection.slideId === selectedSlideId
+    ? graphicSelection.elementId
+    : null;
+  const selectedGraphicEditingId = graphicEditing && graphicEditing.slideId === selectedSlideId
+    ? graphicEditing.elementId
+    : null;
+  const openGraphicProperties = useCallback(() => {
+    setMobileView("edit");
+    lastWorkViewRef.current = "edit";
+  }, []);
+  const selectGraphicElement = useCallback((elementId: string | null) => {
+    if (elementId && !serverDeck.graphicWritesEnabled) return;
+    setGraphicSelection(elementId && selectedSlideId ? { slideId: selectedSlideId, elementId } : null);
+    setGraphicEditing(null);
+    history.closeGroup();
+  }, [history, selectedSlideId, serverDeck.graphicWritesEnabled]);
+  const editGraphicElement = useCallback((elementId: string | null) => {
+    if (elementId && !serverDeck.graphicWritesEnabled) return;
+    setGraphicEditing(elementId && selectedSlideId ? { slideId: selectedSlideId, elementId } : null);
+    if (elementId && selectedSlideId) {
+      setGraphicSelection({ slideId: selectedSlideId, elementId });
+      openGraphicProperties();
+    }
+    history.closeGroup();
+  }, [history, openGraphicProperties, selectedSlideId, serverDeck.graphicWritesEnabled]);
+  const setCurrentGraphicOverflow = useCallback((ids: readonly string[]) => {
+    if (!selectedSlideId) return;
+    setGraphicOverflow((current) => {
+      const previous = current[selectedSlideId] ?? [];
+      if (previous.length === ids.length && previous.every((id, index) => id === ids[index])) {
+        return current;
+      }
+      return { ...current, [selectedSlideId]: ids };
+    });
+  }, [selectedSlideId]);
+  const graphicEditorContext = useMemo(() => ({
+    slideId: selectedSlideId,
+    writesEnabled: serverDeck.graphicWritesEnabled,
+    selectedElementId: selectedGraphicElementId,
+    editingElementId: selectedGraphicEditingId,
+    overflowIds: selectedSlideId ? graphicOverflow[selectedSlideId] ?? [] : [],
+    selectElement: selectGraphicElement,
+    editElement: editGraphicElement,
+    setOverflowIds: setCurrentGraphicOverflow,
+    openProperties: openGraphicProperties,
+  }), [
+    editGraphicElement,
+    graphicOverflow,
+    openGraphicProperties,
+    selectedGraphicEditingId,
+    selectedGraphicElementId,
+    selectedSlideId,
+    selectGraphicElement,
+    serverDeck.graphicWritesEnabled,
+    setCurrentGraphicOverflow,
+  ]);
 
   // Changing the selection flushes the valid pending changes of the previous
   // slide; navigation itself is immediate and the draft stays keyed by ID.
@@ -904,6 +967,26 @@ function DeckEditorInner({
           return;
         }
       }
+      for (const [index, slideId] of launchDocument.slideOrder.entries()) {
+        const slide = launchDocument.slides[slideId];
+        if (!slide || slide.data.type !== "content") continue;
+        const graphic = currentGraphic(slide.data.graphic);
+        if (!graphic) continue;
+        const overflowIds = await measureGraphicOverflow(graphic);
+        const elementId = overflowIds[0];
+        if (!elementId) continue;
+        const element = graphic.elements[elementId];
+        setGraphicSelection({ slideId, elementId });
+        setGraphicOverflow((current) => ({ ...current, [slideId]: overflowIds }));
+        setSelectedId(slideId);
+        focusSlideRow(slideId);
+        if (!isMedium) openGraphicProperties();
+        setLaunchError(t("editor.graphic_overflow_launch", {
+          element: element ? graphicRoleName(element.role) : elementId,
+          position: index + 1,
+        }));
+        return;
+      }
       const slideVersions = Object.fromEntries(
         launchDocument.slideOrder.map((sid) => [sid, fresh.slides[sid]?.version ?? 0]),
       );
@@ -1060,6 +1143,7 @@ function DeckEditorInner({
   };
 
   return (
+    <GraphicEditorContext.Provider value={graphicEditorContext}>
     <div
       className="flex h-screen min-h-0 flex-col overflow-hidden bg-canvas text-ink"
       style={{ height: "100dvh" }}
@@ -1252,14 +1336,26 @@ function DeckEditorInner({
             {selected ? (
               <>
                 <div
-                  className={`${mobileView === "notes" ? "hidden" : "flex"} min-h-0 min-w-0 flex-1 flex-col min-[900px]:flex`}
+                  className={`${mobileView === "notes" ? "hidden" : "flex"} relative min-h-0 min-w-0 flex-1 flex-col min-[900px]:flex`}
                 >
                   <SlideStage>
                     <StageProjection
+                      deckId={id}
                       slide={selected}
                       position={slides.findIndex((s) => s.id === selected.id) + 1}
                     />
                   </SlideStage>
+                  {selectedGraphicElementId && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      data-graphic-properties
+                      className="absolute bottom-2 right-2 min-[900px]:hidden"
+                      onClick={openGraphicProperties}
+                    >
+                      {t("editor.graphic_properties")}
+                    </Button>
+                  )}
                 </div>
                 <div
                   className={`${mobileView === "preview" ? "hidden" : "flex"} flex-col min-[900px]:flex`}
@@ -1371,6 +1467,7 @@ function DeckEditorInner({
         />
       )}
     </div>
+    </GraphicEditorContext.Provider>
   );
 }
 
@@ -1787,7 +1884,10 @@ function SlideDetails({ slide }: { slide: DeckSlide }) {
 
 // The projection component rendered inside the reactive stage, with the
 // local-only dummy props (no socket, nothing persisted).
-function StageProjection({ slide, position }: { slide: DeckSlide; position: number }) {
+function StageProjection({ deckId, slide, position }: { deckId: string; slide: DeckSlide; position: number }) {
+  if (slide.data.type === "content" && slide.data.graphic !== undefined) {
+    return <GraphicEditorStage deckId={deckId} slide={slide} />;
+  }
   const components = getSlideComponents(slide.type);
   if (!components) return null;
   const Projector = components.projector;
