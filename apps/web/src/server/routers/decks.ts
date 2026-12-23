@@ -275,6 +275,8 @@ export const decksRouter = router({
     .input(
       idSchema.extend({
         type: z.enum(SLIDE_TYPES),
+        data: slideDataSchema.optional(),
+        imageId: assetIdSchema.nullish(),
         structureVersion: versionSchema,
         // Idempotency key (spec commit 5): reused when the same send is
         // retried after a lost response.
@@ -282,6 +284,15 @@ export const decksRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      const initialData = input.data ?? defaultSlideData(input.type);
+      if (input.type !== "content" && (input.data !== undefined || input.imageId != null)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Initial data and images are content-only" });
+      }
+      if (initialData.type !== input.type) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
+      }
+      assertGraphicDataWritable(initialData);
+      assertMediaConcordance(initialData, input.imageId ?? null);
       const deck = await ownedDeck(ctx.user.id, input.id);
       return prisma.$transaction(async (tx) => {
         const claim = await claimOperationKey(tx, {
@@ -289,7 +300,7 @@ export const decksRouter = router({
           deckId: deck.id,
           ownerId: ctx.user.id,
           kind: "add",
-          payload: { type: input.type },
+          payload: { type: input.type, data: input.data, imageId: input.imageId },
         });
         if (claim.replayed && "slideIds" in claim.replayed) {
           // Identical retry of an already-committed add: return the original
@@ -315,12 +326,14 @@ export const decksRouter = router({
         );
         const count = await tx.slide.count({ where: { deckId: deck.id } });
         const timerSeconds = effectiveSlideTimer(input.type, null);
+        if (input.imageId) await assertMediaRights(tx, ctx.user.id, input.imageId);
         const slide = await tx.slide.create({
           data: {
             deckId: deck.id,
             position: count,
             type: input.type,
-            data: defaultSlideData(input.type),
+            data: initialData,
+            imageId: input.imageId ?? null,
             timerSeconds,
           },
         });
@@ -367,6 +380,7 @@ export const decksRouter = router({
         data: slideDataSchema,
         timerSeconds: slideTimerSchema.nullish(),
         imageId: assetIdSchema.nullish(),
+        graphicConversionUndo: z.boolean().optional(),
         version: versionSchema,
       }),
     )
@@ -385,7 +399,12 @@ export const decksRouter = router({
             message: "Slide type cannot change",
           });
         }
-        assertGraphicTransitionWritable(slide.data, input.data);
+        assertGraphicTransitionWritable(
+          slide.data,
+          input.data,
+          graphicWritesEnabled(),
+          input.graphicConversionUndo === true,
+        );
         const imageId = input.imageId === undefined ? slide.imageId : input.imageId;
         assertMediaConcordance(input.data, imageId);
         if (imageId) await assertMediaRights(tx, ctx.user.id, imageId);

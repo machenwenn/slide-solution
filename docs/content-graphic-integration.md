@@ -19,12 +19,21 @@ D starts from `57ae11648294ce494262a1bb123bd72e2640be1b`, the latest green `dev`
 
 Current graphics are validated by A. `title` and `body` are derived deterministically from structured text and must agree with it; over-bound derivations are refused rather than truncated. A current graphic image asset and `Slide.imageId` must match. A legacy `imageId` without `graphic` remains valid.
 
-A future numeric graphic version is preserved for reading and receives a localized unsupported-format message. Server transitions refuse to rewrite it, remove an existing graphic, or present it. Disabling `GRAPHIC_WRITES_ENABLED` preserves existing readers and legacy editing. Rollback must not strip `graphic` or restore a parser that silently removes unknown fields.
+A future numeric graphic version is preserved for reading and receives a localized unsupported-format message. Server transitions refuse to rewrite it or present it. They also refuse to remove an existing graphic except for the explicit `graphicConversionUndo` transition sent by the draft store while graphic writes are enabled; old clients cannot strip the field through an ordinary update. Disabling `GRAPHIC_WRITES_ENABLED` preserves existing readers and legacy editing. Rollback must not strip `graphic` or restore a parser that silently removes unknown fields.
+
+## Creation and voluntary conversion
+
+- The existing Add slide modal keeps its direct Content action. An adjacent Graphic models action opens localized previews for Title, Text and image, and Quote, with a Back action that writes nothing. Selection creates fresh element identifiers and sends the initial content in the same idempotent `addSlide` operation. Initial data and image identity are content-only; other slide types keep their existing defaults.
+- Text and image can be created with an empty image zone. Present and `sessions.create` refuse a missing required image or a graphic/`Slide.imageId` mismatch with a localized explanation. Title and Quote do not require an image.
+- Legacy content has a voluntary conversion picker with real previews. Opening, previewing, backing out, and changing slides do not write. A confirmed conversion closes the current history group and makes one store change, preserving title, body, timer, notes, and any compatible image reference. Existing images are accepted only by Text and image; incompatible choices leave the original untouched.
+- Conversion Undo and Redo each restore one complete business snapshot. The store tracks the confirmed graphic state and marks only graphic-to-legacy conversion Undo for the server guard. Data, timer, image identity, notes, and the slide version remain in their existing transactional channels.
+- CI integration and Playwright servers opt into graphic writes with isolated absolute `/tmp` media directories. This is test-only activation; production and local defaults remain disabled.
 
 ## Delivery status
 
-- Commit 1: compatible reading, derived legacy fields, media identity, write guards, authorized resolver, and renderer on editor/projector/player. Graphic creation and editing remain disabled.
-- Later commits: creation/conversion, direct editing, media association, session activation, and end-to-end delivery proofs.
+- Commit 1: compatible reading, derived legacy fields, media identity, write guards, authorized resolver, and renderer on editor/projector/player.
+- Commit 2: localized creation of all three presets, idempotent initial data, voluntary conversion with exact one-step Undo/Redo, and launch guards. Direct graphic editing and image import remain disabled.
+- Later commits: direct editing, media association, session activation, and end-to-end delivery proofs.
 
 ## E2E race found during commit 1 CI
 

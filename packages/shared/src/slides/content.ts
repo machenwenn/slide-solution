@@ -4,8 +4,10 @@ import {
   GRAPHIC_TEXT_MAX_LENGTH,
   GRAPHIC_TITLE_MAX_LENGTH,
   type GraphicContentV1,
+  type GraphicPreset,
   type GraphicTextElement,
 } from "../content-graphic/schema";
+import { createGraphicPreset } from "../content-graphic/presets";
 import type { SlideTypeDefinition } from "./types";
 
 const titleField = z.string().trim().max(GRAPHIC_TITLE_MAX_LENGTH).default("");
@@ -99,6 +101,53 @@ export function contentDataFromGraphic(graphic: GraphicContentV1): ContentSlideD
     ...deriveContentLegacyFields(current),
     graphic: current,
   };
+}
+
+export interface ConvertLegacyContentOptions {
+  readonly createId: (role: GraphicTextElement["role"] | "image") => string;
+  readonly imageAlt?: string;
+}
+
+export function convertLegacyContentToGraphic(
+  data: ContentSlideData,
+  imageId: string | null,
+  preset: GraphicPreset,
+  options: ConvertLegacyContentOptions,
+): { data: ContentSlideData; imageId: string | null } {
+  if (data.graphic !== undefined) throw new RangeError("Only legacy content can be converted");
+  if (imageId && preset !== "text-image") {
+    throw new RangeError("An existing image requires the text-image preset");
+  }
+  const labels = preset === "quote"
+    ? { quote: data.body, attribution: data.title, imageAlt: options.imageAlt ?? data.title }
+    : preset === "title"
+      ? { title: data.title, subtitle: data.body, imageAlt: options.imageAlt ?? data.title }
+      : { title: data.title, text: data.body, imageAlt: options.imageAlt ?? data.title };
+  let graphic = createGraphicPreset(preset, { labels, createId: options.createId });
+  if (imageId) {
+    const imageElementId = graphic.elementOrder.find((id) => graphic.elements[id]?.kind === "image");
+    const image = imageElementId ? graphic.elements[imageElementId] : undefined;
+    if (!imageElementId || image?.kind !== "image") throw new RangeError("Missing conversion image zone");
+    graphic = graphicContentV1Schema.parse({
+      ...graphic,
+      elements: {
+        ...graphic.elements,
+        [imageElementId]: { ...image, assetId: imageId, alt: options.imageAlt ?? data.title },
+      },
+    });
+  }
+  return { data: contentDataFromGraphic(graphic), imageId };
+}
+
+export function contentLaunchError(
+  data: ContentSlideData,
+  imageId: string | null,
+): "image-required" | "media-mismatch" | null {
+  const graphic = currentGraphic(data.graphic);
+  if (!graphic) return null;
+  const assetId = graphicAssetId(graphic);
+  if (graphic.preset === "text-image" && !assetId) return "image-required";
+  return assetId === imageId ? null : "media-mismatch";
 }
 
 export function graphicAssetId(graphic: GraphicContentV1): string | null {

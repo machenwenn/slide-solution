@@ -5,8 +5,11 @@ import { slideDocumentV1Schema } from "../document-v1";
 import { parseSlideData } from "./index";
 import {
   contentDataFromGraphic,
+  contentLaunchError,
   contentMediaConcordanceError,
+  convertLegacyContentToGraphic,
   deriveContentLegacyFields,
+  type ContentSlideData,
 } from "./content";
 
 function preset(kind: "title" | "text-image" | "quote") {
@@ -103,5 +106,63 @@ describe("content graphic integration", () => {
       speakerNotes: null,
       imageId: "legacy-media",
     }).success).toBe(true);
+  });
+
+  it("converts every preset without mutating or truncating the legacy content", () => {
+    const legacy: ContentSlideData = {
+      type: "content",
+      title: "Legacy title",
+      body: "First line\nSecond line with accents: éà和 😀",
+    };
+    const original = structuredClone(legacy);
+    for (const kind of ["title", "text-image", "quote"] as const) {
+      const converted = convertLegacyContentToGraphic(legacy, null, kind, {
+        createId: (role) => `converted-${role}`,
+      });
+      expect(converted.imageId).toBeNull();
+      expect(converted.data.title).toBe(legacy.title);
+      expect(converted.data.body).toBe(legacy.body);
+      expect(converted.data.graphic).toMatchObject({ schemaVersion: 1, preset: kind });
+      expect(contentLaunchError(converted.data, null)).toBe(
+        kind === "text-image" ? "image-required" : null,
+      );
+    }
+    expect(legacy).toEqual(original);
+  });
+
+  it("preserves an existing image only for text-image conversion", () => {
+    const legacy: ContentSlideData = { type: "content", title: "Old", body: "Legacy" };
+    const converted = convertLegacyContentToGraphic(legacy, "media-1", "text-image", {
+      createId: (role) => role,
+      imageAlt: "Legacy alt",
+    });
+    expect(converted.imageId).toBe("media-1");
+    expect(contentMediaConcordanceError(converted.data, "media-1")).toBeNull();
+    expect(contentLaunchError(converted.data, "media-1")).toBeNull();
+    expect(converted.data.graphic).toMatchObject({
+      elements: { image: { assetId: "media-1", alt: "Legacy alt" } },
+    });
+    expect(() => convertLegacyContentToGraphic(legacy, "media-1", "title", {
+      createId: (role) => role,
+    })).toThrow(/text-image/);
+    expect(() => convertLegacyContentToGraphic(legacy, "media-1", "quote", {
+      createId: (role) => role,
+    })).toThrow(/text-image/);
+    expect(legacy).toEqual({ type: "content", title: "Old", body: "Legacy" });
+  });
+
+  it("distinguishes a missing launch image from a media identity mismatch", () => {
+    const empty = contentDataFromGraphic(preset("text-image"));
+    expect(contentLaunchError(empty, null)).toBe("image-required");
+    const withImage = convertLegacyContentToGraphic(
+      { type: "content", title: "Title", body: "Body" },
+      "media-1",
+      "text-image",
+      { createId: (role) => role },
+    ).data;
+    expect(contentLaunchError(withImage, null)).toBe("media-mismatch");
+    expect(contentLaunchError(withImage, "media-2")).toBe("media-mismatch");
+    expect(contentLaunchError(withImage, "media-1")).toBeNull();
+    expect(contentLaunchError({ type: "content", title: "Old", body: "Legacy" }, "legacy-media")).toBeNull();
   });
 });

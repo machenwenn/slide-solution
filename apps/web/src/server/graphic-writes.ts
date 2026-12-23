@@ -1,11 +1,17 @@
+import { isAbsolute } from "node:path";
 import { TRPCError } from "@trpc/server";
-import { currentGraphic, parseSlideData, type SlideData } from "@slide-solution/shared";
+import {
+  contentLaunchError,
+  currentGraphic,
+  parseSlideData,
+  type SlideData,
+} from "@slide-solution/shared";
 import { getMediaConfig } from "./media/config";
 
 export function graphicWritesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   if (env.GRAPHIC_WRITES_ENABLED !== "true") return false;
   const media = getMediaConfig(env);
-  return media.apiEnabled && media.storagePersistent && media.storageDir.length > 0;
+  return media.apiEnabled && media.storagePersistent && isAbsolute(media.storageDir);
 }
 
 export function assertGraphicDataWritable(
@@ -28,6 +34,7 @@ export function assertGraphicTransitionWritable(
   existing: unknown,
   next: SlideData,
   enabled = graphicWritesEnabled(),
+  graphicConversionUndo = false,
 ): void {
   const previous = parseSlideData(existing);
   if (previous.type === "content" && previous.graphic !== undefined) {
@@ -37,7 +44,8 @@ export function assertGraphicTransitionWritable(
         message: "Unsupported graphic schema versions cannot be rewritten",
       });
     }
-    if (next.type !== "content" || next.graphic === undefined) {
+    const conversionUndo = graphicConversionUndo && next.type === "content" && next.graphic === undefined;
+    if (!conversionUndo && (next.type !== "content" || next.graphic === undefined)) {
       throw new TRPCError({
         code: "BAD_REQUEST",
         message: "An existing graphic field cannot be removed",
@@ -56,5 +64,14 @@ export function assertGraphicLaunchReadable(data: SlideData): void {
       code: "BAD_REQUEST",
       message: "Unsupported graphic schema versions cannot be presented",
     });
+  }
+}
+
+export function assertGraphicLaunchReady(data: SlideData, imageId: string | null): void {
+  assertGraphicLaunchReadable(data);
+  if (data.type !== "content") return;
+  const error = contentLaunchError(data, imageId);
+  if (error) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: `Graphic launch check failed: ${error}` });
   }
 }

@@ -1,16 +1,22 @@
 "use client";
 
+import { useState } from "react";
 import {
   currentGraphic,
   t,
   type ContentSlideData,
 } from "@slide-solution/shared";
+import { Button } from "@slide-solution/ui";
 import { GraphicContentView } from "@/components/content-graphic/GraphicContentView";
+import { GraphicPresetPicker } from "@/components/content-graphic/GraphicPresetPicker";
+import { useDeckDraft } from "@/lib/deck-draft-context";
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
 function ContentEditor({ deckId, slide }: SlideEditorProps) {
   const editor = useSlideEditor(deckId, slide);
+  const { store, history, graphicWritesEnabled } = useDeckDraft();
+  const [converting, setConverting] = useState(false);
   const data = editor.data as ContentSlideData;
   if (data.graphic !== undefined) {
     return (
@@ -18,6 +24,34 @@ function ContentEditor({ deckId, slide }: SlideEditorProps) {
         <p role="note" className="text-sm text-ink-muted">
           {currentGraphic(data.graphic) ? t("editor.graphic_readonly") : t("editor.graphic_unsupported")}
         </p>
+      </SlideEditorFrame>
+    );
+  }
+  if (converting) {
+    const draft = store.getSnapshot().slides[slide.id];
+    return (
+      <SlideEditorFrame slide={slide}>
+        <GraphicPresetPicker
+          mode="convert"
+          legacyData={data}
+          legacyImageId={draft?.imageId ?? slide.imageId}
+          disabled={!graphicWritesEnabled}
+          onBack={() => setConverting(false)}
+          onSelect={(_preset, nextData, imageId) => {
+            const current = store.getSnapshot().slides[slide.id];
+            history.closeGroup();
+            store.setSlideData(
+              slide.id,
+              nextData,
+              current?.timerSeconds ?? slide.timerSeconds,
+              current?.valid ?? true,
+              current?.timerText,
+              imageId,
+            );
+            history.closeGroup();
+            setConverting(false);
+          }}
+        />
       </SlideEditorFrame>
     );
   }
@@ -34,6 +68,14 @@ function ContentEditor({ deckId, slide }: SlideEditorProps) {
           />
         </label>
       </EditorCommon>
+      <Button
+        type="button"
+        variant="outline"
+        data-convert-graphic
+        onClick={() => setConverting(true)}
+      >
+        {t("editor.graphic_convert")}
+      </Button>
     </SlideEditorFrame>
   );
 }

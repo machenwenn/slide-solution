@@ -109,6 +109,7 @@ export interface DeckDraftMutations {
     data: SlideData;
     timerSeconds: number | null;
     imageId?: string | null;
+    graphicConversionUndo?: boolean;
     version: number;
   }): Promise<{ version: number; data: SlideData; timerSeconds: number | null; imageId?: string | null }>;
   updateSpeakerNote(input: {
@@ -276,6 +277,10 @@ export function timerTextOf(data: SlideData, timerSeconds: number | null): strin
   return effective == null ? "" : String(effective);
 }
 
+function hasGraphicField(data: SlideData): boolean {
+  return data.type === "content" && data.graphic !== undefined;
+}
+
 function dataJson(
   data: SlideData,
   timerSeconds: number | null,
@@ -335,6 +340,7 @@ export class DeckDraftStore {
   // Last confirmed payloads (canonical persisted values), used for change
   // detection and acknowledgement comparison.
   private readonly confirmedData = new Map<string, string>();
+  private readonly confirmedGraphic = new Map<string, boolean>();
   private readonly confirmedNote = new Map<string, string | null>();
   private confirmedTitle: string;
   private snapshot: DeckDraftSnapshot;
@@ -395,6 +401,7 @@ export class DeckDraftStore {
       };
       order.push(s.id);
       this.confirmedData.set(s.id, dataJson(s.data, s.timerSeconds, undefined, s.imageId ?? null));
+      this.confirmedGraphic.set(s.id, hasGraphicField(s.data));
       this.confirmedNote.set(s.id, normalizeSpeakerNote(s.speakerNotes));
     }
     this.snapshot = {
@@ -760,6 +767,8 @@ export class DeckDraftStore {
       const timerSnapshot = d.timerSeconds;
       const timerTextSnapshot = d.timerText;
       const imageIdSnapshot = d.imageId;
+      const graphicConversionUndo = this.confirmedGraphic.get(key) === true &&
+        dataSnapshot.type === "content" && dataSnapshot.graphic === undefined;
       const sentJson = dataJson(dataSnapshot, timerSnapshot, timerTextSnapshot, imageIdSnapshot);
       const dataIntent = this.intent(this.channelKey(key, "data"));
       jobs.push({
@@ -775,6 +784,7 @@ export class DeckDraftStore {
             data: dataSnapshot,
             timerSeconds: timerSnapshot,
             imageId: imageIdSnapshot,
+            graphicConversionUndo,
             version: this.snapshot.slides[key]?.version ?? d.version,
           });
           if (this.disposed) return;
@@ -786,6 +796,7 @@ export class DeckDraftStore {
         const confirmedImageId = res.imageId === undefined ? imageIdSnapshot : res.imageId;
         const canonicalJson = dataJson(res.data, res.timerSeconds, canonicalTimerText, confirmedImageId);
         this.confirmedData.set(key, canonicalJson);
+        this.confirmedGraphic.set(key, hasGraphicField(res.data));
         this.mutateSlide(key, (copy) => {
           copy.version = res.version;
           if (dataJson(copy.data, copy.timerSeconds, copy.timerText, copy.imageId) === sentJson) {
@@ -1091,6 +1102,8 @@ export class DeckDraftStore {
     void this.refetch()
       .then((fresh) => {
         if (this.disposed) return;
+        const freshSlide = fresh.slides.find((slide) => slide.id === key);
+        if (freshSlide) this.confirmedGraphic.set(key, hasGraphicField(freshSlide.data));
         for (const c of channels) {
           const intent = this.intent(this.channelKey(key, c));
           intent.verifying = false;
@@ -1302,6 +1315,7 @@ export class DeckDraftStore {
         status: "saved",
       };
       this.confirmedData.set(server.id, dataJson(server.data, server.timerSeconds, undefined, server.imageId ?? null));
+      this.confirmedGraphic.set(server.id, hasGraphicField(server.data));
       this.confirmedNote.set(server.id, normalizeSpeakerNote(server.speakerNotes));
     }
     for (const id of prev.order) {
@@ -1323,6 +1337,7 @@ export class DeckDraftStore {
       }
       this.clearTimer(id);
       this.confirmedData.delete(id);
+      this.confirmedGraphic.delete(id);
       this.confirmedNote.delete(id);
     }
     // Same stale-read guard for the deck title.
@@ -1389,6 +1404,7 @@ export class DeckDraftStore {
     this.intents.delete(this.channelKey(slideId, "note"));
     this.clearTimer(slideId);
     this.confirmedData.delete(slideId);
+    this.confirmedGraphic.delete(slideId);
     this.confirmedNote.delete(slideId);
     const slides = Object.fromEntries(
       Object.entries(this.snapshot.slides).filter(([key]) => key !== slideId),

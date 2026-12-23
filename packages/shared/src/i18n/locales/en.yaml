@@ -75,6 +75,25 @@ editor.unknown_document_format: This document uses a newer format that this vers
 editor.graphic_unsupported: This graphic uses a newer format. Reading is preserved, but editing and presenting are disabled.
 editor.graphic_readonly: Graphic editing is not activated. The existing layout remains read-only.
 editor.media_unavailable: This image is unavailable. The rest of the slide can still be presented.
+editor.graphic_models: Graphic models
+editor.graphic_models_title: Choose a graphic model
+editor.graphic_preset_title: Title
+editor.graphic_preset_text_image: Text and image
+editor.graphic_preset_quote: Quote
+editor.graphic_label_title: Presentation title
+editor.graphic_label_subtitle: Supporting subtitle
+editor.graphic_label_text: Write your text here
+editor.graphic_label_quote: Enter a memorable quote
+editor.graphic_label_attribution: Quote author
+editor.graphic_label_image_alt: Local image
+editor.graphic_empty_image_allowed: Create now and add the image later before presenting.
+editor.graphic_back: Back
+editor.graphic_convert: Convert to graphic
+editor.graphic_conversion_note: Preview a voluntary conversion. Back leaves the original unchanged.
+editor.graphic_conversion_image_incompatible: An existing image can only be preserved with Text and image.
+editor.graphic_activation_required: Activate persistent media and graphic writes to create or convert graphic slides.
+editor.graphic_image_required: Add an image to every Text and image slide before presenting.
+editor.graphic_launch_unsupported: This graphic cannot be presented with the current media or format.
 editor.replay_failed: This action could not be applied. Retry, or reload the slide.
 editor.speaker_notes_label: Speaker note
 editor.speaker_notes_placeholder: Type your note for this slide…
