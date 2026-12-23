@@ -32,4 +32,5 @@ export interface ContentGraphicRendererProps {
   readonly viewport?: GraphicViewport;
   readonly className?: string;
   readonly onOverflowChange?: (elementIds: readonly string[]) => void;
+  readonly onMediaAvailabilityChange?: (assetId: string, available: boolean) => void;
 }

@@ -1027,6 +1027,8 @@ function DeckEditorInner({
           // let the host present again from the fresh revision.
           void utils.decks.get.invalidate({ id });
           setLaunchError(t("editor.launch_conflict"));
+        } else if (error instanceof Error && error.message.includes("MEDIA_LAUNCH_UNAVAILABLE")) {
+          setLaunchError(t("editor.media_launch_unavailable"));
         } else {
           setLaunchError(error instanceof Error ? error.message : t("editor.launch_error"));
         }

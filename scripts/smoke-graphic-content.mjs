@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
 import { PrismaClient } from "@prisma/client";
 import {
   contentDataFromGraphic,
@@ -66,6 +68,44 @@ function presetData(preset) {
     },
     createId: (role) => `${preset}-${role}`,
   }));
+}
+
+function graphicWithImage(data, assetId) {
+  const next = structuredClone(data);
+  for (const element of Object.values(next.graphic.elements)) {
+    if (element.kind === "image") element.assetId = assetId;
+  }
+  return next;
+}
+
+async function importPhoto(deckId, cookie) {
+  const bytes = await readFile(new URL(
+    "../e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png",
+    import.meta.url,
+  ));
+  const form = new FormData();
+  form.set("deckId", deckId);
+  form.set("operationKey", randomUUID());
+  form.set("file", new Blob([bytes], { type: "image/png" }), "graphic-session.png");
+  const response = await fetch(`${BASE}/api/media`, {
+    method: "POST",
+    headers: { cookie },
+    body: form,
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+async function readMedia(assetId, query, cookie) {
+  const suffix = query ? `?${new URLSearchParams(query)}` : "";
+  const response = await fetch(`${BASE}/api/media/${encodeURIComponent(assetId)}${suffix}`, {
+    headers: cookie ? { cookie } : {},
+  });
+  return {
+    status: response.status,
+    width: response.headers.get("X-Media-Width"),
+    height: response.headers.get("X-Media-Height"),
+    bytes: Buffer.from(await response.arrayBuffer()),
+  };
 }
 
 function launchInput(deck) {
@@ -276,6 +316,196 @@ async function main() {
   deck = (await trpcQuery("decks.get", { id: validDeckId }, cookie)).data;
   result = await trpc("sessions.create", launchInput(deck), cookie);
   check("launch accepts a complete graphic without an image zone", !!result.data?.pin, result.error);
+
+  result = await trpc("decks.create", { title: "Graphic session media" }, cookie);
+  const mediaDeckId = result.data?.id;
+  deck = (await trpcQuery("decks.get", { id: mediaDeckId }, cookie)).data;
+  result = await trpc("decks.addSlide", {
+    id: mediaDeckId,
+    type: "content",
+    data: presetData("text-image"),
+    imageId: null,
+    structureVersion: deck.structureVersion,
+    operationKey: randomUUID(),
+  }, cookie);
+  const mediaSlide = result.data;
+  const imported = await importPhoto(mediaDeckId, cookie);
+  const assetId = imported.body?.assetId;
+  check(
+    "HTTP import returns only the normalized media descriptor",
+    imported.status === 201 && !!assetId &&
+      Object.keys(imported.body).sort().join(",") === "assetId,height,mime,width",
+    imported,
+  );
+  result = await trpc("decks.updateSlide", {
+    deckId: mediaDeckId,
+    slideId: mediaSlide.id,
+    data: graphicWithImage(presetData("text-image"), assetId),
+    timerSeconds: mediaSlide.timerSeconds,
+    imageId: assetId,
+    version: mediaSlide.version,
+  }, cookie);
+  check("graphic and image identity associate atomically", result.data?.imageId === assetId, result.error);
+  result = await trpc("decks.updateSpeakerNote", {
+    deckId: mediaDeckId,
+    slideId: mediaSlide.id,
+    note: "Private graphic session note",
+    version: result.data.version,
+  }, cookie);
+  check("private note is ready for the frozen-session privacy check", !!result.data?.version, result.error);
+
+  deck = (await trpcQuery("decks.get", { id: mediaDeckId }, cookie)).data;
+  result = await trpc("sessions.create", launchInput(deck), cookie);
+  const mediaSession = result.data;
+  check("launch accepts an owned ready image", !!mediaSession?.sessionId && !!mediaSession?.pin, result.error);
+  const frozen = await prisma.sessionSlide.findUniqueOrThrow({
+    where: { sessionId_id: { sessionId: mediaSession.sessionId, id: mediaSlide.id } },
+  });
+  const frozenImage = Object.values(frozen.data.graphic.elements).find((element) => element.kind === "image");
+  check(
+    "session trigger copies graphic data and binds imageId to mediaId",
+    frozen.imageId === assetId && frozen.mediaId === assetId && frozenImage?.assetId === assetId,
+    { imageId: frozen.imageId, mediaId: frozen.mediaId, frozenImage },
+  );
+  const mediaRow = await prisma.media.findUniqueOrThrow({ where: { id: assetId } });
+  if (!mediaRow.storageKey || !process.env.MEDIA_STORAGE_DIR) throw new Error("Media smoke storage is not configured");
+  const storedBytes = await readFile(join(process.env.MEDIA_STORAGE_DIR, mediaRow.storageKey));
+  const sessionPayload = await trpcQuery("sessions.getByPin", { pin: mediaSession.pin }, cookie);
+  const serializedSession = JSON.stringify(sessionPayload.data);
+  check(
+    "historical payload preserves graphic but excludes notes and storage keys",
+    serializedSession.includes(assetId) &&
+      !serializedSession.includes("Private graphic session note") &&
+      !serializedSession.includes(mediaRow.storageKey),
+    serializedSession.slice(0, 300),
+  );
+
+  result = await trpc("decks.delete", { id: mediaDeckId }, cookie);
+  check("source deck deletion succeeds after launch", result.data?.id === mediaDeckId, result.error);
+  const restarted = new PrismaClient();
+  try {
+    const frozenAfterDelete = await restarted.sessionSlide.findUniqueOrThrow({
+      where: { sessionId_id: { sessionId: mediaSession.sessionId, id: mediaSlide.id } },
+    });
+    check(
+      "a new Prisma client reads the unchanged frozen graphic after deck deletion",
+      frozenAfterDelete.mediaId === assetId &&
+        frozenAfterDelete.data.graphic.elements[frozenImage?.id]?.assetId === assetId &&
+        frozenAfterDelete.speakerNotes === "Private graphic session note",
+      frozenAfterDelete,
+    );
+    const hostRead = await readMedia(assetId, { host: "1", sessionId: mediaSession.sessionId }, cookie);
+    check(
+      "historical host reads identical bytes and normalized dimensions without the deck",
+      hostRead.status === 200 && hostRead.bytes.equals(storedBytes) &&
+        hostRead.width === String(mediaRow.width) && hostRead.height === String(mediaRow.height),
+      { status: hostRead.status, width: hostRead.width, height: hostRead.height },
+    );
+
+    await restarted.gameSession.update({
+      where: { id: mediaSession.sessionId },
+      data: { status: "running", phase: "show", currentSlideIndex: frozen.position },
+    });
+    const publicQuery = { pin: mediaSession.pin, slideId: mediaSlide.id, sessionId: mediaSession.sessionId };
+    const publicRead = await readMedia(assetId, publicQuery);
+    check(
+      "authorized projector reads the same frozen bytes after deck deletion",
+      publicRead.status === 200 && publicRead.bytes.equals(storedBytes),
+      { status: publicRead.status },
+    );
+
+    const otherEmail = `smoke-graphic-other-${Date.now()}@example.com`;
+    const otherRegistration = await register(otherEmail);
+    const otherCookie = otherRegistration.cookie;
+    const deniedRead = await readMedia(assetId, {}, otherCookie);
+    check("another account cannot read the private media", deniedRead.status === 404, deniedRead.status);
+
+    result = await trpc("decks.create", { title: "Cross-account launch" }, otherCookie);
+    const crossDeckId = result.data?.id;
+    deck = (await trpcQuery("decks.get", { id: crossDeckId }, otherCookie)).data;
+    result = await trpc("decks.addSlide", {
+      id: crossDeckId,
+      type: "content",
+      data: presetData("text-image"),
+      imageId: null,
+      structureVersion: deck.structureVersion,
+      operationKey: randomUUID(),
+    }, otherCookie);
+    const crossSlide = result.data;
+    await prisma.slide.update({
+      where: { id: crossSlide.id },
+      data: { data: graphicWithImage(presetData("text-image"), assetId), imageId: assetId },
+    });
+    deck = (await trpcQuery("decks.get", { id: crossDeckId }, otherCookie)).data;
+    const crossSessionsBefore = await prisma.gameSession.count({ where: { deckId: crossDeckId } });
+    const crossLaunch = await trpc("sessions.create", launchInput(deck), otherCookie);
+    check(
+      "launch rechecks media ownership and creates no session on refusal",
+      JSON.stringify(crossLaunch.error).includes("MEDIA_LAUNCH_UNAVAILABLE") &&
+        (await prisma.gameSession.count({ where: { deckId: crossDeckId } })) === crossSessionsBefore,
+      crossLaunch.error,
+    );
+
+    const ownerRecord = await prisma.user.findUniqueOrThrow({ where: { email } });
+    result = await trpc("decks.create", { title: "Unavailable media launch" }, cookie);
+    const pendingDeckId = result.data?.id;
+    deck = (await trpcQuery("decks.get", { id: pendingDeckId }, cookie)).data;
+    result = await trpc("decks.addSlide", {
+      id: pendingDeckId,
+      type: "content",
+      data: presetData("text-image"),
+      imageId: null,
+      structureVersion: deck.structureVersion,
+      operationKey: randomUUID(),
+    }, cookie);
+    const pendingSlide = result.data;
+    const pendingMedia = await prisma.media.create({
+      data: {
+        path: "pending-smoke",
+        storageKey: "pending-smoke",
+        mime: "image/png",
+        size: 1,
+        width: 1,
+        height: 1,
+        state: "pending",
+        ownerId: ownerRecord.id,
+      },
+    });
+    await prisma.slide.update({
+      where: { id: pendingSlide.id },
+      data: {
+        data: graphicWithImage(presetData("text-image"), pendingMedia.id),
+        imageId: pendingMedia.id,
+      },
+    });
+    deck = (await trpcQuery("decks.get", { id: pendingDeckId }, cookie)).data;
+    const pendingSessionsBefore = await prisma.gameSession.count({ where: { deckId: pendingDeckId } });
+    const pendingLaunch = await trpc("sessions.create", launchInput(deck), cookie);
+    check(
+      "launch refuses unavailable media and rolls back the session insert",
+      JSON.stringify(pendingLaunch.error).includes("MEDIA_LAUNCH_UNAVAILABLE") &&
+        (await prisma.gameSession.count({ where: { deckId: pendingDeckId } })) === pendingSessionsBefore,
+      pendingLaunch.error,
+    );
+
+    await restarted.gameSession.update({
+      where: { id: mediaSession.sessionId },
+      data: { status: "ended", phase: "ended" },
+    });
+    const endedPublicRead = await readMedia(assetId, publicQuery);
+    const historicalRead = await readMedia(
+      assetId,
+      { host: "1", sessionId: mediaSession.sessionId },
+      cookie,
+    );
+    check(
+      "ended sessions deny public bytes but preserve authorized historical reads",
+      endedPublicRead.status === 404 && historicalRead.status === 200 && historicalRead.bytes.equals(storedBytes),
+      { publicStatus: endedPublicRead.status, hostStatus: historicalRead.status },
+    );
+  } finally {
+    await restarted.$disconnect();
+  }
 }
 
 main()

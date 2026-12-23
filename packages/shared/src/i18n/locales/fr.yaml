@@ -74,6 +74,7 @@ editor.unknown_document_format: Ce document utilise un format plus récent que c
 editor.graphic_unsupported: Ce graphique utilise un format plus récent. Sa lecture est préservée, mais son édition et sa présentation sont désactivées.
 editor.graphic_readonly: L’édition graphique n’est pas activée. La mise en page existante reste en lecture seule.
 editor.media_unavailable: Cette image est indisponible. Le reste de la diapositive peut encore être présenté.
+editor.media_launch_unavailable: Une image requise est indisponible. Importez-la à nouveau avant de présenter.
 editor.graphic_models: Modèles graphiques
 editor.graphic_models_title: Choisissez un modèle graphique
 editor.graphic_preset_title: Titre

@@ -43,13 +43,23 @@ A future numeric graphic version is preserved for reading and receives a localiz
 - Alt text and contain/cover are structured edits. Focal pointer movement is a temporary render-only preview with no save per pointer movement; pointer release, keyboard arrows, and reset are single commands. Cropping uses the existing normalized geometry and never re-encodes the source.
 - The media lifecycle smoke now runs in CI alongside the graphic smoke. It covers atomic files, concurrent idempotency, EXIF normalization, formats and bounds, cross-account refusal, frozen session media, deck deletion, and historical reads.
 
+## Session activation and historical media
+
+- `sessions.create` rechecks every referenced image with B's transactional owner/descriptor guard before inserting the session. Missing, pending, incomplete, or another owner's media returns `MEDIA_LAUNCH_UNAVAILABLE`; the editor translates it and no session row survives. After the capture trigger runs, the same transaction verifies the frozen row count and exact `SessionSlide.imageId = mediaId` concordance, rolling back an incomplete snapshot.
+- Live rooms are rebuilt from `SessionSlide`, never by reading the current deck to recover an old photo. Public byte authorization requires the current frozen slide, PIN, running phase, and optional exact session id. Historical host authorization requires the authenticated host and exact session id, including after source deck deletion or PIN reuse. Reconnect and a fresh browser opening reuse the frozen graphic and original asset rather than a replacement.
+- Metadata resolution and byte loading report availability separately. A missing file, denied read, or failed byte request displays the localized unavailable-media message while the remaining graphic and host controls stay operational. Ended sessions deny public bytes but retain authorized historical host reads.
+- Activation requires migrations `20261223040000_media_ownership_and_session_retention` and `20261223050000_media_import_operations`, the attested persistent volume and permissions, and `GRAPHIC_WRITES_ENABLED=true`, `MEDIA_API_ENABLED=true`, `MEDIA_STORAGE_PERSISTENT=true`, with an absolute private `MEDIA_STORAGE_DIR`. The reverse-proxy body bound and timeouts must match B's import limits. See `media-storage.md` for provisioning, control commands, orphan reporting, and the coordinated database-plus-files backup/restore runbook; both artifacts must share one backup id and checksum manifest.
+- Roll back only the application and disable `GRAPHIC_WRITES_ENABLED` first. Keep the additive migrations, frozen rows, media records, and reader storage available so existing graphics and historical sessions remain readable. If bytes are unavailable, readers stay up with the explicit fallback. Never strip `graphic`, erase orphaned references, or restore the old deck cascade. No production or VPS activation is performed by this PR.
+
 ## Delivery status
 
 - Commit 1: compatible reading, derived legacy fields, media identity, write guards, authorized resolver, and renderer on editor/projector/player.
 - Commit 2 (`187f0b0f259617744cbad9cc8b9b46279b01803b`): localized creation of all three presets, idempotent initial data, voluntary conversion with exact one-step Undo/Redo, and launch guards. Full CI run `51424281164` is green.
 - Commit 3 (`f7cadb9f64ee79b61367f79990655bba7bedc1ac`): direct structured editing, C gestures in the editor only, object/field history, numeric properties, mobile selection, column inversion, and cached overflow launch guards. Full CI run `51431416742` is green.
-- Commit 4: generation-safe image import/retry/replacement, atomic media association, alt/fit/focal editing, global operation tracking, and media lifecycle CI. Session activation and historical fallback remain for the next commit.
-- Later commits: session activation and end-to-end delivery proofs.
+- Commit 4 (`746431e2a594afb033968ecc328c49fb5efd910e`): generation-safe image import/retry/replacement, atomic media association, alt/fit/focal editing, global operation tracking, and media lifecycle CI.
+- Test fix (`250ac150bdafaea889602846f2ec18e7d5279bcf`): the quote gesture assertion now uses a tight floating-point tolerance. Full CI run `51440269887` is green on this SHA, including all 145 E2E tests. The preceding run `51438521394` failed only because two equivalent subtraction orders differed by `3×10⁻¹⁴`; all seven new media scenarios passed and no check was disabled.
+- Commit 5: launch media guards, frozen session binding proofs, reconnect/historical authorization, localized byte-failure fallback, and activation/rollback runbooks.
+- Later commits: end-to-end delivery proofs.
 
 ## E2E race found during commit 1 CI
 

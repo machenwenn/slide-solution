@@ -24,6 +24,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
     viewport,
     className,
     onOverflowChange,
+    onMediaAvailabilityChange,
   } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const textRefs = useRef(new Map<string, HTMLDivElement>());
@@ -124,6 +125,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
                   focal={temporaryFocal?.[id]}
                   resolveMedia={resolveMedia}
                   surface={surface}
+                  onMediaAvailabilityChange={onMediaAvailabilityChange}
                 />
               );
             }

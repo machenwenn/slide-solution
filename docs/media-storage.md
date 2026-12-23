@@ -1,6 +1,6 @@
 # Media storage and retention
 
-Status: schema, lifecycle, import, and authorized reading services are implemented. Both dedicated endpoints are disabled by default; activation requires D's integration and an attested persistent volume.
+Status: schema, lifecycle, import, authorized reading, and D's session integration are implemented. Both dedicated endpoints and graphic writes are disabled by default; activation requires the explicit flags and an attested persistent volume documented in `content-graphic-integration.md`.
 
 ## Ownership and compatibility
 
