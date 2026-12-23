@@ -16,6 +16,7 @@ function draft(body: string, version = 1) {
     timerSeconds: 30,
     speakerNotes: `note-${body}`,
     version,
+    imageId: null,
   };
 }
 

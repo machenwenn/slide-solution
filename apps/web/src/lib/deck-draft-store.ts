@@ -4,6 +4,8 @@ import {
   normalizeSpeakerNote,
   type SlideData,
 } from "@slide-solution/shared";
+import type { PresentationDocumentV1 } from "@slide-solution/shared";
+import { projectDraftDocument, type DraftSlideValues } from "./document-v1-adapter";
 
 // Draft controller for the presentation editor. Pure TypeScript, no React:
 // the React binding lives in deck-draft-context.tsx and the unit tests drive
@@ -46,6 +48,9 @@ export interface SlideDraftInput {
   timerSeconds: number | null;
   speakerNotes: string | null;
   version: number;
+  /** Stable media reference (V1 contract). Optional on input: defaults to
+   *  null; preserved through syncs and restorations. */
+  imageId?: string | null;
 }
 
 export interface SlideDraftState {
@@ -57,6 +62,8 @@ export interface SlideDraftState {
    *  of being silently transformed (e.g. empty becoming zero). */
   timerText: string;
   speakerNotes: string | null;
+  /** Stable media reference (V1 contract), preserved across syncs. */
+  imageId: string | null;
   version: number;
   dataDirty: boolean;
   noteDirty: boolean;
@@ -310,6 +317,7 @@ export class DeckDraftStore {
         timerSeconds: s.timerSeconds,
         timerText: timerTextOf(s.data, s.timerSeconds),
         speakerNotes: s.speakerNotes,
+        imageId: s.imageId ?? null,
         version: s.version,
         dataDirty: false,
         noteDirty: false,
@@ -370,6 +378,42 @@ export class DeckDraftStore {
   }
 
   getSnapshot = (): DeckDraftSnapshot => this.snapshot;
+
+  /**
+   * The current business document, projected through the canonical V1
+   * contract (spec commit 2). Returns null while any value is invalid or
+   * conflicted: raw invalid input stays in the draft, correctable, and
+   * blocks the launch — it never reaches the validated document. Technical
+   * versions are NOT part of the document; they stay in the synchronization
+   * layer. The projection is derived on demand, never a second mutable
+   * document held in parallel.
+   */
+  getDocument(): PresentationDocumentV1 | null {
+    const s = this.snapshot;
+    if (!s.titleValid || !deckTitleSchema.safeParse(s.title).success) return null;
+    const slides: Record<string, DraftSlideValues> = {};
+    for (const id of s.order) {
+      const d = s.slides[id];
+      if (!d || !d.valid || !d.noteValid || d.conflict) return null;
+      slides[id] = {
+        id: d.id,
+        data: d.data,
+        timerSeconds: d.timerSeconds,
+        speakerNotes: d.speakerNotes,
+        imageId: d.imageId,
+      };
+    }
+    try {
+      return projectDraftDocument({
+        deckId: this.deckId,
+        title: s.title,
+        order: s.order,
+        slides,
+      });
+    } catch {
+      return null;
+    }
+  }
 
   /** Cancels a pending definitive disposal. Called on every provider effect
    *  setup: the StrictMode remount that follows a simulated cleanup
@@ -931,6 +975,7 @@ export class DeckDraftStore {
         timerSeconds: server.timerSeconds,
         timerText: timerTextOf(server.data, server.timerSeconds),
         speakerNotes: server.speakerNotes,
+        imageId: server.imageId ?? null,
         version: server.version,
         dataDirty: false,
         noteDirty: false,

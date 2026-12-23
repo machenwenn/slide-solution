@@ -179,6 +179,7 @@ export function toSlideDraftInputs(
     timerSeconds: number | null;
     speakerNotes: string | null;
     version: number;
+    imageId?: string | null;
   }[],
 ): SlideDraftInput[] {
   return slides.map((s) => ({
@@ -187,5 +188,6 @@ export function toSlideDraftInputs(
     timerSeconds: s.timerSeconds,
     speakerNotes: s.speakerNotes,
     version: s.version,
+    imageId: s.imageId ?? null,
   }));
 }

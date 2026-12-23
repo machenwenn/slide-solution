@@ -2,6 +2,7 @@ import { randomInt } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { buildSessionCsv, parseSlideData, pinPayloadSchema } from "@slide-solution/shared";
+import { parseHistoricalSlideRow } from "../../lib/document-v1-adapter";
 import { prisma } from "../db";
 import { protectedProcedure, router } from "../trpc";
 
@@ -99,7 +100,7 @@ export const sessionsRouter = router({
     .input(pinPayloadSchema)
     .query(async ({ ctx, input }) => {
       const session = await ownedSessionByPin(ctx.user.id, input.pin);
-      const slides = await prisma.sessionSlide.findMany({
+      const rows = await prisma.sessionSlide.findMany({
         where: { sessionId: session.id },
         orderBy: { position: "asc" },
         select: {
@@ -111,6 +112,21 @@ export const sessionsRouter = router({
           imageId: true,
         },
       });
+      // The frozen snapshot is read through the V1 contract: every row is
+      // validated as a historical slide (recognized format, type concordance)
+      // before it is returned. The frozen copies themselves are never
+      // modified. Speaker notes stay out of this payload (getSpeakerNote).
+      const slides = rows.map((row) => ({
+        ...row,
+        data: parseHistoricalSlideRow({
+          id: row.id,
+          position: row.position,
+          type: row.type,
+          data: row.data,
+          timerSeconds: row.timerSeconds,
+          imageId: row.imageId,
+        }).data,
+      }));
       return {
         session: {
           id: session.id,
@@ -124,10 +140,7 @@ export const sessionsRouter = router({
         deck: {
           id: session.deckId,
           title: session.deckTitle,
-          slides: slides.map((s) => ({
-            ...s,
-            data: parseSlideData(s.data),
-          })),
+          slides,
         },
       };
     }),

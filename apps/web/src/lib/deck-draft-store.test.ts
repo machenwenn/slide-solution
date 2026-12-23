@@ -963,3 +963,61 @@ describe("DeckDraftStore business-change emissions (spec commit 5)", () => {
     expect(events).toHaveLength(0);
   });
 });
+
+describe("getDocument (V1 contract projection, spec commit 2)", () => {
+  it("projects the current drafts into a validated document", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m, [
+      { ...slide("a", "one"), imageId: "media-1", speakerNotes: "note" },
+      slide("b", "two"),
+    ]);
+    const doc = store.getDocument();
+    expect(doc).not.toBeNull();
+    expect(doc?.schemaVersion).toBe(1);
+    expect(doc?.id).toBe("deck1");
+    expect(doc?.slideOrder).toEqual(["a", "b"]);
+    expect(doc?.slides.a?.imageId).toBe("media-1");
+    expect(doc?.slides.a?.speakerNotes).toBe("note");
+    // Technical versions are NOT part of the document.
+    expect(JSON.stringify(doc)).not.toContain("titleVersion");
+  });
+
+  it("reflects effective edits immediately (single business source)", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m);
+    store.setSlideData("a", contentData("edited"), null, true);
+    const doc = store.getDocument();
+    expect((doc?.slides.a?.data as { body: string }).body).toBe("edited");
+  });
+
+  it("returns null while a value is invalid (raw input stays in the draft)", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m);
+    // An emptied duration is invalid raw input: the draft keeps it, the
+    // validated document is unavailable and the launch stays blocked.
+    store.setSlideData("a", contentData("one"), null, false, "");
+    expect(store.getSnapshot().slides.a?.valid).toBe(false);
+    expect(store.getDocument()).toBeNull();
+    // Correcting the value makes the document available again.
+    store.setSlideData("a", contentData("one"), 30, true, "30");
+    expect(store.getDocument()).not.toBeNull();
+  });
+
+  it("returns null while the title is invalid", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m);
+    store.setTitle("");
+    expect(store.getDocument()).toBeNull();
+  });
+
+  it("preserves the media reference through a server sync", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m, [{ ...slide("a", "one"), imageId: "media-1" }]);
+    store.syncFromServer({
+      title: "Deck",
+      titleVersion: 1,
+      slides: [{ ...slide("a", "one", 1), imageId: "media-1" }],
+    });
+    expect(store.getDocument()?.slides.a?.imageId).toBe("media-1");
+  });
+});

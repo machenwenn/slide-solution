@@ -26,6 +26,8 @@ export interface EditorSlide {
   data: SlideData;
   speakerNotes: string | null;
   version: number;
+  /** Stable media reference (V1 contract), preserved through restorations. */
+  imageId: string | null;
 }
 
 export interface SlideEditorProps {

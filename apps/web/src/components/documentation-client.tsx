@@ -86,6 +86,7 @@ function DocSection({ type, position }: { type: string; position: number }) {
     data: definition?.defaultData() ?? ({ type } as EditorSlide["data"]),
     speakerNotes: null,
     version: 0,
+    imageId: null,
   };
   const Projector = components?.projector;
   return (

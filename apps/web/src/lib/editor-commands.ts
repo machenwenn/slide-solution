@@ -36,6 +36,8 @@ export interface StructuralSlideSnapshot {
   timerSeconds: number | null;
   timerText: string;
   speakerNotes: string | null;
+  /** Stable media reference (V1 contract), preserved through restoration. */
+  imageId: string | null;
   position: number;
 }
 
@@ -70,7 +72,7 @@ export interface CommandApplier {
   applyDelete?(slideId: string): Promise<void>;
   /** Re-creates a deleted slide with its full content; resolves with the NEW
    *  server identity (server round-trip). */
-  applyRestore?(snapshot: StructuralSlideSnapshot): Promise<string>;
+  applyRestore?(snapshot: StructuralSlideSnapshot, logicalId: string): Promise<string>;
 }
 
 /** Builds the applier over a DeckDraftStore: replays go through the same

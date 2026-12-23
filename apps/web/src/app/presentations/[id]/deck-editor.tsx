@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useReducer, useRef, useState, type PointerEventHandler } from "react";
-import { APP_NAME, correctIndexesOf, parseSlideData, slideCategory, slideDisplayTitle, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
+import { APP_NAME, correctIndexesOf, normalizeSpeakerNote, parsePresentationDocumentV1, parseSlideData, slideCategory, slideDisplayTitle, slideDocumentV1Schema, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { slidePreviewProps } from "@/components/slides/preview";
@@ -12,6 +12,7 @@ import { EditorHeader } from "@/components/editor/editor-header";
 import { SpeakerNotesEditor } from "@/components/editor/speaker-notes-editor";
 import { SlideStage } from "@/components/editor/slide-stage";
 import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-draft-context";
+import { buildRestoreSlideInput } from "@/lib/document-v1-adapter";
 import { EffectiveSlideMerge } from "@/lib/effective-slides";
 import { TITLE_KEY, timerTextOf } from "@/lib/deck-draft-store";
 import {
@@ -313,17 +314,34 @@ function DeckEditorInner({
     store.dropSlide(slideId);
     await utils.decks.get.invalidate({ id });
   };
-  const structuralApplyRestore = async (snapshot: StructuralSlideSnapshot): Promise<string> => {
+  const structuralApplyRestore = async (
+    snapshot: StructuralSlideSnapshot,
+    logicalId: string,
+  ): Promise<string> => {
     const fresh = await utils.decks.get.fetch({ id });
-    const created = await restoreSlideMutation.mutateAsync({
-      deckId: id,
-      structureVersion: fresh.structureVersion,
-      position: snapshot.position,
-      type: snapshot.type as SlideTypeName,
+    // The restoration traverses the V1 contract: the captured business
+    // content is validated as a slide document and the mutation input is
+    // constructed by the adapter — position re-inserted explicitly, stable
+    // media reference preserved. Invalid captured content refuses here
+    // (the replay fails and the command stays available) instead of being
+    // sent to the server.
+    const slideDoc = slideDocumentV1Schema.parse({
+      id: logicalId,
       data: snapshot.data,
       timerSeconds: snapshot.timerSeconds,
-      speakerNotes: snapshot.speakerNotes,
+      speakerNotes: normalizeSpeakerNote(snapshot.speakerNotes),
+      imageId: snapshot.imageId,
     });
+    const doc = parsePresentationDocumentV1({
+      schemaVersion: 1,
+      id,
+      title: store.getSnapshot().title,
+      slideOrder: [logicalId],
+      slides: { [logicalId]: slideDoc },
+    });
+    const created = await restoreSlideMutation.mutateAsync(
+      buildRestoreSlideInput(doc, logicalId, fresh.structureVersion, snapshot.position),
+    );
     structureVersionRef.current = fresh.structureVersion + 1;
     await utils.decks.get.invalidate({ id });
     return created.id;
@@ -355,7 +373,7 @@ function DeckEditorInner({
     labelKey: "editor.action_delete_slide",
     afterValue: null,
     undo: async () => {
-      const newId = await structuralApplyRestore(snapshot);
+      const newId = await structuralApplyRestore(snapshot, history.resolveEntity(slideId));
       // The restored slide gets a new server identity: remap so this entry's
       // redo and all prior commands target it.
       history.remapEntity(slideId, newId);
@@ -371,7 +389,7 @@ function DeckEditorInner({
     afterValue: created.id,
     undo: () => structuralApplyDelete(history.resolveEntity(created.id)),
     redo: async () => {
-      const newId = await structuralApplyRestore(snapshot);
+      const newId = await structuralApplyRestore(snapshot, history.resolveEntity(created.id));
       history.remapEntity(created.id, newId);
       setSelectedId(newId);
     },
@@ -389,6 +407,7 @@ function DeckEditorInner({
       timerSeconds: draft.timerSeconds,
       timerText: draft.timerText,
       speakerNotes: draft.speakerNotes,
+      imageId: draft.imageId,
       position: index >= 0 ? index : 0,
     };
   };
@@ -416,6 +435,7 @@ function DeckEditorInner({
             timerSeconds: created.timerSeconds,
             timerText: timerTextOf(data, created.timerSeconds),
             speakerNotes: created.speakerNotes,
+            imageId: created.imageId ?? null,
             position: created.position,
           }),
         );
@@ -630,8 +650,17 @@ function DeckEditorInner({
       // Read the FRESH snapshot after the flush: acknowledgements may have
       // advanced the confirmed versions while waiting.
       const fresh = store.getSnapshot();
+      // The launch data traverses the V1 contract: the validated document is
+      // the single business source for what is launched (order, slide count,
+      // content). A null document means an invalid or conflicted value is
+      // still in the draft — the launch stays blocked with an explanation.
+      const launchDocument = store.getDocument();
+      if (!launchDocument || launchDocument.slideOrder.length === 0) {
+        setLaunchError(t("editor.launch_blocked"));
+        return;
+      }
       const slideVersions = Object.fromEntries(
-        fresh.order.map((sid) => [sid, fresh.slides[sid]?.version ?? 0]),
+        launchDocument.slideOrder.map((sid) => [sid, fresh.slides[sid]?.version ?? 0]),
       );
       try {
         const session = await createSession.mutateAsync({

@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import {
+  assetIdSchema,
   effectiveSlideTimer,
   hasSlideTimer,
   normalizeSpeakerNote,
@@ -275,6 +276,9 @@ export const decksRouter = router({
         data: slideDataSchema,
         timerSeconds: slideTimerSchema.nullish(),
         speakerNotes: speakerNoteSchema.nullable(),
+        // Stable media reference (V1 contract), preserved through
+        // restorations. Never a URL, path or inline bytes.
+        imageId: assetIdSchema.nullish(),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -305,6 +309,7 @@ export const decksRouter = router({
             data: input.data,
             timerSeconds: effectiveSlideTimer(input.type, input.timerSeconds ?? null),
             speakerNotes: normalizeSpeakerNote(input.speakerNotes),
+            imageId: input.imageId ?? null,
           },
         });
         const order = [
