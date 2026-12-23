@@ -305,7 +305,11 @@ function DeckEditorInner({
     await utils.decks.get.invalidate({ id });
   };
 
-  const structuralApplyMove = async (slideId: string, toIndex: number): Promise<void> => {
+  const structuralApplyMove = async (
+    slideId: string,
+    toIndex: number,
+    operationKey: string,
+  ): Promise<void> => {
     const fresh = await utils.decks.get.fetch({ id });
     structureVersionRef.current = fresh.structureVersion;
     await moveSlideMutation.mutateAsync({
@@ -313,17 +317,19 @@ function DeckEditorInner({
       slideId,
       toIndex,
       structureVersion: fresh.structureVersion,
+      operationKey,
     });
     setOrderedIds(null);
     await rebaseFromServer();
   };
-  const structuralApplyDelete = async (slideId: string): Promise<void> => {
+  const structuralApplyDelete = async (slideId: string, operationKey: string): Promise<void> => {
     const fresh = await utils.decks.get.fetch({ id });
     structureVersionRef.current = fresh.structureVersion;
     await deleteSlideMutation.mutateAsync({
       deckId: id,
       slideId,
       structureVersion: fresh.structureVersion,
+      operationKey,
     });
     store.dropSlide(slideId);
     await rebaseFromServer();
@@ -331,6 +337,7 @@ function DeckEditorInner({
   const structuralApplyRestore = async (
     snapshot: StructuralSlideSnapshot,
     logicalId: string,
+    operationKey: string,
   ): Promise<string> => {
     const fresh = await utils.decks.get.fetch({ id });
     // The restoration traverses the V1 contract: the captured business
@@ -354,7 +361,7 @@ function DeckEditorInner({
       slides: { [logicalId]: slideDoc },
     });
     const created = await restoreSlideMutation.mutateAsync(
-      buildRestoreSlideInput(doc, logicalId, fresh.structureVersion, snapshot.position),
+      buildRestoreSlideInput(doc, logicalId, fresh.structureVersion, snapshot.position, operationKey),
     );
     await rebaseFromServer();
     return created.id;
@@ -377,43 +384,86 @@ function DeckEditorInner({
   // entry at drop; a cancelled or unchanged gesture produces none (the
   // mutation is never fired). Entries resolve the entity through the history's
   // identity map, so a restored slide keeps its prior commands.
-  const buildMoveEntry = (slideId: string, fromIndex: number, toIndex: number): CommandEntry => ({
-    entityId: slideId,
-    groupKey: `move:${slideId}`,
-    labelKey: "editor.action_move_slide",
-    afterValue: toIndex,
-    undo: () => structuralApplyMove(history.resolveEntity(slideId), fromIndex),
-    redo: () => structuralApplyMove(history.resolveEntity(slideId), toIndex),
-    merge: () => null,
-  });
-  const buildDeleteEntry = (slideId: string, snapshot: StructuralSlideSnapshot): CommandEntry => ({
-    entityId: slideId,
-    groupKey: `delete:${slideId}`,
-    labelKey: "editor.action_delete_slide",
-    afterValue: null,
-    undo: async () => {
-      const newId = await structuralApplyRestore(snapshot, history.resolveEntity(slideId));
-      // The restored slide gets a new server identity: remap so this entry's
-      // redo and all prior commands target it.
-      history.remapEntity(slideId, newId);
-      setSelectedId(newId);
-    },
-    redo: () => structuralApplyDelete(history.resolveEntity(slideId)),
-    merge: () => null,
-  });
-  const buildAddEntry = (created: { id: string }, snapshot: StructuralSlideSnapshot): CommandEntry => ({
-    entityId: created.id,
-    groupKey: `add:${created.id}`,
-    labelKey: "editor.action_add_slide",
-    afterValue: created.id,
-    undo: () => structuralApplyDelete(history.resolveEntity(created.id)),
-    redo: async () => {
-      const newId = await structuralApplyRestore(snapshot, history.resolveEntity(created.id));
-      history.remapEntity(created.id, newId);
-      setSelectedId(newId);
-    },
-    merge: () => null,
-  });
+  // Idempotency keys (spec commit 5): each execution of an entry generates
+  // its key; a retry of a FAILED send reuses the same key (a response lost
+  // after the commit replays instead of duplicating the effect), and the next
+  // execution after a success generates a fresh one (a restored slide gets a
+  // new identity, so the previous key's result is already consumed).
+  const buildMoveEntry = (slideId: string, fromIndex: number, toIndex: number): CommandEntry => {
+    let pendingUndoKey: string | null = null;
+    let pendingRedoKey: string | null = null;
+    return {
+      entityId: slideId,
+      groupKey: `move:${slideId}`,
+      labelKey: "editor.action_move_slide",
+      afterValue: toIndex,
+      undo: async () => {
+        pendingUndoKey ??= crypto.randomUUID();
+        await structuralApplyMove(history.resolveEntity(slideId), fromIndex, pendingUndoKey);
+        pendingUndoKey = null;
+      },
+      redo: async () => {
+        pendingRedoKey ??= crypto.randomUUID();
+        await structuralApplyMove(history.resolveEntity(slideId), toIndex, pendingRedoKey);
+        pendingRedoKey = null;
+      },
+      merge: () => null,
+    };
+  };
+  const buildDeleteEntry = (slideId: string, snapshot: StructuralSlideSnapshot): CommandEntry => {
+    let pendingRestoreKey: string | null = null;
+    let pendingDeleteKey: string | null = null;
+    return {
+      entityId: slideId,
+      groupKey: `delete:${slideId}`,
+      labelKey: "editor.action_delete_slide",
+      afterValue: null,
+      undo: async () => {
+        pendingRestoreKey ??= crypto.randomUUID();
+        const currentId = history.resolveEntity(slideId);
+        const newId = await structuralApplyRestore(snapshot, currentId, pendingRestoreKey);
+        pendingRestoreKey = null;
+        // The restored slide gets a new server identity: remap the CURRENT
+        // identity so the chain stays resolvable (A → B → C) for this entry's
+        // redo and all prior commands.
+        history.remapEntity(currentId, newId);
+        setSelectedId(newId);
+      },
+      redo: async () => {
+        pendingDeleteKey ??= crypto.randomUUID();
+        await structuralApplyDelete(history.resolveEntity(slideId), pendingDeleteKey);
+        pendingDeleteKey = null;
+      },
+      merge: () => null,
+    };
+  };
+  const buildAddEntry = (
+    created: { id: string },
+    snapshot: StructuralSlideSnapshot,
+  ): CommandEntry => {
+    let pendingDeleteKey: string | null = null;
+    let pendingRestoreKey: string | null = null;
+    return {
+      entityId: created.id,
+      groupKey: `add:${created.id}`,
+      labelKey: "editor.action_add_slide",
+      afterValue: created.id,
+      undo: async () => {
+        pendingDeleteKey ??= crypto.randomUUID();
+        await structuralApplyDelete(history.resolveEntity(created.id), pendingDeleteKey);
+        pendingDeleteKey = null;
+      },
+      redo: async () => {
+        pendingRestoreKey ??= crypto.randomUUID();
+        const currentId = history.resolveEntity(created.id);
+        const newId = await structuralApplyRestore(snapshot, currentId, pendingRestoreKey);
+        pendingRestoreKey = null;
+        history.remapEntity(currentId, newId);
+        setSelectedId(newId);
+      },
+      merge: () => null,
+    };
+  };
 
   // Captures the full business content of a slide for structural commands.
   const captureStructuralSnapshot = (slideId: string): StructuralSlideSnapshot | null => {
@@ -442,7 +492,11 @@ function DeckEditorInner({
       if (history.busy) return;
       void trackStructural(
         addSlideMutation.mutateAsync(
-          { ...v, structureVersion: structureVersionRef.current },
+          {
+            ...v,
+            structureVersion: structureVersionRef.current,
+            operationKey: crypto.randomUUID(),
+          },
           opts,
         ),
       ).then((created) => {
@@ -473,7 +527,7 @@ function DeckEditorInner({
       const snapshot = captureStructuralSnapshot(v.slideId);
       void trackStructural(
         deleteSlideMutation.mutateAsync(
-          { ...v, structureVersion: structureVersionRef.current },
+          { ...v, structureVersion: structureVersionRef.current, operationKey: crypto.randomUUID() },
           opts,
         ),
       ).then((deleted) => {
@@ -489,7 +543,11 @@ function DeckEditorInner({
       if (history.busy) return;
       const fromIndex = slides.findIndex((s) => s.id === v.slideId);
       void trackStructural(
-        moveSlideMutation.mutateAsync({ ...v, structureVersion: structureVersionRef.current }),
+        moveSlideMutation.mutateAsync({
+          ...v,
+          structureVersion: structureVersionRef.current,
+          operationKey: crypto.randomUUID(),
+        }),
       ).then((moved) => {
         // One command per completed move; a no-change gesture records none.
         if (!moved || fromIndex < 0 || fromIndex === v.toIndex) return;

@@ -180,3 +180,26 @@ model Reaction {
 
   @@index([sessionId, type])
 }
+
+// Idempotency registry for structural operations (spec commit 5). One row
+// per operation key, claimed INSIDE the same transaction as the writes:
+// an identical authenticated retry finds the initial result (including the
+// created ids) before the now-obsolete version check, so a response lost
+// after the commit never duplicates an effect. Only a canonical payload
+// HASH and the created slide ids are stored — private speaker notes are
+// never copied into the registry. Retention: rows older than 24h are
+// purged opportunistically on the next structural operation.
+model StructuralOperation {
+  key         String   @id
+  deckId      String
+  ownerId     String
+  kind        String
+  payloadHash String
+  // JSON: { slideIds: string[] } for add/restore, { ok: true } for
+  // delete/move. Null while the owning transaction is in flight.
+  resultJson  String?
+  createdAt   DateTime @default(now())
+
+  @@index([deckId])
+  @@index([createdAt])
+}

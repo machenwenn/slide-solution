@@ -611,3 +611,48 @@ test("a refused restore is announced and never becomes a silent success (spec co
   await expect(rows).toHaveCount(1);
   await host.unroute("**/api/trpc/decks.restoreSlide**");
 });
+
+test("a restore whose response is lost replays on retry without duplicating the slide (spec commit 5)", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "idem-restore");
+  await createDeckWithSlide(host, "content", "Idem deck");
+  await addSlideOfType(host, "content");
+  const rows = slideRows(host);
+  await expect(rows).toHaveCount(2);
+
+  // Edit the second slide and save.
+  await rows.nth(1).click();
+  const body = host.getByRole("textbox", { name: "Body" });
+  const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
+  await body.fill("precious");
+  await saved;
+  await expect(host.getByText("All changes saved")).toBeVisible();
+
+  // Delete the second slide.
+  const deleted = host.waitForResponse((r) => r.url().includes("decks.deleteSlide") && r.ok());
+  await host.getByRole("button", { name: "Delete", exact: true }).nth(1).click();
+  await deleted;
+  await expect(rows).toHaveCount(1);
+
+  // The restore COMMITS on the server but its response never reaches the
+  // page (lost response): the replay fails, the problem is announced and
+  // the command stays available.
+  await host.route("**/api/trpc/decks.restoreSlide**", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await host.keyboard.press("Control+z");
+  await expect(
+    host.getByText("This action could not be applied. Retry, or reload the slide."),
+  ).toBeVisible();
+  await expect(rows).toHaveCount(1);
+  await host.unroute("**/api/trpc/decks.restoreSlide**");
+
+  // The retry reuses the same operation key: the server REPLAYS the original
+  // result instead of creating a second copy of the slide.
+  await host.keyboard.press("Control+z");
+  await expect(rows).toHaveCount(2);
+  await rows.nth(1).click();
+  await expect(host.getByRole("textbox", { name: "Body" })).toHaveValue("precious");
+});

@@ -205,6 +205,30 @@ describe("CommandHistory", () => {
     expect((await history.undo())?.entityId).toBe("a");
   });
 
+  it("invalidates a remap chain (A → B → C) on both stacks", async () => {
+    const { history, advance } = makeHistory();
+    // An unrelated command that must survive the invalidation.
+    history.handle(noteChange("z", null, "keep"));
+    advance(1000);
+    history.handle(slideChange("a", "", "one"));
+    advance(1000);
+    history.handle(slideChange("a", "one", "two"));
+    // Undo once: the latest command moves to the redo stack.
+    await history.undo();
+    expect(history.undoDepth).toBe(2);
+    expect(history.redoDepth).toBe(1);
+    // Two restorations in a row build the identity chain A → B → C.
+    history.remapEntity("a", "b");
+    history.remapEntity("b", "c");
+    expect(history.resolveEntity("a")).toBe("c");
+    // A conflict on C invalidates the commands originally targeting A, on
+    // BOTH stacks (spec commit 5); the unrelated command survives.
+    history.invalidateEntity("c");
+    expect(history.undoDepth).toBe(1);
+    expect(history.redoDepth).toBe(0);
+    expect((await history.undo())?.entityId).toBe("z");
+  });
+
   it("lets the guard decide per direction: restores run while the slide is absent", async () => {
     const { history } = makeHistory();
     let present = false;

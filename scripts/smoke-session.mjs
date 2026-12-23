@@ -4,6 +4,7 @@
 // Exits non-zero on the first failed check summary.
 
 import { createRequire } from "node:module";
+import { randomUUID } from "node:crypto";
 
 const require = createRequire(new URL("../apps/web/package.json", import.meta.url));
 const { io } = require("socket.io-client");
@@ -135,7 +136,7 @@ async function main() {
   const deckId = r.data?.id;
   check("decks.create", !!deckId);
 
-  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookie, deckId) }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookie, deckId), operationKey: randomUUID() }, cookie);
   const slideId = r.data?.id;
   check("decks.addSlide quiz", !!slideId);
 
@@ -162,7 +163,7 @@ async function main() {
   );
   check("decks.updateSlide", r.status === 200 && !r.error);
 
-  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookie, deckId) }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookie, deckId), operationKey: randomUUID() }, cookie);
   const slide2Id = r.data?.id;
   check(
     "second quiz slide added with default 10s timer",
@@ -194,7 +195,7 @@ async function main() {
     deckSlides1.map((x) => x.type),
   );
 
-  r = await trpc("decks.addSlide", { id: deckId, type: "poll", structureVersion: await structureVersion(cookie, deckId) }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "poll", structureVersion: await structureVersion(cookie, deckId), operationKey: randomUUID() }, cookie);
   const pollId = r.data?.id;
   check("decks.addSlide poll (default 10s timer)", !!pollId && r.data?.timerSeconds === 10, r.data);
   r = await trpc(
@@ -210,7 +211,7 @@ async function main() {
   );
   check("decks.updateSlide poll", r.status === 200 && !r.error, r.error);
 
-  r = await trpc("decks.addSlide", { id: deckId, type: "wordcloud", structureVersion: await structureVersion(cookie, deckId) }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "wordcloud", structureVersion: await structureVersion(cookie, deckId), operationKey: randomUUID() }, cookie);
   const cloudId = r.data?.id;
   check("decks.addSlide wordcloud", !!cloudId && r.data?.timerSeconds === 10, r.data);
   r = await trpc(
@@ -220,7 +221,7 @@ async function main() {
   );
   check("decks.updateSlide wordcloud", r.status === 200 && !r.error, r.error);
 
-  r = await trpc("decks.addSlide", { id: deckId, type: "opentext", structureVersion: await structureVersion(cookie, deckId) }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "opentext", structureVersion: await structureVersion(cookie, deckId), operationKey: randomUUID() }, cookie);
   const textId = r.data?.id;
   check("decks.addSlide opentext", !!textId && r.data?.timerSeconds === 10, r.data);
   r = await trpc(
@@ -245,7 +246,7 @@ async function main() {
     check(`reject invalid timer ${timerSeconds}`, r.status === 400 && !!r.error, r.data);
   }
 
-  r = await trpc("decks.addSlide", { id: deckId, type: "spinner", structureVersion: await structureVersion(cookie, deckId) }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "spinner", structureVersion: await structureVersion(cookie, deckId), operationKey: randomUUID() }, cookie);
   const spinId = r.data?.id;
   check("decks.addSlide spinner (no timer on spinner slides)", !!spinId && r.data?.timerSeconds === null, r.data);
   r = await trpc(

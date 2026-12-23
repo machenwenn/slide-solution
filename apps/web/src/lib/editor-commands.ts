@@ -66,13 +66,18 @@ export interface CommandApplier {
   applyTitle(title: string): void;
   applyNote(slideId: string, note: string | null): void;
   applySlide(slideId: string, snapshot: SlideBusinessSnapshot): void;
-  /** Moves the slide to a new index (server round-trip). */
-  applyMove?(slideId: string, toIndex: number): Promise<void>;
+  /** Moves the slide to a new index (server round-trip). The operation key
+   *  makes a retried send idempotent (spec commit 5). */
+  applyMove?(slideId: string, toIndex: number, operationKey: string): Promise<void>;
   /** Deletes the slide server-side (server round-trip). */
-  applyDelete?(slideId: string): Promise<void>;
+  applyDelete?(slideId: string, operationKey: string): Promise<void>;
   /** Re-creates a deleted slide with its full content; resolves with the NEW
    *  server identity (server round-trip). */
-  applyRestore?(snapshot: StructuralSlideSnapshot, logicalId: string): Promise<string>;
+  applyRestore?(
+    snapshot: StructuralSlideSnapshot,
+    logicalId: string,
+    operationKey: string,
+  ): Promise<string>;
 }
 
 /** Builds the applier over a DeckDraftStore: replays go through the same
@@ -416,11 +421,17 @@ export class CommandHistory {
   /** Drops every entry targeting the given entity (an explicit server-version
    *  replacement invalidates the incompatible history). */
   invalidateEntity(entityId: string): void {
+    // Compare through the identity map (spec commit 5): after a remap chain
+    // A → B → C, a conflict on C invalidates the incompatible commands of A
+    // and B as well, on BOTH stacks.
+    const resolved = this.resolveEntity(entityId);
+    const matches = (entry: CommandEntry | undefined): boolean =>
+      !!entry && this.resolveEntity(entry.entityId) === resolved;
     for (let i = this.undoStack.length - 1; i >= 0; i--) {
-      if ((this.undoStack[i] as CommandEntry).entityId === entityId) this.undoStack.splice(i, 1);
+      if (matches(this.undoStack[i])) this.undoStack.splice(i, 1);
     }
     for (let i = this.redoStack.length - 1; i >= 0; i--) {
-      if ((this.redoStack[i] as CommandEntry).entityId === entityId) this.redoStack.splice(i, 1);
+      if (matches(this.redoStack[i])) this.redoStack.splice(i, 1);
     }
     this.closeGroup();
   }

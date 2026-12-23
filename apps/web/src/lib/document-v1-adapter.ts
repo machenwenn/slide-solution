@@ -146,9 +146,11 @@ export function buildRestoreSlideInput(
   slideId: string,
   structureVersion: number,
   positionOverride?: number,
+  operationKey?: string,
 ): {
   deckId: string;
   structureVersion: number;
+  operationKey: string;
   position: number;
   type: SlideData["type"];
   data: SlideData;
@@ -165,6 +167,7 @@ export function buildRestoreSlideInput(
   return {
     deckId: document.id,
     structureVersion,
+    operationKey: operationKey ?? crypto.randomUUID(),
     position,
     type: slide.data.type,
     data: slide.data,

@@ -9,6 +9,7 @@
 // deck structure token incremented in the same transaction, and private
 // notes survive data conflicts (and inversely).
 import { createRequire } from "node:module";
+import { randomUUID } from "node:crypto";
 
 const require = createRequire(new URL("../package.json", import.meta.url));
 const { PrismaClient } = require("@prisma/client");
@@ -79,7 +80,7 @@ async function main() {
     const g = await trpcQuery("decks.get", { id: deckId }, cookie);
     r = await trpc(
       "decks.addSlide",
-      { id: deckId, type: "content", structureVersion: g.data?.structureVersion ?? 0 },
+      { id: deckId, type: "content", structureVersion: g.data?.structureVersion ?? 0, operationKey: randomUUID() },
       cookie,
     );
     slideIds.push(r.data?.id);
@@ -147,8 +148,8 @@ async function main() {
   g = await trpcQuery("decks.get", { id: deckId }, cookie);
   const sv = g.data.structureVersion;
   const [m1, m2] = await Promise.all([
-    trpc("decks.moveSlide", { deckId, slideId: s1, toIndex: 2, structureVersion: sv }, cookie),
-    trpc("decks.moveSlide", { deckId, slideId: s3, toIndex: 0, structureVersion: sv }, cookie),
+    trpc("decks.moveSlide", { deckId, slideId: s1, toIndex: 2, structureVersion: sv, operationKey: randomUUID() }, cookie),
+    trpc("decks.moveSlide", { deckId, slideId: s3, toIndex: 0, structureVersion: sv, operationKey: randomUUID() }, cookie),
   ]);
   const moveOutcomes = [m1, m2].map((x) => (isConflict(x) ? "conflict" : x.data ? "ok" : "other"));
   check("concurrent moves: exactly one succeeds", moveOutcomes.filter((o) => o === "ok").length === 1, moveOutcomes);
@@ -161,8 +162,8 @@ async function main() {
   // 6. Concurrent deletes with the same (now current) token: one succeeds.
   const svNow = g.data.structureVersion;
   const [d1, d2] = await Promise.all([
-    trpc("decks.deleteSlide", { deckId, slideId: s2, structureVersion: svNow }, cookie),
-    trpc("decks.deleteSlide", { deckId, slideId: s3, structureVersion: svNow }, cookie),
+    trpc("decks.deleteSlide", { deckId, slideId: s2, structureVersion: svNow, operationKey: randomUUID() }, cookie),
+    trpc("decks.deleteSlide", { deckId, slideId: s3, structureVersion: svNow, operationKey: randomUUID() }, cookie),
   ]);
   const delOutcomes = [d1, d2].map((x) => (isConflict(x) ? "conflict" : x.data ? "ok" : "other"));
   check("concurrent deletes: exactly one succeeds", delOutcomes.filter((o) => o === "ok").length === 1, delOutcomes);
@@ -176,8 +177,8 @@ async function main() {
   // 7. Concurrent adds with the same token: one succeeds.
   const svBeforeAdds = g.data.structureVersion;
   const [a1, a2] = await Promise.all([
-    trpc("decks.addSlide", { id: deckId, type: "content", structureVersion: svBeforeAdds }, cookie),
-    trpc("decks.addSlide", { id: deckId, type: "content", structureVersion: svBeforeAdds }, cookie),
+    trpc("decks.addSlide", { id: deckId, type: "content", structureVersion: svBeforeAdds, operationKey: randomUUID() }, cookie),
+    trpc("decks.addSlide", { id: deckId, type: "content", structureVersion: svBeforeAdds, operationKey: randomUUID() }, cookie),
   ]);
   const addOutcomes = [a1, a2].map((x) => (isConflict(x) ? "conflict" : x.data ? "ok" : "other"));
   check("concurrent adds: exactly one succeeds", addOutcomes.filter((o) => o === "ok").length === 1, addOutcomes);
@@ -273,15 +274,15 @@ async function main() {
     speakerNotes: "restored private note",
   };
   // Stale token refused.
-  r = await trpc("decks.restoreSlide", { ...restoreInput, structureVersion: svRestore - 1 }, cookie);
+  r = await trpc("decks.restoreSlide", { ...restoreInput, structureVersion: svRestore - 1, operationKey: randomUUID() }, cookie);
   check("restore with a stale structure token is refused", isConflict(r), r.error);
   // Non-owner refused.
   const other = await register(`smoke-concurrency-other-${Date.now()}@example.com`);
-  r = await trpc("decks.restoreSlide", restoreInput, other.cookie);
+  r = await trpc("decks.restoreSlide", { ...restoreInput, operationKey: randomUUID() }, other.cookie);
   check("restore by a non-owner is refused", r.status === 404 || r.error?.data?.code === "NOT_FOUND", r.error);
   // Valid restore in the middle: content, note and position come back.
   const countBefore = g.data.slides.length;
-  r = await trpc("decks.restoreSlide", restoreInput, cookie);
+  r = await trpc("decks.restoreSlide", { ...restoreInput, operationKey: randomUUID() }, cookie);
   check("restore succeeds with a fresh token", !!r.data?.id, r.error);
   const restoredId = r.data?.id;
   check(
@@ -310,6 +311,157 @@ async function main() {
     JSON.stringify(sessionSlidesAfter.map((s) => s.id)) ===
       JSON.stringify(sessionRow?.slides.map((s) => s.id)),
     sessionSlidesAfter.map((s) => s.id),
+  );
+
+  // 11. Idempotent replays (spec commit 5): an operation key makes a retried
+  //     send replay its original result instead of duplicating the effect,
+  //     BEFORE any version check; a key reused for a different request is
+  //     refused; the registry never stores note contents.
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  let svIdem = g.data.structureVersion;
+  const countIdem = g.data.slides.length;
+
+  // 11a. Same key, same payload, sent twice: one effect, same result, and
+    //      the replay succeeds even though the token is now stale.
+  const addKey = randomUUID();
+  const addInput = { id: deckId, type: "content", structureVersion: svIdem, operationKey: addKey };
+  const add1 = await trpc("decks.addSlide", addInput, cookie);
+  const add2 = await trpc("decks.addSlide", addInput, cookie);
+  check(
+    "repeated add with the same key returns the original slide",
+    !!add1.data?.id && add2.data?.id === add1.data?.id,
+    { first: add1.data?.id, second: add2.data?.id, e1: add1.error, e2: add2.error },
+  );
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  check(
+    "repeated add with the same key produces a single effect",
+    g.data.slides.length === countIdem + 1 && g.data.structureVersion === svIdem + 1,
+    { slides: g.data.slides.length, sv: g.data.structureVersion },
+  );
+  svIdem = g.data.structureVersion;
+
+  // 11b. The same key with a different payload is refused.
+  const reused = await trpc("decks.addSlide", { ...addInput, type: "poll", structureVersion: svIdem }, cookie);
+  check(
+    "a key reused for a different payload is refused",
+    isConflict(reused) && /different request/i.test(reused.error?.message ?? ""),
+    reused.error,
+  );
+
+  // 11c. Two simultaneous identical sends: exactly one effect, both callers
+  //      receive the original result.
+  const simulKey = randomUUID();
+  const simulInput = { id: deckId, type: "content", structureVersion: svIdem, operationKey: simulKey };
+  const [sim1, sim2] = await Promise.all([
+    trpc("decks.addSlide", simulInput, cookie),
+    trpc("decks.addSlide", simulInput, cookie),
+  ]);
+  check(
+    "simultaneous identical sends return the same slide",
+    !!sim1.data?.id && sim2.data?.id === sim1.data?.id,
+    { first: sim1.data?.id, second: sim2.data?.id, e1: sim1.error, e2: sim2.error },
+  );
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  check(
+    "simultaneous identical sends produce a single effect",
+    g.data.slides.length === countIdem + 2 && g.data.structureVersion === svIdem + 1,
+    { slides: g.data.slides.length, sv: g.data.structureVersion },
+  );
+  svIdem = g.data.structureVersion;
+
+  // 11d. A repeated delete of an already-deleted slide replays ok (the claim
+  //      runs before the slide lookup) and produces no new effect.
+  const delTarget = g.data.slides[g.data.slides.length - 1];
+  const delKey = randomUUID();
+  const delInput = { deckId, slideId: delTarget.id, structureVersion: svIdem, operationKey: delKey };
+  const del1 = await trpc("decks.deleteSlide", delInput, cookie);
+  const del2 = await trpc("decks.deleteSlide", delInput, cookie);
+  check(
+    "repeated delete with the same key replays ok",
+    !!del1.data?.ok && !!del2.data?.ok,
+    { e1: del1.error, e2: del2.error, s1: del1.status, s2: del2.status },
+  );
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  check(
+    "repeated delete produces a single effect",
+    g.data.structureVersion === svIdem + 1 && !g.data.slides.some((s) => s.id === delTarget.id),
+    { sv: g.data.structureVersion, ids: g.data.slides.map((s) => s.id) },
+  );
+  svIdem = g.data.structureVersion;
+
+  // 11e. A repeated move replays ok and produces no new effect.
+  const moveTarget = g.data.slides[0];
+  const moveKey = randomUUID();
+  const moveInput = {
+    deckId,
+    slideId: moveTarget.id,
+    toIndex: g.data.slides.length - 1,
+    structureVersion: svIdem,
+    operationKey: moveKey,
+  };
+  const mv1 = await trpc("decks.moveSlide", moveInput, cookie);
+  const mv2 = await trpc("decks.moveSlide", moveInput, cookie);
+  check("repeated move with the same key replays ok", !!mv1.data?.ok && !!mv2.data?.ok, { e1: mv1.error, e2: mv2.error });
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  check(
+    "repeated move produces a single effect",
+    g.data.structureVersion === svIdem + 1 && g.data.slides[g.data.slides.length - 1]?.id === moveTarget.id,
+    { sv: g.data.structureVersion, order: g.data.slides.map((s) => s.id) },
+  );
+  svIdem = g.data.structureVersion;
+
+  // 11f. A repeated restore returns the original identity and creates no
+  //      duplicate row.
+  const restoreKey = randomUUID();
+  const reInput = {
+    deckId,
+    structureVersion: svIdem,
+    operationKey: restoreKey,
+    position: 1,
+    type: delTarget.type,
+    data: delTarget.data,
+    timerSeconds: delTarget.timerSeconds,
+    speakerNotes: "idempotent restore note",
+  };
+  const rs1 = await trpc("decks.restoreSlide", reInput, cookie);
+  const rs2 = await trpc("decks.restoreSlide", reInput, cookie);
+  check(
+    "repeated restore with the same key returns the original slide",
+    !!rs1.data?.id && rs2.data?.id === rs1.data?.id,
+    { first: rs1.data?.id, second: rs2.data?.id, e1: rs1.error, e2: rs2.error },
+  );
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  check(
+    "repeated restore produces a single effect",
+    g.data.structureVersion === svIdem + 1 && g.data.slides.filter((s) => s.id === rs1.data?.id).length === 1,
+    { sv: g.data.structureVersion, ids: g.data.slides.map((s) => s.id) },
+  );
+
+  // 11g. A key reused for a different operation kind is refused.
+  const crossKind = await trpc(
+    "decks.deleteSlide",
+    { deckId, slideId: rs1.data?.id, structureVersion: g.data.structureVersion, operationKey: addKey },
+    cookie,
+  );
+  check("a key reused for a different operation kind is refused", isConflict(crossKind), crossKind.error);
+
+  // 11h. The registry stores only result ids and a payload hash — never note
+  //      contents (private speaker notes stay out of the registry).
+  const registryRows = await prisma.structuralOperation.findMany({ where: { deckId } });
+  const shapesOk = registryRows.every((row) => {
+    if (!row.resultJson) return true;
+    const keys = Object.keys(JSON.parse(row.resultJson)).sort().join(",");
+    return keys === "slideIds" || keys === "ok";
+  });
+  check(
+    "the idempotency registry stores only operation results, never note contents",
+    registryRows.length >= 6 && shapesOk,
+    registryRows.map((r) => r.resultJson),
+  );
+  check(
+    "the registry stores only a canonical payload hash",
+    registryRows.every((r) => /^[0-9a-f]{64}$/.test(r.payloadHash)),
+    registryRows.map((r) => r.payloadHash),
   );
 
   await prisma.$disconnect();

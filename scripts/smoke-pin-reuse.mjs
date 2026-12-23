@@ -2,6 +2,7 @@
 // Usage: start the app (e.g. `PORT=3002 pnpm --filter @slide-solution/web dev`),
 // then: `SMOKE_URL=http://localhost:3002 node scripts/smoke-pin-reuse.mjs`
 import { createRequire } from "node:module";
+import { randomUUID } from "node:crypto";
 
 const require = createRequire(new URL("../apps/web/server.mts", import.meta.url));
 const { io } = require("socket.io-client");
@@ -117,7 +118,7 @@ async function main() {
   check("auth.register", r.data?.user?.email === email, r.error);
   r = await trpc("decks.create", { title: "PIN reuse deck" }, cookie);
   const deckId = r.data?.id;
-  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookie, deckId) }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookie, deckId), operationKey: randomUUID() }, cookie);
   const slideId = r.data?.id;
   r = await trpc("decks.updateSlide", {
     deckId, slideId, version: 0,
