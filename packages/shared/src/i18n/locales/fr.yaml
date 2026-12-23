@@ -58,6 +58,8 @@ editor.save_status_error: Modifications non enregistrées
 editor.save_status_conflict: Modifié dans un autre onglet
 editor.retry: Réessayer
 editor.conflict_reload: Recharger la diapositive (abandonner mon brouillon)
+editor.conflict_reload_title: Recharger le titre (abandonner mon brouillon)
+editor.structure_conflict: La liste des diapositives a changé dans un autre onglet. Rechargée — veuillez réessayer.
 editor.speaker_notes_label: Note de l'animateur
 editor.speaker_notes_placeholder: Saisissez votre note pour cette diapositive…
 editor.speaker_notes_private: Visible uniquement par l'animateur

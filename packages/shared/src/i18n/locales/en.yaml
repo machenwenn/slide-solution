@@ -59,6 +59,8 @@ editor.save_status_error: Changes not saved
 editor.save_status_conflict: Modified in another tab
 editor.retry: Retry
 editor.conflict_reload: Reload slide (discard my draft)
+editor.conflict_reload_title: Reload title (discard my draft)
+editor.structure_conflict: The slide list changed in another tab. Reloaded — please retry.
 editor.speaker_notes_label: Speaker note
 editor.speaker_notes_placeholder: Type your note for this slide…
 editor.speaker_notes_private: Visible only by the host

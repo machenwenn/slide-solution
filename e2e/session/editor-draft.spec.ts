@@ -165,3 +165,42 @@ test("an explicit conflict reload updates form, note and preview immediately", a
   await expect(other.locator("p.text-2xl").filter({ hasText: "From A" })).toBeVisible();
   await expect(other.getByText("All changes saved")).toBeVisible();
 });
+
+test("a structural change from another tab is refused, announced and resynced", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "draft-struct");
+  await createDeckWithSlide(host, "content", "Structure deck");
+  await addSlideOfType(host, "truefalse");
+
+  // Second editor page for the same user, loaded before any structural
+  // change: it holds the stale structure token.
+  const other = await host.context().newPage();
+  await other.goto(host.url());
+  await expect(other.getByRole("textbox", { name: "Body" })).toBeVisible();
+  await expect(slideRows(other).first()).toHaveAccessibleName("1. Content");
+
+  // Page A moves the first slide down: the move succeeds (fresh token).
+  const movedA = host.waitForResponse((r) => r.url().includes("decks.moveSlide") && r.ok());
+  await host.getByRole("button", { name: "Down", exact: true }).first().click();
+  await movedA;
+  await expect(slideRows(host).first()).toHaveAccessibleName("1. True or False");
+
+  // Page B still holds the stale token: its move is refused with CONFLICT,
+  // the conflict is announced and the list resyncs to the server order.
+  const refusedB = other.waitForResponse((r) => r.url().includes("decks.moveSlide"));
+  await other.getByRole("button", { name: "Down", exact: true }).first().click();
+  const refused = await refusedB;
+  expect(refused.status()).toBe(409);
+  await expect(
+    other.getByText("The slide list changed in another tab. Reloaded — please retry."),
+  ).toBeVisible();
+  await expect(slideRows(other).first()).toHaveAccessibleName("1. True or False");
+
+  // With the resynced token, page B can move again (row 2's Up; row 1's is
+  // disabled at the boundary).
+  const movedB = other.waitForResponse((r) => r.url().includes("decks.moveSlide") && r.ok());
+  await other.getByRole("button", { name: "Up", exact: true }).nth(1).click();
+  await movedB;
+  await expect(slideRows(other).first()).toHaveAccessibleName("1. Content");
+});

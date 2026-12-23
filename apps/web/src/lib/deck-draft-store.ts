@@ -135,7 +135,8 @@ export interface FlushResult {
   firstProblemSlideId: string | null;
 }
 
-const TITLE_KEY = "$title";
+/** Snapshot key of the deck-title entity (used for forced title reloads). */
+export const TITLE_KEY = "$title";
 /** Bound on flushAll drain rounds: a continuously typing user must not keep
  *  the flush alive forever. */
 const FLUSH_MAX_ROUNDS = 100;
@@ -795,7 +796,12 @@ export class DeckDraftStore {
         existing &&
         !force.has(server.id) &&
         (existing.dataDirty || existing.noteDirty || existing.conflict);
-      if (keepLocal && existing) {
+      // A late read of a LOWER version than the local draft is ignored: the
+      // fetch may have started before another write landed and must never
+      // roll the entity back.
+      const staleRead =
+        existing && !force.has(server.id) && server.version < existing.version;
+      if ((keepLocal || staleRead) && existing) {
         slides[server.id] = existing;
         continue;
       }
@@ -820,21 +826,38 @@ export class DeckDraftStore {
       this.confirmedNote.set(server.id, normalizeSpeakerNote(server.speakerNotes));
     }
     for (const id of prev.order) {
-      if (!order.includes(id)) {
+      if (order.includes(id)) continue;
+      const existing = prev.slides[id];
+      // A slide that disappeared server-side but carries local unsaved work
+      // is NOT silently dropped: it stays visible, flagged as conflicted, so
+      // its content remains recoverable until the user explicitly abandons
+      // it (force) or confirms a local deletion (dropSlide).
+      if (
+        existing &&
+        !force.has(id) &&
+        (existing.dataDirty || existing.noteDirty || existing.conflict)
+      ) {
         this.clearTimer(id);
-        this.confirmedData.delete(id);
-        this.confirmedNote.delete(id);
+        order.push(id);
+        slides[id] = { ...existing, saving: false, conflict: true };
+        continue;
       }
+      this.clearTimer(id);
+      this.confirmedData.delete(id);
+      this.confirmedNote.delete(id);
     }
+    // Same stale-read guard for the deck title.
+    const titleStale = !force.has(TITLE_KEY) && input.titleVersion < prev.titleVersion;
     const titleDirty = prev.titleDirty && !force.has(TITLE_KEY);
-    if (!titleDirty) {
+    if (!titleDirty && !titleStale) {
       this.clearTimer(TITLE_KEY);
       this.confirmedTitle = input.title;
     }
+    const keepPrevTitle = titleDirty || titleStale;
     this.snapshot = {
       ...prev,
-      title: titleDirty ? prev.title : input.title,
-      titleVersion: titleDirty ? prev.titleVersion : input.titleVersion,
+      title: keepPrevTitle ? prev.title : input.title,
+      titleVersion: keepPrevTitle ? prev.titleVersion : input.titleVersion,
       titleDirty,
       titleValid: titleDirty ? prev.titleValid : true,
       titleSaving: false,

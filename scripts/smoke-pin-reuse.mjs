@@ -34,6 +34,27 @@ async function trpc(path, input, cookie) {
     cookie: setCookie ? setCookie.split(";")[0] : cookie,
   };
 }
+async function trpcQuery(path, input, cookie) {
+  const inputParam = encodeURIComponent(JSON.stringify({ "0": { json: input } }));
+  const res = await fetch(`${BASE}/api/trpc/${path}?batch=1&input=${inputParam}`, {
+    headers: cookie ? { cookie } : {},
+  });
+  const body = await res.json();
+  const entry = body?.[0];
+  return {
+    data: entry?.result?.data?.json ?? null,
+    error: entry?.error?.json ?? null,
+    status: res.status,
+  };
+}
+
+// Structural mutations require the deck's current structure token; fetch it
+// fresh before each call so the smoke stays correct after any prior op.
+async function structureVersion(cookie, deckId) {
+  const r = await trpcQuery("decks.get", { id: deckId }, cookie);
+  return r.data?.structureVersion ?? 0;
+}
+
 function connectSocket(extraHeaders) {
   return new Promise((res, rej) => {
     const s = io(BASE, { transports: ["websocket", "polling"], extraHeaders });
@@ -82,7 +103,7 @@ async function main() {
   check("auth.register", r.data?.user?.email === email, r.error);
   r = await trpc("decks.create", { title: "PIN reuse deck" }, cookie);
   const deckId = r.data?.id;
-  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer" }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookie, deckId) }, cookie);
   const slideId = r.data?.id;
   r = await trpc("decks.updateSlide", {
     deckId, slideId, version: 0,

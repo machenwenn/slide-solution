@@ -58,6 +58,8 @@ editor.save_status_error: 更改未保存
 editor.save_status_conflict: 已在另一个标签页中修改
 editor.retry: 重试
 editor.conflict_reload: 重新加载幻灯片（放弃我的草稿）
+editor.conflict_reload_title: 重新加载标题（放弃我的草稿）
+editor.structure_conflict: 幻灯片列表已在另一个标签页中更改。已重新加载——请重试。
 editor.speaker_notes_label: 演讲者备注
 editor.speaker_notes_placeholder: 输入此幻灯片的备注…
 editor.speaker_notes_private: 仅演讲者可见

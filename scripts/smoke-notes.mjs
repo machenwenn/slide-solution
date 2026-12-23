@@ -43,6 +43,14 @@ async function trpcQuery(path, input, cookie) {
     status: res.status,
   };
 }
+
+// Structural mutations require the deck's current structure token; fetch it
+// fresh before each call so the smoke stays correct after any prior op.
+async function structureVersion(cookie, deckId) {
+  const r = await trpcQuery("decks.get", { id: deckId }, cookie);
+  return r.data?.structureVersion ?? 0;
+}
+
 function connectSocket(extraHeaders) {
   return new Promise((res, rej) => {
     const s = io(BASE, { transports: ["websocket", "polling"], extraHeaders });
@@ -77,7 +85,7 @@ async function main() {
   check("host A registered", r.data?.user?.email === emailA, r.error);
   r = await trpc("decks.create", { title: "Notes deck" }, cookieA);
   const deckId = r.data?.id;
-  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer" }, cookieA);
+  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookieA, deckId) }, cookieA);
   const slideId = r.data?.id;
   check("slide created", !!slideId, r.error);
 

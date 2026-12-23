@@ -12,6 +12,7 @@ import { EditorHeader } from "@/components/editor/editor-header";
 import { SpeakerNotesEditor } from "@/components/editor/speaker-notes-editor";
 import { SlideStage } from "@/components/editor/slide-stage";
 import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-draft-context";
+import { TITLE_KEY } from "@/lib/deck-draft-store";
 import { trpc } from "@/lib/trpc";
 import { arrayMove, SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -105,6 +106,7 @@ function DeckEditorInner({
   serverDeck: {
     title: string;
     version: number;
+    structureVersion: number;
     slides: unknown[];
   };
 }) {
@@ -155,10 +157,24 @@ function DeckEditorInner({
   const draftSlides = useMemo(
     () =>
       snapshot.order
-        .map((sid) => {
+        .map((sid, index) => {
           const server = serverSlides.find((s) => s.id === sid);
           const draft = snapshot.slides[sid];
-          if (!server || !draft) return undefined;
+          if (!draft) return undefined;
+          if (!server) {
+            // Kept locally after disappearing server-side (conflict): the row
+            // is synthesized from the draft so the content stays visible and
+            // recoverable until the user explicitly abandons it.
+            return {
+              id: sid,
+              position: index,
+              type: draft.data.type,
+              data: draft.data,
+              timerSeconds: draft.timerSeconds,
+              speakerNotes: draft.speakerNotes,
+              version: draft.version,
+            };
+          }
           return {
             ...server,
             data: draft.data,
@@ -171,30 +187,84 @@ function DeckEditorInner({
     [snapshot.order, snapshot.slides, serverSlides],
   );
 
-  const addSlide = trpc.decks.addSlide.useMutation({
+  // Structure concurrency token: re-synced from the server data and
+  // optimistically incremented after each successful structural operation so
+  // rapid consecutive operations do not conflict with themselves. A CONFLICT
+  // response resyncs from a fresh fetch (another tab changed the structure).
+  const structureVersionRef = useRef(serverDeck.structureVersion);
+  useEffect(() => {
+    structureVersionRef.current = serverDeck.structureVersion;
+  }, [serverDeck.structureVersion]);
+  const onStructuralConflict = () => {
+    void utils.decks.get.invalidate({ id });
+    setMoveError(t("editor.structure_conflict"));
+  };
+
+  const addSlideMutation = trpc.decks.addSlide.useMutation({
     // Close only on success: on error the dialog stays open (position kept)
     // so the host can retry; double clicks are blocked while pending.
     onSuccess: (created) => {
+      structureVersionRef.current += 1;
       setShowAddModal(false);
       // Select the created slide (for quiz types this is the question, not
       // the automatic leaderboard) and let the list scroll it into view.
       setSelectedId(created.id);
       void utils.decks.get.invalidate({ id });
     },
+    onError: (error) => {
+      if (error.data?.code === "CONFLICT") onStructuralConflict();
+    },
   });
-  const deleteSlide = trpc.decks.deleteSlide.useMutation();
-  const moveSlide = trpc.decks.moveSlide.useMutation({
+  // The modal only knows { id, type }; the structure token is injected here.
+  const addSlide = {
+    ...addSlideMutation,
+    mutate: (
+      v: { id: string; type: SlideTypeName },
+      opts?: { onSuccess?: (created: { id: string }) => void },
+    ) =>
+      addSlideMutation.mutate(
+        { ...v, structureVersion: structureVersionRef.current },
+        opts,
+      ),
+  };
+  const deleteSlideMutation = trpc.decks.deleteSlide.useMutation({
     onSuccess: () => {
+      structureVersionRef.current += 1;
+    },
+    onError: (error) => {
+      if (error.data?.code === "CONFLICT") onStructuralConflict();
+    },
+  });
+  const deleteSlide = {
+    ...deleteSlideMutation,
+    mutate: (v: { deckId: string; slideId: string }, opts?: Parameters<typeof deleteSlideMutation.mutate>[1]) =>
+      deleteSlideMutation.mutate(
+        { ...v, structureVersion: structureVersionRef.current },
+        opts,
+      ),
+  };
+  const moveSlideMutation = trpc.decks.moveSlide.useMutation({
+    onSuccess: () => {
+      structureVersionRef.current += 1;
       setMoveError(null);
       void utils.decks.get.invalidate({ id });
     },
     // Roll back the optimistic local order on failure (server order wins)
     // and announce the error.
-    onError: () => {
+    onError: (error) => {
       setOrderedIds(null);
-      setMoveError(t("editor.move_error"));
+      if (error.data?.code === "CONFLICT") {
+        onStructuralConflict();
+      } else {
+        setMoveError(t("editor.move_error"));
+      }
     },
   });
+  const moveSlide = {
+    ...moveSlideMutation,
+    mutate: (v: { deckId: string; slideId: string; toIndex: number }) =>
+      moveSlideMutation.mutate({ ...v, structureVersion: structureVersionRef.current }),
+  };
   const createSession = trpc.sessions.create.useMutation();
   // Optimistic display order while a drag is in flight / awaiting the server.
   const [orderedIds, setOrderedIds] = useState<string[] | null>(null);
@@ -383,6 +453,18 @@ function DeckEditorInner({
     });
   };
 
+  // Explicit title reload (conflict resolution): discards the local title
+  // draft only; slide drafts are preserved by the store.
+  const reloadConflictedTitle = async () => {
+    const fresh = await utils.decks.get.fetch({ id });
+    store.syncFromServer({
+      title: fresh.title,
+      titleVersion: fresh.version,
+      slides: toSlideDraftInputs(fresh.slides),
+      forceSlideIds: [TITLE_KEY],
+    });
+  };
+
   return (
     <div className="flex h-screen min-h-0 flex-col overflow-hidden bg-canvas text-ink" style={{ height: "100dvh" }}>
       <EditorHeader
@@ -409,6 +491,30 @@ function DeckEditorInner({
             <button
               type="button"
               onClick={() => store.retrySlide(problemId)}
+              className="shrink-0 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
+            >
+              {t("editor.retry")}
+            </button>
+          )}
+        </div>
+      )}
+      {!problem && (snapshot.titleConflict || snapshot.titleError) && (
+        <div role="alert" className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2 text-sm text-danger">
+          <span className="min-w-0 flex-1 truncate">
+            {snapshot.titleConflict ? t("editor.save_status_conflict") : snapshot.titleError}
+          </span>
+          {snapshot.titleConflict ? (
+            <button
+              type="button"
+              onClick={() => void reloadConflictedTitle()}
+              className="shrink-0 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
+            >
+              {t("editor.conflict_reload_title")}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => store.retryTitle()}
               className="shrink-0 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
             >
               {t("editor.retry")}

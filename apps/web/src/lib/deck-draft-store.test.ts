@@ -318,14 +318,36 @@ describe("DeckDraftStore", () => {
     expect(s.order).toEqual(["a", "b", "c"]);
   });
 
-  it("drops removed slides and cancels their pending writes on sync", async () => {
+  it("cancels pending writes of removed slides and keeps dirty ones recoverable", async () => {
     const m = new FakeMutations();
     const store = makeStore(m);
+    // Slide b carries local unsaved work when it disappears server-side.
     store.setSlideData("b", contentData("pending b"), null, true);
     store.syncFromServer({ title: "Deck", titleVersion: 0, slides: [slide("a", "one")] });
     await vi.advanceTimersByTimeAsync(2000);
+    // Its pending write is cancelled (the slide is gone server-side)...
     expect(m.updateSlideCalls).toHaveLength(0);
+    // ...but the draft is NOT silently dropped: it stays visible, flagged as
+    // conflicted, so the content remains recoverable before abandoning.
+    const kept = store.getSnapshot().slides.b;
+    expect(kept?.conflict).toBe(true);
+    expect(kept?.status).toBe("conflict");
+    expect((kept?.data as { body: string }).body).toBe("pending b");
+    expect(store.getSnapshot().order).toEqual(["a", "b"]);
+    // A clean slide that disappears is dropped outright.
+    const store2 = makeStore(m);
+    store2.syncFromServer({ title: "Deck", titleVersion: 0, slides: [slide("a", "one")] });
+    expect(store2.getSnapshot().order).toEqual(["a"]);
+    expect(store2.getSnapshot().slides.b).toBeUndefined();
+    // An explicit abandon (force) drops the kept dirty slide.
+    store.syncFromServer({
+      title: "Deck",
+      titleVersion: 0,
+      slides: [slide("a", "one")],
+      forceSlideIds: ["b"],
+    });
     expect(store.getSnapshot().order).toEqual(["a"]);
+    expect(store.getSnapshot().slides.b).toBeUndefined();
   });
 
   it("force-rebases a conflicted slide when the local copy is discarded", () => {
@@ -813,5 +835,52 @@ describe("DeckDraftStore React lifecycle and forms (spec commit 2)", () => {
     expect(draft?.dataDirty).toBe(false);
     expect(draft?.noteDirty).toBe(false);
     expect(draft?.status).toBe("saved");
+  });
+});
+
+describe("DeckDraftStore cross-tab consistency (spec commit 3)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("ignores a late server read of a lower version (slide and title)", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m, [slide("a", "one", 5)]);
+    // A fetch that started before another write landed resolves late with an
+    // older version: it must not roll the entity back.
+    store.syncFromServer({
+      title: "Deck",
+      titleVersion: 0,
+      slides: [slide("a", "stale", 3)],
+    });
+    const d = store.getSnapshot().slides.a;
+    expect(d?.version).toBe(5);
+    expect(d?.data).toEqual(contentData("one"));
+    // A fresh read of a HIGHER version still re-bases a clean entity.
+    store.syncFromServer({
+      title: "Deck",
+      titleVersion: 0,
+      slides: [slide("a", "fresh", 8)],
+    });
+    expect(store.getSnapshot().slides.a?.version).toBe(8);
+    expect(store.getSnapshot().slides.a?.data).toEqual(contentData("fresh"));
+    // Same guard for the deck title.
+    const store2 = makeStore(m);
+    store2.syncFromServer({
+      title: "Newer",
+      titleVersion: 7,
+      slides: [slide("a", "one", 0), slide("b", "two", 0)],
+    });
+    store2.syncFromServer({
+      title: "Stale",
+      titleVersion: 4,
+      slides: [slide("a", "one", 0), slide("b", "two", 0)],
+    });
+    expect(store2.getSnapshot().title).toBe("Newer");
+    expect(store2.getSnapshot().titleVersion).toBe(7);
+    expect(store2.getSnapshot().titleDirty).toBe(false);
   });
 });

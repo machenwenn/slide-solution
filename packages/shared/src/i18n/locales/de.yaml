@@ -58,6 +58,8 @@ editor.save_status_error: Änderungen nicht gespeichert
 editor.save_status_conflict: In einem anderen Tab geändert
 editor.retry: Erneut versuchen
 editor.conflict_reload: Folie neu laden (Entwurf verwerfen)
+editor.conflict_reload_title: Titel neu laden (Entwurf verwerfen)
+editor.structure_conflict: Die Folienliste wurde in einem anderen Tab geändert. Neu geladen — bitte erneut versuchen.
 editor.speaker_notes_label: Moderationsnotiz
 editor.speaker_notes_placeholder: Notiz für diese Folie eingeben…
 editor.speaker_notes_private: Nur für den Moderator sichtbar
