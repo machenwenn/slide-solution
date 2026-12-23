@@ -121,6 +121,20 @@ export interface DeckDraftServerState {
   slides: readonly SlideDraftInput[];
 }
 
+/** Intent memorized per write channel (spec commit 3). */
+interface ChannelIntent {
+  /** Generation of the latest effective user input on this channel. */
+  gen: number;
+  /** Generation whose value is in flight (null when no send is in flight). */
+  sentGen: number | null;
+  /** Canonical value of the in-flight send (data: canonical JSON, note/title: normalized string). */
+  sentValue: string | null;
+  /** Version the in-flight send used. */
+  sentVersion: number;
+  /** An indeterminate outcome is being verified (or awaits an explicit retry). */
+  verifying: boolean;
+}
+
 export interface DeckDraftStoreOptions {
   deckId: string;
   title: string;
@@ -300,6 +314,26 @@ export class DeckDraftStore {
   private disposed = false;
   private rebasing = false;
   private disposeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  // Per-channel intent tracking (spec commit 3: preserve the intent after a
+  // lost response). Each write channel — slide data, slide note, title —
+  // memorizes the generation of the latest user input, the value and version
+  // of the in-flight send, and whether an indeterminate outcome is being
+  // verified. Returning to the confirmed value DURING a send expresses a
+  // newer intent even when the local dirty computation reads false, so the
+  // reconciliation compares the re-read server value against the WANTED
+  // value, the SENT value and the last confirmation — never overwrites the
+  // draft blindly.
+  private readonly intents = new Map<string, ChannelIntent>();
+
+  private intent(channelKey: string): ChannelIntent {
+    let intent = this.intents.get(channelKey);
+    if (!intent) {
+      intent = { gen: 0, sentGen: null, sentValue: null, sentVersion: 0, verifying: false };
+      this.intents.set(channelKey, intent);
+    }
+    return intent;
+  }
 
   constructor(opts: DeckDraftStoreOptions) {
     this.deckId = opts.deckId;
@@ -523,6 +557,7 @@ export class DeckDraftStore {
     const text = timerText ?? timerTextOf(data, timerSeconds);
     const json = dataJson(data, timerSeconds, text);
     const changed = json !== dataJson(d.data, d.timerSeconds, d.timerText);
+    if (changed) this.intent(`${slideId}:data`).gen += 1;
     const dataDirty = json !== this.confirmedData.get(slideId);
     const before: SlideBusinessSnapshot = {
       data: d.data,
@@ -558,6 +593,7 @@ export class DeckDraftStore {
     const d = this.snapshot.slides[slideId];
     if (!d) return;
     const changed = note !== d.speakerNotes;
+    if (changed) this.intent(`${slideId}:note`).gen += 1;
     const noteDirty = normalizeSpeakerNote(note) !== this.confirmedNote.get(slideId);
     const before = d.speakerNotes;
     const beforeValid = d.noteValid;
@@ -585,6 +621,7 @@ export class DeckDraftStore {
 
   setTitle(title: string): void {
     const changed = title !== this.snapshot.title;
+    if (changed) this.intent(TITLE_KEY).gen += 1;
     const valid = deckTitleSchema.safeParse(title).success;
     const titleDirty = title !== this.confirmedTitle;
     const before = this.snapshot.title;
@@ -674,21 +711,31 @@ export class DeckDraftStore {
     if (key === TITLE_KEY) return this.pumpTitleNow();
     const d = this.snapshot.slides[key];
     if (!d) return;
-    const jobs: Array<() => Promise<void>> = [];
+    const jobs: Array<{ channel: "data" | "note"; run: () => Promise<void> }> = [];
     if (d.dataDirty && d.valid && !d.conflict) {
       const dataSnapshot = d.data;
       const timerSnapshot = d.timerSeconds;
       const timerTextSnapshot = d.timerText;
       const sentJson = dataJson(dataSnapshot, timerSnapshot, timerTextSnapshot);
-      jobs.push(async () => {
-        const res = await this.mutations.updateSlide({
-          deckId: this.deckId,
-          slideId: key,
-          data: dataSnapshot,
-          timerSeconds: timerSnapshot,
-          version: this.snapshot.slides[key]?.version ?? d.version,
-        });
-        if (this.disposed) return;
+      const dataIntent = this.intent(this.channelKey(key, "data"));
+      jobs.push({
+        channel: "data",
+        run: async () => {
+          // Memorize the send context for a possible indeterminate outcome.
+          dataIntent.sentGen = dataIntent.gen;
+          dataIntent.sentValue = dataJson(dataSnapshot, timerSnapshot);
+          dataIntent.sentVersion = this.snapshot.slides[key]?.version ?? d.version;
+          const res = await this.mutations.updateSlide({
+            deckId: this.deckId,
+            slideId: key,
+            data: dataSnapshot,
+            timerSeconds: timerSnapshot,
+            version: this.snapshot.slides[key]?.version ?? d.version,
+          });
+          if (this.disposed) return;
+          dataIntent.sentGen = null;
+          dataIntent.sentValue = null;
+          dataIntent.verifying = false;
         // Confirmed reference = the value ACTUALLY persisted (canonical).
         const canonicalTimerText = timerTextOf(res.data, res.timerSeconds);
         const canonicalJson = dataJson(res.data, res.timerSeconds, canonicalTimerText);
@@ -710,19 +757,29 @@ export class DeckDraftStore {
           }
           copy.error = null;
         });
+        },
       });
     }
     if (d.noteDirty && d.noteValid && !d.conflict) {
       const noteSnapshot = normalizeSpeakerNote(d.speakerNotes);
-      jobs.push(async () => {
-        const res = await this.mutations.updateSpeakerNote({
-          deckId: this.deckId,
-          slideId: key,
-          note: noteSnapshot,
-          version: this.snapshot.slides[key]?.version ?? d.version,
-        });
-        if (this.disposed) return;
-        const canonical = normalizeSpeakerNote(res.speakerNotes);
+      const noteIntent = this.intent(this.channelKey(key, "note"));
+      jobs.push({
+        channel: "note",
+        run: async () => {
+          noteIntent.sentGen = noteIntent.gen;
+          noteIntent.sentValue = noteSnapshot ?? "";
+          noteIntent.sentVersion = this.snapshot.slides[key]?.version ?? d.version;
+          const res = await this.mutations.updateSpeakerNote({
+            deckId: this.deckId,
+            slideId: key,
+            note: noteSnapshot,
+            version: this.snapshot.slides[key]?.version ?? d.version,
+          });
+          if (this.disposed) return;
+          noteIntent.sentGen = null;
+          noteIntent.sentValue = null;
+          noteIntent.verifying = false;
+          const canonical = normalizeSpeakerNote(res.speakerNotes);
         this.confirmedNote.set(key, canonical);
         this.mutateSlide(key, (copy) => {
           copy.version = res.version;
@@ -734,6 +791,7 @@ export class DeckDraftStore {
           }
           copy.error = null;
         });
+        },
       });
     }
     if (jobs.length === 0) {
@@ -746,17 +804,24 @@ export class DeckDraftStore {
     this.publish();
     for (const job of jobs) {
       try {
-        await job();
+        await job.run();
       } catch (error) {
         if (this.disposed) return;
         const conflict = this.isConflict(error);
+        const intent = this.intent(this.channelKey(key, job.channel));
+        if (conflict) {
+          // A CONFLICT proves the send did not land: no verification needed.
+          intent.sentGen = null;
+          intent.sentValue = null;
+          intent.verifying = false;
+        }
         this.mutateSlide(key, (copy) => {
           copy.saving = false;
           copy.error = errorMessage(error);
           if (conflict) copy.conflict = true;
         });
         this.publish();
-        if (!conflict) this.rebaseIfIndeterminate(key);
+        if (!conflict) this.reconcileIndeterminate(key);
         return;
       }
     }
@@ -778,17 +843,24 @@ export class DeckDraftStore {
     }
     const titleSnapshot = s.title;
     const version = s.titleVersion;
+    const titleIntent = this.intent(TITLE_KEY);
     this.mutateTitle((copy) => {
       copy.titleSaving = true;
     });
     this.publish();
     try {
+      titleIntent.sentGen = titleIntent.gen;
+      titleIntent.sentValue = titleSnapshot;
+      titleIntent.sentVersion = version;
       const res = await this.mutations.renameDeck({
         id: this.deckId,
         title: titleSnapshot,
         version,
       });
       if (this.disposed) return;
+      titleIntent.sentGen = null;
+      titleIntent.sentValue = null;
+      titleIntent.verifying = false;
       this.confirmedTitle = res.title;
       this.mutateTitle((copy) => {
         copy.titleVersion = res.version;
@@ -804,45 +876,213 @@ export class DeckDraftStore {
     } catch (error) {
       if (this.disposed) return;
       const conflict = this.isConflict(error);
+      if (conflict) {
+        titleIntent.sentGen = null;
+        titleIntent.sentValue = null;
+        titleIntent.verifying = false;
+      }
       this.mutateTitle((copy) => {
         copy.titleSaving = false;
         copy.titleError = errorMessage(error);
         if (conflict) copy.titleConflict = true;
       });
       this.publish();
-      if (!conflict) this.rebaseIfIndeterminate(TITLE_KEY);
+      if (!conflict) this.reconcileIndeterminate(TITLE_KEY);
       return;
     }
     this.publish();
     this.updateSchedule(TITLE_KEY, false);
   }
 
-  /** After a write failure whose result is indeterminate (the response may
-   *  have been lost after the server applied it), reload the confirmed truth
-   *  — but only when the local draft has no unsaved work of its own to
-   *  protect. Conflicts never rebase automatically. */
-  private rebaseIfIndeterminate(key: string): void {
+  // --- Indeterminate-outcome reconciliation (spec commit 3) ---------------
+
+  /** Canonical key of a write channel: slide data, slide note or title. */
+  private channelKey(key: string, channel: "data" | "note" | "title"): string {
+    return channel === "title" ? TITLE_KEY : `${key}:${channel}`;
+  }
+
+  /** The WANTED value of a channel: the current draft, canonically compared.
+   *  Raw invalid input (an emptied duration text) stays out of this
+   *  comparison — it keeps the entity invalid and blocks the launch. */
+  private channelValue(key: string, channel: "data" | "note" | "title"): string {
+    if (channel === "title") return this.snapshot.title;
+    const d = this.snapshot.slides[key];
+    if (!d) return "";
+    return channel === "data"
+      ? dataJson(d.data, d.timerSeconds)
+      : (normalizeSpeakerNote(d.speakerNotes) ?? "");
+  }
+
+  /** The last confirmed value and version of a channel (synchronization
+   *  layer; never part of the document). */
+  private channelConfirmed(key: string, channel: "data" | "note" | "title"): { value: string; version: number } {
+    if (channel === "title") {
+      return { value: this.confirmedTitle, version: this.snapshot.titleVersion };
+    }
+    const d = this.snapshot.slides[key];
+    const version = d?.version ?? 0;
+    return channel === "data"
+      ? { value: this.confirmedData.get(key) ?? "", version }
+      : { value: this.confirmedNote.get(key) ?? "", version };
+  }
+
+  /** The server value and version of a channel from a fresh read, or null
+   *  when the slide is gone server-side. */
+  private channelServerValue(
+    fresh: DeckDraftServerState,
+    key: string,
+    channel: "data" | "note" | "title",
+  ): { value: string; version: number } | null {
+    if (channel === "title") return { value: fresh.title, version: fresh.titleVersion };
+    const row = fresh.slides.find((s) => s.id === key);
+    if (!row) return null;
+    return channel === "data"
+      ? { value: dataJson(row.data, row.timerSeconds), version: row.version }
+      : { value: normalizeSpeakerNote(row.speakerNotes) ?? "", version: row.version };
+  }
+
+  /** Adopts a server-confirmed value and version as the channel's confirmed
+   *  reference and recomputes the dirty marker in both directions. The draft
+   *  value itself is never overwritten here. */
+  private confirmChannel(
+    key: string,
+    channel: "data" | "note" | "title",
+    value: string,
+    version: number,
+  ): void {
+    if (channel === "title") {
+      this.confirmedTitle = value;
+      this.mutateTitle((copy) => {
+        copy.titleVersion = version;
+        copy.titleDirty = copy.title !== value;
+      });
+      return;
+    }
+    if (channel === "data") {
+      this.confirmedData.set(key, value);
+      this.mutateSlide(key, (copy) => {
+        copy.version = version;
+        copy.dataDirty = dataJson(copy.data, copy.timerSeconds) !== value;
+      });
+      return;
+    }
+    this.confirmedNote.set(key, value === "" ? null : value);
+    this.mutateSlide(key, (copy) => {
+      copy.version = version;
+      copy.noteDirty = (normalizeSpeakerNote(copy.speakerNotes) ?? "") !== value;
+    });
+  }
+
+  /** Clears the visible error of a channel (never the conflict flag). */
+  private clearChannelError(key: string, channel: "data" | "note" | "title"): void {
+    if (channel === "title") {
+      this.mutateTitle((copy) => {
+        if (!copy.titleConflict) copy.titleError = null;
+      });
+      return;
+    }
+    this.mutateSlide(key, (copy) => {
+      if (!copy.conflict) copy.error = null;
+    });
+  }
+
+  /** Flags a conflict on a channel: concurrent modification or impossible
+   *  attribution. The wanted value is kept; an explicit resolution is
+   *  required (content equality alone never proves authorship). */
+  private flagChannelConflict(key: string, channel: "data" | "note" | "title"): void {
+    if (channel === "title") {
+      this.mutateTitle((copy) => {
+        copy.titleConflict = true;
+        copy.titleError = "Modified in another tab";
+      });
+      return;
+    }
+    this.mutateSlide(key, (copy) => {
+      copy.conflict = true;
+      copy.error = "Modified in another tab";
+    });
+  }
+
+  /**
+   * Reconciles an indeterminate write outcome — the response may have been
+   * lost AFTER the server applied it — without ever overwriting the user's
+   * newer intent. One re-read serves every channel with a send context;
+   * each channel is decided from three memorized values (spec commit 3):
+   *
+   * 1. server === WANTED              -> confirm the wanted value;
+   * 2. server === last CONFIRMED with an unchanged version -> our send did
+   *    not land: resend the wanted value with the fresh version;
+   * 3. server === SENT with version = sent version + 1 -> our send landed
+   *    (attributable): adopt it as confirmed and resend the wanted value;
+   * 4. anything else                  -> concurrent modification or
+   *    impossible attribution: flag a conflict, keep the wanted value.
+   *
+   * While the outcome is unknown the entity keeps its error status (no false
+   * "saved", launch blocked) and Retry re-runs this verification. The
+   * reconciliation never emits a business change: no history entry.
+   */
+  private reconcileIndeterminate(key: string): void {
     if (!this.refetch || this.rebasing || this.disposed) return;
-    const hasLocalWork =
+    const channels: Array<"data" | "note" | "title"> =
       key === TITLE_KEY
-        ? this.snapshot.titleDirty
-        : (() => {
-            const d = this.snapshot.slides[key];
-            return !!d && (d.dataDirty || d.noteDirty);
-          })();
-    if (hasLocalWork) return;
+        ? ["title"]
+        : (["data", "note"] as const).filter((c) => {
+            const i = this.intents.get(this.channelKey(key, c));
+            return !!i && (i.verifying || i.sentGen !== null);
+          });
+    if (channels.length === 0) return;
+    const wanted = new Map(channels.map((c) => [c, this.channelValue(key, c)] as const));
+    const sent = new Map(
+      channels.map((c) => {
+        const i = this.intent(this.channelKey(key, c));
+        return [c, { value: i.sentValue, version: i.sentVersion }] as const;
+      }),
+    );
+    const confirmed = new Map(channels.map((c) => [c, this.channelConfirmed(key, c)] as const));
+    for (const c of channels) this.intent(this.channelKey(key, c)).verifying = true;
     this.rebasing = true;
     void this.refetch()
       .then((fresh) => {
         if (this.disposed) return;
-        this.syncFromServer({
-          title: fresh.title,
-          titleVersion: fresh.titleVersion,
-          slides: fresh.slides,
-        });
+        for (const c of channels) {
+          const intent = this.intent(this.channelKey(key, c));
+          intent.verifying = false;
+          intent.sentGen = null;
+          intent.sentValue = null;
+          const server = this.channelServerValue(fresh, key, c);
+          if (!server) continue; // gone server-side: the sync conflict path applies
+          const w = wanted.get(c) ?? "";
+          const s = sent.get(c) ?? { value: null, version: 0 };
+          const cf = confirmed.get(c) ?? { value: "", version: 0 };
+          if (server.value === w) {
+            // 1. The server already holds what the user wants.
+            this.confirmChannel(key, c, server.value, server.version);
+            this.clearChannelError(key, c);
+            continue;
+          }
+          if (server.value === cf.value && server.version === cf.version) {
+            // 2. Nothing new landed: resend the wanted value, fresh version.
+            this.confirmChannel(key, c, server.value, server.version);
+            this.clearChannelError(key, c);
+            this.updateSchedule(key, true);
+            continue;
+          }
+          if (s.value !== null && server.value === s.value && server.version === s.version + 1) {
+            // 3. Our send landed: adopt it as confirmed, resend the wanted value.
+            this.confirmChannel(key, c, server.value, server.version);
+            this.clearChannelError(key, c);
+            this.updateSchedule(key, true);
+            continue;
+          }
+          // 4. Concurrent modification or impossible attribution.
+          this.flagChannelConflict(key, c);
+        }
+        this.publish();
       })
       .catch(() => {
-        // Network still down: keep the local state and the visible error.
+        // Re-read unavailable: keep the intent and the visible error status;
+        // Retry re-runs this verification.
+        this.publish();
       })
       .finally(() => {
         this.rebasing = false;
@@ -914,10 +1154,21 @@ export class DeckDraftStore {
     return { ok: false, firstProblemSlideId: s.order[0] ?? null };
   }
 
-  /** Retries a failed (non-conflict) slide save with the local draft. */
+  /** Retries a failed (non-conflict) slide save with the local draft. When
+   *  the failed send's outcome is indeterminate, Retry first re-runs the
+   *  server verification (spec commit 3): a blind resend would use a stale
+   *  version and conflict, or worse, overwrite a newer intent. */
   retrySlide(slideId: string): void {
     const d = this.snapshot.slides[slideId];
     if (!d || d.conflict) return;
+    const hasSendContext = (["data", "note"] as const).some((c) => {
+      const i = this.intents.get(this.channelKey(slideId, c));
+      return !!i && (i.verifying || i.sentGen !== null);
+    });
+    if (hasSendContext && this.refetch) {
+      this.reconcileIndeterminate(slideId);
+      return;
+    }
     this.mutateSlide(slideId, (copy) => {
       copy.error = null;
     });
@@ -928,6 +1179,11 @@ export class DeckDraftStore {
   retryTitle(): void {
     const s = this.snapshot;
     if (s.titleConflict) return;
+    const titleIntent = this.intents.get(TITLE_KEY);
+    if (titleIntent && (titleIntent.verifying || titleIntent.sentGen !== null) && this.refetch) {
+      this.reconcileIndeterminate(TITLE_KEY);
+      return;
+    }
     this.mutateTitle((copy) => {
       copy.titleError = null;
     });
@@ -949,6 +1205,14 @@ export class DeckDraftStore {
     forceSlideIds?: readonly string[];
   }): void {
     const force = new Set(input.forceSlideIds ?? []);
+    // An explicit server-version replacement invalidates the memorized send
+    // contexts of the reloaded entities: the reconciliation must not act on
+    // a send that the user has already discarded.
+    for (const id of force) {
+      this.intents.delete(this.channelKey(id, "data"));
+      this.intents.delete(this.channelKey(id, "note"));
+      if (id === TITLE_KEY) this.intents.delete(TITLE_KEY);
+    }
     const prev = this.snapshot;
     const slides: Record<string, SlideDraftState> = {};
     const order: string[] = [];
@@ -1036,6 +1300,8 @@ export class DeckDraftStore {
   /** Drops a slide draft and cancels its delayed writes (after a confirmed
    *  delete). */
   dropSlide(slideId: string): void {
+    this.intents.delete(this.channelKey(slideId, "data"));
+    this.intents.delete(this.channelKey(slideId, "note"));
     this.clearTimer(slideId);
     this.confirmedData.delete(slideId);
     this.confirmedNote.delete(slideId);

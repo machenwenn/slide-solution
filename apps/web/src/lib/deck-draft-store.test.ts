@@ -581,7 +581,11 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     expect(result.firstProblemSlideId).toBe("a");
   });
 
-  it("indeterminate write failure reloads the confirmed truth before declaring saved", async () => {
+  it("indeterminate loss after server commit preserves the newer intent and resends it (note)", async () => {
+    // The reproduced defect (spec commit 3): A confirmed, B sent, the author
+    // returns to A DURING the send, the server validates B but the response
+    // is lost. The old code replaced A with B and declared saved. Now the
+    // re-read attributes B to our send and resends the wanted A.
     const m = new FakeMutations();
     const reload = deferred<{
       title: string;
@@ -590,36 +594,209 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     }>();
     const refetch = vi.fn(() => reload.promise);
     const store = makeStore(m, [{ ...slide("a", "one"), speakerNotes: "A" }], { refetch });
+    const events: BusinessChange[] = [];
+    store.onBusinessChange((c) => events.push(c));
     const flight = deferred<NoteResult>();
     m.nextNote = flight;
     store.setSpeakerNote("a", "B");
     await vi.advanceTimersByTimeAsync(600);
-    // Back to the locally confirmed A while B's request is in flight.
+    // Back to the confirmed A while B's request is in flight: a NEWER intent
+    // even though the local dirty computation reads false.
     store.setSpeakerNote("a", "A");
-    // The response is lost: the server may have persisted B.
     flight.reject(new Error("response lost"));
-    await flushMicrotasks();
-    // The failure is visible while the reload is pending: no false "saved".
+    await flushMicrotasks(10);
+    // No false "saved" while the outcome is unknown; the draft keeps A.
     expect(store.getSnapshot().slides.a?.status).toBe("error");
+    expect(store.getSnapshot().slides.a?.speakerNotes).toBe("A");
     expect(refetch).toHaveBeenCalledTimes(1);
-    // The reload brings the server truth (B); only then is saved declared.
+    // The re-read shows B at version+1: attributable to our send. The store
+    // resends the wanted A with the fresh version (compensating write).
     reload.resolve({
       title: "Deck",
       titleVersion: 0,
-      slides: [{ ...slide("a", "one", 3), speakerNotes: "B" }],
+      slides: [{ ...slide("a", "one", 1), speakerNotes: "B" }],
     });
     await flushMicrotasks(10);
-    expect(store.getSnapshot().slides.a?.speakerNotes).toBe("B");
+    await vi.advanceTimersByTimeAsync(600);
+    await flushMicrotasks(10);
+    // Screen: A. Base: the compensating write carried A with the fresh version.
+    expect(store.getSnapshot().slides.a?.speakerNotes).toBe("A");
+    const lastNote = m.noteCalls[m.noteCalls.length - 1];
+    expect(lastNote?.note).toBe("A");
+    expect(lastNote?.version).toBe(1);
     expect(store.getSnapshot().slides.a?.status).toBe("saved");
+    // History: the reconciliation emitted no business change — only the two
+    // user inputs (B then A) were emitted.
+    expect(events.map((e) => e.kind)).toEqual(["note", "note"]);
+    // flushAll now succeeds: screen, base and flush agree on A.
+    expect((await store.flushAll()).ok).toBe(true);
   });
 
-  it("indeterminate failure with local unsaved work keeps the draft and does not refetch", async () => {
+  it("indeterminate loss before server commit confirms the wanted value without resend (content)", async () => {
+    const m = new FakeMutations();
+    const reload = deferred<{
+      title: string;
+      titleVersion: number;
+      slides: readonly SlideDraftInput[];
+    }>();
+    const refetch = vi.fn(() => reload.promise);
+    const store = makeStore(m, undefined, { refetch });
+    const flight = deferred<UpdateSlideResult>();
+    m.nextUpdateSlide = flight;
+    store.setSlideData("a", contentData("two"), null, true);
+    await vi.advanceTimersByTimeAsync(600);
+    // Back to A during the send; the response is lost but the server never
+    // applied B (re-read shows A, version unchanged).
+    store.setSlideData("a", contentData("one"), null, true);
+    flight.reject(new Error("response lost"));
+    await flushMicrotasks(10);
+    // While the outcome is unknown: error visible, draft kept, launch blocked.
+    expect(store.getSnapshot().slides.a?.status).toBe("error");
+    expect((await store.flushAll()).ok).toBe(false);
+    reload.resolve({
+      title: "Deck",
+      titleVersion: 0,
+      slides: [slide("a", "one", 0)],
+    });
+    await flushMicrotasks(10);
+    // Server === wanted: confirmed, no compensating resend needed.
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(m.updateSlideCalls).toHaveLength(1);
+    expect((store.getSnapshot().slides.a?.data as { body: string }).body).toBe("one");
+    expect(store.getSnapshot().slides.a?.status).toBe("saved");
+    expect((await store.flushAll()).ok).toBe(true);
+  });
+
+  it("indeterminate loss after commit resends the wanted title (title channel)", async () => {
+    const m = new FakeMutations();
+    const reload = deferred<{
+      title: string;
+      titleVersion: number;
+      slides: readonly SlideDraftInput[];
+    }>();
+    const refetch = vi.fn(() => reload.promise);
+    const store = makeStore(m, undefined, { refetch });
+    const flight = deferred<RenameResult>();
+    m.nextRename = flight;
+    store.setTitle("B title");
+    await vi.advanceTimersByTimeAsync(600);
+    store.setTitle("Deck");
+    flight.reject(new Error("response lost"));
+    await flushMicrotasks(10);
+    expect(store.getSnapshot().titleStatus).toBe("error");
+    expect(store.getSnapshot().title).toBe("Deck");
+    reload.resolve({
+      title: "B title",
+      titleVersion: 1,
+      slides: [slide("a", "one", 0), slide("b", "two", 0)],
+    });
+    await flushMicrotasks(10);
+    await vi.advanceTimersByTimeAsync(600);
+    await flushMicrotasks(10);
+    const lastRename = m.renameCalls[m.renameCalls.length - 1];
+    expect(lastRename?.title).toBe("Deck");
+    expect(lastRename?.version).toBe(1);
+    expect(store.getSnapshot().title).toBe("Deck");
+    expect(store.getSnapshot().titleStatus).toBe("saved");
+  });
+
+  it("indeterminate loss after commit resends the wanted duration (timer channel)", async () => {
     const m = new FakeMutations();
     const refetch = vi.fn(() =>
       Promise.resolve({
         title: "Deck",
         titleVersion: 0,
-        slides: [slide("a", "one", 3)],
+        slides: [{ ...slide("a", "one", 1), timerSeconds: 30 }],
+      }),
+    );
+    const store = makeStore(m, undefined, { refetch });
+    const flight = deferred<UpdateSlideResult>();
+    m.nextUpdateSlide = flight;
+    store.setSlideData("a", contentData("one"), 30, true);
+    await vi.advanceTimersByTimeAsync(600);
+    // Back to the original duration during the send.
+    store.setSlideData("a", contentData("one"), null, true);
+    flight.reject(new Error("response lost"));
+    await flushMicrotasks(10);
+    await flushMicrotasks(10);
+    await vi.advanceTimersByTimeAsync(600);
+    await flushMicrotasks(10);
+    const last = m.updateSlideCalls[m.updateSlideCalls.length - 1];
+    expect(last?.timerSeconds).toBeNull();
+    expect(last?.version).toBe(1);
+    expect(store.getSnapshot().slides.a?.timerSeconds).toBeNull();
+    expect(store.getSnapshot().slides.a?.status).toBe("saved");
+  });
+
+  it("keeps the intent and the error while the re-read is unavailable, and Retry re-verifies", async () => {
+    const m = new FakeMutations();
+    let failRead = true;
+    const refetch = vi.fn(() =>
+      failRead
+        ? Promise.reject(new Error("network down"))
+        : Promise.resolve({
+            title: "Deck",
+            titleVersion: 0,
+            slides: [{ ...slide("a", "one", 1), speakerNotes: "B" }],
+          }),
+    );
+    const store = makeStore(m, [{ ...slide("a", "one"), speakerNotes: "A" }], { refetch });
+    const flight = deferred<NoteResult>();
+    m.nextNote = flight;
+    store.setSpeakerNote("a", "B");
+    await vi.advanceTimersByTimeAsync(600);
+    store.setSpeakerNote("a", "A");
+    flight.reject(new Error("response lost"));
+    await flushMicrotasks(10);
+    // Re-read unavailable: intent kept, error visible, no false saved, launch blocked.
+    expect(store.getSnapshot().slides.a?.speakerNotes).toBe("A");
+    expect(store.getSnapshot().slides.a?.status).toBe("error");
+    expect((await store.flushAll()).ok).toBe(false);
+    // Retry with the network back: a REAL verification, then the compensating resend.
+    failRead = false;
+    store.retrySlide("a");
+    await flushMicrotasks(10);
+    await vi.advanceTimersByTimeAsync(600);
+    await flushMicrotasks(10);
+    const lastNote = m.noteCalls[m.noteCalls.length - 1];
+    expect(lastNote?.note).toBe("A");
+    expect(store.getSnapshot().slides.a?.speakerNotes).toBe("A");
+    expect(store.getSnapshot().slides.a?.status).toBe("saved");
+    expect((await store.flushAll()).ok).toBe(true);
+  });
+
+  it("flags a conflict and keeps the wanted value on a concurrent change C", async () => {
+    const m = new FakeMutations();
+    const refetch = vi.fn(() =>
+      Promise.resolve({
+        title: "Deck",
+        titleVersion: 0,
+        slides: [slide("a", "C-from-another-tab", 5)],
+      }),
+    );
+    const store = makeStore(m, undefined, { refetch });
+    const flight = deferred<UpdateSlideResult>();
+    m.nextUpdateSlide = flight;
+    store.setSlideData("a", contentData("B"), null, true);
+    await vi.advanceTimersByTimeAsync(600);
+    store.setSlideData("a", contentData("one"), null, true);
+    flight.reject(new Error("response lost"));
+    await flushMicrotasks(10);
+    await flushMicrotasks(10);
+    // Neither wanted, nor sent, nor last confirmed: attribution impossible.
+    expect(store.getSnapshot().slides.a?.conflict).toBe(true);
+    expect((store.getSnapshot().slides.a?.data as { body: string }).body).toBe("one");
+    expect(m.updateSlideCalls).toHaveLength(1);
+    expect((await store.flushAll()).ok).toBe(false);
+  });
+
+  it("indeterminate failure with local unsaved work re-verifies and resends the work", async () => {
+    const m = new FakeMutations();
+    const refetch = vi.fn(() =>
+      Promise.resolve({
+        title: "Deck",
+        titleVersion: 0,
+        slides: [slide("a", "one", 0)],
       }),
     );
     const store = makeStore(m, undefined, { refetch });
@@ -629,9 +806,16 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     await vi.advanceTimersByTimeAsync(600);
     flight.reject(new Error("response lost"));
     await flushMicrotasks(10);
-    expect(refetch).not.toHaveBeenCalled();
+    // The re-read shows the last confirmed value at an unchanged version:
+    // our send did not land, so the local work is resent with the fresh version.
+    expect(refetch).toHaveBeenCalledTimes(1);
+    await flushMicrotasks(10);
+    await vi.advanceTimersByTimeAsync(600);
+    await flushMicrotasks(10);
     expect((store.getSnapshot().slides.a?.data as { body: string }).body).toBe("local");
-    expect(store.getSnapshot().slides.a?.status).toBe("error");
+    const last = m.updateSlideCalls[m.updateSlideCalls.length - 1];
+    expect(last?.body).toBe("local");
+    expect(store.getSnapshot().slides.a?.status).toBe("saved");
   });
 
   it("adopts the canonical persisted value without a write loop when the server normalizes", async () => {

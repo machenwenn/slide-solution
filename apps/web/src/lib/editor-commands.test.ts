@@ -348,6 +348,91 @@ describe("CommandHistory × DeckDraftStore integration", () => {
     expect(calls.at(-1)?.body).toBe("original plus more");
   });
 
+  it("Ctrl+Z during a lost send keeps the intent and adds no history entry (spec commit 3)", async () => {
+    const slides: SlideDraftInput[] = [
+      {
+        id: "a",
+        data: { type: "content", title: "T", body: "original" },
+        timerSeconds: 30,
+        speakerNotes: null,
+        version: 0,
+      },
+    ];
+    const calls: Array<{ body: string; version: number }> = [];
+    let rejectFlight: ((e: unknown) => void) | null = null;
+    const store = new DeckDraftStore({
+      deckId: "deck1",
+      title: "Deck",
+      titleVersion: 0,
+      slides,
+      debounceMs: 600,
+      // The re-read shows our send landed: "typed" at version 1.
+      refetch: () =>
+        Promise.resolve({
+          title: "Deck",
+          titleVersion: 0,
+          slides: [
+            {
+              id: "a",
+              data: { type: "content", title: "T", body: "typed" },
+              timerSeconds: 30,
+              speakerNotes: null,
+              version: 1,
+            },
+          ],
+        }),
+      mutations: {
+        updateSlide: (input) => {
+          calls.push({
+            body: (input.data as { body: string }).body,
+            version: input.version,
+          });
+          if (calls.length === 1) {
+            return new Promise((_, reject) => {
+              rejectFlight = reject;
+            });
+          }
+          return Promise.resolve({
+            version: 100,
+            data: input.data,
+            timerSeconds: input.timerSeconds,
+          });
+        },
+        updateSpeakerNote: (input) =>
+          Promise.resolve({ version: 100, speakerNotes: input.note }),
+        renameDeck: (input) => Promise.resolve({ version: 100, title: input.title }),
+      },
+    });
+    const now = 0;
+    const history = new CommandHistory(createStoreApplier(store), { now: () => now });
+    store.onBusinessChange((change) => history.handle(change));
+
+    // Type B: one history entry; the debounced save goes out and hangs.
+    store.setSlideData("a", { type: "content", title: "T", body: "typed" }, 30, true, "30");
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    expect(calls).toHaveLength(1);
+    expect(history.undoDepth).toBe(1);
+
+    // Ctrl+Z while the send is in flight: the draft returns to "original".
+    await history.undo();
+    expect((store.getSnapshot().slides.a?.data as { body: string }).body).toBe("original");
+    expect(history.undoDepth).toBe(0);
+    expect(history.redoDepth).toBe(1);
+
+    // The response is lost; the re-read attributes our send (version 1) and
+    // the store resends the wanted "original" with the fresh version.
+    rejectFlight?.(new Error("response lost"));
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(calls.at(-1)?.body).toBe("original");
+    expect(calls.at(-1)?.version).toBe(1);
+    expect((store.getSnapshot().slides.a?.data as { body: string }).body).toBe("original");
+    expect(store.getSnapshot().slides.a?.status).toBe("saved");
+    // The reconciliation added NO history entry: the stacks are exactly as
+    // the undo left them.
+    expect(history.undoDepth).toBe(0);
+    expect(history.redoDepth).toBe(1);
+  });
+
   it("groups real keystrokes into one entry and ignores server acknowledgements", async () => {
     const { store } = makeStore();
     let now = 0;
