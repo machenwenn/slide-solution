@@ -257,6 +257,61 @@ async function main() {
     sessionRowAfter?.slides.find((s) => s.id === firstSlideId)?.data,
   );
 
+  // 10. restoreSlide (undo of a deletion): full content, position and note
+  //     restored under the structure token; rights verified; launched
+  //     session snapshots untouched.
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  const svRestore = g.data.structureVersion;
+  const target = g.data.slides[0];
+  const restoreInput = {
+    deckId,
+    structureVersion: svRestore,
+    position: 1,
+    type: target.type,
+    data: target.data,
+    timerSeconds: target.timerSeconds,
+    speakerNotes: "restored private note",
+  };
+  // Stale token refused.
+  r = await trpc("decks.restoreSlide", { ...restoreInput, structureVersion: svRestore - 1 }, cookie);
+  check("restore with a stale structure token is refused", isConflict(r), r.error);
+  // Non-owner refused.
+  const other = await register(`smoke-concurrency-other-${Date.now()}@example.com`);
+  r = await trpc("decks.restoreSlide", restoreInput, other.cookie);
+  check("restore by a non-owner is refused", r.status === 404 || r.error?.data?.code === "NOT_FOUND", r.error);
+  // Valid restore in the middle: content, note and position come back.
+  const countBefore = g.data.slides.length;
+  r = await trpc("decks.restoreSlide", restoreInput, cookie);
+  check("restore succeeds with a fresh token", !!r.data?.id, r.error);
+  const restoredId = r.data?.id;
+  check(
+    "restored slide carries content, duration and private note",
+    r.data?.data?.body === target.data?.body &&
+      r.data?.timerSeconds === target.timerSeconds &&
+      r.data?.speakerNotes === "restored private note",
+    r.data,
+  );
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  check("restore increments the structure token once", g.data.structureVersion === svRestore + 1, g.data.structureVersion);
+  check("restore inserts at the requested position", g.data.slides.length === countBefore + 1 && g.data.slides[1]?.id === restoredId, g.data.slides.map((s) => s.id));
+  check(
+    "positions remain a collision-free 0..n-1 after restore",
+    JSON.stringify(g.data.slides.map((s) => s.position)) ===
+      JSON.stringify(g.data.slides.map((_, i) => i)),
+    g.data.slides.map((s) => s.position),
+  );
+  // The launched session's frozen copies are untouched by the restore.
+  const sessionSlidesAfter = await prisma.sessionSlide.findMany({
+    where: { sessionId: sessionRow?.id },
+    orderBy: { position: "asc" },
+  });
+  check(
+    "launched session copies are untouched by a restore",
+    JSON.stringify(sessionSlidesAfter.map((s) => s.id)) ===
+      JSON.stringify(sessionRow?.slides.map((s) => s.id)),
+    sessionSlidesAfter.map((s) => s.id),
+  );
+
   await prisma.$disconnect();
   const failed = results.filter(([, ok]) => !ok).length;
   console.log(`\n${results.length - failed}/${results.length} checks passed`);

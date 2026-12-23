@@ -1,4 +1,4 @@
-import { normalizeSpeakerNote, speakerNoteSchema } from "@slide-solution/shared";
+import { normalizeSpeakerNote, speakerNoteSchema, type SlideData } from "@slide-solution/shared";
 import {
   TITLE_KEY,
   slideSnapshotJson,
@@ -18,30 +18,54 @@ import {
 export type CommandLabelKey =
   | "editor.action_rename"
   | "editor.action_edit_slide"
-  | "editor.action_edit_note";
+  | "editor.action_edit_note"
+  | "editor.action_move_slide"
+  | "editor.action_add_slide"
+  | "editor.action_delete_slide";
+
+/** Full business content of a slide for structural commands (add/delete
+ *  restore): everything needed to re-create the slide server-side. */
+export interface StructuralSlideSnapshot {
+  type: string;
+  data: SlideData;
+  timerSeconds: number | null;
+  timerText: string;
+  speakerNotes: string | null;
+  position: number;
+}
 
 /** One undoable action. `merge` folds a newer same-group entry (successive
  *  keystrokes of the same field) into this one, keeping the ORIGINAL before
  *  value; it returns null when the net effect is a no-op (the user typed
  *  back to the original value), in which case no entry is kept. */
 export interface CommandEntry {
-  /** Stable logical identity of the target entity (slide id or TITLE_KEY). */
+  /** Stable logical identity of the target entity (slide id or TITLE_KEY).
+   *  Resolved to the current server identity at execution time. */
   entityId: string;
   /** Typing-group identity: same entity + same field(s). */
   groupKey: string;
   labelKey: CommandLabelKey;
   /** Business value after the action; used to detect net no-ops on merge. */
   readonly afterValue: unknown;
-  undo(): void;
-  redo(): void;
+  undo(): void | Promise<void>;
+  redo(): void | Promise<void>;
   merge(next: CommandEntry): CommandEntry | null;
 }
 
-/** Applies business values back through the store's normal input path. */
+/** Applies business values back through the store's normal input path.
+ *  Structural methods are optional: the deck editor provides them (they need
+ *  the tRPC mutations); content replays only need the store. */
 export interface CommandApplier {
   applyTitle(title: string): void;
   applyNote(slideId: string, note: string | null): void;
   applySlide(slideId: string, snapshot: SlideBusinessSnapshot): void;
+  /** Moves the slide to a new index (server round-trip). */
+  applyMove?(slideId: string, toIndex: number): Promise<void>;
+  /** Deletes the slide server-side (server round-trip). */
+  applyDelete?(slideId: string): Promise<void>;
+  /** Re-creates a deleted slide with its full content; resolves with the NEW
+   *  server identity (server round-trip). */
+  applyRestore?(snapshot: StructuralSlideSnapshot): Promise<string>;
 }
 
 /** Builds the applier over a DeckDraftStore: replays go through the same
@@ -81,15 +105,44 @@ export class CommandHistory {
   private openGroup: { key: string; entry: CommandEntry; time: number } | null = null;
   private suspended = false;
   private applying = false;
+  private busyCount = 0;
   private guard: ((entry: CommandEntry) => boolean) | null = null;
+  /** Logical → current server identity. A restored slide gets a new server
+   *  id; prior commands keep targeting the logical id and resolve through
+   *  this map (chains are followed). */
+  private readonly identityMap = new Map<string, string>();
 
   constructor(
-    private readonly applier: CommandApplier,
+    private applier: CommandApplier,
     options: CommandHistoryOptions = {},
   ) {
     this.limit = options.limit ?? 100;
     this.groupMs = options.groupMs ?? 750;
     this.now = options.now ?? (() => Date.now());
+  }
+
+  /** Resolves a logical entity id to its current server identity. */
+  resolveEntity(entityId: string): string {
+    let id = entityId;
+    const seen = new Set<string>();
+    while (this.identityMap.has(id) && !seen.has(id)) {
+      seen.add(id);
+      id = this.identityMap.get(id) as string;
+    }
+    return id;
+  }
+
+  /** Updates the correspondence after a restore created a new server
+   *  identity: every prior command targeting the old id now resolves to the
+   *  new one. */
+  remapEntity(oldId: string, newId: string): void {
+    if (oldId !== newId) this.identityMap.set(oldId, newId);
+  }
+
+  /** True while an asynchronous (structural) replay is in flight: incompatible
+   *  actions are disabled until it reconciles. */
+  get busy(): boolean {
+    return this.busyCount > 0;
   }
 
   /** Blocks undo/redo of incompatible entries (e.g. an entity in conflict
@@ -98,8 +151,14 @@ export class CommandHistory {
     this.guard = guard;
   }
 
+  /** Adds structural applier methods (provided by the deck editor, which owns
+   *  the tRPC mutations) to the base store applier. */
+  extendApplier(extension: Partial<CommandApplier>): void {
+    this.applier = { ...this.applier, ...extension };
+  }
+
   private allowed(entry: CommandEntry | undefined): entry is CommandEntry {
-    return !!entry && (!this.guard || this.guard(entry));
+    return this.busyCount === 0 && !!entry && (!this.guard || this.guard(entry));
   }
 
   get canUndo(): boolean {
@@ -158,8 +217,8 @@ export class CommandHistory {
         groupKey: `note:${slideId}`,
         labelKey: "editor.action_edit_note",
         afterValue: to,
-        undo: () => this.applier.applyNote(slideId, from),
-        redo: () => this.applier.applyNote(slideId, to),
+        undo: () => this.applier.applyNote(this.resolveEntity(slideId), from),
+        redo: () => this.applier.applyNote(this.resolveEntity(slideId), to),
         merge: (next) => {
           const nextAfter = (next as { afterValue: string | null }).afterValue;
           return normalizeSpeakerNote(from) === normalizeSpeakerNote(nextAfter)
@@ -176,8 +235,8 @@ export class CommandHistory {
       groupKey,
       labelKey: "editor.action_edit_slide",
       afterValue: to,
-      undo: () => this.applier.applySlide(slideId, from),
-      redo: () => this.applier.applySlide(slideId, to),
+      undo: () => this.applier.applySlide(this.resolveEntity(slideId), from),
+      redo: () => this.applier.applySlide(this.resolveEntity(slideId), to),
       merge: (next) => {
         const nextAfter = (next as { afterValue: SlideBusinessSnapshot }).afterValue;
         return slideSnapshotJson(from) === slideSnapshotJson(nextAfter)
@@ -188,7 +247,9 @@ export class CommandHistory {
     return make(before, after);
   }
 
-  private record(entry: CommandEntry): void {
+  /** Records a pre-built entry (used by the deck editor for structural
+   *  commands, which are not store emissions). */
+  record(entry: CommandEntry): void {
     const now = this.now();
     const open = this.openGroup;
     if (
@@ -244,31 +305,51 @@ export class CommandHistory {
     this.closeGroup();
   }
 
-  undo(): CommandEntry | null {
+  /** Replays one entry function, covering synchronous store emissions with
+   *  the applying guard and tracking asynchronous (structural) replays with
+   *  the busy flag. Returns false when the replay failed. */
+  private async replay(fn: () => void | Promise<void>): Promise<boolean> {
+    this.busyCount += 1;
+    this.applying = true;
+    try {
+      const result = fn();
+      // Synchronous store emissions during the call are covered by the guard.
+      this.applying = false;
+      if (result instanceof Promise) await result;
+      return true;
+    } catch {
+      return false;
+    } finally {
+      this.applying = false;
+      this.busyCount -= 1;
+    }
+  }
+
+  async undo(): Promise<CommandEntry | null> {
     const entry = this.undoStack[this.undoStack.length - 1];
     if (!this.allowed(entry)) return null;
     this.undoStack.pop();
     this.closeGroup();
-    this.applying = true;
-    try {
-      entry.undo();
-    } finally {
-      this.applying = false;
+    const ok = await this.replay(() => entry.undo());
+    if (!ok) {
+      // A rejected replay (e.g. a failed restoration) keeps the command
+      // available for a retry — no loss, no duplicate.
+      this.undoStack.push(entry);
+      return null;
     }
     this.redoStack.push(entry);
     return entry;
   }
 
-  redo(): CommandEntry | null {
+  async redo(): Promise<CommandEntry | null> {
     const entry = this.redoStack[this.redoStack.length - 1];
     if (!this.allowed(entry)) return null;
     this.redoStack.pop();
     this.closeGroup();
-    this.applying = true;
-    try {
-      entry.redo();
-    } finally {
-      this.applying = false;
+    const ok = await this.replay(() => entry.redo());
+    if (!ok) {
+      this.redoStack.push(entry);
+      return null;
     }
     this.undoStack.push(entry);
     return entry;

@@ -79,12 +79,13 @@ export function DeckDraftProvider({
   useEffect(() => store.onBusinessChange((change) => history.handle(change)), [store, history]);
 
   // Commands targeting an entity in conflict (or gone) are suspended until
-  // the conflict is resolved.
+  // the conflict is resolved. Entity ids resolve through the history's
+  // identity map (a restored slide gets a new server identity).
   useEffect(() => {
     history.setGuard((entry) => {
       const snap = store.getSnapshot();
       if (entry.entityId === TITLE_KEY) return !snap.titleConflict;
-      const slide = snap.slides[entry.entityId];
+      const slide = snap.slides[history.resolveEntity(entry.entityId)];
       return !!slide && !slide.conflict;
     });
   }, [store, history]);

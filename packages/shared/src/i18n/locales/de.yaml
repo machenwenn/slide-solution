@@ -65,6 +65,9 @@ editor.history_invalidated: Das Neuladen hat Teile des Rückgängig-Verlaufs inv
 editor.action_rename: Präsentation umbenennen
 editor.action_edit_slide: Folie bearbeiten
 editor.action_edit_note: Sprechernotiz bearbeiten
+editor.action_move_slide: Folie verschieben
+editor.action_add_slide: Folie hinzufügen
+editor.action_delete_slide: Folie löschen
 editor.speaker_notes_label: Moderationsnotiz
 editor.speaker_notes_placeholder: Notiz für diese Folie eingeben…
 editor.speaker_notes_private: Nur für den Moderator sichtbar

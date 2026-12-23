@@ -4,6 +4,7 @@ import {
   CommandHistory,
   createStoreApplier,
   type CommandApplier,
+  type CommandEntry,
 } from "./editor-commands";
 import {
   DeckDraftStore,
@@ -87,17 +88,17 @@ function makeHistory(options: { limit?: number; groupMs?: number } = {}) {
 }
 
 describe("CommandHistory", () => {
-  it("records an entry and undoes/redoes it through the applier", () => {
+  it("records an entry and undoes/redoes it through the applier", async () => {
     const { applier, history } = makeHistory();
     history.handle(titleChange("Deck", "Renamed"));
     expect(history.canUndo).toBe(true);
     expect(history.canRedo).toBe(false);
     expect(history.undoLabelKey).toBe("editor.action_rename");
-    history.undo();
+    await history.undo();
     expect(applier.titles).toEqual(["Deck"]);
     expect(history.canUndo).toBe(false);
     expect(history.canRedo).toBe(true);
-    history.redo();
+    await history.redo();
     expect(applier.titles).toEqual(["Deck", "Renamed"]);
   });
 
@@ -110,16 +111,16 @@ describe("CommandHistory", () => {
     expect(history.undoDepth).toBe(100);
   });
 
-  it("clears the redo stack on a new effective change", () => {
+  it("clears the redo stack on a new effective change", async () => {
     const { history } = makeHistory();
     history.handle(titleChange("a", "b"));
-    history.undo();
+    await history.undo();
     expect(history.canRedo).toBe(true);
     history.handle(titleChange("b", "c"));
     expect(history.canRedo).toBe(false);
   });
 
-  it("groups successive keystrokes of the same field within 750ms into one entry", () => {
+  it("groups successive keystrokes of the same field within 750ms into one entry", async () => {
     const { applier, history, advance } = makeHistory();
     history.handle(slideChange("a", "", "h"));
     advance(300);
@@ -127,7 +128,7 @@ describe("CommandHistory", () => {
     advance(300);
     history.handle(slideChange("a", "he", "hel"));
     expect(history.undoDepth).toBe(1);
-    history.undo();
+    await history.undo();
     // The whole group undoes to the ORIGINAL value in one action.
     expect(applier.slides).toEqual([{ slideId: "a", body: "" }]);
   });
@@ -163,7 +164,7 @@ describe("CommandHistory", () => {
     expect(history.canUndo).toBe(false);
   });
 
-  it("counts a suspended composition as one action regardless of duration", () => {
+  it("counts a suspended composition as one action regardless of duration", async () => {
     const { applier, history, advance } = makeHistory();
     history.suspend();
     history.handle(slideChange("a", "", "你"));
@@ -173,55 +174,55 @@ describe("CommandHistory", () => {
     history.handle(slideChange("a", "你好", "你好世界"));
     history.resume();
     expect(history.undoDepth).toBe(1);
-    history.undo();
+    await history.undo();
     expect(applier.slides).toEqual([{ slideId: "a", body: "" }]);
     // After resume, the next keystroke starts a new group.
     history.handle(slideChange("a", "", "n"));
     expect(history.undoDepth).toBe(1);
   });
 
-  it("never re-records a command during its own replay", () => {
+  it("never re-records a command during its own replay", async () => {
     const { applier, history } = makeHistory();
     history.handle(titleChange("a", "b"));
     // Simulate the store emitting the replayed change back into the history.
     applier.onApplyTitle = () => history.handle(titleChange("b", "a"));
-    history.undo();
+    await history.undo();
     expect(history.undoDepth).toBe(0);
     expect(history.redoDepth).toBe(1);
   });
 
-  it("suspends commands targeting an entity blocked by the guard", () => {
+  it("suspends commands targeting an entity blocked by the guard", async () => {
     const { history } = makeHistory();
     history.handle(slideChange("a", "", "h"));
     history.handle(noteChange("b", null, "note"));
     history.setGuard((entry) => entry.entityId !== "b");
     // Top entry targets b: blocked.
     expect(history.canUndo).toBe(false);
-    expect(history.undo()).toBeNull();
+    expect(await history.undo()).toBeNull();
     // Invalidate b: the a entry becomes reachable again.
     history.invalidateEntity("b");
     expect(history.canUndo).toBe(true);
-    expect(history.undo()?.entityId).toBe("a");
+    expect((await history.undo())?.entityId).toBe("a");
   });
 
-  it("invalidates the entries of an explicitly reloaded entity on both stacks", () => {
+  it("invalidates the entries of an explicitly reloaded entity on both stacks", async () => {
     const { history } = makeHistory();
     history.handle(titleChange("a", "b"));
     history.closeGroup();
     history.handle(slideChange("a", "", "h"));
-    history.undo();
-    history.undo();
+    await history.undo();
+    await history.undo();
     expect(history.redoDepth).toBe(2);
     history.invalidateEntity(TITLE_KEY);
     expect(history.redoDepth).toBe(1);
-    expect(history.redo()?.entityId).toBe("a");
+    expect((await history.redo())?.entityId).toBe("a");
   });
 
-  it("exposes label keys for tooltips", () => {
+  it("exposes label keys for tooltips", async () => {
     const { history } = makeHistory();
     history.handle(noteChange("a", null, "n"));
     expect(history.undoLabelKey).toBe("editor.action_edit_note");
-    history.undo();
+    await history.undo();
     expect(history.redoLabelKey).toBe("editor.action_edit_note");
   });
 });
@@ -281,7 +282,7 @@ describe("CommandHistory × DeckDraftStore integration", () => {
     store.setSlideData("a", { type: "content", title: "T", body: "original plus more" }, 30, true, "30");
     now += 100;
     history.closeGroup();
-    history.undo();
+    await history.undo();
     const draft = store.getSnapshot().slides.a;
     expect((draft?.data as { body: string }).body).toBe("original plus");
     expect(draft?.dataDirty).toBe(false);
@@ -290,7 +291,7 @@ describe("CommandHistory × DeckDraftStore integration", () => {
 
     // Redo re-applies the typed value through the same path: dirty, and the
     // normal debounced save persists it with a NEW version.
-    history.redo();
+    await history.redo();
     expect((store.getSnapshot().slides.a?.data as { body: string }).body).toBe("original plus more");
     expect(store.getSnapshot().slides.a?.dataDirty).toBe(true);
     now += 1000;
@@ -317,5 +318,215 @@ describe("CommandHistory × DeckDraftStore integration", () => {
     await new Promise((resolve) => setTimeout(resolve, 700));
     expect(history.undoDepth).toBe(1);
     expect(history.canUndo).toBe(true);
+  });
+});
+
+describe("CommandHistory structural commands (spec commit 6)", () => {
+  /** Fake structural applier simulating server identities: restores create a
+   *  new id, moves/deletes target the resolved id. */
+  class FakeStructuralApplier extends FakeApplier {
+    moves: Array<{ slideId: string; toIndex: number }> = [];
+    deletes: string[] = [];
+    restores: Array<{ position: number; body: string }> = [];
+    failNextRestore = false;
+    private nextId = 1;
+
+    applyMove(slideId: string, toIndex: number): Promise<void> {
+      this.moves.push({ slideId, toIndex });
+      return Promise.resolve();
+    }
+    applyDelete(slideId: string): Promise<void> {
+      this.deletes.push(slideId);
+      return Promise.resolve();
+    }
+    applyRestore(snapshot: { position: number; data: unknown }): Promise<string> {
+      if (this.failNextRestore) {
+        this.failNextRestore = false;
+        return Promise.reject(new Error("restore rejected"));
+      }
+      this.restores.push({
+        position: snapshot.position,
+        body: (snapshot.data as { body: string }).body,
+      });
+      return Promise.resolve(`server-${this.nextId++}`);
+    }
+  }
+
+  function makeStructural() {
+    const now = 0;
+    const applier = new FakeStructuralApplier();
+    const history = new CommandHistory(applier, { now: () => now });
+    return { applier, history };
+  }
+
+  function moveEntry(
+    history: CommandHistory,
+    slideId: string,
+    fromIndex: number,
+    toIndex: number,
+  ): CommandEntry {
+    return {
+      entityId: slideId,
+      groupKey: `move:${slideId}`,
+      labelKey: "editor.action_move_slide",
+      afterValue: toIndex,
+      undo: () => applierApplyMove(history, slideId, fromIndex),
+      redo: () => applierApplyMove(history, slideId, toIndex),
+      merge: () => null,
+    };
+  }
+  // The applier is reached through the history's extended applier in the app;
+  // tests call the fake directly with the resolved id.
+  let currentApplier: FakeStructuralApplier | null = null;
+  function applierApplyMove(history: CommandHistory, slideId: string, toIndex: number) {
+    return currentApplier?.applyMove(history.resolveEntity(slideId), toIndex);
+  }
+
+  it("undoes and redoes a move through the resolved identity", async () => {
+    const { applier, history } = makeStructural();
+    currentApplier = applier;
+    history.record(moveEntry(history, "s1", 0, 2));
+    expect(history.undoDepth).toBe(1);
+    await history.undo();
+    expect(applier.moves).toEqual([{ slideId: "s1", toIndex: 0 }]);
+    await history.redo();
+    expect(applier.moves).toEqual([
+      { slideId: "s1", toIndex: 0 },
+      { slideId: "s1", toIndex: 2 },
+    ]);
+  });
+
+  it("restores a deleted slide with a new identity and remaps prior commands", async () => {
+    const { applier, history } = makeStructural();
+    currentApplier = applier;
+    // A prior content command targets the slide.
+    history.handle(slideChange("s1", "", "edited"));
+    history.closeGroup();
+    // The delete command captures the full content.
+    const snapshot = { position: 1, data: { type: "content", title: "T", body: "edited" } };
+    history.record({
+      entityId: "s1",
+      groupKey: "delete:s1",
+      labelKey: "editor.action_delete_slide",
+      afterValue: null,
+      undo: async () => {
+        const newId = await applier.applyRestore(snapshot);
+        history.remapEntity("s1", newId);
+      },
+      redo: () => applier.applyDelete(history.resolveEntity("s1")),
+      merge: () => null,
+    });
+    expect(history.undoDepth).toBe(2);
+    // Undo the delete: restored with a new server identity.
+    await history.undo();
+    expect(applier.restores).toEqual([{ position: 1, body: "edited" }]);
+    expect(history.resolveEntity("s1")).toBe("server-1");
+    // The PRIOR content command now resolves to the new identity.
+    await history.undo();
+    expect(applier.slides).toEqual([{ slideId: "server-1", body: "" }]);
+    // Redo the content command, then redo the delete: targets the new id.
+    await history.redo();
+    await history.redo();
+    expect(applier.deletes).toEqual(["server-1"]);
+  });
+
+  it("keeps the command available when a restoration is rejected, without duplicates", async () => {
+    const { applier, history } = makeStructural();
+    currentApplier = applier;
+    history.record({
+      entityId: "s1",
+      groupKey: "delete:s1",
+      labelKey: "editor.action_delete_slide",
+      afterValue: null,
+      undo: async () => {
+        const newId = await applier.applyRestore({ position: 0, data: { body: "x" } });
+        history.remapEntity("s1", newId);
+      },
+      redo: () => applier.applyDelete(history.resolveEntity("s1")),
+      merge: () => null,
+    });
+    applier.failNextRestore = true;
+    // The failed undo keeps the command on the undo stack.
+    expect(await history.undo()).toBeNull();
+    expect(history.undoDepth).toBe(1);
+    expect(history.canRedo).toBe(false);
+    // The retry succeeds exactly once.
+    await history.undo();
+    expect(applier.restores).toHaveLength(1);
+    expect(history.redoDepth).toBe(1);
+    expect(history.undoDepth).toBe(0);
+  });
+
+  it("disables incompatible actions while an async replay is in flight", async () => {
+    const { applier, history } = makeStructural();
+    currentApplier = applier;
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    history.record({
+      entityId: "s1",
+      groupKey: "move:s1",
+      labelKey: "editor.action_move_slide",
+      afterValue: 1,
+      undo: () => gate,
+      redo: () => Promise.resolve(),
+      merge: () => null,
+    });
+    const pending = history.undo();
+    expect(history.busy).toBe(true);
+    expect(history.canUndo).toBe(false);
+    expect(history.canRedo).toBe(false);
+    release();
+    await pending;
+    expect(history.busy).toBe(false);
+    expect(history.canRedo).toBe(true);
+  });
+
+  it("determining scenario: edit, move, delete, undo x3, redo x3", async () => {
+    const { applier, history } = makeStructural();
+    currentApplier = applier;
+    // 1. Modify the slide (content command via a store emission).
+    history.handle(slideChange("s1", "original", "edited"));
+    history.closeGroup();
+    // 2. Move it.
+    history.record(moveEntry(history, "s1", 0, 2));
+    // 3. Delete it.
+    const snapshot = { position: 2, data: { type: "content", title: "T", body: "edited" } };
+    history.record({
+      entityId: "s1",
+      groupKey: "delete:s1",
+      labelKey: "editor.action_delete_slide",
+      afterValue: null,
+      undo: async () => {
+        const newId = await applier.applyRestore(snapshot);
+        history.remapEntity("s1", newId);
+      },
+      redo: () => applier.applyDelete(history.resolveEntity("s1")),
+      merge: () => null,
+    });
+    expect(history.undoDepth).toBe(3);
+
+    // Undo x3: delete restored (new id), move undone, edit undone.
+    await history.undo();
+    expect(applier.restores).toEqual([{ position: 2, body: "edited" }]);
+    const restoredId = history.resolveEntity("s1");
+    await history.undo();
+    expect(applier.moves.at(-1)).toEqual({ slideId: restoredId, toIndex: 0 });
+    await history.undo();
+    expect(applier.slides.at(-1)).toEqual({ slideId: restoredId, body: "original" });
+    expect(history.undoDepth).toBe(0);
+    expect(history.redoDepth).toBe(3);
+
+    // Redo x3: edit re-applied, move re-applied, delete re-applied — all
+    // targeting the restored identity.
+    await history.redo();
+    expect(applier.slides.at(-1)).toEqual({ slideId: restoredId, body: "edited" });
+    await history.redo();
+    expect(applier.moves.at(-1)).toEqual({ slideId: restoredId, toIndex: 2 });
+    await history.redo();
+    expect(applier.deletes).toEqual([restoredId]);
+    expect(history.undoDepth).toBe(3);
+    expect(history.redoDepth).toBe(0);
   });
 });

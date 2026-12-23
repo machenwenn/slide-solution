@@ -260,6 +260,65 @@ export const decksRouter = router({
       }
     }),
 
+  /** Restores a deleted slide with its full business content (data, duration,
+   *  private note) at a given position — used by undo. The server verifies
+   *  ownership and the structure token, and creates a NEW slide identity:
+   *  callers map their logical identity to the returned id. SessionSlide
+   *  copies of already-launched sessions are never touched. */
+  restoreSlide: protectedProcedure
+    .input(
+      z.object({
+        deckId: z.string().min(1),
+        structureVersion: versionSchema,
+        position: z.number().int().min(0),
+        type: z.enum(SLIDE_TYPES),
+        data: slideDataSchema,
+        timerSeconds: slideTimerSchema.nullish(),
+        speakerNotes: speakerNoteSchema.nullable(),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const deck = await ownedDeck(ctx.user.id, input.deckId);
+      if (input.data.type !== input.type) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
+      }
+      if (hasSlideTimer(input.type) && input.timerSeconds == null) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
+      }
+      return prisma.$transaction(async (tx) => {
+        await claimStructureVersion(tx, deck.id, ctx.user.id, input.structureVersion);
+        const existing = await tx.slide.findMany({
+          where: { deckId: deck.id },
+          orderBy: { position: "asc" },
+          select: { id: true },
+        });
+        const pos = Math.max(0, Math.min(input.position, existing.length));
+        // Collision-safe two-phase repositioning around the restored slide.
+        for (const [i, s] of existing.entries()) {
+          await tx.slide.update({ where: { id: s.id }, data: { position: -(i + 1) } });
+        }
+        const created = await tx.slide.create({
+          data: {
+            deckId: deck.id,
+            position: -(existing.length + 1),
+            type: input.type,
+            data: input.data,
+            timerSeconds: effectiveSlideTimer(input.type, input.timerSeconds ?? null),
+            speakerNotes: normalizeSpeakerNote(input.speakerNotes),
+          },
+        });
+        const order = [
+          ...existing.slice(0, pos).map((s) => s.id),
+          created.id,
+          ...existing.slice(pos).map((s) => s.id),
+        ];
+        for (const [i, id] of order.entries()) {
+          await tx.slide.update({ where: { id }, data: { position: i } });
+        }
+        return tx.slide.findUniqueOrThrow({ where: { id: created.id } });
+      });
+    }),
+
   deleteSlide: protectedProcedure
     .input(
       z.object({
