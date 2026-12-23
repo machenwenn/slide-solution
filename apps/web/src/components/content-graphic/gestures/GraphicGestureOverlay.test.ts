@@ -1,0 +1,83 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { GraphicGestureOverlay } from "./GraphicGestureOverlay";
+import type { GestureItem, GestureViewport } from "./types";
+
+const viewport: GestureViewport = {
+  logicalSize: { width: 1600, height: 900 },
+  content: { x: 100, y: 50, width: 800, height: 450 },
+};
+
+const items: GestureItem[] = [
+  {
+    id: "bottom",
+    rect: { x: 0, y: 0, width: 400, height: 300 },
+    zone: { x: 0, y: 0, width: 1600, height: 900 },
+    minWidth: 50,
+    minHeight: 50,
+    groupId: null,
+    operations: { move: true, resize: true, ratioLockable: false },
+  },
+  {
+    id: "top",
+    rect: { x: 200, y: 100, width: 400, height: 300 },
+    zone: { x: 0, y: 0, width: 1600, height: 900 },
+    minWidth: 50,
+    minHeight: 50,
+    groupId: null,
+    operations: { move: true, resize: false, ratioLockable: false },
+  },
+];
+
+function render(overrides: Partial<Parameters<typeof GraphicGestureOverlay>[0]> = {}) {
+  return renderToStaticMarkup(
+    createElement(GraphicGestureOverlay, {
+      items,
+      selectedId: "bottom",
+      viewport,
+      labels: {
+        background: "Slide background",
+        element: (id) => `Select ${id}`,
+        edit: (id) => `Edit ${id}`,
+        resizeHandle: (corner) => `Resize ${corner}`,
+      },
+      onSelect: () => undefined,
+      onPreview: () => undefined,
+      onCommit: () => undefined,
+      onCancel: () => undefined,
+      onEditRequest: () => undefined,
+      ...overrides,
+    }),
+  );
+}
+
+describe("GraphicGestureOverlay", () => {
+  it("renders controlled cards in painting order with logical-to-client geometry", () => {
+    const html = render();
+    expect(html.indexOf('data-gesture-id="bottom"')).toBeLessThan(html.indexOf('data-gesture-id="top"'));
+    expect(html).toContain('aria-label="Select bottom"');
+    expect(html).toContain('aria-description="Edit bottom"');
+    expect(html).toContain("left:100px");
+    expect(html).toContain("top:50px");
+    expect(html).toContain("width:200px");
+    expect(html).toContain("height:150px");
+  });
+
+  it("shows four 44px handles only for a selected resizable item", () => {
+    const html = render();
+    expect(html.match(/data-resize-handle=/g)).toHaveLength(4);
+    expect(html).toContain("h-11 w-11");
+    expect(render({ selectedId: "top" })).not.toContain("data-resize-handle=");
+  });
+
+  it("leaves editing and disabled zones transparent to pointers and focus", () => {
+    const editing = render({ editingId: "bottom" });
+    expect(editing).toContain("pointer-events:none");
+    expect(editing).toContain('tabindex="-1"');
+    expect(editing).not.toContain("data-resize-handle=");
+    const disabled = render({ disabled: true });
+    expect(disabled).toContain('aria-disabled="true"');
+    expect(disabled).not.toContain("data-resize-handle=");
+  });
+});
