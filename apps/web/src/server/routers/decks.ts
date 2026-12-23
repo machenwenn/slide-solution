@@ -92,7 +92,9 @@ async function claimOperationKey(
     kind: string;
     payload: unknown;
   },
-): Promise<{ replayed: { slideIds: string[] } | { ok: true } | null }> {
+): Promise<{
+  replayed: { slideIds: string[]; structureVersion: number } | { ok: true } | null;
+}> {
   await tx.structuralOperation.deleteMany({
     where: { createdAt: { lt: new Date(Date.now() - OPERATION_RETENTION_MS) } },
   });
@@ -121,7 +123,11 @@ async function claimOperationKey(
     await tx.structuralOperation.delete({ where: { key: input.key } });
     return { replayed: null };
   }
-  return { replayed: JSON.parse(existing.resultJson) as { slideIds: string[] } | { ok: true } };
+  return {
+    replayed: JSON.parse(existing.resultJson) as
+      | { slideIds: string[]; structureVersion: number }
+      | { ok: true },
+  };
 }
 
 /** Stores the operation result in the registry, in the same transaction as
@@ -129,7 +135,7 @@ async function claimOperationKey(
 async function recordOperationResult(
   tx: Prisma.TransactionClient,
   key: string,
-  result: { slideIds: string[] } | { ok: true },
+  result: { slideIds: string[]; structureVersion: number } | { ok: true },
 ): Promise<void> {
   await tx.structuralOperation.update({
     where: { key },
@@ -164,7 +170,7 @@ async function claimStructureVersion(
   deckId: string,
   ownerId: string,
   expected: number,
-) {
+): Promise<number> {
   const result = await tx.deck.updateMany({
     where: { id: deckId, ownerId, structureVersion: expected },
     data: { structureVersion: { increment: 1 } },
@@ -174,6 +180,23 @@ async function claimStructureVersion(
       code: "CONFLICT",
       message: "Slide structure modified in another tab",
     });
+  }
+  return expected + 1;
+}
+
+/** V1 contract: a stable media reference must belong to the deck — rights and
+ *  compatibility are checked server-side, never trusted from the client. */
+async function assertMediaRights(
+  tx: Prisma.TransactionClient,
+  deckId: string,
+  imageId: string,
+): Promise<void> {
+  const media = await tx.media.findFirst({
+    where: { id: imageId, ownerDeckId: deckId },
+    select: { id: true },
+  });
+  if (!media) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Media does not belong to this deck" });
   }
 }
 
@@ -257,15 +280,26 @@ export const decksRouter = router({
         });
         if (claim.replayed && "slideIds" in claim.replayed) {
           // Identical retry of an already-committed add: return the original
-          // result (re-read rows; the registry never stores note contents).
+          // COMPLETE result (re-read rows; the registry never stores note
+          // contents).
           const rows = await replayedSlides(tx, deck.id, claim.replayed.slideIds);
           const first = rows[0];
           if (!first) throw new TRPCError({ code: "CONFLICT", message: "Replayed add is gone" });
-          return first;
+          return {
+            ...first,
+            createdSlideIds: claim.replayed.slideIds,
+            createdSlides: rows,
+            structureVersion: claim.replayed.structureVersion,
+          };
         }
         // Token verified and incremented in the same transaction as the
         // creation: two tabs cannot interleave adds silently.
-        await claimStructureVersion(tx, deck.id, ctx.user.id, input.structureVersion);
+        const newVersion = await claimStructureVersion(
+          tx,
+          deck.id,
+          ctx.user.id,
+          input.structureVersion,
+        );
         const count = await tx.slide.count({ where: { deckId: deck.id } });
         const timerSeconds = effectiveSlideTimer(input.type, null);
         const slide = await tx.slide.create({
@@ -281,6 +315,7 @@ export const decksRouter = router({
         // leaderboard slide right after it in the panel (the user can freely
         // delete it or add more).
         const createdIds = [slide.id];
+        const createdSlides = [slide];
         if (isQuizCategory(input.type)) {
           const leaderboard = await tx.slide.create({
             data: {
@@ -292,9 +327,22 @@ export const decksRouter = router({
             },
           });
           createdIds.push(leaderboard.id);
+          createdSlides.push(leaderboard);
         }
-        await recordOperationResult(tx, input.operationKey, { slideIds: createdIds });
-        return slide;
+        await recordOperationResult(tx, input.operationKey, {
+          slideIds: createdIds,
+          structureVersion: newVersion,
+        });
+        // The COMPLETE creation result (spec commit 6): the main slide keeps
+        // its top-level fields (existing callers keep working), plus every
+        // really created id, their order and content, and the confirmed
+        // structure version — one user action, one business transaction.
+        return {
+          ...slide,
+          createdSlideIds: createdIds,
+          createdSlides,
+          structureVersion: newVersion,
+        };
       });
     }),
 
@@ -427,7 +475,13 @@ export const decksRouter = router({
           if (!first) throw new TRPCError({ code: "CONFLICT", message: "Replayed restore is gone" });
           return first;
         }
-        await claimStructureVersion(tx, deck.id, ctx.user.id, input.structureVersion);
+        if (input.imageId) await assertMediaRights(tx, deck.id, input.imageId);
+        const newVersion = await claimStructureVersion(
+          tx,
+          deck.id,
+          ctx.user.id,
+          input.structureVersion,
+        );
         const existing = await tx.slide.findMany({
           where: { deckId: deck.id },
           orderBy: { position: "asc" },
@@ -457,8 +511,194 @@ export const decksRouter = router({
         for (const [i, id] of order.entries()) {
           await tx.slide.update({ where: { id }, data: { position: i } });
         }
-        await recordOperationResult(tx, input.operationKey, { slideIds: [created.id] });
+        await recordOperationResult(tx, input.operationKey, {
+          slideIds: [created.id],
+          structureVersion: newVersion,
+        });
         return tx.slide.findUniqueOrThrow({ where: { id: created.id } });
+      });
+    }),
+
+  /** Group delete (spec commit 6): undo of an add removes EXACTLY the objects
+   *  that action created — one business transaction, one structure version
+   *  increment, all-or-nothing. A missing element (e.g. the auto-leaderboard
+   *  already deleted elsewhere) refuses the WHOLE operation: no partial
+   *  state is ever published. */
+  deleteSlides: protectedProcedure
+    .input(
+      z.object({
+        deckId: z.string().min(1),
+        slideIds: z.array(z.string().min(1)).min(1),
+        structureVersion: versionSchema,
+        operationKey: z.string().min(1),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const deck = await ownedDeck(ctx.user.id, input.deckId);
+      // Canonical payload: the sorted unique id set (the order of the ids does
+      // not change the effect).
+      const slideIds = [...new Set(input.slideIds)].sort();
+      await prisma.$transaction(async (tx) => {
+        const claim = await claimOperationKey(tx, {
+          key: input.operationKey,
+          deckId: deck.id,
+          ownerId: ctx.user.id,
+          kind: "deleteSlides",
+          payload: { slideIds },
+        });
+        if (claim.replayed) return; // identical retry: the group delete already happened
+        // All-or-nothing: every element must exist and belong to the deck.
+        const rows = await tx.slide.findMany({
+          where: { deckId: deck.id, id: { in: slideIds } },
+          select: { id: true },
+        });
+        if (rows.length !== slideIds.length) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
+        }
+        await claimStructureVersion(tx, deck.id, ctx.user.id, input.structureVersion);
+        const remaining = await tx.slide.findMany({
+          where: { deckId: deck.id, id: { notIn: slideIds } },
+          orderBy: { position: "asc" },
+        });
+        await tx.slide.deleteMany({ where: { deckId: deck.id, id: { in: slideIds } } });
+        // Collision-safe two-phase repositioning inside the same transaction.
+        for (const [i, s] of remaining.entries()) {
+          await tx.slide.update({ where: { id: s.id }, data: { position: -(i + 1) } });
+        }
+        for (const [i, s] of remaining.entries()) {
+          await tx.slide.update({ where: { id: s.id }, data: { position: i } });
+        }
+        await recordOperationResult(tx, input.operationKey, { ok: true });
+      });
+      return { ok: true as const };
+    }),
+
+  /** Group restore (spec commit 6): redo of an add re-creates the created
+   *  objects TOGETHER, once, at their expected positions — one business
+   *  transaction, one structure version increment, all-or-nothing. NO
+   *  automatic leaderboard insertion happens during a restoration: the group
+   *  members are exactly the ones the creation history recorded, never
+   *  identified by proximity or type alone. */
+  restoreSlides: protectedProcedure
+    .input(
+      z.object({
+        deckId: z.string().min(1),
+        structureVersion: versionSchema,
+        operationKey: z.string().min(1),
+        slides: z
+          .array(
+            z.object({
+              position: z.number().int().min(0),
+              type: z.enum(SLIDE_TYPES),
+              data: slideDataSchema,
+              timerSeconds: slideTimerSchema.nullish(),
+              speakerNotes: speakerNoteSchema.nullable(),
+              imageId: assetIdSchema.nullish(),
+            }),
+          )
+          .min(1),
+      }),
+    )
+    .mutation(async ({ ctx, input }) => {
+      const deck = await ownedDeck(ctx.user.id, input.deckId);
+      for (const member of input.slides) {
+        if (member.data.type !== member.type) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
+        }
+        if (hasSlideTimer(member.type) && member.timerSeconds == null) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
+        }
+      }
+      return prisma.$transaction(async (tx) => {
+        const claim = await claimOperationKey(tx, {
+          key: input.operationKey,
+          deckId: deck.id,
+          ownerId: ctx.user.id,
+          kind: "restoreSlides",
+          payload: {
+            slides: input.slides.map((m) => ({
+              position: m.position,
+              type: m.type,
+              data: m.data,
+              timerSeconds: m.timerSeconds ?? null,
+              speakerNotes: m.speakerNotes,
+              imageId: m.imageId ?? null,
+            })),
+          },
+        });
+        if (claim.replayed && "slideIds" in claim.replayed) {
+          const rows = await replayedSlides(tx, deck.id, claim.replayed.slideIds);
+          return {
+            createdSlides: rows,
+            createdSlideIds: claim.replayed.slideIds,
+            structureVersion: claim.replayed.structureVersion,
+          };
+        }
+        for (const member of input.slides) {
+          if (member.imageId) await assertMediaRights(tx, deck.id, member.imageId);
+        }
+        const newVersion = await claimStructureVersion(
+          tx,
+          deck.id,
+          ctx.user.id,
+          input.structureVersion,
+        );
+        const existing = await tx.slide.findMany({
+          where: { deckId: deck.id },
+          orderBy: { position: "asc" },
+          select: { id: true },
+        });
+        // Collision-safe two-phase repositioning around the restored group.
+        for (const [i, s] of existing.entries()) {
+          await tx.slide.update({ where: { id: s.id }, data: { position: -(i + 1) } });
+        }
+        // Members are inserted in ascending expected-position order, each
+        // clamped into the current order — deterministic and adjacent for a
+        // group that was created together. The created ids are returned in
+        // INPUT order so the caller can remap every identity.
+        const members = input.slides
+          .map((m, index) => ({ m, index }))
+          .sort((a, b) => a.m.position - b.m.position);
+        const order = existing.map((s) => s.id);
+        const createdIds: string[] = Array.from({ length: input.slides.length }, () => "");
+        for (const [k, { m, index }] of members.entries()) {
+          const created = await tx.slide.create({
+            data: {
+              deckId: deck.id,
+              position: -(existing.length + k + 1),
+              type: m.type,
+              data: m.data,
+              timerSeconds: effectiveSlideTimer(m.type, m.timerSeconds ?? null),
+              speakerNotes: normalizeSpeakerNote(m.speakerNotes),
+              imageId: m.imageId ?? null,
+            },
+          });
+          createdIds[index] = created.id;
+          const pos = Math.max(0, Math.min(m.position, order.length));
+          order.splice(pos, 0, created.id);
+        }
+        for (const [i, id] of order.entries()) {
+          await tx.slide.update({ where: { id }, data: { position: i } });
+        }
+        await recordOperationResult(tx, input.operationKey, {
+          slideIds: createdIds,
+          structureVersion: newVersion,
+        });
+        const rows = await tx.slide.findMany({
+          where: { deckId: deck.id, id: { in: createdIds } },
+        });
+        const byId = new Map(rows.map((r) => [r.id, r]));
+        return {
+          createdSlides: createdIds.map((id) => {
+            const row = byId.get(id);
+            if (!row) {
+              throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Restored row missing" });
+            }
+            return row;
+          }),
+          createdSlideIds: createdIds,
+          structureVersion: newVersion,
+        };
       });
     }),
 

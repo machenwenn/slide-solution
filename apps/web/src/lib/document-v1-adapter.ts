@@ -177,6 +177,54 @@ export function buildRestoreSlideInput(
   };
 }
 
+/** Mutation construction: the restoreSlides (group) input for several slides
+ *  of the document (spec commit 6). Each member keeps its expected position;
+ *  the group link comes from the creation history, never from proximity or
+ *  type. Invalid captured content refuses here instead of reaching the
+ *  server. */
+export function buildRestoreSlidesInput(
+  document: PresentationDocumentV1,
+  slideIds: readonly string[],
+  structureVersion: number,
+  positions: Readonly<Record<string, number>>,
+  operationKey?: string,
+): {
+  deckId: string;
+  structureVersion: number;
+  operationKey: string;
+  slides: Array<{
+    position: number;
+    type: SlideData["type"];
+    data: SlideData;
+    timerSeconds: number | null;
+    speakerNotes: string | null;
+    imageId: string | null;
+  }>;
+} {
+  assertWritableDocument(document);
+  const slides = slideIds.map((slideId) => {
+    const slide = document.slides[slideId];
+    if (!slide) throw new Error(`Slide ${slideId} is not in the document`);
+    if (!document.slideOrder.includes(slideId)) {
+      throw new Error(`Slide ${slideId} is not in the document order`);
+    }
+    return {
+      position: positions[slideId] ?? document.slideOrder.indexOf(slideId),
+      type: slide.data.type,
+      data: slide.data,
+      timerSeconds: slide.timerSeconds,
+      speakerNotes: slide.speakerNotes,
+      imageId: slide.imageId,
+    };
+  });
+  return {
+    deckId: document.id,
+    structureVersion,
+    operationKey: operationKey ?? crypto.randomUUID(),
+    slides,
+  };
+}
+
 /** Mutation construction: the updateSlide input for one slide of the
  *  document. The expected version comes from the synchronization layer. */
 export function buildUpdateSlideInput(

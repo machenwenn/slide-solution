@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useReducer, useRef, useState, type PointerEventHandler } from "react";
-import { APP_NAME, correctIndexesOf, normalizeSpeakerNote, parsePresentationDocumentV1, parseSlideData, slideCategory, slideDisplayTitle, slideDocumentV1Schema, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideTypeName } from "@slide-solution/shared";
+import { APP_NAME, correctIndexesOf, normalizeSpeakerNote, parsePresentationDocumentV1, parseSlideData, slideCategory, slideDisplayTitle, slideDocumentV1Schema, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideDocumentV1, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { slidePreviewProps } from "@/components/slides/preview";
@@ -12,7 +12,7 @@ import { EditorHeader } from "@/components/editor/editor-header";
 import { SpeakerNotesEditor } from "@/components/editor/speaker-notes-editor";
 import { SlideStage } from "@/components/editor/slide-stage";
 import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-draft-context";
-import { buildRestoreSlideInput } from "@/lib/document-v1-adapter";
+import { buildRestoreSlideInput, buildRestoreSlidesInput } from "@/lib/document-v1-adapter";
 import { EffectiveSlideMerge } from "@/lib/effective-slides";
 import { TITLE_KEY, timerTextOf } from "@/lib/deck-draft-store";
 import {
@@ -204,12 +204,27 @@ function DeckEditorInner({
   const [orderedIds, setOrderedIds] = useState<string[] | null>(null);
 
   const restoreSlideMutation = trpc.decks.restoreSlide.useMutation();
+  const deleteSlidesMutation = trpc.decks.deleteSlides.useMutation({
+    onError: (error) => {
+      if (error.data?.code === "CONFLICT") onStructuralConflict();
+    },
+  });
+  const restoreSlidesMutation = trpc.decks.restoreSlides.useMutation({
+    onError: (error) => {
+      if (error.data?.code === "CONFLICT") onStructuralConflict();
+    },
+  });
 
   const addSlideMutation = trpc.decks.addSlide.useMutation({
     // Close only on success: on error the dialog stays open (position kept)
     // so the host can retry; double clicks are blocked while pending.
     onSuccess: (created) => {
-      structureVersionRef.current += 1;
+      // The response carries the CONFIRMED structure version (spec commit 6);
+      // a replayed response may carry an older one, hence the max.
+      structureVersionRef.current = Math.max(
+        structureVersionRef.current,
+        created.structureVersion,
+      );
       setShowAddModal(false);
       // Select the created slide (for quiz types this is the question, not
       // the automatic leaderboard) and let the list scroll it into view.
@@ -366,6 +381,71 @@ function DeckEditorInner({
     await rebaseFromServer();
     return created.id;
   };
+  /** Group delete (spec commit 6): undo of an add removes EXACTLY the objects
+   *  that action created, in one server transaction. */
+  const structuralApplyDeleteGroup = async (
+    slideIds: string[],
+    operationKey: string,
+  ): Promise<void> => {
+    const fresh = await utils.decks.get.fetch({ id });
+    structureVersionRef.current = fresh.structureVersion;
+    await deleteSlidesMutation.mutateAsync({
+      deckId: id,
+      slideIds,
+      structureVersion: fresh.structureVersion,
+      operationKey,
+    });
+    for (const slideId of slideIds) store.dropSlide(slideId);
+    await rebaseFromServer();
+  };
+  /** Group restore (spec commit 6): redo of an add re-creates the members
+   *  TOGETHER at their expected positions, through the V1 contract, with no
+   *  automatic insertion. Resolves with the new server identities in member
+   *  order; recovered invalid drafts are re-applied locally (visible and
+   *  correctable) — invalid data is never sent to the server. */
+  const structuralApplyRestoreGroup = async (
+    members: Array<{ logicalId: string; snapshot: StructuralSlideSnapshot }>,
+    operationKey: string,
+  ): Promise<string[]> => {
+    const fresh = await utils.decks.get.fetch({ id });
+    const slides: Record<string, SlideDocumentV1> = {};
+    const slideOrder: string[] = [];
+    for (const member of members) {
+      slides[member.logicalId] = slideDocumentV1Schema.parse({
+        id: member.logicalId,
+        data: member.snapshot.data,
+        timerSeconds: member.snapshot.timerSeconds,
+        speakerNotes: normalizeSpeakerNote(member.snapshot.speakerNotes),
+        imageId: member.snapshot.imageId,
+      });
+      slideOrder.push(member.logicalId);
+    }
+    const doc = parsePresentationDocumentV1({
+      schemaVersion: 1,
+      id,
+      title: store.getSnapshot().title,
+      slideOrder,
+      slides,
+    });
+    const positions = Object.fromEntries(
+      members.map((member) => [member.logicalId, member.snapshot.position]),
+    );
+    const result = await restoreSlidesMutation.mutateAsync(
+      buildRestoreSlidesInput(doc, slideOrder, fresh.structureVersion, positions, operationKey),
+    );
+    structureVersionRef.current = Math.max(
+      structureVersionRef.current,
+      result.structureVersion,
+    );
+    await rebaseFromServer();
+    for (const [i, member] of members.entries()) {
+      const newId = result.createdSlideIds[i];
+      if (newId && member.snapshot.invalidDraft) {
+        store.restoreLocalDraft(newId, member.snapshot.invalidDraft);
+      }
+    }
+    return result.createdSlideIds;
+  };
   useEffect(() => {
     history.extendApplier({
       applyMove: structuralApplyMove,
@@ -427,6 +507,9 @@ function DeckEditorInner({
         // identity so the chain stays resolvable (A → B → C) for this entry's
         // redo and all prior commands.
         history.remapEntity(currentId, newId);
+        // A captured invalid draft comes back visible and correctable (spec
+        // commit 6): the restore only sent the last valid representation.
+        if (snapshot.invalidDraft) store.restoreLocalDraft(newId, snapshot.invalidDraft);
         setSelectedId(newId);
       },
       redo: async () => {
@@ -437,48 +520,103 @@ function DeckEditorInner({
       merge: () => null,
     };
   };
-  const buildAddEntry = (
-    created: { id: string },
-    snapshot: StructuralSlideSnapshot,
-  ): CommandEntry => {
+  // One user action = ONE history entry covering everything the action
+  // created (spec commit 6): a scored quiz and its automatic leaderboard form
+  // a single group. The group link comes from the creation result — never
+  // from proximity or type alone — so a pre-existing or manually added
+  // leaderboard stays independent.
+  const buildAddEntry = (created: {
+    id: string;
+    createdSlideIds: string[];
+    createdSlides: Array<{
+      id: string;
+      type: string;
+      data: unknown;
+      timerSeconds: number | null;
+      speakerNotes: string | null;
+      imageId: string | null;
+      position: number;
+    }>;
+  }): CommandEntry => {
+    const members = created.createdSlides.map((row) => {
+      const data = parseSlideData(row.data);
+      return {
+        logicalId: row.id,
+        snapshot: {
+          type: row.type,
+          data,
+          timerSeconds: row.timerSeconds,
+          timerText: timerTextOf(data, row.timerSeconds),
+          speakerNotes: row.speakerNotes,
+          imageId: row.imageId ?? null,
+          position: row.position,
+        } satisfies StructuralSlideSnapshot,
+      };
+    });
     let pendingDeleteKey: string | null = null;
     let pendingRestoreKey: string | null = null;
     return {
       entityId: created.id,
+      entityIds: created.createdSlideIds,
       groupKey: `add:${created.id}`,
       labelKey: "editor.action_add_slide",
       afterValue: created.id,
       undo: async () => {
         pendingDeleteKey ??= crypto.randomUUID();
-        await structuralApplyDelete(history.resolveEntity(created.id), pendingDeleteKey);
+        // Undo deletes EXACTLY the objects this action created.
+        const ids = members.map((member) => history.resolveEntity(member.logicalId));
+        await structuralApplyDeleteGroup(ids, pendingDeleteKey);
         pendingDeleteKey = null;
       },
       redo: async () => {
         pendingRestoreKey ??= crypto.randomUUID();
-        const currentId = history.resolveEntity(created.id);
-        const newId = await structuralApplyRestore(snapshot, currentId, pendingRestoreKey);
+        // Redo restores the members TOGETHER, once, at their expected
+        // positions, and remaps EVERY identity.
+        const resolved = members.map((member) => ({
+          logicalId: history.resolveEntity(member.logicalId),
+          snapshot: member.snapshot,
+        }));
+        const newIds = await structuralApplyRestoreGroup(resolved, pendingRestoreKey);
         pendingRestoreKey = null;
-        history.remapEntity(currentId, newId);
-        setSelectedId(newId);
+        for (const [i, member] of resolved.entries()) {
+          const newId = newIds[i];
+          if (newId) history.remapEntity(member.logicalId, newId);
+        }
+        const mainNewId = newIds[0];
+        if (mainNewId) setSelectedId(mainNewId);
       },
       merge: () => null,
     };
   };
 
-  // Captures the full business content of a slide for structural commands.
+  // Captures the full business content of a slide for structural commands
+  // (spec commit 6): the LAST VALID representation is what a restoration may
+  // send; a momentarily invalid raw draft is preserved separately so it comes
+  // back visible and correctable instead of being silently lost.
   const captureStructuralSnapshot = (slideId: string): StructuralSlideSnapshot | null => {
     const draft = store.getSnapshot().slides[slideId];
     if (!draft) return null;
     const index = slides.findIndex((s) => s.id === slideId);
-    return {
-      type: draft.data.type,
-      data: draft.data,
-      timerSeconds: draft.timerSeconds,
-      timerText: draft.timerText,
-      speakerNotes: draft.speakerNotes,
+    const snapshot: StructuralSlideSnapshot = {
+      type: draft.lastValidData.type,
+      data: draft.lastValidData,
+      timerSeconds: draft.lastValidTimerSeconds,
+      timerText: draft.lastValidTimerText,
+      speakerNotes: draft.lastValidSpeakerNotes,
       imageId: draft.imageId,
       position: index >= 0 ? index : 0,
     };
+    if (!draft.valid || !draft.noteValid) {
+      snapshot.invalidDraft = {
+        data: draft.data,
+        timerSeconds: draft.timerSeconds,
+        timerText: draft.timerText,
+        valid: draft.valid,
+        speakerNotes: draft.speakerNotes,
+        noteValid: draft.noteValid,
+      };
+    }
+    return snapshot;
   };
 
   const addSlide = {
@@ -501,20 +639,10 @@ function DeckEditorInner({
         ),
       ).then((created) => {
         // Record the add command only on success (a rejected op records
-        // nothing); the created row carries the full default content.
+        // nothing); the complete creation result carries every created row
+        // with its full default content (spec commit 6).
         if (!created) return;
-        const data = parseSlideData(created.data);
-        history.record(
-          buildAddEntry(created, {
-            type: created.type,
-            data,
-            timerSeconds: created.timerSeconds,
-            timerText: timerTextOf(data, created.timerSeconds),
-            speakerNotes: created.speakerNotes,
-            imageId: created.imageId ?? null,
-            position: created.position,
-          }),
-        );
+        history.record(buildAddEntry(created));
         forceHistoryRender();
       });
     },

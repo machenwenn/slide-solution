@@ -32,6 +32,7 @@ export type HistoryDirection = "undo" | "redo";
  *  restore): everything needed to re-create the slide server-side. */
 export interface StructuralSlideSnapshot {
   type: string;
+  /** LAST VALID representation — the only data a restoration may send. */
   data: SlideData;
   timerSeconds: number | null;
   timerText: string;
@@ -39,6 +40,18 @@ export interface StructuralSlideSnapshot {
   /** Stable media reference (V1 contract), preserved through restoration. */
   imageId: string | null;
   position: number;
+  /** Raw local draft captured when it was INVALID (spec commit 6): preserved
+   *  separately so a restoration never sends invalid data to the server and
+   *  never silently loses the text — it is re-applied locally, visible and
+   *  correctable, after the restore succeeds. */
+  invalidDraft?: {
+    data: SlideData;
+    timerSeconds: number | null;
+    timerText: string;
+    valid: boolean;
+    speakerNotes: string | null;
+    noteValid: boolean;
+  };
 }
 
 /** One undoable action. `merge` folds a newer same-group entry (successive
@@ -49,6 +62,11 @@ export interface CommandEntry {
   /** Stable logical identity of the target entity (slide id or TITLE_KEY).
    *  Resolved to the current server identity at execution time. */
   entityId: string;
+  /** Every logical identity this entry touches (spec commit 6): a group
+   *  entry (quiz + its automatic leaderboard) lists all its members. Defaults
+   *  to [entityId]. Used by the guard and by invalidateEntity — a conflict on
+   *  ANY member invalidates the whole group entry, on both stacks. */
+  entityIds?: readonly string[];
   /** Typing-group identity: same entity + same field(s). */
   groupKey: string;
   labelKey: CommandLabelKey;
@@ -426,7 +444,8 @@ export class CommandHistory {
     // and B as well, on BOTH stacks.
     const resolved = this.resolveEntity(entityId);
     const matches = (entry: CommandEntry | undefined): boolean =>
-      !!entry && this.resolveEntity(entry.entityId) === resolved;
+      !!entry &&
+      (entry.entityIds ?? [entry.entityId]).some((id) => this.resolveEntity(id) === resolved);
     for (let i = this.undoStack.length - 1; i >= 0; i--) {
       if (matches(this.undoStack[i])) this.undoStack.splice(i, 1);
     }

@@ -1221,6 +1221,62 @@ describe("getDocument (V1 contract projection, spec commit 2)", () => {
     expect(store.getDocument()).toBeNull();
   });
 
+  it("tracks the last valid representation while a draft is invalid (spec commit 6)", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m);
+    // A valid edit becomes the last valid representation.
+    store.setSlideData("a", contentData("valid edit"), 30, true, "30");
+    let draft = store.getSnapshot().slides.a;
+    expect(draft?.lastValidData).toEqual(contentData("valid edit"));
+    expect(draft?.lastValidTimerSeconds).toBe(30);
+    // A momentarily invalid draft does NOT replace it.
+    store.setSlideData("a", contentData("valid edit"), null, false, "");
+    draft = store.getSnapshot().slides.a;
+    expect(draft?.valid).toBe(false);
+    expect(draft?.lastValidData).toEqual(contentData("valid edit"));
+    expect(draft?.lastValidTimerSeconds).toBe(30);
+    expect(draft?.lastValidTimerText).toBe("30");
+    // A valid note is tracked independently of an invalid data channel.
+    store.setSpeakerNote("a", "note v1", true);
+    store.setSpeakerNote("a", "x".repeat(5000), false);
+    draft = store.getSnapshot().slides.a;
+    expect(draft?.noteValid).toBe(false);
+    expect(draft?.lastValidSpeakerNotes).toBe("note v1");
+  });
+
+  it("restoreLocalDraft re-applies a recovered draft silently (spec commit 6)", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m);
+    const emitted: string[] = [];
+    const business: unknown[] = [];
+    store.subscribe(() => emitted.push("change"));
+    store.onBusinessChange((c) => business.push(c));
+    store.setSlideData("a", contentData("valid"), 30, true, "30");
+    emitted.length = 0;
+    business.length = 0;
+    // The recovered raw draft comes back visible, invalid and correctable.
+    store.restoreLocalDraft("a", {
+      data: contentData("raw invalid text"),
+      timerSeconds: null,
+      timerText: "",
+      valid: false,
+      speakerNotes: "raw note",
+      noteValid: true,
+    });
+    const draft = store.getSnapshot().slides.a;
+    expect(draft?.data).toEqual(contentData("raw invalid text"));
+    expect(draft?.timerText).toBe("");
+    expect(draft?.valid).toBe(false);
+    expect(draft?.speakerNotes).toBe("raw note");
+    expect(draft?.dataDirty).toBe(true);
+    // Silent: exactly one publication, no business change (no history entry,
+    // no redo invalidation).
+    expect(emitted).toHaveLength(1);
+    expect(business).toHaveLength(0);
+    // The last valid representation is untouched by the recovery.
+    expect(draft?.lastValidData).toEqual(contentData("valid"));
+  });
+
   it("preserves the media reference through a server sync", () => {
     const m = new FakeMutations();
     const store = makeStore(m, [{ ...slide("a", "one"), imageId: "media-1" }]);

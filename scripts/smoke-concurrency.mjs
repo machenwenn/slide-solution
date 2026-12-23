@@ -451,7 +451,7 @@ async function main() {
   const shapesOk = registryRows.every((row) => {
     if (!row.resultJson) return true;
     const keys = Object.keys(JSON.parse(row.resultJson)).sort().join(",");
-    return keys === "slideIds" || keys === "ok";
+    return keys === "slideIds,structureVersion" || keys === "ok";
   });
   check(
     "the idempotency registry stores only operation results, never note contents",
@@ -463,6 +463,208 @@ async function main() {
     registryRows.every((r) => /^[0-9a-f]{64}$/.test(r.payloadHash)),
     registryRows.map((r) => r.payloadHash),
   );
+
+  // 12. Group atomicity (spec commit 6): one user action = one business
+  //     transaction. addSlide returns the COMPLETE creation result; undo
+  //     deletes exactly the created objects; redo restores them together
+  //     once; a missing second element refuses the WHOLE operation.
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  let svGroup = g.data.structureVersion;
+
+  // 12a. addSlide returns the complete creation result for a quiz.
+  const quizAdd = await trpc("decks.addSlide", {
+    id: deckId,
+    type: "pickanswer",
+    structureVersion: svGroup,
+    operationKey: randomUUID(),
+  }, cookie);
+  check(
+    "addSlide returns the complete creation result (main slide, ids, order, content, version)",
+    !!quizAdd.data?.id &&
+      Array.isArray(quizAdd.data?.createdSlideIds) &&
+      quizAdd.data.createdSlideIds.length === 2 &&
+      Array.isArray(quizAdd.data?.createdSlides) &&
+      quizAdd.data.createdSlides.length === 2 &&
+      quizAdd.data.createdSlides[0]?.id === quizAdd.data.id &&
+      quizAdd.data.createdSlides[1]?.type === "leaderboard" &&
+      quizAdd.data.structureVersion === svGroup + 1,
+    quizAdd.data ?? quizAdd.error,
+  );
+  const [quizId, autoLbId] = quizAdd.data?.createdSlideIds ?? [];
+  svGroup = quizAdd.data?.structureVersion ?? svGroup;
+
+  // 12b. A replayed add returns the same complete result (same ids).
+  const quizKey = randomUUID();
+  const quizInput = { id: deckId, type: "pickanswer", structureVersion: svGroup, operationKey: quizKey };
+  const quizFirst = await trpc("decks.addSlide", quizInput, cookie);
+  const quizSecond = await trpc("decks.addSlide", quizInput, cookie);
+  check(
+    "a replayed add returns the same complete result (same ids)",
+    !!quizFirst.data?.id &&
+      quizSecond.data?.id === quizFirst.data?.id &&
+      JSON.stringify(quizSecond.data?.createdSlideIds) === JSON.stringify(quizFirst.data?.createdSlideIds),
+    { first: quizFirst.data?.createdSlideIds, second: quizSecond.data?.createdSlideIds },
+  );
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  svGroup = g.data.structureVersion;
+
+  // 12c. Group delete removes EXACTLY the created objects, one version
+  //      increment; an identical retry replays without a new effect.
+  const groupDelKey = randomUUID();
+  const groupDelInput = {
+    deckId,
+    slideIds: [quizId, autoLbId],
+    structureVersion: svGroup,
+    operationKey: groupDelKey,
+  };
+  const gd1 = await trpc("decks.deleteSlides", groupDelInput, cookie);
+  const gd2 = await trpc("decks.deleteSlides", groupDelInput, cookie);
+  check("group delete succeeds and its retry replays ok", !!gd1.data?.ok && !!gd2.data?.ok, { e1: gd1.error, e2: gd2.error });
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  check(
+    "group delete removes exactly the created objects with one version increment",
+    g.data.structureVersion === svGroup + 1 &&
+      !g.data.slides.some((s) => s.id === quizId || s.id === autoLbId),
+    { sv: g.data.structureVersion, ids: g.data.slides.map((s) => s.id) },
+  );
+  svGroup = g.data.structureVersion;
+
+  // 12d. All-or-nothing: a missing second element refuses the WHOLE group
+  //      delete — no partial state, no version increment.
+  const survivor = g.data.slides[0];
+  const refused = await trpc("decks.deleteSlides", {
+    deckId,
+    slideIds: [survivor.id, "missing-slide-id"],
+    structureVersion: svGroup,
+    operationKey: randomUUID(),
+  }, cookie);
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  check(
+    "a missing second element refuses the whole group delete (all-or-nothing)",
+    (refused.status === 404 || refused.error?.data?.code === "NOT_FOUND") &&
+      g.data.structureVersion === svGroup &&
+      g.data.slides.some((s) => s.id === survivor.id),
+    { status: refused.status, error: refused.error, sv: g.data.structureVersion },
+  );
+
+  // 12e. Group restore re-creates the members TOGETHER at their expected
+  //      positions, ids aligned with the input order; retry replays.
+  const members = [
+    {
+      position: 0,
+      type: survivor.type,
+      data: survivor.data,
+      timerSeconds: survivor.timerSeconds,
+      speakerNotes: null,
+    },
+    {
+      position: 1,
+      type: survivor.type,
+      data: survivor.data,
+      timerSeconds: survivor.timerSeconds,
+      speakerNotes: null,
+    },
+  ];
+  const groupRestoreKey = randomUUID();
+  const groupRestoreInput = {
+    deckId,
+    structureVersion: svGroup,
+    operationKey: groupRestoreKey,
+    slides: members,
+  };
+  const gr1 = await trpc("decks.restoreSlides", groupRestoreInput, cookie);
+  const gr2 = await trpc("decks.restoreSlides", groupRestoreInput, cookie);
+  check(
+    "group restore re-creates the members together with aligned ids",
+    !!gr1.data?.createdSlideIds &&
+      gr1.data.createdSlideIds.length === 2 &&
+      gr1.data.createdSlides?.length === 2 &&
+      gr2.data?.createdSlideIds?.[0] === gr1.data.createdSlideIds[0] &&
+      gr2.data?.createdSlideIds?.[1] === gr1.data.createdSlideIds[1],
+    { first: gr1.data ?? gr1.error, second: gr2.data ?? gr2.error },
+  );
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  check(
+    "group restore increments the version once and inserts at the expected positions",
+    g.data.structureVersion === svGroup + 1 &&
+      g.data.slides[0]?.id === gr1.data?.createdSlideIds?.[0] &&
+      g.data.slides[1]?.id === gr1.data?.createdSlideIds?.[1],
+    { sv: g.data.structureVersion, order: g.data.slides.map((s) => s.id) },
+  );
+  svGroup = g.data.structureVersion;
+
+  // 12f. NO automatic insertion during a restoration: restoring a quiz alone
+  //      creates exactly one row (no leaderboard).
+  const quizRow = quizFirst.data;
+  const countBeforeSolo = g.data.slides.length;
+  const soloRestore = await trpc("decks.restoreSlides", {
+    deckId,
+    structureVersion: svGroup,
+    operationKey: randomUUID(),
+    slides: [
+      {
+        position: countBeforeSolo,
+        type: "pickanswer",
+        data: quizRow?.createdSlides?.[0]?.data ?? quizRow?.data,
+        timerSeconds: quizRow?.createdSlides?.[0]?.timerSeconds ?? quizRow?.timerSeconds ?? 30,
+        speakerNotes: null,
+      },
+    ],
+  }, cookie);
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  check(
+    "a restoration never auto-inserts a leaderboard",
+    !!soloRestore.data?.createdSlideIds &&
+      soloRestore.data.createdSlideIds.length === 1 &&
+      soloRestore.data.createdSlides?.[0]?.type === "pickanswer" &&
+      g.data.slides.length === countBeforeSolo + 1,
+    { created: soloRestore.data?.createdSlideIds, count: g.data.slides.length, error: soloRestore.error },
+  );
+  svGroup = g.data.structureVersion;
+
+  // 12g. Media rights inside the group transaction: a foreign imageId refuses
+  //      the WHOLE restore (rollback: no row created, no version increment).
+  const otherDeck = await trpc("decks.create", { title: "Other deck" }, cookie);
+  const foreignMedia = await prisma.media.create({
+    data: { path: "/tmp/foreign.png", mime: "image/png", size: 1, ownerDeckId: otherDeck.data?.id },
+  });
+  const countBeforeForeign = g.data.slides.length;
+  const foreignRestore = await trpc("decks.restoreSlides", {
+    deckId,
+    structureVersion: svGroup,
+    operationKey: randomUUID(),
+    slides: [
+      {
+        position: 0,
+        type: survivor.type,
+        data: survivor.data,
+        timerSeconds: survivor.timerSeconds,
+        speakerNotes: null,
+        imageId: foreignMedia.id,
+      },
+    ],
+  }, cookie);
+  const foreignSingle = await trpc("decks.restoreSlide", {
+    deckId,
+    structureVersion: svGroup,
+    operationKey: randomUUID(),
+    position: 0,
+    type: survivor.type,
+    data: survivor.data,
+    timerSeconds: survivor.timerSeconds,
+    speakerNotes: null,
+    imageId: foreignMedia.id,
+  }, cookie);
+  g = await trpcQuery("decks.get", { id: deckId }, cookie);
+  check(
+    "a foreign media reference refuses the whole restore (rights checked server-side)",
+    foreignRestore.status === 403 &&
+      foreignSingle.status === 403 &&
+      g.data.structureVersion === svGroup &&
+      g.data.slides.length === countBeforeForeign,
+    { group: foreignRestore.status, single: foreignSingle.status, sv: g.data.structureVersion },
+  );
+  await prisma.media.delete({ where: { id: foreignMedia.id } });
 
   await prisma.$disconnect();
   const failed = results.filter(([, ok]) => !ok).length;

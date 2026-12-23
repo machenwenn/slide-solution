@@ -69,6 +69,14 @@ export interface SlideDraftState {
   noteDirty: boolean;
   valid: boolean;
   noteValid: boolean;
+  /** Last VALID representation of the data/timer channels (spec commit 6):
+   *  a deleted slide with a momentarily invalid draft is restored from this
+   *  representation — invalid data is never sent to the server — while the
+   *  raw draft stays recoverable. */
+  lastValidData: SlideData;
+  lastValidTimerSeconds: number | null;
+  lastValidTimerText: string;
+  lastValidSpeakerNotes: string | null;
   saving: boolean;
   error: string | null;
   conflict: boolean;
@@ -369,6 +377,10 @@ export class DeckDraftStore {
         noteDirty: false,
         valid: true,
         noteValid: true,
+        lastValidData: s.data,
+        lastValidTimerSeconds: s.timerSeconds,
+        lastValidTimerText: timerTextOf(s.data, s.timerSeconds),
+        lastValidSpeakerNotes: s.speakerNotes,
         saving: false,
         error: null,
         conflict: false,
@@ -583,6 +595,11 @@ export class DeckDraftStore {
       copy.timerText = text;
       copy.valid = valid;
       copy.dataDirty = dataDirty;
+      if (valid) {
+        copy.lastValidData = data;
+        copy.lastValidTimerSeconds = timerSeconds;
+        copy.lastValidTimerText = text;
+      }
       if (!copy.conflict) copy.error = null;
     });
     this.updateSchedule(slideId, changed);
@@ -613,6 +630,7 @@ export class DeckDraftStore {
       copy.speakerNotes = note;
       copy.noteValid = valid;
       copy.noteDirty = noteDirty;
+      if (valid) copy.lastValidSpeakerNotes = note;
       if (!copy.conflict) copy.error = null;
     });
     this.updateSchedule(slideId, changed);
@@ -1257,6 +1275,10 @@ export class DeckDraftStore {
         noteDirty: false,
         valid: true,
         noteValid: true,
+        lastValidData: server.data,
+        lastValidTimerSeconds: server.timerSeconds,
+        lastValidTimerText: timerTextOf(server.data, server.timerSeconds),
+        lastValidSpeakerNotes: server.speakerNotes,
         saving: false,
         error: null,
         conflict: false,
@@ -1306,6 +1328,40 @@ export class DeckDraftStore {
       slides,
       order,
     };
+    this.publish();
+  }
+
+  /** Re-applies a recovered raw local draft after a restoration (spec
+   *  commit 6): the invalid text comes back VISIBLE and correctable instead
+   *  of being silently lost, while the restoration itself only ever sent the
+   *  last valid representation. Silent on purpose: no business change is
+   *  emitted, so no history entry is recorded and the redo stack survives.
+   *  The draft stays local (invalid values are never saved) and blocks the
+   *  launch until corrected. */
+  restoreLocalDraft(
+    slideId: string,
+    draft: {
+      data: SlideData;
+      timerSeconds: number | null;
+      timerText: string;
+      valid: boolean;
+      speakerNotes: string | null;
+      noteValid: boolean;
+    },
+  ): void {
+    const d = this.snapshot.slides[slideId];
+    if (!d) return;
+    this.mutateSlide(slideId, (copy) => {
+      copy.data = draft.data;
+      copy.timerSeconds = draft.timerSeconds;
+      copy.timerText = draft.timerText;
+      copy.valid = draft.valid;
+      copy.speakerNotes = draft.speakerNotes;
+      copy.noteValid = draft.noteValid;
+      copy.dataDirty = dataJson(draft.data, draft.timerSeconds, draft.timerText) !== this.confirmedData.get(slideId);
+      copy.noteDirty = normalizeSpeakerNote(draft.speakerNotes) !== this.confirmedNote.get(slideId);
+      if (!copy.conflict) copy.error = null;
+    });
     this.publish();
   }
 

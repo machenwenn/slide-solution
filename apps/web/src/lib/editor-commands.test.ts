@@ -229,6 +229,32 @@ describe("CommandHistory", () => {
     expect((await history.undo())?.entityId).toBe("z");
   });
 
+  it("invalidates a group entry when ANY member conflicts, on both stacks (spec commit 6)", async () => {
+    const { history, advance } = makeHistory();
+    // A group entry touches two identities (quiz + automatic leaderboard).
+    history.handle(slideChange("quiz", "", "q"));
+    advance(1000);
+    history.record({
+      entityId: "quiz",
+      entityIds: ["quiz", "lb"],
+      groupKey: "add:quiz",
+      labelKey: "editor.action_add_slide",
+      afterValue: "quiz",
+      undo: () => {},
+      redo: () => {},
+      merge: () => null,
+    });
+    expect(history.undoDepth).toBe(2);
+    // Undo once: the group entry moves to the redo stack.
+    await history.undo();
+    expect(history.redoDepth).toBe(1);
+    // A conflict on the LEADERBOARD member (not the entry's primary entity)
+    // invalidates the whole group entry on both stacks.
+    history.invalidateEntity("lb");
+    expect(history.undoDepth).toBe(1);
+    expect(history.redoDepth).toBe(0);
+  });
+
   it("lets the guard decide per direction: restores run while the slide is absent", async () => {
     const { history } = makeHistory();
     let present = false;
