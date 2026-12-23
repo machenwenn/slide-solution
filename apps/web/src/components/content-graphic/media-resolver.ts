@@ -10,6 +10,31 @@ export interface GraphicMediaRequest {
   readonly sessionId?: string;
 }
 
+interface GraphicMediaDescriptor {
+  readonly assetId: string;
+  readonly width: number;
+  readonly height: number;
+  readonly mime: string;
+}
+
+const descriptors = new Map<string, GraphicMediaDescriptor>();
+
+function validDescriptor(descriptor: GraphicMediaDescriptor): boolean {
+  return descriptor.assetId.length > 0 &&
+    Number.isSafeInteger(descriptor.width) && descriptor.width > 0 &&
+    Number.isSafeInteger(descriptor.height) && descriptor.height > 0 && descriptor.mime.length > 0;
+}
+
+export function rememberGraphicMediaDescriptor(descriptor: GraphicMediaDescriptor): boolean {
+  if (!validDescriptor(descriptor)) return false;
+  descriptors.set(descriptor.assetId, { ...descriptor });
+  return true;
+}
+
+export function clearGraphicMediaDescriptorCache(): void {
+  descriptors.clear();
+}
+
 export function graphicMediaUrl(assetId: string, request: GraphicMediaRequest): string | null {
   const parameters = new URLSearchParams();
   if (request.surface === "projector" || request.surface === "player") {
@@ -28,6 +53,8 @@ export function createGraphicMediaResolver(
   return async (assetId) => {
     const url = graphicMediaUrl(assetId, request);
     if (!url) return null;
+    const cached = descriptors.get(assetId);
+    if (cached) return { ...cached, url };
     const response = await fetch(url, {
       method: "HEAD",
       credentials: "same-origin",
@@ -40,6 +67,7 @@ export function createGraphicMediaResolver(
     if (!Number.isSafeInteger(width) || width <= 0 || !Number.isSafeInteger(height) || height <= 0 || !mime) {
       return null;
     }
+    rememberGraphicMediaDescriptor({ assetId, width, height, mime });
     return { assetId, width, height, mime, url };
   };
 }

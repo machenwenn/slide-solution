@@ -36,12 +36,20 @@ A future numeric graphic version is preserved for reading and receives a localiz
 - History keys include object id and field, so typing in separate objects or properties does not merge. Selection changes close the group. Quote movement includes attribution, column inversion is one isolated command, and the existing global Undo/Redo queue remains the only replay path. Mobile properties open from the selected object and returning to Preview preserves that selection.
 - The selected renderer reports overflowing object ids. Present additionally measures every current graphic in the validated document sequentially with fonts ready, using one offscreen container and a content/render-parameter cache rather than mounting hundreds of slides. The first overflow selects its slide and object and blocks launch with a localized explanation.
 
+## Image import and association
+
+- The image panel reuses B's multipart import route and normalized descriptor. File selection, retry, replacement, cancellation, slide/object changes, and unmount all invalidate earlier work through an abort controller and a generation/target guard. A response is applied only after re-reading the latest slide from the store, so it cannot overwrite newer alt/fit/focal edits or attach to another target. The previous image remains until a successful association; failures are localized and retry uses the same idempotency key.
+- Normalized dimensions and MIME are cached by asset id without caching bytes or bypassing media GET authorization. Association updates structured `assetId` and `Slide.imageId` through one store mutation and one server transaction/version, with owner rights rechecked. Import promises join the existing global operation tracker, so Present, Back, and close wait for them before flushing or launching.
+- Alt text and contain/cover are structured edits. Focal pointer movement is a temporary render-only preview with no save per pointer movement; pointer release, keyboard arrows, and reset are single commands. Cropping uses the existing normalized geometry and never re-encodes the source.
+- The media lifecycle smoke now runs in CI alongside the graphic smoke. It covers atomic files, concurrent idempotency, EXIF normalization, formats and bounds, cross-account refusal, frozen session media, deck deletion, and historical reads.
+
 ## Delivery status
 
 - Commit 1: compatible reading, derived legacy fields, media identity, write guards, authorized resolver, and renderer on editor/projector/player.
 - Commit 2 (`187f0b0f259617744cbad9cc8b9b46279b01803b`): localized creation of all three presets, idempotent initial data, voluntary conversion with exact one-step Undo/Redo, and launch guards. Full CI run `51424281164` is green.
-- Commit 3: direct structured editing, C gestures in the editor only, object/field history, numeric properties, mobile selection, column inversion, and cached overflow launch guards. Image import remains disabled.
-- Later commits: media association, session activation, and end-to-end delivery proofs.
+- Commit 3 (`f7cadb9f64ee79b61367f79990655bba7bedc1ac`): direct structured editing, C gestures in the editor only, object/field history, numeric properties, mobile selection, column inversion, and cached overflow launch guards. Full CI run `51431416742` is green.
+- Commit 4: generation-safe image import/retry/replacement, atomic media association, alt/fit/focal editing, global operation tracking, and media lifecycle CI. Session activation and historical fallback remain for the next commit.
+- Later commits: session activation and end-to-end delivery proofs.
 
 ## E2E race found during commit 1 CI
 

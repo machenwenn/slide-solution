@@ -14,6 +14,7 @@ import type {
 interface GraphicImageProps {
   readonly element: contentGraphic.GraphicImageElement;
   readonly rect: GraphicRect;
+  readonly focal?: contentGraphic.GraphicPoint;
   readonly resolveMedia: GraphicMediaResolver;
   readonly surface: GraphicMediaSurface;
 }
@@ -30,7 +31,7 @@ function validSource(source: GraphicMediaSource | null, assetId: string): source
   );
 }
 
-export function GraphicImage({ element, rect, resolveMedia, surface }: GraphicImageProps) {
+export function GraphicImage({ element, rect, focal, resolveMedia, surface }: GraphicImageProps) {
   const imageRef = useRef<HTMLImageElement>(null);
   const [source, setSource] = useState<GraphicMediaSource | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -66,7 +67,7 @@ export function GraphicImage({ element, rect, resolveMedia, surface }: GraphicIm
   }, [source]);
 
   const state = !assetId ? "empty" : failed ? "error" : loaded ? "ready" : "loading";
-  const layout = source ? computeGraphicImageLayout(element, rect, source) : null;
+  const layout = source ? computeGraphicImageLayout(focal ? { ...element, focal } : element, rect, source) : null;
   return (
     <div
       data-element-id={element.id}

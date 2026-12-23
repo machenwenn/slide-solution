@@ -18,6 +18,8 @@ import {
   patchGraphicTextElement,
   patchGraphicTextRange,
 } from "@/lib/graphic-editing";
+import type { EditorSlide } from "@/components/slides/types";
+import { ImagePropertiesPanel } from "./ImagePropertiesPanel";
 import type { useGraphicCommit } from "./useGraphicCommit";
 
 type GraphicContentV1 = contentGraphic.GraphicContentV1;
@@ -245,8 +247,12 @@ function TextProperties({
 }
 
 export function GraphicPropertiesPanel({
+  deckId,
+  slide,
   state,
 }: {
+  deckId: string;
+  slide: EditorSlide;
   state: GraphicCommitState;
 }) {
   const editor = useGraphicEditor();
@@ -325,7 +331,15 @@ export function GraphicPropertiesPanel({
               editing={editor.editingElementId === selected.id}
               commit={commit}
             />
-          ) : null}
+          ) : (
+            <ImagePropertiesPanel
+              deckId={deckId}
+              slide={slide}
+              element={selected}
+              disabled={disabled}
+              commit={commit}
+            />
+          )}
           <RectFields graphic={graphic} element={selected} disabled={disabled} commit={commit} />
         </section>
       )}

@@ -124,6 +124,26 @@ editor.graphic_select_element: Sélectionner {element}
 editor.graphic_edit_element: Double-cliquez ou appuyez sur Entrée pour modifier {element}
 editor.graphic_resize_corner: Redimensionner {corner}
 editor.graphic_invalid: Certains champs graphiques sont invalides. Les valeurs sont conservées localement et ne sont pas enregistrées.
+editor.graphic_import_image: Importer une image
+editor.graphic_replace_image: Remplacer l’image
+editor.graphic_import_loading: Importation de l’image…
+editor.graphic_import_cancel: Annuler
+editor.graphic_import_retry: Réessayer
+editor.graphic_import_success: Image associée.
+editor.graphic_import_error: Échec de l’import. L’image précédente est conservée ; veuillez réessayer.
+editor.graphic_import_too_large: Le fichier est trop volumineux ou ses dimensions dépassent la limite.
+editor.graphic_import_unsupported: Utilisez une image PNG, JPEG ou WebP statique.
+editor.graphic_import_quota: Le quota de stockage des médias est atteint.
+editor.graphic_import_rate_limited: Trop d’imports. Veuillez patienter avant de réessayer.
+editor.graphic_import_in_progress: Cet import est déjà en cours. Veuillez réessayer dans un instant.
+editor.graphic_import_unauthorized: Vous n’avez pas accès à cette image.
+editor.graphic_alt_text: Texte alternatif
+editor.graphic_fit: Ajustement de l’image
+editor.graphic_fit_contain: Afficher en entier
+editor.graphic_fit_cover: Remplir
+editor.graphic_focal_point: Point focal
+editor.graphic_focal_hint: Faites glisser le point ou utilisez les flèches. Maintenez Maj pour un réglage fin.
+editor.graphic_focal_reset: Réinitialiser le point focal
 editor.replay_failed: Cette action n’a pas pu être appliquée. Réessayez ou rechargez la diapositive.
 editor.speaker_notes_label: Note de l'animateur
 editor.speaker_notes_placeholder: Saisissez votre note pour cette diapositive…

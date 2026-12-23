@@ -20,6 +20,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
     resolveMedia,
     surface = "editor",
     temporaryRects,
+    temporaryFocal,
     viewport,
     className,
     onOverflowChange,
@@ -120,6 +121,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
                   key={id}
                   element={element}
                   rect={rect}
+                  focal={temporaryFocal?.[id]}
                   resolveMedia={resolveMedia}
                   surface={surface}
                 />

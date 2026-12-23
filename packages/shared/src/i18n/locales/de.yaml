@@ -124,6 +124,26 @@ editor.graphic_select_element: "{element} auswählen"
 editor.graphic_edit_element: Doppelklicken Sie oder drücken Sie die Eingabetaste, um {element} zu bearbeiten
 editor.graphic_resize_corner: "Größe ändern: {corner}"
 editor.graphic_invalid: Einige Grafikfelder sind ungültig. Die Werte bleiben lokal erhalten und werden nicht gespeichert.
+editor.graphic_import_image: Bild importieren
+editor.graphic_replace_image: Bild ersetzen
+editor.graphic_import_loading: Bild wird importiert…
+editor.graphic_import_cancel: Abbrechen
+editor.graphic_import_retry: Erneut versuchen
+editor.graphic_import_success: Bild zugeordnet.
+editor.graphic_import_error: Import fehlgeschlagen. Das vorherige Bild bleibt erhalten. Bitte erneut versuchen.
+editor.graphic_import_too_large: Die Datei ist zu groß oder ihre Abmessungen überschreiten das Limit.
+editor.graphic_import_unsupported: Verwenden Sie ein statisches PNG-, JPEG- oder WebP-Bild.
+editor.graphic_import_quota: Das Medien-Speicherkontingent ist erreicht.
+editor.graphic_import_rate_limited: Zu viele Importe. Bitte warten Sie vor dem nächsten Versuch.
+editor.graphic_import_in_progress: Dieser Import läuft bereits. Bitte versuchen Sie es gleich erneut.
+editor.graphic_import_unauthorized: Sie haben keinen Zugriff auf dieses Bild.
+editor.graphic_alt_text: Alternativer Text
+editor.graphic_fit: Bildanpassung
+editor.graphic_fit_contain: Vollständig anzeigen
+editor.graphic_fit_cover: Füllen
+editor.graphic_focal_point: Fokuspunkt
+editor.graphic_focal_hint: Ziehen Sie den Punkt oder verwenden Sie die Pfeiltasten. Mit der Umschalttaste feinjustieren.
+editor.graphic_focal_reset: Fokuspunkt zurücksetzen
 editor.replay_failed: Diese Aktion konnte nicht angewendet werden. Erneut versuchen oder Folie neu laden.
 editor.speaker_notes_label: Moderationsnotiz
 editor.speaker_notes_placeholder: Notiz für diese Folie eingeben…

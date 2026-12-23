@@ -203,6 +203,9 @@ jobs:
       - name: Concurrency smoke test (same-version writes, structure token, note privacy)
         run: SMOKE_URL=http://localhost:3001 node scripts/smoke-concurrency.mjs
 
+      - name: Media lifecycle smoke test (files, formats, rights, historical sessions)
+        run: node --import tsx scripts/smoke-media.mjs
+
       - name: Graphic content smoke test (creation, idempotency, conversion, launch guards)
         run: SMOKE_URL=http://localhost:3001 node --import tsx scripts/smoke-graphic-content.mjs
 

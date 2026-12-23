@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type PointerEventHandler } from "react";
-import { APP_NAME, contentLaunchError, correctIndexesOf, currentGraphic, normalizeSpeakerNote, parsePresentationDocumentV1, parseSlideData, slideCategory, slideDisplayTitle, slideDocumentV1Schema, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type ContentSlideData, type SlideCategory, type SlideDocumentV1, type SlideTypeName } from "@slide-solution/shared";
+import { APP_NAME, contentLaunchError, correctIndexesOf, currentGraphic, normalizeSpeakerNote, parsePresentationDocumentV1, parseSlideData, slideCategory, slideDisplayTitle, slideDocumentV1Schema, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type ContentSlideData, type contentGraphic, type SlideCategory, type SlideDocumentV1, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
 import { GraphicEditorStage } from "@/components/content-graphic/GraphicEditorStage";
 import { GraphicPresetPicker } from "@/components/content-graphic/GraphicPresetPicker";
@@ -136,6 +136,11 @@ function DeckEditorInner({
   const [graphicSelection, setGraphicSelection] = useState<{ slideId: string; elementId: string } | null>(null);
   const [graphicEditing, setGraphicEditing] = useState<{ slideId: string; elementId: string } | null>(null);
   const [graphicOverflow, setGraphicOverflow] = useState<Record<string, readonly string[]>>({});
+  const [graphicFocalPreview, setGraphicFocalPreview] = useState<{
+    slideId: string;
+    elementId: string;
+    point: contentGraphic.GraphicPoint;
+  } | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showExitDialog, setShowExitDialog] = useState(false);
   // Responsive workspace (spec §9): one active view below 900px, slides
@@ -287,7 +292,7 @@ function DeckEditorInner({
   // them — including created identifiers — before flushing and launching.
   // Resolves with the operation's value on success, null on failure.
   const pendingStructuralRef = useRef<Set<Promise<unknown>>>(new Set());
-  const trackStructural = <T,>(p: Promise<T>): Promise<T | null> => {
+  const trackStructural = useCallback(<T,>(p: Promise<T>): Promise<T | null> => {
     // A structural command closes the typing group.
     history.closeGroup();
     const tracked = p.then(
@@ -299,7 +304,7 @@ function DeckEditorInner({
       pendingStructuralRef.current.delete(tracked);
     });
     return tracked;
-  };
+  }, [history]);
   const waitForStructuralOps = async () => {
     while (pendingStructuralRef.current.size > 0) {
       await Promise.all([...pendingStructuralRef.current]);
@@ -724,6 +729,11 @@ function DeckEditorInner({
   const selectedGraphicEditingId = graphicEditing && graphicEditing.slideId === selectedSlideId
     ? graphicEditing.elementId
     : null;
+  const selectedGraphicFocalPreview = useMemo(() => graphicFocalPreview &&
+    graphicFocalPreview.slideId === selectedSlideId &&
+    graphicFocalPreview.elementId === selectedGraphicElementId
+    ? { elementId: graphicFocalPreview.elementId, point: graphicFocalPreview.point }
+    : null, [graphicFocalPreview, selectedGraphicElementId, selectedSlideId]);
   const openGraphicProperties = useCallback(() => {
     setMobileView("edit");
     lastWorkViewRef.current = "edit";
@@ -732,6 +742,7 @@ function DeckEditorInner({
     if (elementId && !serverDeck.graphicWritesEnabled) return;
     setGraphicSelection(elementId && selectedSlideId ? { slideId: selectedSlideId, elementId } : null);
     setGraphicEditing(null);
+    setGraphicFocalPreview(null);
     history.closeGroup();
   }, [history, selectedSlideId, serverDeck.graphicWritesEnabled]);
   const editGraphicElement = useCallback((elementId: string | null) => {
@@ -741,6 +752,7 @@ function DeckEditorInner({
       setGraphicSelection({ slideId: selectedSlideId, elementId });
       openGraphicProperties();
     }
+    setGraphicFocalPreview(null);
     history.closeGroup();
   }, [history, openGraphicProperties, selectedSlideId, serverDeck.graphicWritesEnabled]);
   const setCurrentGraphicOverflow = useCallback((ids: readonly string[]) => {
@@ -753,26 +765,36 @@ function DeckEditorInner({
       return { ...current, [selectedSlideId]: ids };
     });
   }, [selectedSlideId]);
+  const previewGraphicFocal = useCallback((elementId: string, point: contentGraphic.GraphicPoint | null) => {
+    if (!selectedSlideId) return;
+    setGraphicFocalPreview(point ? { slideId: selectedSlideId, elementId, point } : null);
+  }, [selectedSlideId]);
   const graphicEditorContext = useMemo(() => ({
     slideId: selectedSlideId,
     writesEnabled: serverDeck.graphicWritesEnabled,
     selectedElementId: selectedGraphicElementId,
     editingElementId: selectedGraphicEditingId,
     overflowIds: selectedSlideId ? graphicOverflow[selectedSlideId] ?? [] : [],
+    focalPreview: selectedGraphicFocalPreview,
     selectElement: selectGraphicElement,
     editElement: editGraphicElement,
     setOverflowIds: setCurrentGraphicOverflow,
+    previewFocal: previewGraphicFocal,
+    trackOperation: trackStructural,
     openProperties: openGraphicProperties,
   }), [
     editGraphicElement,
     graphicOverflow,
     openGraphicProperties,
+    previewGraphicFocal,
     selectedGraphicEditingId,
     selectedGraphicElementId,
+    selectedGraphicFocalPreview,
     selectedSlideId,
     selectGraphicElement,
     serverDeck.graphicWritesEnabled,
     setCurrentGraphicOverflow,
+    trackStructural,
   ]);
 
   // Changing the selection flushes the valid pending changes of the previous
@@ -783,6 +805,7 @@ function DeckEditorInner({
     // Changing slide closes the typing group: the next keystroke starts a
     // new history entry.
     history.closeGroup();
+    setGraphicFocalPreview(null);
     setSelectedId(slideId);
     if (mobileView === "slides") setMobileView(lastWorkViewRef.current);
     setSlidesDrawerOpen(false);

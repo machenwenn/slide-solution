@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createGraphicMediaResolver, graphicMediaUrl } from "./media-resolver";
+import {
+  clearGraphicMediaDescriptorCache,
+  createGraphicMediaResolver,
+  graphicMediaUrl,
+  rememberGraphicMediaDescriptor,
+} from "./media-resolver";
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  clearGraphicMediaDescriptorCache();
+  vi.unstubAllGlobals();
+});
 
 describe("graphic media resolver", () => {
   it("uses owner authorization in the editor and session authorization in public surfaces", () => {
@@ -38,6 +46,26 @@ describe("graphic media resolver", () => {
       credentials: "same-origin",
       cache: "no-store",
     });
+  });
+
+  it("rejects malformed import descriptors", () => {
+    expect(rememberGraphicMediaDescriptor({ assetId: "media-1", width: 0, height: 900, mime: "image/webp" })).toBe(false);
+    expect(rememberGraphicMediaDescriptor({ assetId: "", width: 1600, height: 900, mime: "image/webp" })).toBe(false);
+  });
+
+  it("reuses normalized import descriptors without another HEAD request", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    rememberGraphicMediaDescriptor({ assetId: "media-1", width: 1600, height: 900, mime: "image/webp" });
+    const resolve = createGraphicMediaResolver({ surface: "editor" });
+    await expect(resolve("media-1", "editor")).resolves.toEqual({
+      assetId: "media-1",
+      width: 1600,
+      height: 900,
+      mime: "image/webp",
+      url: "/api/media/media-1",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("fails closed on authorization errors and invalid descriptors", async () => {

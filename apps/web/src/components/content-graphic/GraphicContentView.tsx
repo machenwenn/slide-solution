@@ -5,6 +5,7 @@ import {
   currentGraphic,
   t,
   type ContentSlideData,
+  type contentGraphic,
 } from "@slide-solution/shared";
 import { createGraphicMediaResolver, type GraphicMediaRequest } from "./media-resolver";
 import { ContentGraphicRenderer } from "./render";
@@ -17,6 +18,7 @@ export interface GraphicContentViewProps extends GraphicMediaRequest {
   readonly data: ContentSlideData;
   readonly className?: string;
   readonly temporaryRects?: Readonly<Record<string, GraphicRect>>;
+  readonly temporaryFocal?: Readonly<Record<string, contentGraphic.GraphicPoint>>;
   readonly onOverflowChange?: (elementIds: readonly string[]) => void;
   readonly resolveMedia?: GraphicMediaResolver;
 }
@@ -29,6 +31,7 @@ export function GraphicContentView({
   sessionId,
   className,
   temporaryRects,
+  temporaryFocal,
   onOverflowChange,
   resolveMedia,
 }: GraphicContentViewProps) {
@@ -67,6 +70,7 @@ export function GraphicContentView({
         resolveMedia={resolving}
         surface={surface}
         temporaryRects={temporaryRects}
+        temporaryFocal={temporaryFocal}
         onOverflowChange={onOverflowChange}
         className="h-full w-full"
       />

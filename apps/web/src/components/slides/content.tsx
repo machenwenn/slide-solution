@@ -23,7 +23,7 @@ function ContentEditor({ deckId, slide }: SlideEditorProps) {
   if (data.graphic !== undefined) {
     return (
       <SlideEditorFrame slide={slide}>
-        <GraphicPropertiesPanel state={state} />
+        <GraphicPropertiesPanel deckId={deckId} slide={slide} state={state} />
       </SlideEditorFrame>
     );
   }

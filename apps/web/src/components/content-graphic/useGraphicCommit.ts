@@ -20,6 +20,7 @@ export function useGraphicCommit(deckId: string, slide: EditorSlide) {
     next: GraphicContentV1,
     historyFields: readonly string[],
     isolated = true,
+    imageId?: string | null,
   ) => {
     const current = store.getSnapshot().slides[slide.id];
     const base = current?.data ?? data;
@@ -32,6 +33,7 @@ export function useGraphicCommit(deckId: string, slide: EditorSlide) {
       graphicValid = false;
     }
     const valid = editor.timerValid && graphicValid && slideDataSchema.safeParse(nextData).success;
+    const nextImageId = imageId === undefined ? current?.imageId ?? slide.imageId : imageId;
     if (isolated) history.closeGroup();
     store.setSlideData(
       slide.id,
@@ -39,7 +41,7 @@ export function useGraphicCommit(deckId: string, slide: EditorSlide) {
       current?.timerSeconds ?? slide.timerSeconds,
       valid,
       current?.timerText,
-      current?.imageId ?? slide.imageId,
+      nextImageId,
       historyFields,
     );
     if (isolated) history.closeGroup();
