@@ -10,8 +10,10 @@ import {
 } from "react";
 import { parseSlideData, type SlideData } from "@slide-solution/shared";
 import { trpc } from "@/lib/trpc";
+import { CommandHistory, createStoreApplier } from "./editor-commands";
 import {
   DeckDraftStore,
+  TITLE_KEY,
   type DeckDraftSnapshot,
   type SlideDraftInput,
 } from "./deck-draft-store";
@@ -19,7 +21,9 @@ import {
 // React binding for the draft controller. The provider owns one store per
 // deck editor mount, wires the tRPC mutations into it and re-bases it from
 // fresh server fetches (syncFromServer preserves dirty drafts). Consumers
-// read the immutable snapshot through useSyncExternalStore.
+// read the immutable snapshot through useSyncExternalStore. It also owns the
+// local command history (undo/redo): pure TypeScript, fed by the store's
+// business-change emissions, reset when the deck changes (keyed provider).
 
 export interface DeckDraftServerData {
   title: string;
@@ -30,6 +34,7 @@ export interface DeckDraftServerData {
 interface DeckDraftContextValue {
   store: DeckDraftStore;
   snapshot: DeckDraftSnapshot;
+  history: CommandHistory;
 }
 
 const DeckDraftContext = createContext<DeckDraftContextValue | null>(null);
@@ -66,6 +71,23 @@ export function DeckDraftProvider({
         mutations: unwiredMutations,
       }),
   );
+  // Local undo/redo history for this presentation (in-memory: a page reload
+  // or a deck change resets the stacks). Fed by the store's business-change
+  // emissions; replays go back through the store's input methods.
+  const [history] = useState(() => new CommandHistory(createStoreApplier(store)));
+
+  useEffect(() => store.onBusinessChange((change) => history.handle(change)), [store, history]);
+
+  // Commands targeting an entity in conflict (or gone) are suspended until
+  // the conflict is resolved.
+  useEffect(() => {
+    history.setGuard((entry) => {
+      const snap = store.getSnapshot();
+      if (entry.entityId === TITLE_KEY) return !snap.titleConflict;
+      const slide = snap.slides[entry.entityId];
+      return !!slide && !slide.conflict;
+    });
+  }, [store, history]);
 
   useEffect(() => {
     store.setRefetch(async () => {
@@ -121,7 +143,7 @@ export function DeckDraftProvider({
   }, [store, deck]);
 
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
-  const [contextValue] = useState(() => ({ store }));
+  const [contextValue] = useState(() => ({ store, history }));
   return (
     <DeckDraftContext.Provider value={{ ...contextValue, snapshot }}>
       {children}

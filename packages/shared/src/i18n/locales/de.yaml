@@ -61,6 +61,10 @@ editor.conflict_reload: Folie neu laden (Entwurf verwerfen)
 editor.conflict_reload_title: Titel neu laden (Entwurf verwerfen)
 editor.structure_conflict: Die Folienliste wurde in einem anderen Tab geändert. Neu geladen — bitte erneut versuchen.
 editor.launch_conflict: Diese Präsentation wurde in einem anderen Tab geändert. Neu geladen — bitte erneut starten.
+editor.history_invalidated: Das Neuladen hat Teile des Rückgängig-Verlaufs invalidiert.
+editor.action_rename: Präsentation umbenennen
+editor.action_edit_slide: Folie bearbeiten
+editor.action_edit_note: Sprechernotiz bearbeiten
 editor.speaker_notes_label: Moderationsnotiz
 editor.speaker_notes_placeholder: Notiz für diese Folie eingeben…
 editor.speaker_notes_private: Nur für den Moderator sichtbar

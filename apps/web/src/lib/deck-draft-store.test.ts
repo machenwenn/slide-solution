@@ -3,6 +3,7 @@ import type { SlideData } from "@slide-solution/shared";
 import {
   DeckDraftStore,
   stableStringify,
+  type BusinessChange,
   type DeckDraftMutations,
   type SlideDraftInput,
 } from "./deck-draft-store";
@@ -882,5 +883,83 @@ describe("DeckDraftStore cross-tab consistency (spec commit 3)", () => {
     expect(store2.getSnapshot().title).toBe("Newer");
     expect(store2.getSnapshot().titleVersion).toBe(7);
     expect(store2.getSnapshot().titleDirty).toBe(false);
+  });
+});
+
+describe("DeckDraftStore business-change emissions (spec commit 5)", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("emits slide changes with before/after snapshots and changed fields", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m);
+    const events: BusinessChange[] = [];
+    store.onBusinessChange((change) => events.push(change));
+    store.setSlideData("a", { type: "content", title: "T", body: "one!" }, null, true);
+    expect(events).toHaveLength(1);
+    const event = events[0];
+    expect(event?.kind).toBe("slide");
+    if (event?.kind !== "slide") return;
+    expect(event.slideId).toBe("a");
+    expect((event.before.data as { body: string }).body).toBe("one");
+    expect((event.after.data as { body: string }).body).toBe("one!");
+    expect(event.changedFields).toEqual(["body"]);
+  });
+
+  it("does not emit for unchanged values, acknowledgements or server syncs", async () => {
+    const m = new FakeMutations();
+    const store = makeStore(m);
+    const events: BusinessChange[] = [];
+    store.onBusinessChange((change) => events.push(change));
+    // Unchanged re-emission: no event.
+    store.setSlideData("a", contentData("one"), null, true);
+    store.setSpeakerNote("a", "");
+    store.setTitle("Deck");
+    expect(events).toHaveLength(0);
+    // A real change, then its acknowledgement: exactly one event.
+    store.setSlideData("a", contentData("two"), null, true);
+    expect(events).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(events).toHaveLength(1);
+    // A server sync (re-base) emits nothing.
+    store.syncFromServer({
+      title: "Deck",
+      titleVersion: 0,
+      slides: [slide("a", "two", 100), slide("b", "two", 0)],
+    });
+    expect(events).toHaveLength(1);
+  });
+
+  it("emits note and title changes with validity flags", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m);
+    const events: BusinessChange[] = [];
+    store.onBusinessChange((change) => events.push(change));
+    store.setSpeakerNote("a", "hello", true);
+    store.setTitle("");
+    expect(events).toHaveLength(2);
+    const note = events[0];
+    const title = events[1];
+    expect(note?.kind).toBe("note");
+    expect(title?.kind).toBe("title");
+    if (title?.kind === "title") {
+      expect(title.before).toBe("Deck");
+      expect(title.after).toBe("");
+      expect(title.afterValid).toBe(false);
+    }
+  });
+
+  it("unsubscribes cleanly", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m);
+    const events: BusinessChange[] = [];
+    const unsubscribe = store.onBusinessChange((change) => events.push(change));
+    unsubscribe();
+    store.setTitle("New title");
+    expect(events).toHaveLength(0);
   });
 });

@@ -61,6 +61,10 @@ editor.conflict_reload: Recharger la diapositive (abandonner mon brouillon)
 editor.conflict_reload_title: Recharger le titre (abandonner mon brouillon)
 editor.structure_conflict: La liste des diapositives a changé dans un autre onglet. Rechargée — veuillez réessayer.
 editor.launch_conflict: Cette présentation a changé dans un autre onglet. Rechargée — veuillez relancer.
+editor.history_invalidated: Le rechargement a invalidé une partie de l’historique d’annulation.
+editor.action_rename: Renommer la présentation
+editor.action_edit_slide: Modifier la diapositive
+editor.action_edit_note: Modifier la note orateur
 editor.speaker_notes_label: Note de l'animateur
 editor.speaker_notes_placeholder: Saisissez votre note pour cette diapositive…
 editor.speaker_notes_private: Visible uniquement par l'animateur

@@ -62,6 +62,10 @@ editor.conflict_reload: Reload slide (discard my draft)
 editor.conflict_reload_title: Reload title (discard my draft)
 editor.structure_conflict: The slide list changed in another tab. Reloaded — please retry.
 editor.launch_conflict: This presentation changed in another tab. Reloaded — please present again.
+editor.history_invalidated: The reload invalidated part of the undo history.
+editor.action_rename: Rename presentation
+editor.action_edit_slide: Edit slide
+editor.action_edit_note: Edit speaker note
 editor.speaker_notes_label: Speaker note
 editor.speaker_notes_placeholder: Type your note for this slide…
 editor.speaker_notes_private: Visible only by the host

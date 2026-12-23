@@ -135,6 +135,51 @@ export interface FlushResult {
   firstProblemSlideId: string | null;
 }
 
+/** Business snapshot of a slide's data channel, captured for the command
+ *  history (undo/redo restore BUSINESS values only — never technical
+ *  versions, statuses, requests or errors). */
+export interface SlideBusinessSnapshot {
+  data: SlideData;
+  timerSeconds: number | null;
+  timerText: string;
+  valid: boolean;
+}
+
+/** A business change applied through the store's input methods. Server
+ *  acknowledgements, selections and technical syncs never emit these, so
+ *  they never create history entries. */
+export type BusinessChange =
+  | {
+      kind: "title";
+      before: string;
+      after: string;
+      beforeValid: boolean;
+      afterValid: boolean;
+    }
+  | {
+      kind: "note";
+      slideId: string;
+      before: string | null;
+      after: string | null;
+      beforeValid: boolean;
+      afterValid: boolean;
+    }
+  | {
+      kind: "slide";
+      slideId: string;
+      before: SlideBusinessSnapshot;
+      after: SlideBusinessSnapshot;
+      changedFields: string[];
+    };
+
+export type BusinessChangeListener = (change: BusinessChange) => void;
+
+/** Structural comparison of two slide business snapshots (key-order
+ *  independent, array-order sensitive, timer text included). */
+export function slideSnapshotJson(s: SlideBusinessSnapshot): string {
+  return dataJson(s.data, s.timerSeconds, s.timerText);
+}
+
 /** Snapshot key of the deck-title entity (used for forced title reloads). */
 export const TITLE_KEY = "$title";
 /** Bound on flushAll drain rounds: a continuously typing user must not keep
@@ -209,6 +254,26 @@ function dataJson(data: SlideData, timerSeconds: number | null, timerText?: stri
   return json + "|" + String(timerSeconds) + "|" + (timerText ?? timerTextOf(data, timerSeconds));
 }
 
+/** Top-level business fields that changed between two data payloads, plus
+ *  "timer" when the raw duration text changed. Used to group successive
+ *  keystrokes of the SAME field into one history entry. */
+function changedDataFields(
+  before: SlideData,
+  after: SlideData,
+  beforeTimerText: string,
+  afterTimerText: string,
+): string[] {
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  const fields: string[] = [];
+  for (const key of keys) {
+    const b = (before as Record<string, unknown>)[key];
+    const a = (after as Record<string, unknown>)[key];
+    if (stableStringify(b) !== stableStringify(a)) fields.push(key);
+  }
+  if (beforeTimerText !== afterTimerText) fields.push("timer");
+  return fields.sort();
+}
+
 export class DeckDraftStore {
   private readonly deckId: string;
   private mutations: DeckDraftMutations;
@@ -216,6 +281,7 @@ export class DeckDraftStore {
   private readonly isConflict: (error: unknown) => boolean;
   private refetch?: () => Promise<DeckDraftServerState>;
   private readonly listeners = new Set<() => void>();
+  private readonly businessListeners = new Set<BusinessChangeListener>();
   private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly queues = new Map<string, Promise<void>>();
   // Last confirmed payloads (canonical persisted values), used for change
@@ -279,6 +345,18 @@ export class DeckDraftStore {
     return () => this.listeners.delete(listener);
   };
 
+  /** Subscribes to business changes applied through the input methods
+   *  (setTitle, setSpeakerNote, setSlideData). Acknowledgements, server
+   *  syncs and selections never emit. Returns the unsubscribe function. */
+  onBusinessChange = (listener: BusinessChangeListener): (() => void) => {
+    this.businessListeners.add(listener);
+    return () => this.businessListeners.delete(listener);
+  };
+
+  private emitBusinessChange(change: BusinessChange): void {
+    for (const listener of this.businessListeners) listener(change);
+  }
+
   /** Replaces the mutation functions (the React binding wires the latest
    *  tRPC mutateAsync identities after mount, before any user input). */
   setMutations(mutations: DeckDraftMutations): void {
@@ -325,6 +403,7 @@ export class DeckDraftStore {
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
     this.listeners.clear();
+    this.businessListeners.clear();
   }
 
   /** Applies fn to a copy of the current draft and installs it immutably. */
@@ -401,6 +480,12 @@ export class DeckDraftStore {
     const json = dataJson(data, timerSeconds, text);
     const changed = json !== dataJson(d.data, d.timerSeconds, d.timerText);
     const dataDirty = json !== this.confirmedData.get(slideId);
+    const before: SlideBusinessSnapshot = {
+      data: d.data,
+      timerSeconds: d.timerSeconds,
+      timerText: d.timerText,
+      valid: d.valid,
+    };
     this.mutateSlide(slideId, (copy) => {
       copy.data = data;
       copy.timerSeconds = timerSeconds;
@@ -411,6 +496,15 @@ export class DeckDraftStore {
     });
     this.updateSchedule(slideId, changed);
     this.publish();
+    if (changed) {
+      this.emitBusinessChange({
+        kind: "slide",
+        slideId,
+        before,
+        after: { data, timerSeconds, timerText: text, valid },
+        changedFields: changedDataFields(before.data, data, before.timerText, text),
+      });
+    }
   }
 
   /** Local note edit, independent from the data channel: a valid note saves
@@ -421,6 +515,8 @@ export class DeckDraftStore {
     if (!d) return;
     const changed = note !== d.speakerNotes;
     const noteDirty = normalizeSpeakerNote(note) !== this.confirmedNote.get(slideId);
+    const before = d.speakerNotes;
+    const beforeValid = d.noteValid;
     this.mutateSlide(slideId, (copy) => {
       copy.speakerNotes = note;
       copy.noteValid = valid;
@@ -429,12 +525,26 @@ export class DeckDraftStore {
     });
     this.updateSchedule(slideId, changed);
     this.publish();
+    // Emit only for a business-relevant change: whitespace-only and null are
+    // the same note after the common normalization.
+    if (normalizeSpeakerNote(before) !== normalizeSpeakerNote(note)) {
+      this.emitBusinessChange({
+        kind: "note",
+        slideId,
+        before,
+        after: note,
+        beforeValid,
+        afterValid: valid,
+      });
+    }
   }
 
   setTitle(title: string): void {
     const changed = title !== this.snapshot.title;
     const valid = deckTitleSchema.safeParse(title).success;
     const titleDirty = title !== this.confirmedTitle;
+    const before = this.snapshot.title;
+    const beforeValid = this.snapshot.titleValid;
     this.mutateTitle((copy) => {
       copy.title = title;
       copy.titleValid = valid;
@@ -443,6 +553,15 @@ export class DeckDraftStore {
     });
     this.updateSchedule(TITLE_KEY, changed);
     this.publish();
+    if (changed) {
+      this.emitBusinessChange({
+        kind: "title",
+        before,
+        after: title,
+        beforeValid,
+        afterValid: valid,
+      });
+    }
   }
 
   // --- Save pumping -------------------------------------------------------

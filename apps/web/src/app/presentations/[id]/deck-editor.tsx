@@ -113,7 +113,7 @@ function DeckEditorInner({
   useLocale();
   const router = useRouter();
   const utils = trpc.useUtils();
-  const { store, snapshot } = useDeckDraft();
+  const { store, snapshot, history } = useDeckDraft();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showExitDialog, setShowExitDialog] = useState(false);
@@ -129,6 +129,7 @@ function DeckEditorInner({
   const [presenting, setPresenting] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
+  const [historyNotice, setHistoryNotice] = useState<string | null>(null);
   // Set when a drag ends: the click that follows a pointer drop must not
   // select the row (distinguishing click from drag).
   const suppressSelectRef = useRef(false);
@@ -205,6 +206,8 @@ function DeckEditorInner({
   // them — including created identifiers — before flushing and launching.
   const pendingStructuralRef = useRef<Set<Promise<unknown>>>(new Set());
   const trackStructural = (p: Promise<unknown>) => {
+    // A structural command closes the typing group.
+    history.closeGroup();
     const tracked = p.catch(() => undefined);
     pendingStructuralRef.current.add(tracked);
     void tracked.finally(() => {
@@ -321,6 +324,9 @@ function DeckEditorInner({
   const selectSlide = (slideId: string) => {
     if (suppressSelectRef.current) return;
     if (selectedId && selectedId !== slideId) void store.flushSlide(selectedId);
+    // Changing slide closes the typing group: the next keystroke starts a
+    // new history entry.
+    history.closeGroup();
     setSelectedId(slideId);
     if (mobileView === "slides") setMobileView(lastWorkViewRef.current);
     setSlidesDrawerOpen(false);
@@ -534,6 +540,10 @@ function DeckEditorInner({
       slides: toSlideDraftInputs(fresh.slides),
       forceSlideIds: [slideId],
     });
+    // The explicit server-version replacement invalidates the incompatible
+    // history entries for this entity and informs the user.
+    history.invalidateEntity(slideId);
+    setHistoryNotice(t("editor.history_invalidated"));
   };
 
   // Explicit title reload (conflict resolution): discards the local title
@@ -546,6 +556,8 @@ function DeckEditorInner({
       slides: toSlideDraftInputs(fresh.slides),
       forceSlideIds: [TITLE_KEY],
     });
+    history.invalidateEntity(TITLE_KEY);
+    setHistoryNotice(t("editor.history_invalidated"));
   };
 
   return (
@@ -558,11 +570,19 @@ function DeckEditorInner({
       aria-busy={presenting}
       onCompositionStart={() => {
         composingRef.current = true;
+        // A validated composition counts as ONE history action: interim
+        // updates fold into the open typing group.
+        history.suspend();
       }}
       onCompositionEnd={() => {
         composingRef.current = false;
+        history.resume();
         compositionEndRef.current?.();
         compositionEndRef.current = null;
+      }}
+      onPaste={() => {
+        // A distinct paste closes the typing group.
+        history.closeGroup();
       }}
     >
       <EditorHeader
@@ -628,6 +648,11 @@ function DeckEditorInner({
       {moveError && (
         <p role="alert" className="border-b border-line bg-surface px-4 py-2 text-sm text-danger">
           {moveError}
+        </p>
+      )}
+      {historyNotice && (
+        <p role="status" className="border-b border-line bg-surface px-4 py-2 text-sm text-ink-muted">
+          {historyNotice}
         </p>
       )}
       {/* Mobile view switcher (<900px): one zone at a time, title, status

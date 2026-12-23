@@ -1,0 +1,294 @@
+import { normalizeSpeakerNote, speakerNoteSchema } from "@slide-solution/shared";
+import {
+  TITLE_KEY,
+  slideSnapshotJson,
+  type BusinessChange,
+  type DeckDraftStore,
+  type SlideBusinessSnapshot,
+} from "./deck-draft-store";
+
+// Local undo/redo command layer (reliability spec commit 5). Pure TypeScript,
+// no React: the history operates on a small applier interface, so the unit
+// tests drive it with fakes. The DeckDraftStore remains the single write
+// path — commands restore BUSINESS values through the same validation and
+// save mechanism as user input, and never carry technical versions, statuses,
+// requests or errors.
+
+/** Localized label keys for tooltips (resolved with t() at the UI layer). */
+export type CommandLabelKey =
+  | "editor.action_rename"
+  | "editor.action_edit_slide"
+  | "editor.action_edit_note";
+
+/** One undoable action. `merge` folds a newer same-group entry (successive
+ *  keystrokes of the same field) into this one, keeping the ORIGINAL before
+ *  value; it returns null when the net effect is a no-op (the user typed
+ *  back to the original value), in which case no entry is kept. */
+export interface CommandEntry {
+  /** Stable logical identity of the target entity (slide id or TITLE_KEY). */
+  entityId: string;
+  /** Typing-group identity: same entity + same field(s). */
+  groupKey: string;
+  labelKey: CommandLabelKey;
+  /** Business value after the action; used to detect net no-ops on merge. */
+  readonly afterValue: unknown;
+  undo(): void;
+  redo(): void;
+  merge(next: CommandEntry): CommandEntry | null;
+}
+
+/** Applies business values back through the store's normal input path. */
+export interface CommandApplier {
+  applyTitle(title: string): void;
+  applyNote(slideId: string, note: string | null): void;
+  applySlide(slideId: string, snapshot: SlideBusinessSnapshot): void;
+}
+
+/** Builds the applier over a DeckDraftStore: replays go through the same
+ *  input methods (and therefore the same validation and save scheduling) as
+ *  user typing. */
+export function createStoreApplier(store: DeckDraftStore): CommandApplier {
+  return {
+    applyTitle: (title) => store.setTitle(title),
+    applyNote: (slideId, note) =>
+      store.setSpeakerNote(slideId, note ?? "", speakerNoteSchema.safeParse(note ?? "").success),
+    applySlide: (slideId, snapshot) =>
+      store.setSlideData(
+        slideId,
+        snapshot.data,
+        snapshot.timerSeconds,
+        snapshot.valid,
+        snapshot.timerText,
+      ),
+  };
+}
+
+export interface CommandHistoryOptions {
+  /** Maximum number of undoable actions kept in memory. */
+  limit?: number;
+  /** Typing-group window in ms — independent from the 600ms save debounce. */
+  groupMs?: number;
+  /** Injectable clock for tests. */
+  now?: () => number;
+}
+
+export class CommandHistory {
+  private readonly limit: number;
+  private readonly groupMs: number;
+  private readonly now: () => number;
+  private readonly undoStack: CommandEntry[] = [];
+  private readonly redoStack: CommandEntry[] = [];
+  private openGroup: { key: string; entry: CommandEntry; time: number } | null = null;
+  private suspended = false;
+  private applying = false;
+  private guard: ((entry: CommandEntry) => boolean) | null = null;
+
+  constructor(
+    private readonly applier: CommandApplier,
+    options: CommandHistoryOptions = {},
+  ) {
+    this.limit = options.limit ?? 100;
+    this.groupMs = options.groupMs ?? 750;
+    this.now = options.now ?? (() => Date.now());
+  }
+
+  /** Blocks undo/redo of incompatible entries (e.g. an entity in conflict
+   *  until the conflict is resolved). */
+  setGuard(guard: ((entry: CommandEntry) => boolean) | null): void {
+    this.guard = guard;
+  }
+
+  private allowed(entry: CommandEntry | undefined): entry is CommandEntry {
+    return !!entry && (!this.guard || this.guard(entry));
+  }
+
+  get canUndo(): boolean {
+    return this.allowed(this.undoStack[this.undoStack.length - 1]);
+  }
+
+  get canRedo(): boolean {
+    return this.allowed(this.redoStack[this.redoStack.length - 1]);
+  }
+
+  get undoLabelKey(): CommandLabelKey | null {
+    const entry = this.undoStack[this.undoStack.length - 1];
+    return this.allowed(entry) ? entry.labelKey : null;
+  }
+
+  get redoLabelKey(): CommandLabelKey | null {
+    const entry = this.redoStack[this.redoStack.length - 1];
+    return this.allowed(entry) ? entry.labelKey : null;
+  }
+
+  get undoDepth(): number {
+    return this.undoStack.length;
+  }
+
+  get redoDepth(): number {
+    return this.redoStack.length;
+  }
+
+  /** Converts a store business change into a command entry and records it.
+   *  No-op changes never reach here (the store only emits real changes). */
+  handle(change: BusinessChange): void {
+    if (this.applying) return; // never re-record a command during its replay
+    this.record(this.buildEntry(change));
+  }
+
+  private buildEntry(change: BusinessChange): CommandEntry {
+    if (change.kind === "title") {
+      const make = (from: string, to: string): CommandEntry => ({
+        entityId: TITLE_KEY,
+        groupKey: "title",
+        labelKey: "editor.action_rename",
+        afterValue: to,
+        undo: () => this.applier.applyTitle(from),
+        redo: () => this.applier.applyTitle(to),
+        merge: (next) => {
+          const nextAfter = (next as { afterValue: string }).afterValue;
+          return from === nextAfter ? null : make(from, nextAfter);
+        },
+      });
+      return make(change.before, change.after);
+    }
+    if (change.kind === "note") {
+      const { slideId } = change;
+      const make = (from: string | null, to: string | null): CommandEntry => ({
+        entityId: slideId,
+        groupKey: `note:${slideId}`,
+        labelKey: "editor.action_edit_note",
+        afterValue: to,
+        undo: () => this.applier.applyNote(slideId, from),
+        redo: () => this.applier.applyNote(slideId, to),
+        merge: (next) => {
+          const nextAfter = (next as { afterValue: string | null }).afterValue;
+          return normalizeSpeakerNote(from) === normalizeSpeakerNote(nextAfter)
+            ? null
+            : make(from, nextAfter);
+        },
+      });
+      return make(change.before, change.after);
+    }
+    const { slideId, before, after, changedFields } = change;
+    const groupKey = `slide:${slideId}:${changedFields.join("+")}`;
+    const make = (from: SlideBusinessSnapshot, to: SlideBusinessSnapshot): CommandEntry => ({
+      entityId: slideId,
+      groupKey,
+      labelKey: "editor.action_edit_slide",
+      afterValue: to,
+      undo: () => this.applier.applySlide(slideId, from),
+      redo: () => this.applier.applySlide(slideId, to),
+      merge: (next) => {
+        const nextAfter = (next as { afterValue: SlideBusinessSnapshot }).afterValue;
+        return slideSnapshotJson(from) === slideSnapshotJson(nextAfter)
+          ? null
+          : make(from, nextAfter);
+      },
+    });
+    return make(before, after);
+  }
+
+  private record(entry: CommandEntry): void {
+    const now = this.now();
+    const open = this.openGroup;
+    if (
+      open &&
+      open.key === entry.groupKey &&
+      (this.suspended || now - open.time <= this.groupMs)
+    ) {
+      // Same field, within the typing window (or during an IME composition):
+      // fold into the open entry, keeping the original before value.
+      const merged = open.entry.merge(entry);
+      if (!merged) {
+        // Net no-op (typed back to the original): drop the entry entirely.
+        this.removeTop(open.entry);
+        this.openGroup = null;
+        return;
+      }
+      this.replaceTop(open.entry, merged);
+      this.openGroup = { key: entry.groupKey, entry: merged, time: now };
+      return;
+    }
+    this.undoStack.push(entry);
+    if (this.undoStack.length > this.limit) this.undoStack.shift();
+    // A new effective change clears the redo stack.
+    this.redoStack.length = 0;
+    this.openGroup = { key: entry.groupKey, entry, time: now };
+  }
+
+  private removeTop(entry: CommandEntry): void {
+    if (this.undoStack[this.undoStack.length - 1] === entry) this.undoStack.pop();
+  }
+
+  private replaceTop(entry: CommandEntry, merged: CommandEntry): void {
+    const top = this.undoStack.length - 1;
+    if (this.undoStack[top] === entry) this.undoStack[top] = merged;
+  }
+
+  /** Closes the current typing group: the next change starts a new entry.
+   *  Called on field/slide change, distinct paste, structural command and
+   *  undo/redo. */
+  closeGroup(): void {
+    this.openGroup = null;
+  }
+
+  /** Suspends the typing-group clock (IME composition): every interim change
+   *  folds into the open group so a validated composition counts as ONE
+   *  action. */
+  suspend(): void {
+    this.suspended = true;
+  }
+
+  resume(): void {
+    this.suspended = false;
+    this.closeGroup();
+  }
+
+  undo(): CommandEntry | null {
+    const entry = this.undoStack[this.undoStack.length - 1];
+    if (!this.allowed(entry)) return null;
+    this.undoStack.pop();
+    this.closeGroup();
+    this.applying = true;
+    try {
+      entry.undo();
+    } finally {
+      this.applying = false;
+    }
+    this.redoStack.push(entry);
+    return entry;
+  }
+
+  redo(): CommandEntry | null {
+    const entry = this.redoStack[this.redoStack.length - 1];
+    if (!this.allowed(entry)) return null;
+    this.redoStack.pop();
+    this.closeGroup();
+    this.applying = true;
+    try {
+      entry.redo();
+    } finally {
+      this.applying = false;
+    }
+    this.undoStack.push(entry);
+    return entry;
+  }
+
+  /** Drops every entry targeting the given entity (an explicit server-version
+   *  replacement invalidates the incompatible history). */
+  invalidateEntity(entityId: string): void {
+    for (let i = this.undoStack.length - 1; i >= 0; i--) {
+      if ((this.undoStack[i] as CommandEntry).entityId === entityId) this.undoStack.splice(i, 1);
+    }
+    for (let i = this.redoStack.length - 1; i >= 0; i--) {
+      if ((this.redoStack[i] as CommandEntry).entityId === entityId) this.redoStack.splice(i, 1);
+    }
+    this.closeGroup();
+  }
+
+  clear(): void {
+    this.undoStack.length = 0;
+    this.redoStack.length = 0;
+    this.closeGroup();
+  }
+}
