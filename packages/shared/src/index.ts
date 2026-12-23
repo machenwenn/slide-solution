@@ -7,6 +7,8 @@ export * from "./csv";
 
 export * from "./deck";
 
+export * from "./document-v1";
+
 export * from "./i18n";
 
 export * from "./pin";
