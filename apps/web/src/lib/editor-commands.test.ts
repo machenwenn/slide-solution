@@ -359,7 +359,7 @@ describe("CommandHistory × DeckDraftStore integration", () => {
       },
     ];
     const calls: Array<{ body: string; version: number }> = [];
-    let rejectFlight: ((e: unknown) => void) | null = null;
+    const flight: { reject: (e: unknown) => void } = { reject: () => {} };
     const store = new DeckDraftStore({
       deckId: "deck1",
       title: "Deck",
@@ -389,7 +389,7 @@ describe("CommandHistory × DeckDraftStore integration", () => {
           });
           if (calls.length === 1) {
             return new Promise((_, reject) => {
-              rejectFlight = reject;
+              flight.reject = reject;
             });
           }
           return Promise.resolve({
@@ -421,7 +421,7 @@ describe("CommandHistory × DeckDraftStore integration", () => {
 
     // The response is lost; the re-read attributes our send (version 1) and
     // the store resends the wanted "original" with the fresh version.
-    rejectFlight?.(new Error("response lost"));
+    flight.reject(new Error("response lost"));
     await new Promise((resolve) => setTimeout(resolve, 800));
     expect(calls.at(-1)?.body).toBe("original");
     expect(calls.at(-1)?.version).toBe(1);
