@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { contentGraphic } from "@slide-solution/shared";
 import { computeGraphicImageLayout } from "./image-layout";
 import type {
@@ -31,6 +31,7 @@ function validSource(source: GraphicMediaSource | null, assetId: string): source
 }
 
 export function GraphicImage({ element, rect, resolveMedia, surface }: GraphicImageProps) {
+  const imageRef = useRef<HTMLImageElement>(null);
   const [source, setSource] = useState<GraphicMediaSource | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -57,6 +58,13 @@ export function GraphicImage({ element, rect, resolveMedia, surface }: GraphicIm
     return () => { cancelled = true; };
   }, [assetId, resolveMedia, surface]);
 
+  useEffect(() => {
+    const image = imageRef.current;
+    if (!image?.complete) return;
+    if (image.naturalWidth > 0) setLoaded(true);
+    else setFailed(true);
+  }, [source]);
+
   const state = !assetId ? "empty" : failed ? "error" : loaded ? "ready" : "loading";
   const layout = source ? computeGraphicImageLayout(element, rect, source) : null;
   return (
@@ -73,6 +81,7 @@ export function GraphicImage({ element, rect, resolveMedia, surface }: GraphicIm
         : null}
       {source && layout
         ? React.createElement("img", {
+            ref: imageRef,
             src: source.url,
             alt: element.alt,
             draggable: false,

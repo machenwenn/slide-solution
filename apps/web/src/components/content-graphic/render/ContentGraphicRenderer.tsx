@@ -49,6 +49,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
 
   useEffect(() => {
     let cancelled = false;
+    let frame = 0;
     const measure = () => {
       if (cancelled) return;
       const next = graphic.elementOrder.filter((id) => {
@@ -61,11 +62,19 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
           : next,
       );
     };
-    measure();
+    const schedule = () => {
+      if (cancelled) return;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(measure);
+    };
+    schedule();
     if (typeof document !== "undefined" && "fonts" in document) {
-      void document.fonts.ready.then(measure);
+      void document.fonts.ready.then(schedule);
     }
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
   }, [graphic, temporaryRects, scale]);
 
   useEffect(() => {
