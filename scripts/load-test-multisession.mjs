@@ -125,8 +125,12 @@ async function main() {
     const deckId = r.data.id;
     const slideIds = [];
     const correctIndex = s % 4;
+    // Fresh deck: the structure token starts at 0 and each successful add
+    // increments it by one (verified server-side in the same transaction).
+    let structureVersion = 0;
     for (let i = 0; i < SLIDES_TO_PLAY; i++) {
-      r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer" }, cookie);
+      r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion }, cookie);
+      structureVersion += 1;
       const slideId = r.data.id;
       slideIds.push(slideId);
       await trpc(

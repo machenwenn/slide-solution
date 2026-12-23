@@ -28,22 +28,22 @@ model User {
 }
 
 model Deck {
-  id        String        @id @default(cuid())
-  title     String
-  createdAt DateTime      @default(now())
+  id               String        @id @default(cuid())
+  title            String
+  createdAt        DateTime      @default(now())
   // Optimistic-concurrency token: content mutations increment it atomically
   // under a where-condition on the caller's expected version.
-  version   Int           @default(0)
+  version          Int           @default(0)
   // Structure token, independent from the title/content version: every
   // structural operation (add, delete, move) verifies the caller's expected
   // value and increments it in the same transaction, so two tabs cannot
   // silently interleave position changes.
-  structureVersion Int     @default(0)
-  ownerId   String
-  owner     User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  slides    Slide[]
-  media     Media[]
-  sessions  GameSession[]
+  structureVersion Int           @default(0)
+  ownerId          String
+  owner            User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  slides           Slide[]
+  media            Media[]
+  sessions         GameSession[]
 }
 
 model Slide {
