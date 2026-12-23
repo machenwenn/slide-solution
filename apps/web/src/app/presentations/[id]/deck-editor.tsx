@@ -153,6 +153,8 @@ function DeckEditorInner({
   // select the row (distinguishing click from drag).
   const suppressSelectRef = useRef(false);
   const launchingRef = useRef(false);
+  const historyActionQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const historyActionPendingRef = useRef(0);
   const categoryLabelsMap = categoryLabels();
   const mobileViews: readonly { id: MobileView; label: string }[] = [
     { id: "slides", label: t("editor.view_slides") },
@@ -780,20 +782,30 @@ function DeckEditorInner({
     selectSlide(resolved);
     focusSlideRow(resolved);
   };
-  const onUndo = async () => {
+  const queueHistoryAction = (action: () => Promise<void>): Promise<void> => {
+    historyActionPendingRef.current += 1;
+    const run = historyActionQueueRef.current.then(action, action);
+    historyActionQueueRef.current = run.then(() => undefined, () => undefined).finally(() => {
+      historyActionPendingRef.current -= 1;
+    });
+    return run;
+  };
+  const onUndo = () => queueHistoryAction(async () => {
+    await history.waitForIdle();
     const entry = await history.undo();
     forceHistoryRender();
     if (!entry) return;
     announceHistory("editor.undo", entry.labelKey);
     followEntry(entry);
-  };
-  const onRedo = async () => {
+  });
+  const onRedo = () => queueHistoryAction(async () => {
+    await history.waitForIdle();
     const entry = await history.redo();
     forceHistoryRender();
     if (!entry) return;
     announceHistory("editor.redo", entry.labelKey);
     followEntry(entry);
-  };
+  });
   const undoTooltip = `${t("editor.undo")} (${modKeyLabel}+Z)${
     history.undoLabelKey ? ` — ${t(history.undoLabelKey)}` : ""
   }`;
@@ -841,8 +853,9 @@ function DeckEditorInner({
     try {
       await waitForCompositionEnd();
       await waitForStructuralOps();
-      // A launch never overtakes an undo/redo: wait for every in-flight
-      // replay (spec commit 4), then flush and re-read the document.
+      // A launch never overtakes an undo/redo: wait for every queued action
+      // and in-flight replay (spec commit 4), then flush and re-read the document.
+      await historyActionQueueRef.current;
       await history.waitForIdle();
       const result = await store.flushAll();
       if (!result.ok) {
@@ -903,12 +916,13 @@ function DeckEditorInner({
   // operations, all saves); on failure stay in the editor with fix / retry /
   // leave-without-saving options.
   const onBack = async () => {
-    if (!snapshot.dirty && pendingStructuralRef.current.size === 0 && !history.busy) {
+    if (!snapshot.dirty && pendingStructuralRef.current.size === 0 && !history.busy && historyActionPendingRef.current === 0) {
       router.push("/presentations");
       return;
     }
     await waitForCompositionEnd();
     await waitForStructuralOps();
+    await historyActionQueueRef.current;
     await history.waitForIdle();
     const result = await store.flushAll();
     if (result.ok) router.push("/presentations");
@@ -920,7 +934,7 @@ function DeckEditorInner({
   // the close (spec commit 4).
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
-      if (store.getSnapshot().dirty || history.busy || pendingStructuralRef.current.size > 0) {
+      if (store.getSnapshot().dirty || history.busy || pendingStructuralRef.current.size > 0 || historyActionPendingRef.current > 0) {
         e.preventDefault();
       }
     };

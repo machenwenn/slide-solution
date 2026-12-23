@@ -25,3 +25,9 @@ A future numeric graphic version is preserved for reading and receives a localiz
 
 - Commit 1: compatible reading, derived legacy fields, media identity, write guards, authorized resolver, and renderer on editor/projector/player. Graphic creation and editing remain disabled.
 - Later commits: creation/conversion, direct editing, media association, session activation, and end-to-end delivery proofs.
+
+## E2E race found during commit 1 CI
+
+The first D run exposed the existing editor undo/redo race: a visible structural result could arrive before its asynchronous replay left `history.busy`, so the next keyboard action was ignored. The same targeted test was run against detached base `57ae116` and against D, confirming the base race rather than a graphic-format parsing failure.
+
+D now serializes user Undo/Redo actions, waits for earlier actions before each replay, and includes the queue in Present, Back, and beforeunload guards. After the fix, both affected scenarios passed five consecutive local repetitions each (10/10). The initial failed CI run remains recorded in the PR; no check was disabled or removed.
