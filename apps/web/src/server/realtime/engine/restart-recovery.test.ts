@@ -385,13 +385,16 @@ describe("restart during the vote (phase show)", () => {
 
     // The re-armed timer fires "tick" at the persisted deadline (setTimeout
     // callbacks can lag under CI CPU contention, so poll instead of a fixed
-    // sleep). 10s budget: the deadline itself is +80ms, the rest only covers
-    // event-loop lag on heavily loaded runners — the assertion is unchanged.
+    // sleep). 10s poll budget: the deadline itself is +80ms, the rest only
+    // covers event-loop lag on heavily loaded runners — the assertion is
+    // unchanged. The explicit vitest timeout must stay ABOVE the poll budget:
+    // the default 5s killed this test on loaded runners before the poll could
+    // finish (observed on the dev post-merge run of PR #45).
     await waitFor(() => getRoom(PIN)?.phase === "locked", 10_000);
     expect(getRoom(PIN)?.phase).toBe("locked");
     expect(sessionRow().phase).toBe("locked"); // persisted by the tick effect
     expect(sessionRow().phaseEndsAt).toBeNull();
-  });
+  }, 15_000);
 
   it("keeps accepting answers on the current slide, enforces pre-restart duplicates, then auto-locks", async () => {
     const io = fakeIo();
