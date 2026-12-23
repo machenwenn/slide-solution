@@ -70,6 +70,8 @@ editor.action_add_slide: 添加幻灯片
 editor.action_delete_slide: 删除幻灯片
 editor.undo: 撤销
 editor.redo: 重做
+editor.unknown_document_format: 此文档使用了更高版本的格式，当前版本无法读取。
+editor.replay_failed: 无法应用此操作。请重试或重新加载幻灯片。
 editor.speaker_notes_label: 演讲者备注
 editor.speaker_notes_placeholder: 输入此幻灯片的备注…
 editor.speaker_notes_private: 仅演讲者可见

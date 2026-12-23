@@ -2,6 +2,7 @@
 // Runs against a real migrated PostgreSQL (CI integration job):
 // Usage: start the app, then `SMOKE_URL=http://localhost:3001 node scripts/smoke-notes.mjs`
 import { createRequire } from "node:module";
+import { randomUUID } from "node:crypto";
 
 const require = createRequire(new URL("../apps/web/server.mts", import.meta.url));
 const { io } = require("socket.io-client");
@@ -99,7 +100,7 @@ async function main() {
   check("host A registered", r.data?.user?.email === emailA, r.error);
   r = await trpc("decks.create", { title: "Notes deck" }, cookieA);
   const deckId = r.data?.id;
-  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookieA, deckId) }, cookieA);
+  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookieA, deckId), operationKey: randomUUID() }, cookieA);
   const slideId = r.data?.id;
   check("slide created", !!slideId, r.error);
 

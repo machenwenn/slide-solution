@@ -581,7 +581,11 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     expect(result.firstProblemSlideId).toBe("a");
   });
 
-  it("indeterminate write failure reloads the confirmed truth before declaring saved", async () => {
+  it("indeterminate loss after server commit preserves the newer intent and resends it (note)", async () => {
+    // The reproduced defect (spec commit 3): A confirmed, B sent, the author
+    // returns to A DURING the send, the server validates B but the response
+    // is lost. The old code replaced A with B and declared saved. Now the
+    // re-read attributes B to our send and resends the wanted A.
     const m = new FakeMutations();
     const reload = deferred<{
       title: string;
@@ -590,36 +594,209 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     }>();
     const refetch = vi.fn(() => reload.promise);
     const store = makeStore(m, [{ ...slide("a", "one"), speakerNotes: "A" }], { refetch });
+    const events: BusinessChange[] = [];
+    store.onBusinessChange((c) => events.push(c));
     const flight = deferred<NoteResult>();
     m.nextNote = flight;
     store.setSpeakerNote("a", "B");
     await vi.advanceTimersByTimeAsync(600);
-    // Back to the locally confirmed A while B's request is in flight.
+    // Back to the confirmed A while B's request is in flight: a NEWER intent
+    // even though the local dirty computation reads false.
     store.setSpeakerNote("a", "A");
-    // The response is lost: the server may have persisted B.
     flight.reject(new Error("response lost"));
-    await flushMicrotasks();
-    // The failure is visible while the reload is pending: no false "saved".
+    await flushMicrotasks(10);
+    // No false "saved" while the outcome is unknown; the draft keeps A.
     expect(store.getSnapshot().slides.a?.status).toBe("error");
+    expect(store.getSnapshot().slides.a?.speakerNotes).toBe("A");
     expect(refetch).toHaveBeenCalledTimes(1);
-    // The reload brings the server truth (B); only then is saved declared.
+    // The re-read shows B at version+1: attributable to our send. The store
+    // resends the wanted A with the fresh version (compensating write).
     reload.resolve({
       title: "Deck",
       titleVersion: 0,
-      slides: [{ ...slide("a", "one", 3), speakerNotes: "B" }],
+      slides: [{ ...slide("a", "one", 1), speakerNotes: "B" }],
     });
     await flushMicrotasks(10);
-    expect(store.getSnapshot().slides.a?.speakerNotes).toBe("B");
+    await vi.advanceTimersByTimeAsync(600);
+    await flushMicrotasks(10);
+    // Screen: A. Base: the compensating write carried A with the fresh version.
+    expect(store.getSnapshot().slides.a?.speakerNotes).toBe("A");
+    const lastNote = m.noteCalls[m.noteCalls.length - 1];
+    expect(lastNote?.note).toBe("A");
+    expect(lastNote?.version).toBe(1);
     expect(store.getSnapshot().slides.a?.status).toBe("saved");
+    // History: the reconciliation emitted no business change — only the two
+    // user inputs (B then A) were emitted.
+    expect(events.map((e) => e.kind)).toEqual(["note", "note"]);
+    // flushAll now succeeds: screen, base and flush agree on A.
+    expect((await store.flushAll()).ok).toBe(true);
   });
 
-  it("indeterminate failure with local unsaved work keeps the draft and does not refetch", async () => {
+  it("indeterminate loss before server commit confirms the wanted value without resend (content)", async () => {
+    const m = new FakeMutations();
+    const reload = deferred<{
+      title: string;
+      titleVersion: number;
+      slides: readonly SlideDraftInput[];
+    }>();
+    const refetch = vi.fn(() => reload.promise);
+    const store = makeStore(m, undefined, { refetch });
+    const flight = deferred<UpdateSlideResult>();
+    m.nextUpdateSlide = flight;
+    store.setSlideData("a", contentData("two"), null, true);
+    await vi.advanceTimersByTimeAsync(600);
+    // Back to A during the send; the response is lost but the server never
+    // applied B (re-read shows A, version unchanged).
+    store.setSlideData("a", contentData("one"), null, true);
+    flight.reject(new Error("response lost"));
+    await flushMicrotasks(10);
+    // While the outcome is unknown: error visible, draft kept, launch blocked.
+    expect(store.getSnapshot().slides.a?.status).toBe("error");
+    expect((await store.flushAll()).ok).toBe(false);
+    reload.resolve({
+      title: "Deck",
+      titleVersion: 0,
+      slides: [slide("a", "one", 0)],
+    });
+    await flushMicrotasks(10);
+    // Server === wanted: confirmed, no compensating resend needed.
+    expect(refetch).toHaveBeenCalledTimes(1);
+    expect(m.updateSlideCalls).toHaveLength(1);
+    expect((store.getSnapshot().slides.a?.data as { body: string }).body).toBe("one");
+    expect(store.getSnapshot().slides.a?.status).toBe("saved");
+    expect((await store.flushAll()).ok).toBe(true);
+  });
+
+  it("indeterminate loss after commit resends the wanted title (title channel)", async () => {
+    const m = new FakeMutations();
+    const reload = deferred<{
+      title: string;
+      titleVersion: number;
+      slides: readonly SlideDraftInput[];
+    }>();
+    const refetch = vi.fn(() => reload.promise);
+    const store = makeStore(m, undefined, { refetch });
+    const flight = deferred<RenameResult>();
+    m.nextRename = flight;
+    store.setTitle("B title");
+    await vi.advanceTimersByTimeAsync(600);
+    store.setTitle("Deck");
+    flight.reject(new Error("response lost"));
+    await flushMicrotasks(10);
+    expect(store.getSnapshot().titleStatus).toBe("error");
+    expect(store.getSnapshot().title).toBe("Deck");
+    reload.resolve({
+      title: "B title",
+      titleVersion: 1,
+      slides: [slide("a", "one", 0), slide("b", "two", 0)],
+    });
+    await flushMicrotasks(10);
+    await vi.advanceTimersByTimeAsync(600);
+    await flushMicrotasks(10);
+    const lastRename = m.renameCalls[m.renameCalls.length - 1];
+    expect(lastRename?.title).toBe("Deck");
+    expect(lastRename?.version).toBe(1);
+    expect(store.getSnapshot().title).toBe("Deck");
+    expect(store.getSnapshot().titleStatus).toBe("saved");
+  });
+
+  it("indeterminate loss after commit resends the wanted duration (timer channel)", async () => {
     const m = new FakeMutations();
     const refetch = vi.fn(() =>
       Promise.resolve({
         title: "Deck",
         titleVersion: 0,
-        slides: [slide("a", "one", 3)],
+        slides: [{ ...slide("a", "one", 1), timerSeconds: 30 }],
+      }),
+    );
+    const store = makeStore(m, undefined, { refetch });
+    const flight = deferred<UpdateSlideResult>();
+    m.nextUpdateSlide = flight;
+    store.setSlideData("a", contentData("one"), 30, true);
+    await vi.advanceTimersByTimeAsync(600);
+    // Back to the original duration during the send.
+    store.setSlideData("a", contentData("one"), null, true);
+    flight.reject(new Error("response lost"));
+    await flushMicrotasks(10);
+    await flushMicrotasks(10);
+    await vi.advanceTimersByTimeAsync(600);
+    await flushMicrotasks(10);
+    const last = m.updateSlideCalls[m.updateSlideCalls.length - 1];
+    expect(last?.timerSeconds).toBeNull();
+    expect(last?.version).toBe(1);
+    expect(store.getSnapshot().slides.a?.timerSeconds).toBeNull();
+    expect(store.getSnapshot().slides.a?.status).toBe("saved");
+  });
+
+  it("keeps the intent and the error while the re-read is unavailable, and Retry re-verifies", async () => {
+    const m = new FakeMutations();
+    let failRead = true;
+    const refetch = vi.fn(() =>
+      failRead
+        ? Promise.reject(new Error("network down"))
+        : Promise.resolve({
+            title: "Deck",
+            titleVersion: 0,
+            slides: [{ ...slide("a", "one", 1), speakerNotes: "B" }],
+          }),
+    );
+    const store = makeStore(m, [{ ...slide("a", "one"), speakerNotes: "A" }], { refetch });
+    const flight = deferred<NoteResult>();
+    m.nextNote = flight;
+    store.setSpeakerNote("a", "B");
+    await vi.advanceTimersByTimeAsync(600);
+    store.setSpeakerNote("a", "A");
+    flight.reject(new Error("response lost"));
+    await flushMicrotasks(10);
+    // Re-read unavailable: intent kept, error visible, no false saved, launch blocked.
+    expect(store.getSnapshot().slides.a?.speakerNotes).toBe("A");
+    expect(store.getSnapshot().slides.a?.status).toBe("error");
+    expect((await store.flushAll()).ok).toBe(false);
+    // Retry with the network back: a REAL verification, then the compensating resend.
+    failRead = false;
+    store.retrySlide("a");
+    await flushMicrotasks(10);
+    await vi.advanceTimersByTimeAsync(600);
+    await flushMicrotasks(10);
+    const lastNote = m.noteCalls[m.noteCalls.length - 1];
+    expect(lastNote?.note).toBe("A");
+    expect(store.getSnapshot().slides.a?.speakerNotes).toBe("A");
+    expect(store.getSnapshot().slides.a?.status).toBe("saved");
+    expect((await store.flushAll()).ok).toBe(true);
+  });
+
+  it("flags a conflict and keeps the wanted value on a concurrent change C", async () => {
+    const m = new FakeMutations();
+    const refetch = vi.fn(() =>
+      Promise.resolve({
+        title: "Deck",
+        titleVersion: 0,
+        slides: [slide("a", "C-from-another-tab", 5)],
+      }),
+    );
+    const store = makeStore(m, undefined, { refetch });
+    const flight = deferred<UpdateSlideResult>();
+    m.nextUpdateSlide = flight;
+    store.setSlideData("a", contentData("B"), null, true);
+    await vi.advanceTimersByTimeAsync(600);
+    store.setSlideData("a", contentData("one"), null, true);
+    flight.reject(new Error("response lost"));
+    await flushMicrotasks(10);
+    await flushMicrotasks(10);
+    // Neither wanted, nor sent, nor last confirmed: attribution impossible.
+    expect(store.getSnapshot().slides.a?.conflict).toBe(true);
+    expect((store.getSnapshot().slides.a?.data as { body: string }).body).toBe("one");
+    expect(m.updateSlideCalls).toHaveLength(1);
+    expect((await store.flushAll()).ok).toBe(false);
+  });
+
+  it("indeterminate failure with local unsaved work re-verifies and resends the work", async () => {
+    const m = new FakeMutations();
+    const refetch = vi.fn(() =>
+      Promise.resolve({
+        title: "Deck",
+        titleVersion: 0,
+        slides: [slide("a", "one", 0)],
       }),
     );
     const store = makeStore(m, undefined, { refetch });
@@ -629,9 +806,16 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     await vi.advanceTimersByTimeAsync(600);
     flight.reject(new Error("response lost"));
     await flushMicrotasks(10);
-    expect(refetch).not.toHaveBeenCalled();
+    // The re-read shows the last confirmed value at an unchanged version:
+    // our send did not land, so the local work is resent with the fresh version.
+    expect(refetch).toHaveBeenCalledTimes(1);
+    await flushMicrotasks(10);
+    await vi.advanceTimersByTimeAsync(600);
+    await flushMicrotasks(10);
     expect((store.getSnapshot().slides.a?.data as { body: string }).body).toBe("local");
-    expect(store.getSnapshot().slides.a?.status).toBe("error");
+    const last = m.updateSlideCalls[m.updateSlideCalls.length - 1];
+    expect(last?.body).toBe("local");
+    expect(store.getSnapshot().slides.a?.status).toBe("saved");
   });
 
   it("adopts the canonical persisted value without a write loop when the server normalizes", async () => {
@@ -961,5 +1145,146 @@ describe("DeckDraftStore business-change emissions (spec commit 5)", () => {
     unsubscribe();
     store.setTitle("New title");
     expect(events).toHaveLength(0);
+  });
+});
+
+describe("logical field grouping (spec commit 4)", () => {
+  it("reports each changed array item as its own logical field", () => {
+    const pick = (options: string[]): SlideData => ({
+      type: "pickanswer",
+      title: "",
+      question: "Q",
+      options,
+      correctIndex: 0,
+      correctIndexes: [0],
+    });
+    const m = new FakeMutations();
+    const store = makeStore(m, [
+      { id: "a", data: pick(["A", "B"]), timerSeconds: null, speakerNotes: null, version: 0 },
+    ]);
+    const events: BusinessChange[] = [];
+    store.onBusinessChange((c) => events.push(c));
+    store.setSlideData("a", pick(["A2", "B"]), null, true);
+    store.setSlideData("a", pick(["A2", "B2"]), null, true);
+    const slideEvents = events.filter((e) => e.kind === "slide");
+    expect(slideEvents).toHaveLength(2);
+    const first = slideEvents[0];
+    const second = slideEvents[1];
+    if (first?.kind === "slide") expect(first.changedFields).toEqual(["options[0]"]);
+    if (second?.kind === "slide") expect(second.changedFields).toEqual(["options[1]"]);
+  });
+});
+
+describe("getDocument (V1 contract projection, spec commit 2)", () => {
+  it("projects the current drafts into a validated document", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m, [
+      { ...slide("a", "one"), imageId: "media-1", speakerNotes: "note" },
+      slide("b", "two"),
+    ]);
+    const doc = store.getDocument();
+    expect(doc).not.toBeNull();
+    expect(doc?.schemaVersion).toBe(1);
+    expect(doc?.id).toBe("deck1");
+    expect(doc?.slideOrder).toEqual(["a", "b"]);
+    expect(doc?.slides.a?.imageId).toBe("media-1");
+    expect(doc?.slides.a?.speakerNotes).toBe("note");
+    // Technical versions are NOT part of the document.
+    expect(JSON.stringify(doc)).not.toContain("titleVersion");
+  });
+
+  it("reflects effective edits immediately (single business source)", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m);
+    store.setSlideData("a", contentData("edited"), null, true);
+    const doc = store.getDocument();
+    expect((doc?.slides.a?.data as { body: string }).body).toBe("edited");
+  });
+
+  it("returns null while a value is invalid (raw input stays in the draft)", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m);
+    // An emptied duration is invalid raw input: the draft keeps it, the
+    // validated document is unavailable and the launch stays blocked.
+    store.setSlideData("a", contentData("one"), null, false, "");
+    expect(store.getSnapshot().slides.a?.valid).toBe(false);
+    expect(store.getDocument()).toBeNull();
+    // Correcting the value makes the document available again.
+    store.setSlideData("a", contentData("one"), 30, true, "30");
+    expect(store.getDocument()).not.toBeNull();
+  });
+
+  it("returns null while the title is invalid", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m);
+    store.setTitle("");
+    expect(store.getDocument()).toBeNull();
+  });
+
+  it("tracks the last valid representation while a draft is invalid (spec commit 6)", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m);
+    // A valid edit becomes the last valid representation.
+    store.setSlideData("a", contentData("valid edit"), 30, true, "30");
+    let draft = store.getSnapshot().slides.a;
+    expect(draft?.lastValidData).toEqual(contentData("valid edit"));
+    expect(draft?.lastValidTimerSeconds).toBe(30);
+    // A momentarily invalid draft does NOT replace it.
+    store.setSlideData("a", contentData("valid edit"), null, false, "");
+    draft = store.getSnapshot().slides.a;
+    expect(draft?.valid).toBe(false);
+    expect(draft?.lastValidData).toEqual(contentData("valid edit"));
+    expect(draft?.lastValidTimerSeconds).toBe(30);
+    expect(draft?.lastValidTimerText).toBe("30");
+    // A valid note is tracked independently of an invalid data channel.
+    store.setSpeakerNote("a", "note v1", true);
+    store.setSpeakerNote("a", "x".repeat(5000), false);
+    draft = store.getSnapshot().slides.a;
+    expect(draft?.noteValid).toBe(false);
+    expect(draft?.lastValidSpeakerNotes).toBe("note v1");
+  });
+
+  it("restoreLocalDraft re-applies a recovered draft silently (spec commit 6)", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m);
+    const emitted: string[] = [];
+    const business: unknown[] = [];
+    store.subscribe(() => emitted.push("change"));
+    store.onBusinessChange((c) => business.push(c));
+    store.setSlideData("a", contentData("valid"), 30, true, "30");
+    emitted.length = 0;
+    business.length = 0;
+    // The recovered raw draft comes back visible, invalid and correctable.
+    store.restoreLocalDraft("a", {
+      data: contentData("raw invalid text"),
+      timerSeconds: null,
+      timerText: "",
+      valid: false,
+      speakerNotes: "raw note",
+      noteValid: true,
+    });
+    const draft = store.getSnapshot().slides.a;
+    expect(draft?.data).toEqual(contentData("raw invalid text"));
+    expect(draft?.timerText).toBe("");
+    expect(draft?.valid).toBe(false);
+    expect(draft?.speakerNotes).toBe("raw note");
+    expect(draft?.dataDirty).toBe(true);
+    // Silent: exactly one publication, no business change (no history entry,
+    // no redo invalidation).
+    expect(emitted).toHaveLength(1);
+    expect(business).toHaveLength(0);
+    // The last valid representation is untouched by the recovery.
+    expect(draft?.lastValidData).toEqual(contentData("valid"));
+  });
+
+  it("preserves the media reference through a server sync", () => {
+    const m = new FakeMutations();
+    const store = makeStore(m, [{ ...slide("a", "one"), imageId: "media-1" }]);
+    store.syncFromServer({
+      title: "Deck",
+      titleVersion: 1,
+      slides: [{ ...slide("a", "one", 1), imageId: "media-1" }],
+    });
+    expect(store.getDocument()?.slides.a?.imageId).toBe("media-1");
   });
 });

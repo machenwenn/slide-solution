@@ -205,6 +205,56 @@ describe("CommandHistory", () => {
     expect((await history.undo())?.entityId).toBe("a");
   });
 
+  it("invalidates a remap chain (A → B → C) on both stacks", async () => {
+    const { history, advance } = makeHistory();
+    // An unrelated command that must survive the invalidation.
+    history.handle(noteChange("z", null, "keep"));
+    advance(1000);
+    history.handle(slideChange("a", "", "one"));
+    advance(1000);
+    history.handle(slideChange("a", "one", "two"));
+    // Undo once: the latest command moves to the redo stack.
+    await history.undo();
+    expect(history.undoDepth).toBe(2);
+    expect(history.redoDepth).toBe(1);
+    // Two restorations in a row build the identity chain A → B → C.
+    history.remapEntity("a", "b");
+    history.remapEntity("b", "c");
+    expect(history.resolveEntity("a")).toBe("c");
+    // A conflict on C invalidates the commands originally targeting A, on
+    // BOTH stacks (spec commit 5); the unrelated command survives.
+    history.invalidateEntity("c");
+    expect(history.undoDepth).toBe(1);
+    expect(history.redoDepth).toBe(0);
+    expect((await history.undo())?.entityId).toBe("z");
+  });
+
+  it("invalidates a group entry when ANY member conflicts, on both stacks (spec commit 6)", async () => {
+    const { history, advance } = makeHistory();
+    // A group entry touches two identities (quiz + automatic leaderboard).
+    history.handle(slideChange("quiz", "", "q"));
+    advance(1000);
+    history.record({
+      entityId: "quiz",
+      entityIds: ["quiz", "lb"],
+      groupKey: "add:quiz",
+      labelKey: "editor.action_add_slide",
+      afterValue: "quiz",
+      undo: () => {},
+      redo: () => {},
+      merge: () => null,
+    });
+    expect(history.undoDepth).toBe(2);
+    // Undo once: the group entry moves to the redo stack.
+    await history.undo();
+    expect(history.redoDepth).toBe(1);
+    // A conflict on the LEADERBOARD member (not the entry's primary entity)
+    // invalidates the whole group entry on both stacks.
+    history.invalidateEntity("lb");
+    expect(history.undoDepth).toBe(1);
+    expect(history.redoDepth).toBe(0);
+  });
+
   it("lets the guard decide per direction: restores run while the slide is absent", async () => {
     const { history } = makeHistory();
     let present = false;
@@ -265,6 +315,116 @@ describe("CommandHistory", () => {
     history.invalidateEntity(TITLE_KEY);
     expect(history.redoDepth).toBe(1);
     expect((await history.redo())?.entityId).toBe("a");
+  });
+
+  it("does not resurrect an old action in Redo when typing happens during an async replay (spec commit 4)", async () => {
+    const { history } = makeHistory();
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const structural: CommandEntry = {
+      entityId: "s1",
+      groupKey: "move:s1",
+      labelKey: "editor.action_move_slide",
+      afterValue: 1,
+      undo: () => gate,
+      redo: () => {},
+      merge: () => null,
+    };
+    history.record(structural);
+    const undoPromise = history.undo();
+    // Typing during the replay: a new effective change is recorded and
+    // clears the redo stack.
+    history.handle(titleChange("a", "b"));
+    release();
+    await undoPromise;
+    // The finished replay must NOT push the old action back into Redo.
+    expect(history.redoDepth).toBe(0);
+    expect(history.undoDepth).toBe(1);
+  });
+
+  it("refuses a second undo while a replay is in flight (no double step)", async () => {
+    const { history } = makeHistory();
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    history.record({
+      entityId: "s1",
+      groupKey: "move:s1",
+      labelKey: "editor.action_move_slide",
+      afterValue: 1,
+      undo: () => gate,
+      redo: () => {},
+      merge: () => null,
+    });
+    const first = history.undo();
+    expect(history.busy).toBe(true);
+    expect(await history.undo()).toBeNull();
+    release();
+    await first;
+    expect(history.busy).toBe(false);
+  });
+
+  it("a failed replay re-pushes the entry and announces the problem (spec commit 4)", async () => {
+    const errors: CommandEntry[] = [];
+    const history = new CommandHistory(new FakeApplier(), {
+      onReplayError: (e) => errors.push(e),
+    });
+    history.record({
+      entityId: "s1",
+      groupKey: "restore:s1",
+      labelKey: "editor.action_delete_slide",
+      afterValue: null,
+      undo: () => Promise.reject(new Error("restore refused")),
+      redo: () => {},
+      merge: () => null,
+    });
+    expect(await history.undo()).toBeNull();
+    expect(errors).toHaveLength(1);
+    // The command stays available for a retry: no loss, no duplicate.
+    expect(history.undoDepth).toBe(1);
+    expect(history.redoDepth).toBe(0);
+  });
+
+  it("waitForIdle resolves only after in-flight replays finish (spec commit 4)", async () => {
+    const { history } = makeHistory();
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    history.record({
+      entityId: "s1",
+      groupKey: "move:s1",
+      labelKey: "editor.action_move_slide",
+      afterValue: 1,
+      undo: () => gate,
+      redo: () => {},
+      merge: () => null,
+    });
+    const undoPromise = history.undo();
+    let idle = false;
+    const idlePromise = history.waitForIdle().then(() => {
+      idle = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(idle).toBe(false);
+    release();
+    await idlePromise;
+    await undoPromise;
+    expect(idle).toBe(true);
+  });
+
+  it("groups per logical field: two options of a quiz are two entries (spec commit 4)", () => {
+    const { history } = makeHistory();
+    history.handle(slideChange("a", "", "h", ["options[0]"]));
+    history.handle(slideChange("a", "h", "h2", ["options[1]"]));
+    expect(history.undoDepth).toBe(2);
+    // Same field twice within the window still folds into one entry.
+    history.handle(slideChange("a", "h2", "h3", ["options[1]"]));
+    expect(history.undoDepth).toBe(2);
   });
 
   it("exposes label keys for tooltips", async () => {
@@ -346,6 +506,91 @@ describe("CommandHistory × DeckDraftStore integration", () => {
     now += 1000;
     await new Promise((resolve) => setTimeout(resolve, 700));
     expect(calls.at(-1)?.body).toBe("original plus more");
+  });
+
+  it("Ctrl+Z during a lost send keeps the intent and adds no history entry (spec commit 3)", async () => {
+    const slides: SlideDraftInput[] = [
+      {
+        id: "a",
+        data: { type: "content", title: "T", body: "original" },
+        timerSeconds: 30,
+        speakerNotes: null,
+        version: 0,
+      },
+    ];
+    const calls: Array<{ body: string; version: number }> = [];
+    const flight: { reject: (e: unknown) => void } = { reject: () => {} };
+    const store = new DeckDraftStore({
+      deckId: "deck1",
+      title: "Deck",
+      titleVersion: 0,
+      slides,
+      debounceMs: 600,
+      // The re-read shows our send landed: "typed" at version 1.
+      refetch: () =>
+        Promise.resolve({
+          title: "Deck",
+          titleVersion: 0,
+          slides: [
+            {
+              id: "a",
+              data: { type: "content", title: "T", body: "typed" },
+              timerSeconds: 30,
+              speakerNotes: null,
+              version: 1,
+            },
+          ],
+        }),
+      mutations: {
+        updateSlide: (input) => {
+          calls.push({
+            body: (input.data as { body: string }).body,
+            version: input.version,
+          });
+          if (calls.length === 1) {
+            return new Promise((_, reject) => {
+              flight.reject = reject;
+            });
+          }
+          return Promise.resolve({
+            version: 100,
+            data: input.data,
+            timerSeconds: input.timerSeconds,
+          });
+        },
+        updateSpeakerNote: (input) =>
+          Promise.resolve({ version: 100, speakerNotes: input.note }),
+        renameDeck: (input) => Promise.resolve({ version: 100, title: input.title }),
+      },
+    });
+    const now = 0;
+    const history = new CommandHistory(createStoreApplier(store), { now: () => now });
+    store.onBusinessChange((change) => history.handle(change));
+
+    // Type B: one history entry; the debounced save goes out and hangs.
+    store.setSlideData("a", { type: "content", title: "T", body: "typed" }, 30, true, "30");
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    expect(calls).toHaveLength(1);
+    expect(history.undoDepth).toBe(1);
+
+    // Ctrl+Z while the send is in flight: the draft returns to "original".
+    await history.undo();
+    expect((store.getSnapshot().slides.a?.data as { body: string }).body).toBe("original");
+    expect(history.undoDepth).toBe(0);
+    expect(history.redoDepth).toBe(1);
+
+    // The response is lost; the re-read attributes our send (version 1) and
+    // the store resends the wanted "original" with the fresh version.
+    flight.reject(new Error("response lost"));
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(calls.at(-1)?.body).toBe("original");
+    expect(calls.at(-1)?.version).toBe(1);
+    expect((store.getSnapshot().slides.a?.data as { body: string }).body).toBe("original");
+    expect(store.getSnapshot().slides.a?.status).toBe("saved");
+    // The reconciliation added NO history entry: the stacks are exactly as
+    // the undo left them.
+    expect(history.undoDepth).toBe(0);
+    expect(history.redoDepth).toBe(1);
   });
 
   it("groups real keystrokes into one entry and ignores server acknowledgements", async () => {

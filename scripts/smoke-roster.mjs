@@ -5,6 +5,7 @@
 // Usage: start the app (e.g. `pnpm dev`), then:
 //   `SMOKE_URL=http://localhost:3001 node scripts/smoke-roster.mjs`
 import { createRequire } from "node:module";
+import { randomUUID } from "node:crypto";
 
 const require = createRequire(new URL("../apps/web/server.mts", import.meta.url));
 const { io } = require("socket.io-client");
@@ -118,7 +119,7 @@ async function main() {
   check("auth.register", r.data?.user?.email === email, r.error);
   r = await trpc("decks.create", { title: "Roster deck" }, cookie);
   const deckId = r.data?.id;
-  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookie, deckId) }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookie, deckId), operationKey: randomUUID() }, cookie);
   const slideId = r.data?.id;
   r = await trpc("decks.updateSlide", {
     deckId, slideId, version: 0,
@@ -127,7 +128,7 @@ async function main() {
   }, cookie);
   // Second quiz slide: needed to test the stale-socket guard while a slide
   // is still in "show" (after step 2 the session sits in "reveal").
-  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookie, deckId) }, cookie);
+  r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion: await structureVersion(cookie, deckId), operationKey: randomUUID() }, cookie);
   const slideId2 = r.data?.id;
   r = await trpc("decks.updateSlide", {
     deckId, slideId: slideId2, version: 0,

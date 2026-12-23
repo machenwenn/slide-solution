@@ -70,6 +70,8 @@ editor.action_add_slide: Folie hinzufügen
 editor.action_delete_slide: Folie löschen
 editor.undo: Rückgängig
 editor.redo: Wiederholen
+editor.unknown_document_format: Dieses Dokument verwendet ein neueres Format, das diese Version nicht lesen kann.
+editor.replay_failed: Diese Aktion konnte nicht angewendet werden. Erneut versuchen oder Folie neu laden.
 editor.speaker_notes_label: Moderationsnotiz
 editor.speaker_notes_placeholder: Notiz für diese Folie eingeben…
 editor.speaker_notes_private: Nur für den Moderator sichtbar

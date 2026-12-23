@@ -32,11 +32,26 @@ export type HistoryDirection = "undo" | "redo";
  *  restore): everything needed to re-create the slide server-side. */
 export interface StructuralSlideSnapshot {
   type: string;
+  /** LAST VALID representation — the only data a restoration may send. */
   data: SlideData;
   timerSeconds: number | null;
   timerText: string;
   speakerNotes: string | null;
+  /** Stable media reference (V1 contract), preserved through restoration. */
+  imageId: string | null;
   position: number;
+  /** Raw local draft captured when it was INVALID (spec commit 6): preserved
+   *  separately so a restoration never sends invalid data to the server and
+   *  never silently loses the text — it is re-applied locally, visible and
+   *  correctable, after the restore succeeds. */
+  invalidDraft?: {
+    data: SlideData;
+    timerSeconds: number | null;
+    timerText: string;
+    valid: boolean;
+    speakerNotes: string | null;
+    noteValid: boolean;
+  };
 }
 
 /** One undoable action. `merge` folds a newer same-group entry (successive
@@ -47,6 +62,11 @@ export interface CommandEntry {
   /** Stable logical identity of the target entity (slide id or TITLE_KEY).
    *  Resolved to the current server identity at execution time. */
   entityId: string;
+  /** Every logical identity this entry touches (spec commit 6): a group
+   *  entry (quiz + its automatic leaderboard) lists all its members. Defaults
+   *  to [entityId]. Used by the guard and by invalidateEntity — a conflict on
+   *  ANY member invalidates the whole group entry, on both stacks. */
+  entityIds?: readonly string[];
   /** Typing-group identity: same entity + same field(s). */
   groupKey: string;
   labelKey: CommandLabelKey;
@@ -64,13 +84,18 @@ export interface CommandApplier {
   applyTitle(title: string): void;
   applyNote(slideId: string, note: string | null): void;
   applySlide(slideId: string, snapshot: SlideBusinessSnapshot): void;
-  /** Moves the slide to a new index (server round-trip). */
-  applyMove?(slideId: string, toIndex: number): Promise<void>;
+  /** Moves the slide to a new index (server round-trip). The operation key
+   *  makes a retried send idempotent (spec commit 5). */
+  applyMove?(slideId: string, toIndex: number, operationKey: string): Promise<void>;
   /** Deletes the slide server-side (server round-trip). */
-  applyDelete?(slideId: string): Promise<void>;
+  applyDelete?(slideId: string, operationKey: string): Promise<void>;
   /** Re-creates a deleted slide with its full content; resolves with the NEW
    *  server identity (server round-trip). */
-  applyRestore?(snapshot: StructuralSlideSnapshot): Promise<string>;
+  applyRestore?(
+    snapshot: StructuralSlideSnapshot,
+    logicalId: string,
+    operationKey: string,
+  ): Promise<string>;
 }
 
 /** Builds the applier over a DeckDraftStore: replays go through the same
@@ -99,6 +124,9 @@ export interface CommandHistoryOptions {
   groupMs?: number;
   /** Injectable clock for tests. */
   now?: () => number;
+  /** Called when a replay fails: the entry is re-pushed (retry stays
+   *  possible) and the UI announces the problem (spec commit 4). */
+  onReplayError?: (entry: CommandEntry) => void;
 }
 
 export class CommandHistory {
@@ -111,6 +139,14 @@ export class CommandHistory {
   private suspended = false;
   private applying = false;
   private busyCount = 0;
+  /** Generation of the stack state: incremented by every effective record.
+   *  A replay that finishes after a newer record must NOT push its entry
+   *  back to the other stack — the newer change already invalidated it
+   *  (spec commit 4: no old action resurrected in Redo). */
+  private stackGen = 0;
+  /** In-flight replays, awaited by Present/Back (spec commit 4). */
+  private readonly pendingReplays = new Set<Promise<unknown>>();
+  private replayErrorHandler: ((entry: CommandEntry) => void) | undefined;
   private guard: ((entry: CommandEntry, direction: HistoryDirection) => boolean) | null = null;
   /** Logical → current server identity. A restored slide gets a new server
    *  id; prior commands keep targeting the logical id and resolve through
@@ -124,6 +160,23 @@ export class CommandHistory {
     this.limit = options.limit ?? 100;
     this.groupMs = options.groupMs ?? 750;
     this.now = options.now ?? (() => Date.now());
+    this.replayErrorHandler = options.onReplayError;
+  }
+
+  /** Registers the UI announcement for failed replays (the provider creates
+   *  the history without options; the editor sets the handler in an effect,
+   *  same pattern as the store's setRefetch). */
+  setReplayErrorHandler(handler: ((entry: CommandEntry) => void) | undefined): void {
+    this.replayErrorHandler = handler;
+  }
+
+  /** Resolves when no replay is in flight. Present and Back await this
+   *  before flushing and launching, so a launch never overtakes an undo or
+   *  a redo (spec commit 4). */
+  async waitForIdle(): Promise<void> {
+    while (this.pendingReplays.size > 0) {
+      await Promise.all([...this.pendingReplays]);
+    }
   }
 
   /** Resolves a logical entity id to its current server identity. */
@@ -278,6 +331,7 @@ export class CommandHistory {
       }
       this.replaceTop(open.entry, merged);
       this.openGroup = { key: entry.groupKey, entry: merged, time: now };
+      this.stackGen += 1;
       return;
     }
     this.undoStack.push(entry);
@@ -285,6 +339,7 @@ export class CommandHistory {
     // A new effective change clears the redo stack.
     this.redoStack.length = 0;
     this.openGroup = { key: entry.groupKey, entry, time: now };
+    this.stackGen += 1;
   }
 
   private removeTop(entry: CommandEntry): void {
@@ -321,17 +376,25 @@ export class CommandHistory {
   private async replay(fn: () => void | Promise<void>): Promise<boolean> {
     this.busyCount += 1;
     this.applying = true;
+    const pending = (async (): Promise<boolean> => {
+      try {
+        const result = fn();
+        // Synchronous store emissions during the call are covered by the guard.
+        this.applying = false;
+        if (result instanceof Promise) await result;
+        return true;
+      } catch {
+        return false;
+      } finally {
+        this.applying = false;
+        this.busyCount -= 1;
+      }
+    })();
+    this.pendingReplays.add(pending);
     try {
-      const result = fn();
-      // Synchronous store emissions during the call are covered by the guard.
-      this.applying = false;
-      if (result instanceof Promise) await result;
-      return true;
-    } catch {
-      return false;
+      return await pending;
     } finally {
-      this.applying = false;
-      this.busyCount -= 1;
+      this.pendingReplays.delete(pending);
     }
   }
 
@@ -340,14 +403,20 @@ export class CommandHistory {
     if (!this.allowed(entry, "undo")) return null;
     this.undoStack.pop();
     this.closeGroup();
+    const gen = this.stackGen;
     const ok = await this.replay(() => entry.undo());
     if (!ok) {
       // A rejected replay (e.g. a failed restoration) keeps the command
-      // available for a retry — no loss, no duplicate.
+      // available for a retry — no loss, no duplicate — and announces the
+      // problem (spec commit 4).
       this.undoStack.push(entry);
+      this.replayErrorHandler?.(entry);
       return null;
     }
-    this.redoStack.push(entry);
+    // An entry moves between stacks only after a successful application,
+    // and only if no newer effective change happened during the replay:
+    // such a change already invalidated this entry's redo.
+    if (this.stackGen === gen) this.redoStack.push(entry);
     return entry;
   }
 
@@ -356,23 +425,32 @@ export class CommandHistory {
     if (!this.allowed(entry, "redo")) return null;
     this.redoStack.pop();
     this.closeGroup();
+    const gen = this.stackGen;
     const ok = await this.replay(() => entry.redo());
     if (!ok) {
       this.redoStack.push(entry);
+      this.replayErrorHandler?.(entry);
       return null;
     }
-    this.undoStack.push(entry);
+    if (this.stackGen === gen) this.undoStack.push(entry);
     return entry;
   }
 
   /** Drops every entry targeting the given entity (an explicit server-version
    *  replacement invalidates the incompatible history). */
   invalidateEntity(entityId: string): void {
+    // Compare through the identity map (spec commit 5): after a remap chain
+    // A → B → C, a conflict on C invalidates the incompatible commands of A
+    // and B as well, on BOTH stacks.
+    const resolved = this.resolveEntity(entityId);
+    const matches = (entry: CommandEntry | undefined): boolean =>
+      !!entry &&
+      (entry.entityIds ?? [entry.entityId]).some((id) => this.resolveEntity(id) === resolved);
     for (let i = this.undoStack.length - 1; i >= 0; i--) {
-      if ((this.undoStack[i] as CommandEntry).entityId === entityId) this.undoStack.splice(i, 1);
+      if (matches(this.undoStack[i])) this.undoStack.splice(i, 1);
     }
     for (let i = this.redoStack.length - 1; i >= 0; i--) {
-      if ((this.redoStack[i] as CommandEntry).entityId === entityId) this.redoStack.splice(i, 1);
+      if (matches(this.redoStack[i])) this.redoStack.splice(i, 1);
     }
     this.closeGroup();
   }

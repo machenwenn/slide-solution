@@ -34,6 +34,16 @@ function slideRows(host: Page) {
   return host.getByRole("button", { name: /^\d+\. / });
 }
 
+/** Presses a history shortcut and waits for the structural replay to fully
+ *  settle (mutation response + re-base read). The next shortcut is ignored
+ *  while a replay is in flight, so tests must never race one. */
+async function pressAndSettle(host: Page, shortcut: string, mutation: string): Promise<void> {
+  const mutated = host.waitForResponse((r) => r.url().includes(mutation) && r.ok());
+  await host.keyboard.press(shortcut);
+  await mutated;
+  await host.waitForTimeout(400);
+}
+
 test("opening and navigating between slide types without input writes nothing", async ({ browser }) => {
   const host = await registerHost(browser, "draft-nav");
   await createDeckWithSlide(host, "content", "Navigation deck");
@@ -527,4 +537,279 @@ test("reference scenario: edit, move, undo both, present immediately launches th
   // Order restored and content undone in the frozen session snapshot.
   expect(slides[0]?.data?.type).toBe("content");
   expect(slides[0]?.data?.body).toBe("Original question");
+});
+
+test("a launch waits for an in-flight undo: delayed restore then Present (spec commit 4)", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "coord-launch");
+  await createDeckWithSlide(host, "content", "Coord deck");
+  await addSlideOfType(host, "content");
+  const rows = slideRows(host);
+  await expect(rows).toHaveCount(2);
+
+  // Edit the second slide and save.
+  await rows.nth(1).click();
+  const body = host.getByRole("textbox", { name: "Body" });
+  const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
+  await body.fill("precious");
+  await saved;
+  await expect(host.getByText("All changes saved")).toBeVisible();
+
+  // Delete the second slide, then undo: the restore is deliberately slowed.
+  const deleted = host.waitForResponse((r) => r.url().includes("decks.deleteSlide") && r.ok());
+  await host.getByRole("button", { name: "Delete", exact: true }).nth(1).click();
+  await deleted;
+  await expect(rows).toHaveCount(1);
+
+  let releaseRestore: () => void = () => {};
+  const gate = new Promise<void>((r) => {
+    releaseRestore = r;
+  });
+  await host.route("**/api/trpc/decks.restoreSlide**", async (route) => {
+    await gate;
+    await route.continue();
+  });
+
+  let sessionCreates = 0;
+  host.on("request", (r) => {
+    if (r.url().includes("sessions.create")) sessionCreates += 1;
+  });
+
+  // Ctrl+Z starts the restore; Present is clicked IMMEDIATELY while the
+  // replay is in flight. The launch must wait for it.
+  await host.keyboard.press("Control+z");
+  await host.getByRole("button", { name: "Present", exact: true }).click();
+  await host.waitForTimeout(400);
+  expect(sessionCreates).toBe(0);
+  releaseRestore();
+  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  // Exactly one session, launched from the re-read document: both slides,
+  // the restored one with its content.
+  expect(sessionCreates).toBe(1);
+  const pin = new URL(host.url()).pathname.split("/").pop() ?? "";
+  const snapshot = await readSessionSnapshot(host, pin);
+  const slides = snapshot?.deck?.slides ?? [];
+  expect(slides).toHaveLength(2);
+  expect(slides[1]?.data?.body).toBe("precious");
+  await host.unroute("**/api/trpc/decks.restoreSlide**");
+});
+
+test("a refused restore is announced and never becomes a silent success (spec commit 4)", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "coord-refused");
+  await createDeckWithSlide(host, "content", "Refused deck");
+  await addSlideOfType(host, "content");
+  const rows = slideRows(host);
+  await expect(rows).toHaveCount(2);
+
+  await host.route("**/api/trpc/decks.restoreSlide**", (route) => route.abort());
+
+  const deleted = host.waitForResponse((r) => r.url().includes("decks.deleteSlide") && r.ok());
+  await host.getByRole("button", { name: "Delete", exact: true }).nth(1).click();
+  await deleted;
+  await expect(rows).toHaveCount(1);
+
+  await host.keyboard.press("Control+z");
+  // The replay fails: the problem is announced and the command stays
+  // available for a retry — no silent success.
+  await expect(
+    host.getByText("This action could not be applied. Retry, or reload the slide."),
+  ).toBeVisible();
+  await expect(host.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
+  await expect(rows).toHaveCount(1);
+  await host.unroute("**/api/trpc/decks.restoreSlide**");
+});
+
+test("a restore whose response is lost replays on retry without duplicating the slide (spec commit 5)", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "idem-restore");
+  await createDeckWithSlide(host, "content", "Idem deck");
+  await addSlideOfType(host, "content");
+  const rows = slideRows(host);
+  await expect(rows).toHaveCount(2);
+
+  // Edit the second slide and save.
+  await rows.nth(1).click();
+  const body = host.getByRole("textbox", { name: "Body" });
+  const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
+  await body.fill("precious");
+  await saved;
+  await expect(host.getByText("All changes saved")).toBeVisible();
+
+  // Delete the second slide.
+  const deleted = host.waitForResponse((r) => r.url().includes("decks.deleteSlide") && r.ok());
+  await host.getByRole("button", { name: "Delete", exact: true }).nth(1).click();
+  await deleted;
+  await expect(rows).toHaveCount(1);
+
+  // The restore COMMITS on the server but its response never reaches the
+  // page (lost response): the replay fails, the problem is announced and
+  // the command stays available.
+  await host.route("**/api/trpc/decks.restoreSlide**", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await host.keyboard.press("Control+z");
+  await expect(
+    host.getByText("This action could not be applied. Retry, or reload the slide."),
+  ).toBeVisible();
+  await expect(rows).toHaveCount(1);
+  await host.unroute("**/api/trpc/decks.restoreSlide**");
+
+  // The retry reuses the same operation key: the server REPLAYS the original
+  // result instead of creating a second copy of the slide.
+  await host.keyboard.press("Control+z");
+  await expect(rows).toHaveCount(2);
+  await rows.nth(1).click();
+  await expect(host.getByRole("textbox", { name: "Body" })).toHaveValue("precious");
+});
+
+test("a quiz and its automatic leaderboard undo and redo together (spec commit 6)", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "group-recipe");
+  await createDeckWithSlide(host, "content", "Group deck");
+  // A manually added leaderboard stays independent of the creation groups.
+  await addSlideOfType(host, "leaderboard");
+  const rows = slideRows(host);
+  await expect(rows).toHaveCount(2);
+
+  // Add two quizzes: each action creates its question + automatic leaderboard.
+  await addSlideOfType(host, "pickanswer");
+  await expect(rows).toHaveCount(4);
+  await addSlideOfType(host, "truefalse");
+  await expect(rows).toHaveCount(6);
+  const orderAfterAdds = await rows.allTextContents();
+  const undo = host.getByRole("button", { name: "Undo", exact: true });
+  await expect(undo).toBeEnabled();
+
+  // Undo twice: each undo removes EXACTLY the pair its action created.
+  await pressAndSettle(host, "Control+z", "decks.deleteSlides");
+  await expect(rows).toHaveCount(4);
+  await pressAndSettle(host, "Control+z", "decks.deleteSlides");
+  await expect(rows).toHaveCount(2);
+  // The content slide and the manual leaderboard are untouched.
+  expect(await rows.allTextContents()).toEqual(orderAfterAdds.slice(0, 2));
+
+  // Redo twice: each redo restores the pair together, once, in order.
+  await pressAndSettle(host, "Control+Shift+z", "decks.restoreSlides");
+  await expect(rows).toHaveCount(4);
+  await pressAndSettle(host, "Control+Shift+z", "decks.restoreSlides");
+  await expect(rows).toHaveCount(6);
+  // Same types in the same order (server identities are new and remapped).
+  const strip = (labels: string[]) => labels.map((l) => l.replace(/^\d+\. /, ""));
+  expect(strip(await rows.allTextContents())).toEqual(strip(orderAfterAdds));
+});
+
+test("a manually deleted automatic leaderboard stays independent of the group (spec commit 6)", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "group-independent");
+  await createDeckWithSlide(host, "content", "Independent deck");
+  await addSlideOfType(host, "pickanswer");
+  const rows = slideRows(host);
+  await expect(rows).toHaveCount(3); // content + quiz + automatic leaderboard
+
+  // Delete the automatic leaderboard ALONE (a manual deletion keeps the quiz).
+  const deleted = host.waitForResponse((r) => r.url().includes("decks.deleteSlide") && r.ok());
+  await host.getByRole("button", { name: "Delete", exact: true }).nth(2).click();
+  await deleted;
+  await expect(rows).toHaveCount(2);
+  await host.waitForTimeout(400);
+
+  // Undo restores the leaderboard alone (new identity, remapped).
+  await pressAndSettle(host, "Control+z", "decks.restoreSlide");
+  await expect(rows).toHaveCount(3);
+
+  // Undo again: the group entry removes the quiz AND its leaderboard.
+  await pressAndSettle(host, "Control+z", "decks.deleteSlides");
+  await expect(rows).toHaveCount(1);
+
+  // Redo restores the pair together; redo again re-deletes the leaderboard.
+  await pressAndSettle(host, "Control+Shift+z", "decks.restoreSlides");
+  await expect(rows).toHaveCount(3);
+  await pressAndSettle(host, "Control+Shift+z", "decks.deleteSlide");
+  await expect(rows).toHaveCount(2);
+});
+
+test("a deleted slide with an invalid draft is restored from its last valid representation and keeps the raw text (spec commit 6)", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "group-invalid");
+  await createDeckWithSlide(host, "content", "Invalid deck");
+  const rows = slideRows(host);
+  await expect(rows).toHaveCount(1);
+  await rows.nth(0).click();
+
+  // A valid edit is saved: it becomes the last valid representation.
+  const body = host.getByRole("textbox", { name: "Body" });
+  const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
+  await body.fill("precious");
+  await saved;
+  await expect(host.getByText("All changes saved")).toBeVisible();
+
+  // Empty the duration: a momentarily invalid draft, kept locally.
+  const timer = host.getByRole("spinbutton", { name: /Duration/ });
+  await timer.fill("");
+  await expect(host.getByText("Some fields need attention")).toBeVisible();
+
+  // Delete the slide while the draft is invalid (the unconfirmed draft
+  // requires an explicit confirmation, accepted here).
+  host.once("dialog", (dialog) => dialog.accept());
+  const deleted = host.waitForResponse((r) => r.url().includes("decks.deleteSlide") && r.ok());
+  await host.getByRole("button", { name: "Delete", exact: true }).nth(0).click();
+  await deleted;
+  await expect(rows).toHaveCount(0);
+
+  // Undo: the restoration sends ONLY the last valid representation (it
+  // succeeds), and the raw invalid text comes back visible and correctable.
+  await pressAndSettle(host, "Control+z", "decks.restoreSlide");
+  await expect(rows).toHaveCount(1);
+  await rows.nth(0).click();
+  await expect(host.getByRole("textbox", { name: "Body" })).toHaveValue("precious");
+  await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveValue("");
+  await expect(host.getByText("Some fields need attention")).toBeVisible();
+});
+
+test("a lost group delete response replays on retry and an immediate launch waits for the redo (spec commit 6)", async ({
+  browser,
+}) => {
+  const host = await registerHost(browser, "group-lost");
+  await createDeckWithSlide(host, "content", "Lost group deck");
+  await addSlideOfType(host, "pickanswer");
+  const rows = slideRows(host);
+  await expect(rows).toHaveCount(3);
+
+  // Undo of the add commits on the server but its response is lost.
+  await host.route("**/api/trpc/decks.deleteSlides**", async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
+  await host.keyboard.press("Control+z");
+  await expect(
+    host.getByText("This action could not be applied. Retry, or reload the slide."),
+  ).toBeVisible();
+  await expect(rows).toHaveCount(3);
+  await host.unroute("**/api/trpc/decks.deleteSlides**");
+
+  // The retry reuses the same key: the server replays the group delete.
+  await pressAndSettle(host, "Control+z", "decks.deleteSlides");
+  await expect(rows).toHaveCount(1);
+
+  // Redo restores the pair; Present is clicked IMMEDIATELY while the group
+  // restore is in flight — the launch must wait and include both slides.
+  let sessionCreates = 0;
+  host.on("request", (r) => {
+    if (r.url().includes("sessions.create")) sessionCreates += 1;
+  });
+  await host.keyboard.press("Control+Shift+z");
+  await host.getByRole("button", { name: "Present", exact: true }).click();
+  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  expect(sessionCreates).toBe(1);
+  const pin = new URL(host.url()).pathname.split("/").pop() ?? "";
+  const snapshot = await readSessionSnapshot(host, pin);
+  expect(snapshot?.deck?.slides).toHaveLength(3);
 });

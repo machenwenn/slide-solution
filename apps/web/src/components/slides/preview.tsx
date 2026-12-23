@@ -1,10 +1,12 @@
-import type {
-  LeaderboardPayload,
-  PublicSlide,
-  ResultsPayload,
-  SessionState,
+import {
+  slideDocumentV1Schema,
+  type LeaderboardPayload,
+  type PublicSlide,
+  type ResultsPayload,
+  type SessionState,
 } from "@slide-solution/shared";
 
+import { projectPublicSlide } from "@/lib/document-v1-adapter";
 import type { EditorSlide, SlideViewProps } from "./types";
 
 // Graphical slide preview for the deck editor: renders the real projector
@@ -64,19 +66,37 @@ function dummyLeaderboard(): LeaderboardPayload {
 }
 
 export function slidePreviewProps(slide: EditorSlide, position: number): SlideViewProps {
-  const pub: PublicSlide = {
-    id: slide.id,
-    position,
-    type: slide.type,
-    title: "title" in slide.data ? slide.data.title : "",
-    timerSeconds: slide.timerSeconds,
-    imageUrl: null,
-    data: slide.data,
-  };
   // Question/content slides preview in "show" with their real data; result-style
   // slides preview in "reveal" with the dummy aggregates above.
   const reveal = ["poll", "wordcloud", "opentext", "leaderboard"].includes(slide.type);
   const phase = reveal ? "reveal" : "show";
+  // The preview traverses the V1 contract: the editor slide is validated as
+  // a slide document and projected through the explicit public filter. An
+  // invalid draft (still being corrected) keeps its raw data visible — it
+  // stays in the draft, outside the validated document.
+  let pub: PublicSlide;
+  const docSlide = slideDocumentV1Schema.safeParse({
+    id: slide.id,
+    data: slide.data,
+    timerSeconds: slide.timerSeconds,
+    speakerNotes: slide.speakerNotes,
+    imageId: slide.imageId,
+  });
+  if (docSlide.success) {
+    // Host role: the editor preview is an owner view and keeps the full
+    // data (correct answers included), exactly as before the contract.
+    pub = projectPublicSlide(docSlide.data, position, phase, null, "host");
+  } else {
+    pub = {
+      id: slide.id,
+      position,
+      type: slide.type,
+      title: "title" in slide.data ? slide.data.title : "",
+      timerSeconds: slide.timerSeconds,
+      imageUrl: null,
+      data: slide.data,
+    };
+  }
   const state = {
     phase,
     participants: [],

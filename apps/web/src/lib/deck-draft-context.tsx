@@ -87,19 +87,24 @@ export function DeckDraftProvider({
     history.setGuard((entry, direction) => {
       const snap = store.getSnapshot();
       if (entry.entityId === TITLE_KEY) return !snap.titleConflict;
-      const slide = snap.slides[history.resolveEntity(entry.entityId)];
-      const present = !!slide && !slide.conflict;
+      // Group entries (spec commit 6) list every member identity: the guard
+      // evaluates ALL of them — a group delete needs every member present and
+      // conflict-free, a group restore needs every member absent.
+      const ids = entry.entityIds ?? [entry.entityId];
+      const slides = ids.map((id) => snap.slides[history.resolveEntity(id)]);
+      const allPresent = slides.every((slide) => !!slide && !slide.conflict);
+      const allAbsent = slides.every((slide) => !slide);
       if (entry.labelKey === "editor.action_delete_slide") {
         // Undo re-creates the slide (allowed while absent); redo deletes it
         // again (needs it present and conflict-free).
-        return direction === "undo" ? !slide : present;
+        return direction === "undo" ? allAbsent : allPresent;
       }
       if (entry.labelKey === "editor.action_add_slide") {
-        // Undo deletes the created slide (needs it present); redo re-creates
-        // it (allowed while absent).
-        return direction === "undo" ? present : !slide;
+        // Undo deletes the created slides (needs them present); redo
+        // re-creates them together (allowed while absent).
+        return direction === "undo" ? allPresent : allAbsent;
       }
-      return present;
+      return allPresent;
     });
   }, [store, history]);
 
@@ -179,6 +184,7 @@ export function toSlideDraftInputs(
     timerSeconds: number | null;
     speakerNotes: string | null;
     version: number;
+    imageId?: string | null;
   }[],
 ): SlideDraftInput[] {
   return slides.map((s) => ({
@@ -187,5 +193,6 @@ export function toSlideDraftInputs(
     timerSeconds: s.timerSeconds,
     speakerNotes: s.speakerNotes,
     version: s.version,
+    imageId: s.imageId ?? null,
   }));
 }

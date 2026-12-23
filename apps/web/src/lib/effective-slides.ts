@@ -11,6 +11,7 @@ export interface EffectiveSlideDraft {
   timerSeconds: number | null;
   speakerNotes: string | null;
   version: number;
+  imageId: string | null;
 }
 
 export interface EffectiveSlideServer {
@@ -25,6 +26,7 @@ interface CacheEntry {
   timerSeconds: number | null;
   speakerNotes: string | null;
   version: number;
+  imageId: string | null;
   index: number;
   merged: EditorSlide;
 }
@@ -64,6 +66,7 @@ export class EffectiveSlideMerge {
         cached.timerSeconds === draft.timerSeconds &&
         cached.speakerNotes === draft.speakerNotes &&
         cached.version === draft.version &&
+        cached.imageId === draft.imageId &&
         cached.index === index
       ) {
         next.set(sid, cached);
@@ -79,6 +82,7 @@ export class EffectiveSlideMerge {
             timerSeconds: draft.timerSeconds,
             speakerNotes: draft.speakerNotes,
             version: draft.version,
+            imageId: draft.imageId,
           }
         : {
             id: sid,
@@ -88,6 +92,7 @@ export class EffectiveSlideMerge {
             timerSeconds: draft.timerSeconds,
             speakerNotes: draft.speakerNotes,
             version: draft.version,
+            imageId: draft.imageId,
           };
       const entry: CacheEntry = {
         server,
@@ -95,6 +100,7 @@ export class EffectiveSlideMerge {
         timerSeconds: draft.timerSeconds,
         speakerNotes: draft.speakerNotes,
         version: draft.version,
+        imageId: draft.imageId,
         index,
         merged: slide,
       };

@@ -9,6 +9,7 @@
 // non-zero when a sanity threshold is exceeded; the numbers are reported in
 // the PR.
 import { chromium } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 
 const BASE = process.env.SMOKE_URL ?? "http://localhost:3001";
 const SIZES = (process.env.PERF_SIZES ?? "100,500").split(",").map(Number);
@@ -51,7 +52,7 @@ async function createDeck(size) {
   for (let i = 0; i < size; i++) {
     r = await trpc(
       "decks.addSlide",
-      { id: deckId, type: "content", structureVersion },
+      { id: deckId, type: "content", structureVersion, operationKey: randomUUID() },
       cookie,
     );
     if (!r.data?.id) throw new Error(`addSlide ${i} failed: ${JSON.stringify(r.error)}`);

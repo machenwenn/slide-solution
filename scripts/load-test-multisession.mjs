@@ -18,6 +18,7 @@
 // Exits non-zero if any check fails.
 
 import { createRequire } from "node:module";
+import { randomUUID } from "node:crypto";
 
 const require = createRequire(new URL("../apps/web/package.json", import.meta.url));
 
@@ -156,7 +157,7 @@ async function main() {
     // increments it by one (verified server-side in the same transaction).
     let structureVersion = 0;
     for (let i = 0; i < SLIDES_TO_PLAY; i++) {
-      r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion }, cookie);
+      r = await trpc("decks.addSlide", { id: deckId, type: "pickanswer", structureVersion, operationKey: randomUUID() }, cookie);
       structureVersion += 1;
       const slideId = r.data.id;
       slideIds.push(slideId);

@@ -5,10 +5,12 @@ import {
   assignWheelColors,
   isQuizCategory,
   maskSlideData,
+  slideDocumentV1Schema,
   type PlayerSnapshot,
   type PublicSlide,
   type SessionState,
 } from "@slide-solution/shared";
+import { projectPublicSlide } from "../../../lib/document-v1-adapter";
 import { getSlideHandler } from "../slide-handlers";
 import { roomName, type CachedAnswer, type RoomRuntime } from "../store";
 
@@ -61,6 +63,22 @@ export function broadcastMembership(io: Server, room: RoomRuntime): void {
 function publicSlide(room: RoomRuntime, index: number): PublicSlide | null {
   const s = room.slides[index];
   if (!s) return null;
+  // Every broadcast traverses the V1 contract's explicit role/phase filter:
+  // the runtime slide is validated as a slide document, then projected for
+  // the public role — private notes and media references never leave the
+  // projection, and solutions stay masked until the reveal phases. A room
+  // slide that fails validation (legacy data) keeps the previous direct
+  // masking path rather than breaking a live session.
+  const docSlide = slideDocumentV1Schema.safeParse({
+    id: s.id,
+    data: s.data,
+    timerSeconds: s.timerSeconds,
+    speakerNotes: null,
+    imageId: null,
+  });
+  if (docSlide.success) {
+    return projectPublicSlide(docSlide.data, s.position, room.phase, s.imageUrl, "public");
+  }
   return {
     id: s.id,
     position: s.position,
