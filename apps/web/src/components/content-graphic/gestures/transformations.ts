@@ -35,6 +35,22 @@ export function rectanglesFromItems(items: readonly GestureItem[]): GestureRecta
   return Object.fromEntries(items.map((item) => [item.id, copyRect(item.rect)]));
 }
 
+export function rectanglesEqual(a: GestureRectangles, b: GestureRectangles): boolean {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  return [...keys].every((key) => {
+    const left = a[key];
+    const right = b[key];
+    return (
+      left !== undefined &&
+      right !== undefined &&
+      left.x === right.x &&
+      left.y === right.y &&
+      left.width === right.width &&
+      left.height === right.height
+    );
+  });
+}
+
 function viewportScale(viewport: GestureViewport): GesturePoint {
   const { logicalSize, content } = viewport;
   assertPositive(logicalSize.width, "Logical width");
