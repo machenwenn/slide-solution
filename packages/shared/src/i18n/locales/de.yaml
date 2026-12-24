@@ -71,6 +71,80 @@ editor.action_delete_slide: Folie löschen
 editor.undo: Rückgängig
 editor.redo: Wiederholen
 editor.unknown_document_format: Dieses Dokument verwendet ein neueres Format, das diese Version nicht lesen kann.
+editor.graphic_unsupported: Diese Grafik verwendet ein neueres Format. Das Lesen bleibt erhalten, Bearbeiten und Präsentieren sind deaktiviert.
+editor.graphic_readonly: Die Grafikbearbeitung ist nicht aktiviert. Das vorhandene Layout bleibt schreibgeschützt.
+editor.media_unavailable: Dieses Bild ist nicht verfügbar. Der Rest der Folie kann weiterhin präsentiert werden.
+editor.media_launch_unavailable: Ein erforderliches Bild ist nicht verfügbar. Importieren Sie es vor dem Präsentieren erneut.
+editor.graphic_models: Grafikmodelle
+editor.graphic_models_title: Grafikmodell auswählen
+editor.graphic_preset_title: Titel
+editor.graphic_preset_text_image: Text und Bild
+editor.graphic_preset_quote: Zitat
+editor.graphic_label_title: Presentationstitel
+editor.graphic_label_subtitle: Erklärender Untertitel
+editor.graphic_label_text: Text hier eingeben
+editor.graphic_label_quote: Einprägsames Zitat eingeben
+editor.graphic_label_attribution: Urheber des Zitats
+editor.graphic_label_image_alt: Lokales Bild
+editor.graphic_empty_image_allowed: Jetzt erstellen und das Bild vor der Präsentation hinzufügen.
+editor.graphic_back: Zurück
+editor.graphic_convert: In Grafik umwandeln
+editor.graphic_conversion_note: Freiwillige Umwandlung vor ansehen. Zurück lässt das Original unverändert.
+editor.graphic_conversion_image_incompatible: Ein vorhandenes Bild bleibt nur mit Text und Bild erhalten.
+editor.graphic_activation_required: Aktivieren Sie persistenten Speicher und Grafikschreibzugriff, um Grafiken zu erstellen oder umzuwandeln.
+editor.graphic_image_required: Fügen Sie vor der Präsentation jeder Folie mit Text und Bild ein Bild hinzu.
+editor.graphic_launch_unsupported: Diese Grafik kann mit dem aktuellen Medium oder Format nicht präsentiert werden.
+editor.graphic_role_title: Titel
+editor.graphic_role_subtitle: Untertitel
+editor.graphic_role_text: Text
+editor.graphic_role_quote: Zitat
+editor.graphic_role_attribution: Quellenangabe
+editor.graphic_role_image: Bild
+editor.graphic_select_object: Wählen Sie ein Objekt auf der Folie aus, um seine Eigenschaften zu bearbeiten.
+editor.graphic_properties: Eigenschaften
+editor.graphic_edit_text: Text
+editor.graphic_font_size: Schriftgröße
+editor.graphic_color: Farbe
+editor.graphic_alignment: Ausrichtung
+editor.graphic_align_left: Links
+editor.graphic_align_center: Zentriert
+editor.graphic_align_right: Rechts
+editor.graphic_bold: Fett
+editor.graphic_italic: Kursiv
+editor.graphic_position_size: Position und Größe (logische Einheiten)
+editor.graphic_x: X
+editor.graphic_y: Y
+editor.graphic_width: Breite
+editor.graphic_height: Höhe
+editor.graphic_invert_columns: Spalten umkehren
+editor.graphic_overflow: Dieses Objekt überschreitet seinen Bereich. Kürzen Sie den Text oder ändern Sie die Größe.
+editor.graphic_overflow_launch: Das Grafikobjekt „{element}“ überschreitet auf Folie {position} seinen Bereich. Korrigieren Sie es vor der Präsentation.
+editor.graphic_edit_hint: Doppelklicken Sie oder drücken Sie die Eingabetaste, um das ausgewählte Objekt zu bearbeiten.
+editor.graphic_background: Hintergrund der Grafikfolie
+editor.graphic_select_element: "{element} auswählen"
+editor.graphic_edit_element: Doppelklicken Sie oder drücken Sie die Eingabetaste, um {element} zu bearbeiten
+editor.graphic_resize_corner: "Größe ändern: {corner}"
+editor.graphic_invalid: Einige Grafikfelder sind ungültig. Die Werte bleiben lokal erhalten und werden nicht gespeichert.
+editor.graphic_import_image: Bild importieren
+editor.graphic_replace_image: Bild ersetzen
+editor.graphic_import_loading: Bild wird importiert…
+editor.graphic_import_cancel: Abbrechen
+editor.graphic_import_retry: Erneut versuchen
+editor.graphic_import_success: Bild zugeordnet.
+editor.graphic_import_error: Import fehlgeschlagen. Das vorherige Bild bleibt erhalten. Bitte erneut versuchen.
+editor.graphic_import_too_large: Die Datei ist zu groß oder ihre Abmessungen überschreiten das Limit.
+editor.graphic_import_unsupported: Verwenden Sie ein statisches PNG-, JPEG- oder WebP-Bild.
+editor.graphic_import_quota: Das Medien-Speicherkontingent ist erreicht.
+editor.graphic_import_rate_limited: Zu viele Importe. Bitte warten Sie vor dem nächsten Versuch.
+editor.graphic_import_in_progress: Dieser Import läuft bereits. Bitte versuchen Sie es gleich erneut.
+editor.graphic_import_unauthorized: Sie haben keinen Zugriff auf dieses Bild.
+editor.graphic_alt_text: Alternativer Text
+editor.graphic_fit: Bildanpassung
+editor.graphic_fit_contain: Vollständig anzeigen
+editor.graphic_fit_cover: Füllen
+editor.graphic_focal_point: Fokuspunkt
+editor.graphic_focal_hint: Ziehen Sie den Punkt oder verwenden Sie die Pfeiltasten. Mit der Umschalttaste feinjustieren.
+editor.graphic_focal_reset: Fokuspunkt zurücksetzen
 editor.replay_failed: Diese Aktion konnte nicht angewendet werden. Erneut versuchen oder Folie neu laden.
 editor.speaker_notes_label: Moderationsnotiz
 editor.speaker_notes_placeholder: Notiz für diese Folie eingeben…

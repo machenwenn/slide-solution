@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
   assetIdSchema,
+  contentMediaConcordanceError,
   effectiveSlideTimer,
   hasSlideTimer,
   normalizeSpeakerNote,
@@ -20,6 +21,12 @@ import {
 } from "@slide-solution/shared";
 import { stableStringify } from "../../lib/deck-draft-store";
 import { prisma } from "../db";
+import {
+  assertGraphicDataWritable,
+  assertGraphicTransitionWritable,
+  graphicWritesEnabled,
+} from "../graphic-writes";
+import { getOwnedMediaDescriptor, MediaServiceError } from "../media/lifecycle";
 import { protectedProcedure, router } from "../trpc";
 
 const idSchema = z.object({ id: z.string().min(1) });
@@ -184,20 +191,25 @@ async function claimStructureVersion(
   return expected + 1;
 }
 
-/** V1 contract: a stable media reference must belong to the deck — rights and
- *  compatibility are checked server-side, never trusted from the client. */
 async function assertMediaRights(
   tx: Prisma.TransactionClient,
-  deckId: string,
+  ownerId: string,
   imageId: string,
 ): Promise<void> {
-  const media = await tx.media.findFirst({
-    where: { id: imageId, ownerDeckId: deckId },
-    select: { id: true },
-  });
-  if (!media) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Media does not belong to this deck" });
+  try {
+    await getOwnedMediaDescriptor(tx, ownerId, imageId);
+  } catch (error) {
+    if (error instanceof MediaServiceError) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Media is not available to this owner" });
+    }
+    throw error;
   }
+}
+
+function assertMediaConcordance(data: SlideData, imageId: string | null): void {
+  if (data.type !== "content") return;
+  const error = contentMediaConcordanceError(data, imageId);
+  if (error) throw new TRPCError({ code: "BAD_REQUEST", message: error });
 }
 
 export const decksRouter = router({
@@ -237,6 +249,7 @@ export const decksRouter = router({
     if (!deck) throw new TRPCError({ code: "NOT_FOUND" });
     return {
       ...deck,
+      graphicWritesEnabled: graphicWritesEnabled(),
       slides: deck.slides.map((s) => ({ ...s, data: parseSlideData(s.data) })),
     };
   }),
@@ -262,6 +275,8 @@ export const decksRouter = router({
     .input(
       idSchema.extend({
         type: z.enum(SLIDE_TYPES),
+        data: slideDataSchema.optional(),
+        imageId: assetIdSchema.nullish(),
         structureVersion: versionSchema,
         // Idempotency key (spec commit 5): reused when the same send is
         // retried after a lost response.
@@ -269,6 +284,15 @@ export const decksRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
+      const initialData = input.data ?? defaultSlideData(input.type);
+      if (input.type !== "content" && (input.data !== undefined || input.imageId != null)) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Initial data and images are content-only" });
+      }
+      if (initialData.type !== input.type) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
+      }
+      assertGraphicDataWritable(initialData);
+      assertMediaConcordance(initialData, input.imageId ?? null);
       const deck = await ownedDeck(ctx.user.id, input.id);
       return prisma.$transaction(async (tx) => {
         const claim = await claimOperationKey(tx, {
@@ -276,7 +300,7 @@ export const decksRouter = router({
           deckId: deck.id,
           ownerId: ctx.user.id,
           kind: "add",
-          payload: { type: input.type },
+          payload: { type: input.type, data: input.data, imageId: input.imageId },
         });
         if (claim.replayed && "slideIds" in claim.replayed) {
           // Identical retry of an already-committed add: return the original
@@ -302,12 +326,14 @@ export const decksRouter = router({
         );
         const count = await tx.slide.count({ where: { deckId: deck.id } });
         const timerSeconds = effectiveSlideTimer(input.type, null);
+        if (input.imageId) await assertMediaRights(tx, ctx.user.id, input.imageId);
         const slide = await tx.slide.create({
           data: {
             deckId: deck.id,
             position: count,
             type: input.type,
-            data: defaultSlideData(input.type),
+            data: initialData,
+            imageId: input.imageId ?? null,
             timerSeconds,
           },
         });
@@ -353,40 +379,53 @@ export const decksRouter = router({
         slideId: z.string().min(1),
         data: slideDataSchema,
         timerSeconds: slideTimerSchema.nullish(),
+        imageId: assetIdSchema.nullish(),
+        graphicConversionUndo: z.boolean().optional(),
         version: versionSchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
       const deck = await ownedDeck(ctx.user.id, input.deckId);
-      const slide = await prisma.slide.findUnique({
-        where: { id: input.slideId },
+      return prisma.$transaction(async (tx) => {
+        const slide = await tx.slide.findUnique({
+          where: { id: input.slideId },
+        });
+        if (!slide || slide.deckId !== deck.id) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
+        }
+        if (slide.type !== input.data.type) {
+          throw new TRPCError({
+            code: "BAD_REQUEST",
+            message: "Slide type cannot change",
+          });
+        }
+        assertGraphicTransitionWritable(
+          slide.data,
+          input.data,
+          graphicWritesEnabled(),
+          input.graphicConversionUndo === true,
+        );
+        const imageId = input.imageId === undefined ? slide.imageId : input.imageId;
+        assertMediaConcordance(input.data, imageId);
+        if (imageId) await assertMediaRights(tx, ctx.user.id, imageId);
+        if (hasSlideTimer(slide.type) && input.timerSeconds == null) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
+        }
+        const timerSeconds = effectiveSlideTimer(slide.type, input.timerSeconds ?? null);
+        try {
+          return await tx.slide.update({
+            where: { id: slide.id, deckId: deck.id, version: input.version },
+            data: {
+              data: input.data,
+              imageId,
+              timerSeconds,
+              version: { increment: 1 },
+            },
+          });
+        } catch (error) {
+          conflictOnStaleWrite(error);
+        }
       });
-      if (!slide || slide.deckId !== deck.id) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
-      }
-      if (slide.type !== input.data.type) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Slide type cannot change",
-        });
-      }
-      if (hasSlideTimer(slide.type) && input.timerSeconds == null) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
-      }
-      const timerSeconds = effectiveSlideTimer(slide.type, input.timerSeconds ?? null);
-      try {
-        // Atomic conditional write returning the row this write produced.
-        return await prisma.slide.update({
-          where: { id: slide.id, deckId: deck.id, version: input.version },
-          data: {
-            data: input.data,
-            timerSeconds,
-            version: { increment: 1 },
-          },
-        });
-      } catch (error) {
-        conflictOnStaleWrite(error);
-      }
     }),
 
   /** Private speaker note of a deck slide. Owner-only, separate from
@@ -451,6 +490,8 @@ export const decksRouter = router({
       if (input.data.type !== input.type) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
       }
+      assertGraphicDataWritable(input.data);
+      assertMediaConcordance(input.data, input.imageId ?? null);
       if (hasSlideTimer(input.type) && input.timerSeconds == null) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
       }
@@ -475,7 +516,7 @@ export const decksRouter = router({
           if (!first) throw new TRPCError({ code: "CONFLICT", message: "Replayed restore is gone" });
           return first;
         }
-        if (input.imageId) await assertMediaRights(tx, deck.id, input.imageId);
+        if (input.imageId) await assertMediaRights(tx, ctx.user.id, input.imageId);
         const newVersion = await claimStructureVersion(
           tx,
           deck.id,
@@ -605,6 +646,8 @@ export const decksRouter = router({
         if (member.data.type !== member.type) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
         }
+        assertGraphicDataWritable(member.data);
+        assertMediaConcordance(member.data, member.imageId ?? null);
         if (hasSlideTimer(member.type) && member.timerSeconds == null) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
         }
@@ -635,7 +678,7 @@ export const decksRouter = router({
           };
         }
         for (const member of input.slides) {
-          if (member.imageId) await assertMediaRights(tx, deck.id, member.imageId);
+          if (member.imageId) await assertMediaRights(tx, ctx.user.id, member.imageId);
         }
         const newVersion = await claimStructureVersion(
           tx,

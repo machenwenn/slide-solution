@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { GET } from "./[assetId]/route";
+import { GET, HEAD } from "./[assetId]/route";
 import { POST } from "./route";
 
 const original = {
@@ -41,5 +41,10 @@ describe("POST /api/media activation", () => {
     });
     expect(response.status).toBe(404);
     expect(response.headers.get("cache-control")).toBe("no-store");
+    const head = await HEAD(new Request("http://localhost/api/media/media-1", { method: "HEAD" }), {
+      params: Promise.resolve({ assetId: "media-1" }),
+    });
+    expect(head.status).toBe(404);
+    expect(head.headers.get("cache-control")).toBe("no-store");
   });
 });

@@ -1,0 +1,516 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { PrismaClient } from "@prisma/client";
+import {
+  contentDataFromGraphic,
+  contentGraphic,
+  convertLegacyContentToGraphic,
+} from "../packages/shared/src/index.ts";
+
+const BASE = process.env.SMOKE_URL ?? "http://localhost:3001";
+const prisma = new PrismaClient();
+const results = [];
+
+function check(name, condition, extra) {
+  results.push([name, !!condition]);
+  console.log(`${condition ? "PASS" : "FAIL"}  ${name}${!condition && extra !== undefined ? `  -> ${JSON.stringify(extra)}` : ""}`);
+  if (!condition) process.exitCode = 1;
+}
+
+async function trpc(path, input, cookie) {
+  const response = await fetch(`${BASE}/api/trpc/${path}?batch=1`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
+    body: JSON.stringify({ "0": { json: input } }),
+  });
+  const setCookie = response.headers.get("set-cookie");
+  const body = await response.json();
+  return {
+    status: response.status,
+    data: body?.[0]?.result?.data?.json ?? null,
+    error: body?.[0]?.error?.json ?? null,
+    cookie: setCookie ? setCookie.split(";")[0] : cookie,
+  };
+}
+
+async function trpcQuery(path, input, cookie) {
+  const inputParam = encodeURIComponent(JSON.stringify({ "0": { json: input } }));
+  const response = await fetch(`${BASE}/api/trpc/${path}?batch=1&input=${inputParam}`, {
+    headers: cookie ? { cookie } : {},
+  });
+  const body = await response.json();
+  return {
+    status: response.status,
+    data: body?.[0]?.result?.data?.json ?? null,
+    error: body?.[0]?.error?.json ?? null,
+  };
+}
+
+async function register(email) {
+  let result = await trpc("auth.register", { email, password: "password123" });
+  for (let attempt = 0; attempt < 3 && result.status === 429; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 61_000));
+    result = await trpc("auth.register", { email, password: "password123" });
+  }
+  return result;
+}
+
+function presetData(preset) {
+  return contentDataFromGraphic(contentGraphic.createGraphicPreset(preset, {
+    labels: {
+      title: `${preset} title`,
+      subtitle: `${preset} subtitle`,
+      text: `${preset} text`,
+      quote: `${preset} quote`,
+      attribution: `${preset} attribution`,
+      imageAlt: `${preset} image`,
+    },
+    createId: (role) => `${preset}-${role}`,
+  }));
+}
+
+function graphicWithImage(data, assetId) {
+  const next = structuredClone(data);
+  for (const element of Object.values(next.graphic.elements)) {
+    if (element.kind === "image") element.assetId = assetId;
+  }
+  return next;
+}
+
+async function importPhoto(deckId, cookie) {
+  const bytes = await readFile(new URL(
+    "../e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png",
+    import.meta.url,
+  ));
+  const form = new FormData();
+  form.set("deckId", deckId);
+  form.set("operationKey", randomUUID());
+  form.set("file", new Blob([bytes], { type: "image/png" }), "graphic-session.png");
+  const response = await fetch(`${BASE}/api/media`, {
+    method: "POST",
+    headers: { cookie },
+    body: form,
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+async function readMedia(assetId, query, cookie) {
+  const suffix = query ? `?${new URLSearchParams(query)}` : "";
+  const response = await fetch(`${BASE}/api/media/${encodeURIComponent(assetId)}${suffix}`, {
+    headers: cookie ? { cookie } : {},
+  });
+  return {
+    status: response.status,
+    width: response.headers.get("X-Media-Width"),
+    height: response.headers.get("X-Media-Height"),
+    bytes: Buffer.from(await response.arrayBuffer()),
+  };
+}
+
+function launchInput(deck) {
+  return {
+    deckId: deck.id,
+    deckVersion: deck.version,
+    structureVersion: deck.structureVersion,
+    slideVersions: Object.fromEntries(deck.slides.map((slide) => [slide.id, slide.version])),
+  };
+}
+
+async function main() {
+  const email = `smoke-graphic-content-${Date.now()}@example.com`;
+  let result = await register(email);
+  const cookie = result.cookie;
+  check("host registered", result.data?.user?.email === email, result.error);
+
+  result = await trpc("decks.create", { title: "Graphic content smoke" }, cookie);
+  const deckId = result.data?.id;
+  check("deck created", !!deckId, result.error);
+
+  const operationKeys = new Map();
+  for (const preset of ["title", "text-image", "quote"]) {
+    const deck = (await trpcQuery("decks.get", { id: deckId }, cookie)).data;
+    const input = {
+      id: deckId,
+      type: "content",
+      data: presetData(preset),
+      imageId: null,
+      structureVersion: deck.structureVersion,
+      operationKey: randomUUID(),
+    };
+    operationKeys.set(preset, input.operationKey);
+    const first = await trpc("decks.addSlide", input, cookie);
+    const replay = await trpc("decks.addSlide", input, cookie);
+    check(
+      `${preset} created with its initial graphic`,
+      first.data?.data?.graphic?.preset === preset && first.data?.imageId === null,
+      first.error ?? first.data,
+    );
+    check(
+      `${preset} idempotent replay returns the same slide`,
+      !!first.data?.id && replay.data?.id === first.data?.id,
+      { first: first.data?.id, replay: replay.data?.id, error: replay.error },
+    );
+    const stored = await prisma.slide.findUnique({ where: { id: first.data?.id } });
+    check(
+      `${preset} initial data persisted`,
+      stored?.data?.graphic?.preset === preset && stored?.imageId === null,
+      stored,
+    );
+  }
+
+  let deck = (await trpcQuery("decks.get", { id: deckId }, cookie)).data;
+  check(
+    "three presets produce exactly three slides and three structure increments",
+    deck.slides.length === 3 && deck.structureVersion === 3,
+    { slides: deck.slides.length, structureVersion: deck.structureVersion },
+  );
+
+  const reused = await trpc("decks.addSlide", {
+    id: deckId,
+    type: "content",
+    data: presetData("title"),
+    imageId: null,
+    structureVersion: 0,
+    operationKey: operationKeys.get("quote"),
+  }, cookie);
+  check(
+    "reusing an operation key for another graphic is refused",
+    reused.status === 409 || reused.error?.data?.code === "CONFLICT",
+    reused.error,
+  );
+
+  const nonContent = await trpc("decks.addSlide", {
+    id: deckId,
+    type: "pickanswer",
+    data: presetData("title"),
+    structureVersion: deck.structureVersion,
+    operationKey: randomUUID(),
+  }, cookie);
+  check(
+    "initial graphic data cannot change a non-content slide",
+    nonContent.error?.data?.code === "BAD_REQUEST",
+    nonContent.error,
+  );
+
+  deck = (await trpcQuery("decks.get", { id: deckId }, cookie)).data;
+  result = await trpc("decks.addSlide", {
+    id: deckId,
+    type: "content",
+    structureVersion: deck.structureVersion,
+    operationKey: randomUUID(),
+  }, cookie);
+  const legacySlideId = result.data?.id;
+  const legacy = { type: "content", title: "Exact legacy", body: "First line\nSecond line é和 😀" };
+  result = await trpc("decks.updateSlide", {
+    deckId,
+    slideId: legacySlideId,
+    data: legacy,
+    timerSeconds: 45,
+    imageId: null,
+    version: result.data?.version,
+  }, cookie);
+  check("legacy content prepared", result.data?.data?.body === legacy.body, result.error);
+  result = await trpc("decks.updateSpeakerNote", {
+    deckId,
+    slideId: legacySlideId,
+    note: "Private graphic note",
+    version: result.data?.version,
+  }, cookie);
+  const noteVersion = result.data?.version;
+  const converted = convertLegacyContentToGraphic(legacy, null, "quote", {
+    createId: (role) => `smoke-${role}`,
+  });
+  result = await trpc("decks.updateSlide", {
+    deckId,
+    slideId: legacySlideId,
+    data: converted.data,
+    timerSeconds: 45,
+    imageId: null,
+    version: noteVersion,
+  }, cookie);
+  const convertedVersion = result.data?.version;
+  check(
+    "voluntary conversion persists graphic, timer and note together",
+    result.data?.data?.graphic?.preset === "quote" &&
+      result.data?.timerSeconds === 45 &&
+      result.data?.speakerNotes === "Private graphic note",
+    result.error ?? result.data,
+  );
+
+  const stripped = await trpc("decks.updateSlide", {
+    deckId,
+    slideId: legacySlideId,
+    data: legacy,
+    timerSeconds: 45,
+    imageId: null,
+    version: convertedVersion,
+  }, cookie);
+  check(
+    "an unmarked graphic removal remains forbidden",
+    stripped.error?.data?.code === "BAD_REQUEST",
+    stripped.error,
+  );
+  result = await trpc("decks.updateSlide", {
+    deckId,
+    slideId: legacySlideId,
+    data: legacy,
+    timerSeconds: 45,
+    imageId: null,
+    graphicConversionUndo: true,
+    version: convertedVersion,
+  }, cookie);
+  const undoVersion = result.data?.version;
+  check(
+    "explicit conversion undo restores the exact legacy representation",
+    result.data?.data?.type === "content" &&
+      result.data?.data?.graphic === undefined &&
+      result.data?.data?.title === legacy.title &&
+      result.data?.data?.body === legacy.body &&
+      result.data?.timerSeconds === 45 &&
+      result.data?.speakerNotes === "Private graphic note",
+    result.error ?? result.data,
+  );
+  result = await trpc("decks.updateSlide", {
+    deckId,
+    slideId: legacySlideId,
+    data: converted.data,
+    timerSeconds: 45,
+    imageId: null,
+    version: undoVersion,
+  }, cookie);
+  check("conversion redo persists the graphic again", result.data?.data?.graphic?.preset === "quote", result.error);
+
+  deck = (await trpcQuery("decks.get", { id: deckId }, cookie)).data;
+  result = await trpc("decks.addSlide", {
+    id: deckId,
+    type: "content",
+    data: presetData("text-image"),
+    imageId: null,
+    structureVersion: deck.structureVersion,
+    operationKey: randomUUID(),
+  }, cookie);
+  check("text-image creation does not require an existing image", !!result.data?.id, result.error);
+  deck = (await trpcQuery("decks.get", { id: deckId }, cookie)).data;
+  const sessionsBefore = await prisma.gameSession.count({ where: { deckId } });
+  const missingImageLaunch = await trpc("sessions.create", launchInput(deck), cookie);
+  check(
+    "launch refuses a text-image slide with no image",
+    missingImageLaunch.error?.data?.code === "BAD_REQUEST" &&
+      (await prisma.gameSession.count({ where: { deckId } })) === sessionsBefore,
+    missingImageLaunch.error,
+  );
+
+  result = await trpc("decks.create", { title: "Valid graphic launch" }, cookie);
+  const validDeckId = result.data?.id;
+  deck = (await trpcQuery("decks.get", { id: validDeckId }, cookie)).data;
+  result = await trpc("decks.addSlide", {
+    id: validDeckId,
+    type: "content",
+    data: presetData("title"),
+    imageId: null,
+    structureVersion: deck.structureVersion,
+    operationKey: randomUUID(),
+  }, cookie);
+  check("title graphic created for valid launch", !!result.data?.id, result.error);
+  deck = (await trpcQuery("decks.get", { id: validDeckId }, cookie)).data;
+  result = await trpc("sessions.create", launchInput(deck), cookie);
+  check("launch accepts a complete graphic without an image zone", !!result.data?.pin, result.error);
+
+  result = await trpc("decks.create", { title: "Graphic session media" }, cookie);
+  const mediaDeckId = result.data?.id;
+  deck = (await trpcQuery("decks.get", { id: mediaDeckId }, cookie)).data;
+  result = await trpc("decks.addSlide", {
+    id: mediaDeckId,
+    type: "content",
+    data: presetData("text-image"),
+    imageId: null,
+    structureVersion: deck.structureVersion,
+    operationKey: randomUUID(),
+  }, cookie);
+  const mediaSlide = result.data;
+  const imported = await importPhoto(mediaDeckId, cookie);
+  const assetId = imported.body?.assetId;
+  check(
+    "HTTP import returns only the normalized media descriptor",
+    imported.status === 201 && !!assetId &&
+      Object.keys(imported.body).sort().join(",") === "assetId,height,mime,width",
+    imported,
+  );
+  result = await trpc("decks.updateSlide", {
+    deckId: mediaDeckId,
+    slideId: mediaSlide.id,
+    data: graphicWithImage(presetData("text-image"), assetId),
+    timerSeconds: mediaSlide.timerSeconds,
+    imageId: assetId,
+    version: mediaSlide.version,
+  }, cookie);
+  check("graphic and image identity associate atomically", result.data?.imageId === assetId, result.error);
+  result = await trpc("decks.updateSpeakerNote", {
+    deckId: mediaDeckId,
+    slideId: mediaSlide.id,
+    note: "Private graphic session note",
+    version: result.data.version,
+  }, cookie);
+  check("private note is ready for the frozen-session privacy check", !!result.data?.version, result.error);
+
+  deck = (await trpcQuery("decks.get", { id: mediaDeckId }, cookie)).data;
+  result = await trpc("sessions.create", launchInput(deck), cookie);
+  const mediaSession = result.data;
+  check("launch accepts an owned ready image", !!mediaSession?.sessionId && !!mediaSession?.pin, result.error);
+  const frozen = await prisma.sessionSlide.findUniqueOrThrow({
+    where: { sessionId_id: { sessionId: mediaSession.sessionId, id: mediaSlide.id } },
+  });
+  const frozenImage = Object.values(frozen.data.graphic.elements).find((element) => element.kind === "image");
+  check(
+    "session trigger copies graphic data and binds imageId to mediaId",
+    frozen.imageId === assetId && frozen.mediaId === assetId && frozenImage?.assetId === assetId,
+    { imageId: frozen.imageId, mediaId: frozen.mediaId, frozenImage },
+  );
+  const mediaRow = await prisma.media.findUniqueOrThrow({ where: { id: assetId } });
+  if (!mediaRow.storageKey || !process.env.MEDIA_STORAGE_DIR) throw new Error("Media smoke storage is not configured");
+  const storedBytes = await readFile(join(process.env.MEDIA_STORAGE_DIR, mediaRow.storageKey));
+  const sessionPayload = await trpcQuery("sessions.getByPin", { pin: mediaSession.pin }, cookie);
+  const serializedSession = JSON.stringify(sessionPayload.data);
+  check(
+    "historical payload preserves graphic but excludes notes and storage keys",
+    serializedSession.includes(assetId) &&
+      !serializedSession.includes("Private graphic session note") &&
+      !serializedSession.includes(mediaRow.storageKey),
+    serializedSession.slice(0, 300),
+  );
+
+  result = await trpc("decks.delete", { id: mediaDeckId }, cookie);
+  check("source deck deletion succeeds after launch", result.data?.id === mediaDeckId, result.error);
+  const restarted = new PrismaClient();
+  try {
+    const frozenAfterDelete = await restarted.sessionSlide.findUniqueOrThrow({
+      where: { sessionId_id: { sessionId: mediaSession.sessionId, id: mediaSlide.id } },
+    });
+    check(
+      "a new Prisma client reads the unchanged frozen graphic after deck deletion",
+      frozenAfterDelete.mediaId === assetId &&
+        frozenAfterDelete.data.graphic.elements[frozenImage?.id]?.assetId === assetId &&
+        frozenAfterDelete.speakerNotes === "Private graphic session note",
+      frozenAfterDelete,
+    );
+    const hostRead = await readMedia(assetId, { host: "1", sessionId: mediaSession.sessionId }, cookie);
+    check(
+      "historical host reads identical bytes and normalized dimensions without the deck",
+      hostRead.status === 200 && hostRead.bytes.equals(storedBytes) &&
+        hostRead.width === String(mediaRow.width) && hostRead.height === String(mediaRow.height),
+      { status: hostRead.status, width: hostRead.width, height: hostRead.height },
+    );
+
+    await restarted.gameSession.update({
+      where: { id: mediaSession.sessionId },
+      data: { status: "running", phase: "show", currentSlideIndex: frozen.position },
+    });
+    const publicQuery = { pin: mediaSession.pin, slideId: mediaSlide.id, sessionId: mediaSession.sessionId };
+    const publicRead = await readMedia(assetId, publicQuery);
+    check(
+      "authorized projector reads the same frozen bytes after deck deletion",
+      publicRead.status === 200 && publicRead.bytes.equals(storedBytes),
+      { status: publicRead.status },
+    );
+
+    const otherEmail = `smoke-graphic-other-${Date.now()}@example.com`;
+    const otherRegistration = await register(otherEmail);
+    const otherCookie = otherRegistration.cookie;
+    const deniedRead = await readMedia(assetId, {}, otherCookie);
+    check("another account cannot read the private media", deniedRead.status === 404, deniedRead.status);
+
+    result = await trpc("decks.create", { title: "Cross-account launch" }, otherCookie);
+    const crossDeckId = result.data?.id;
+    deck = (await trpcQuery("decks.get", { id: crossDeckId }, otherCookie)).data;
+    result = await trpc("decks.addSlide", {
+      id: crossDeckId,
+      type: "content",
+      data: presetData("text-image"),
+      imageId: null,
+      structureVersion: deck.structureVersion,
+      operationKey: randomUUID(),
+    }, otherCookie);
+    const crossSlide = result.data;
+    await prisma.slide.update({
+      where: { id: crossSlide.id },
+      data: { data: graphicWithImage(presetData("text-image"), assetId), imageId: assetId },
+    });
+    deck = (await trpcQuery("decks.get", { id: crossDeckId }, otherCookie)).data;
+    const crossSessionsBefore = await prisma.gameSession.count({ where: { deckId: crossDeckId } });
+    const crossLaunch = await trpc("sessions.create", launchInput(deck), otherCookie);
+    check(
+      "launch rechecks media ownership and creates no session on refusal",
+      JSON.stringify(crossLaunch.error).includes("MEDIA_LAUNCH_UNAVAILABLE") &&
+        (await prisma.gameSession.count({ where: { deckId: crossDeckId } })) === crossSessionsBefore,
+      crossLaunch.error,
+    );
+
+    const ownerRecord = await prisma.user.findUniqueOrThrow({ where: { email } });
+    result = await trpc("decks.create", { title: "Unavailable media launch" }, cookie);
+    const pendingDeckId = result.data?.id;
+    deck = (await trpcQuery("decks.get", { id: pendingDeckId }, cookie)).data;
+    result = await trpc("decks.addSlide", {
+      id: pendingDeckId,
+      type: "content",
+      data: presetData("text-image"),
+      imageId: null,
+      structureVersion: deck.structureVersion,
+      operationKey: randomUUID(),
+    }, cookie);
+    const pendingSlide = result.data;
+    const pendingMedia = await prisma.media.create({
+      data: {
+        path: "pending-smoke",
+        storageKey: "pending-smoke",
+        mime: "image/png",
+        size: 1,
+        width: 1,
+        height: 1,
+        state: "pending",
+        ownerId: ownerRecord.id,
+      },
+    });
+    await prisma.slide.update({
+      where: { id: pendingSlide.id },
+      data: {
+        data: graphicWithImage(presetData("text-image"), pendingMedia.id),
+        imageId: pendingMedia.id,
+      },
+    });
+    deck = (await trpcQuery("decks.get", { id: pendingDeckId }, cookie)).data;
+    const pendingSessionsBefore = await prisma.gameSession.count({ where: { deckId: pendingDeckId } });
+    const pendingLaunch = await trpc("sessions.create", launchInput(deck), cookie);
+    check(
+      "launch refuses unavailable media and rolls back the session insert",
+      JSON.stringify(pendingLaunch.error).includes("MEDIA_LAUNCH_UNAVAILABLE") &&
+        (await prisma.gameSession.count({ where: { deckId: pendingDeckId } })) === pendingSessionsBefore,
+      pendingLaunch.error,
+    );
+
+    await restarted.gameSession.update({
+      where: { id: mediaSession.sessionId },
+      data: { status: "ended", phase: "ended" },
+    });
+    const endedPublicRead = await readMedia(assetId, publicQuery);
+    const historicalRead = await readMedia(
+      assetId,
+      { host: "1", sessionId: mediaSession.sessionId },
+      cookie,
+    );
+    check(
+      "ended sessions deny public bytes but preserve authorized historical reads",
+      endedPublicRead.status === 404 && historicalRead.status === 200 && historicalRead.bytes.equals(storedBytes),
+      { publicStatus: endedPublicRead.status, hostStatus: historicalRead.status },
+    );
+  } finally {
+    await restarted.$disconnect();
+  }
+}
+
+main()
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
+  })
+  .finally(() => prisma.$disconnect());

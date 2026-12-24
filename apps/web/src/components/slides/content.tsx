@@ -1,12 +1,60 @@
 "use client";
 
-import { t, type ContentSlideData } from "@slide-solution/shared";
-import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
+import { useState } from "react";
+import {
+  t,
+  type ContentSlideData,
+} from "@slide-solution/shared";
+import { Button } from "@slide-solution/ui";
+import { GraphicContentView } from "@/components/content-graphic/GraphicContentView";
+import { GraphicPresetPicker } from "@/components/content-graphic/GraphicPresetPicker";
+import { GraphicPropertiesPanel } from "@/components/content-graphic/GraphicPropertiesPanel";
+import { useGraphicCommit } from "@/components/content-graphic/useGraphicCommit";
+import { useDeckDraft } from "@/lib/deck-draft-context";
+import { EditorCommon, SlideEditorFrame } from "./editor";
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
 
 function ContentEditor({ deckId, slide }: SlideEditorProps) {
-  const editor = useSlideEditor(deckId, slide);
-  const data = editor.data as ContentSlideData;
+  const state = useGraphicCommit(deckId, slide);
+  const editor = state.editor;
+  const { store, history, graphicWritesEnabled } = useDeckDraft();
+  const [converting, setConverting] = useState(false);
+  const data = state.data;
+  if (data.graphic !== undefined) {
+    return (
+      <SlideEditorFrame slide={slide}>
+        <GraphicPropertiesPanel deckId={deckId} slide={slide} state={state} />
+      </SlideEditorFrame>
+    );
+  }
+  if (converting) {
+    const draft = store.getSnapshot().slides[slide.id];
+    return (
+      <SlideEditorFrame slide={slide}>
+        <GraphicPresetPicker
+          mode="convert"
+          legacyData={data}
+          legacyImageId={draft?.imageId ?? slide.imageId}
+          disabled={!graphicWritesEnabled}
+          onBack={() => setConverting(false)}
+          onSelect={(_preset, nextData, imageId) => {
+            const current = store.getSnapshot().slides[slide.id];
+            history.closeGroup();
+            store.setSlideData(
+              slide.id,
+              nextData,
+              current?.timerSeconds ?? slide.timerSeconds,
+              current?.valid ?? true,
+              current?.timerText,
+              imageId,
+            );
+            history.closeGroup();
+            setConverting(false);
+          }}
+        />
+      </SlideEditorFrame>
+    );
+  }
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon editor={editor}>
@@ -20,26 +68,56 @@ function ContentEditor({ deckId, slide }: SlideEditorProps) {
           />
         </label>
       </EditorCommon>
+      <Button
+        type="button"
+        variant="outline"
+        data-convert-graphic
+        onClick={() => setConverting(true)}
+      >
+        {t("editor.graphic_convert")}
+      </Button>
     </SlideEditorFrame>
   );
 }
 
-function ContentProjector({ slide }: SlideViewProps) {
-  const body = (slide.data as ContentSlideData).body;
+function ContentProjector({ slide, state }: SlideViewProps) {
+  const data = slide.data as ContentSlideData;
+  if (data.graphic !== undefined) {
+    return (
+      <GraphicContentView
+        data={data}
+        surface="projector"
+        pin={state.pin}
+        slideId={slide.id}
+        className="h-full min-h-0 w-full flex-1"
+      />
+    );
+  }
   return (
     <>
       {slide.title && <h1 className="text-3xl font-bold sm:text-5xl">{slide.title}</h1>}
-      <p className="mt-6 whitespace-pre-wrap text-2xl">{body}</p>
+      <p className="mt-6 whitespace-pre-wrap text-2xl">{data.body}</p>
     </>
   );
 }
 
-function ContentPlayer({ slide }: SlideViewProps) {
-  const body = (slide.data as ContentSlideData).body;
+function ContentPlayer({ slide, state }: SlideViewProps) {
+  const data = slide.data as ContentSlideData;
+  if (data.graphic !== undefined) {
+    return (
+      <GraphicContentView
+        data={data}
+        surface="player"
+        pin={state.pin}
+        slideId={slide.id}
+        className="mt-6 aspect-video max-h-[70dvh] w-full"
+      />
+    );
+  }
   return (
     <div className="mt-6">
       {slide.title && <h1 className="text-xl font-bold text-ink">{slide.title}</h1>}
-      <p className="mt-2 whitespace-pre-wrap">{body}</p>
+      <p className="mt-2 whitespace-pre-wrap">{data.body}</p>
     </div>
   );
 }

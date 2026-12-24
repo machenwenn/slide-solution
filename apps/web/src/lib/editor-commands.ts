@@ -113,6 +113,7 @@ export function createStoreApplier(store: DeckDraftStore): CommandApplier {
         snapshot.timerSeconds,
         snapshot.valid,
         snapshot.timerText,
+        snapshot.imageId,
       ),
   };
 }

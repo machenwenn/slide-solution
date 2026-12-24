@@ -2,9 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useReducer, useRef, useState, type PointerEventHandler } from "react";
-import { APP_NAME, correctIndexesOf, normalizeSpeakerNote, parsePresentationDocumentV1, parseSlideData, slideCategory, slideDisplayTitle, slideDocumentV1Schema, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type SlideCategory, type SlideDocumentV1, type SlideTypeName } from "@slide-solution/shared";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type PointerEventHandler } from "react";
+import { APP_NAME, contentLaunchError, correctIndexesOf, currentGraphic, normalizeSpeakerNote, parsePresentationDocumentV1, parseSlideData, slideCategory, slideDisplayTitle, slideDocumentV1Schema, slideTypeDesc, slideTypeName, t, SLIDE_TYPES, type ContentSlideData, type contentGraphic, type SlideCategory, type SlideDocumentV1, type SlideTypeName } from "@slide-solution/shared";
 import { getSlideComponents, type EditorSlide } from "@/components/slides";
+import { GraphicEditorStage } from "@/components/content-graphic/GraphicEditorStage";
+import { GraphicPresetPicker } from "@/components/content-graphic/GraphicPresetPicker";
+import { GraphicEditorContext, graphicRoleName } from "@/lib/graphic-editor-context";
+import { measureGraphicOverflow } from "@/lib/graphic-overflow";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { slidePreviewProps } from "@/components/slides/preview";
 import { optionColor } from "@/components/slides/option-colors";
@@ -27,6 +31,12 @@ import type { DragEndEvent } from "@dnd-kit/core";
 import { Button, DndKit, DragOverlayCard, useLocale, useSlideListSensors } from "@slide-solution/ui";
 
 type DeckSlide = EditorSlide;
+type AddSlideInput = {
+  id: string;
+  type: SlideTypeName;
+  data?: ContentSlideData;
+  imageId?: string | null;
+};
 
 // Add-slide modal groups the types by their declarative category (quiz /
 // content / interactive), in this display order.
@@ -97,7 +107,7 @@ export default function DeckEditor({ id, userLabel }: { id: string; userLabel: s
   }
 
   return (
-    <DeckDraftProvider key={id} deckId={id} deck={draftDeck}>
+    <DeckDraftProvider key={id} deckId={id} deck={draftDeck} graphicWritesEnabled={serverDeck.graphicWritesEnabled}>
       <DeckEditorInner id={id} userLabel={userLabel} serverDeck={serverDeck} />
     </DeckDraftProvider>
   );
@@ -114,6 +124,7 @@ function DeckEditorInner({
     title: string;
     version: number;
     structureVersion: number;
+    graphicWritesEnabled: boolean;
     slides: unknown[];
   };
 }) {
@@ -122,6 +133,14 @@ function DeckEditorInner({
   const utils = trpc.useUtils();
   const { store, snapshot, history } = useDeckDraft();
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [graphicSelection, setGraphicSelection] = useState<{ slideId: string; elementId: string } | null>(null);
+  const [graphicEditing, setGraphicEditing] = useState<{ slideId: string; elementId: string } | null>(null);
+  const [graphicOverflow, setGraphicOverflow] = useState<Record<string, readonly string[]>>({});
+  const [graphicFocalPreview, setGraphicFocalPreview] = useState<{
+    slideId: string;
+    elementId: string;
+    point: contentGraphic.GraphicPoint;
+  } | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showExitDialog, setShowExitDialog] = useState(false);
   // Responsive workspace (spec §9): one active view below 900px, slides
@@ -153,6 +172,8 @@ function DeckEditorInner({
   // select the row (distinguishing click from drag).
   const suppressSelectRef = useRef(false);
   const launchingRef = useRef(false);
+  const historyActionQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const historyActionPendingRef = useRef(0);
   const categoryLabelsMap = categoryLabels();
   const mobileViews: readonly { id: MobileView; label: string }[] = [
     { id: "slides", label: t("editor.view_slides") },
@@ -271,7 +292,7 @@ function DeckEditorInner({
   // them — including created identifiers — before flushing and launching.
   // Resolves with the operation's value on success, null on failure.
   const pendingStructuralRef = useRef<Set<Promise<unknown>>>(new Set());
-  const trackStructural = <T,>(p: Promise<T>): Promise<T | null> => {
+  const trackStructural = useCallback(<T,>(p: Promise<T>): Promise<T | null> => {
     // A structural command closes the typing group.
     history.closeGroup();
     const tracked = p.then(
@@ -283,7 +304,7 @@ function DeckEditorInner({
       pendingStructuralRef.current.delete(tracked);
     });
     return tracked;
-  };
+  }, [history]);
   const waitForStructuralOps = async () => {
     while (pendingStructuralRef.current.size > 0) {
       await Promise.all([...pendingStructuralRef.current]);
@@ -622,7 +643,7 @@ function DeckEditorInner({
   const addSlide = {
     ...addSlideMutation,
     mutate: (
-      v: { id: string; type: SlideTypeName },
+      v: AddSlideInput,
       opts?: { onSuccess?: (created: { id: string }) => void },
     ) => {
       // Structural mutations are locked while a replay is in flight (spec
@@ -701,6 +722,80 @@ function DeckEditorInner({
         .filter((s): s is DeckSlide => s !== undefined)
     : draftSlides;
   const selected = (selectedId ? slidesById.get(selectedId) : undefined) ?? slides[0] ?? null;
+  const selectedSlideId = selected?.id ?? null;
+  const selectedGraphicElementId = graphicSelection && graphicSelection.slideId === selectedSlideId
+    ? graphicSelection.elementId
+    : null;
+  const selectedGraphicEditingId = graphicEditing && graphicEditing.slideId === selectedSlideId
+    ? graphicEditing.elementId
+    : null;
+  const selectedGraphicFocalPreview = useMemo(() => graphicFocalPreview &&
+    graphicFocalPreview.slideId === selectedSlideId &&
+    graphicFocalPreview.elementId === selectedGraphicElementId
+    ? { elementId: graphicFocalPreview.elementId, point: graphicFocalPreview.point }
+    : null, [graphicFocalPreview, selectedGraphicElementId, selectedSlideId]);
+  const openGraphicProperties = useCallback(() => {
+    setMobileView("edit");
+    lastWorkViewRef.current = "edit";
+  }, []);
+  const selectGraphicElement = useCallback((elementId: string | null) => {
+    if (elementId && !serverDeck.graphicWritesEnabled) return;
+    setGraphicSelection(elementId && selectedSlideId ? { slideId: selectedSlideId, elementId } : null);
+    setGraphicEditing(null);
+    setGraphicFocalPreview(null);
+    history.closeGroup();
+  }, [history, selectedSlideId, serverDeck.graphicWritesEnabled]);
+  const editGraphicElement = useCallback((elementId: string | null) => {
+    if (elementId && !serverDeck.graphicWritesEnabled) return;
+    setGraphicEditing(elementId && selectedSlideId ? { slideId: selectedSlideId, elementId } : null);
+    if (elementId && selectedSlideId) {
+      setGraphicSelection({ slideId: selectedSlideId, elementId });
+      openGraphicProperties();
+    }
+    setGraphicFocalPreview(null);
+    history.closeGroup();
+  }, [history, openGraphicProperties, selectedSlideId, serverDeck.graphicWritesEnabled]);
+  const setCurrentGraphicOverflow = useCallback((ids: readonly string[]) => {
+    if (!selectedSlideId) return;
+    setGraphicOverflow((current) => {
+      const previous = current[selectedSlideId] ?? [];
+      if (previous.length === ids.length && previous.every((id, index) => id === ids[index])) {
+        return current;
+      }
+      return { ...current, [selectedSlideId]: ids };
+    });
+  }, [selectedSlideId]);
+  const previewGraphicFocal = useCallback((elementId: string, point: contentGraphic.GraphicPoint | null) => {
+    if (!selectedSlideId) return;
+    setGraphicFocalPreview(point ? { slideId: selectedSlideId, elementId, point } : null);
+  }, [selectedSlideId]);
+  const graphicEditorContext = useMemo(() => ({
+    slideId: selectedSlideId,
+    writesEnabled: serverDeck.graphicWritesEnabled,
+    selectedElementId: selectedGraphicElementId,
+    editingElementId: selectedGraphicEditingId,
+    overflowIds: selectedSlideId ? graphicOverflow[selectedSlideId] ?? [] : [],
+    focalPreview: selectedGraphicFocalPreview,
+    selectElement: selectGraphicElement,
+    editElement: editGraphicElement,
+    setOverflowIds: setCurrentGraphicOverflow,
+    previewFocal: previewGraphicFocal,
+    trackOperation: trackStructural,
+    openProperties: openGraphicProperties,
+  }), [
+    editGraphicElement,
+    graphicOverflow,
+    openGraphicProperties,
+    previewGraphicFocal,
+    selectedGraphicEditingId,
+    selectedGraphicElementId,
+    selectedGraphicFocalPreview,
+    selectedSlideId,
+    selectGraphicElement,
+    serverDeck.graphicWritesEnabled,
+    setCurrentGraphicOverflow,
+    trackStructural,
+  ]);
 
   // Changing the selection flushes the valid pending changes of the previous
   // slide; navigation itself is immediate and the draft stays keyed by ID.
@@ -710,6 +805,7 @@ function DeckEditorInner({
     // Changing slide closes the typing group: the next keystroke starts a
     // new history entry.
     history.closeGroup();
+    setGraphicFocalPreview(null);
     setSelectedId(slideId);
     if (mobileView === "slides") setMobileView(lastWorkViewRef.current);
     setSlidesDrawerOpen(false);
@@ -780,20 +876,30 @@ function DeckEditorInner({
     selectSlide(resolved);
     focusSlideRow(resolved);
   };
-  const onUndo = async () => {
+  const queueHistoryAction = (action: () => Promise<void>): Promise<void> => {
+    historyActionPendingRef.current += 1;
+    const run = historyActionQueueRef.current.then(action, action);
+    historyActionQueueRef.current = run.then(() => undefined, () => undefined).finally(() => {
+      historyActionPendingRef.current -= 1;
+    });
+    return run;
+  };
+  const onUndo = () => queueHistoryAction(async () => {
+    await history.waitForIdle();
     const entry = await history.undo();
     forceHistoryRender();
     if (!entry) return;
     announceHistory("editor.undo", entry.labelKey);
     followEntry(entry);
-  };
-  const onRedo = async () => {
+  });
+  const onRedo = () => queueHistoryAction(async () => {
+    await history.waitForIdle();
     const entry = await history.redo();
     forceHistoryRender();
     if (!entry) return;
     announceHistory("editor.redo", entry.labelKey);
     followEntry(entry);
-  };
+  });
   const undoTooltip = `${t("editor.undo")} (${modKeyLabel}+Z)${
     history.undoLabelKey ? ` — ${t(history.undoLabelKey)}` : ""
   }`;
@@ -841,8 +947,9 @@ function DeckEditorInner({
     try {
       await waitForCompositionEnd();
       await waitForStructuralOps();
-      // A launch never overtakes an undo/redo: wait for every in-flight
-      // replay (spec commit 4), then flush and re-read the document.
+      // A launch never overtakes an undo/redo: wait for every queued action
+      // and in-flight replay (spec commit 4), then flush and re-read the document.
+      await historyActionQueueRef.current;
       await history.waitForIdle();
       const result = await store.flushAll();
       if (!result.ok) {
@@ -872,6 +979,37 @@ function DeckEditorInner({
         setLaunchError(t("editor.launch_blocked"));
         return;
       }
+      for (const slideId of launchDocument.slideOrder) {
+        const slide = launchDocument.slides[slideId];
+        if (!slide || slide.data.type !== "content") continue;
+        const graphicError = contentLaunchError(slide.data, slide.imageId);
+        if (graphicError) {
+          setSelectedId(slideId);
+          focusSlideRow(slideId);
+          setLaunchError(t(graphicError === "image-required" ? "editor.graphic_image_required" : "editor.graphic_launch_unsupported"));
+          return;
+        }
+      }
+      for (const [index, slideId] of launchDocument.slideOrder.entries()) {
+        const slide = launchDocument.slides[slideId];
+        if (!slide || slide.data.type !== "content") continue;
+        const graphic = currentGraphic(slide.data.graphic);
+        if (!graphic) continue;
+        const overflowIds = await measureGraphicOverflow(graphic);
+        const elementId = overflowIds[0];
+        if (!elementId) continue;
+        const element = graphic.elements[elementId];
+        setGraphicSelection({ slideId, elementId });
+        setGraphicOverflow((current) => ({ ...current, [slideId]: overflowIds }));
+        setSelectedId(slideId);
+        focusSlideRow(slideId);
+        if (!isMedium) openGraphicProperties();
+        setLaunchError(t("editor.graphic_overflow_launch", {
+          element: element ? graphicRoleName(element.role) : elementId,
+          position: index + 1,
+        }));
+        return;
+      }
       const slideVersions = Object.fromEntries(
         launchDocument.slideOrder.map((sid) => [sid, fresh.slides[sid]?.version ?? 0]),
       );
@@ -889,6 +1027,8 @@ function DeckEditorInner({
           // let the host present again from the fresh revision.
           void utils.decks.get.invalidate({ id });
           setLaunchError(t("editor.launch_conflict"));
+        } else if (error instanceof Error && error.message.includes("MEDIA_LAUNCH_UNAVAILABLE")) {
+          setLaunchError(t("editor.media_launch_unavailable"));
         } else {
           setLaunchError(error instanceof Error ? error.message : t("editor.launch_error"));
         }
@@ -903,12 +1043,13 @@ function DeckEditorInner({
   // operations, all saves); on failure stay in the editor with fix / retry /
   // leave-without-saving options.
   const onBack = async () => {
-    if (!snapshot.dirty && pendingStructuralRef.current.size === 0 && !history.busy) {
+    if (!snapshot.dirty && pendingStructuralRef.current.size === 0 && !history.busy && historyActionPendingRef.current === 0) {
       router.push("/presentations");
       return;
     }
     await waitForCompositionEnd();
     await waitForStructuralOps();
+    await historyActionQueueRef.current;
     await history.waitForIdle();
     const result = await store.flushAll();
     if (result.ok) router.push("/presentations");
@@ -920,7 +1061,7 @@ function DeckEditorInner({
   // the close (spec commit 4).
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
-      if (store.getSnapshot().dirty || history.busy || pendingStructuralRef.current.size > 0) {
+      if (store.getSnapshot().dirty || history.busy || pendingStructuralRef.current.size > 0 || historyActionPendingRef.current > 0) {
         e.preventDefault();
       }
     };
@@ -1027,6 +1168,7 @@ function DeckEditorInner({
   };
 
   return (
+    <GraphicEditorContext.Provider value={graphicEditorContext}>
     <div
       className="flex h-screen min-h-0 flex-col overflow-hidden bg-canvas text-ink"
       style={{ height: "100dvh" }}
@@ -1219,14 +1361,26 @@ function DeckEditorInner({
             {selected ? (
               <>
                 <div
-                  className={`${mobileView === "notes" ? "hidden" : "flex"} min-h-0 min-w-0 flex-1 flex-col min-[900px]:flex`}
+                  className={`${mobileView === "notes" ? "hidden" : "flex"} relative min-h-0 min-w-0 flex-1 flex-col min-[900px]:flex`}
                 >
                   <SlideStage>
                     <StageProjection
+                      deckId={id}
                       slide={selected}
                       position={slides.findIndex((s) => s.id === selected.id) + 1}
                     />
                   </SlideStage>
+                  {selectedGraphicElementId && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      data-graphic-properties
+                      className="absolute bottom-2 right-2 min-[900px]:hidden"
+                      onClick={openGraphicProperties}
+                    >
+                      {t("editor.graphic_properties")}
+                    </Button>
+                  )}
                 </div>
                 <div
                   className={`${mobileView === "preview" ? "hidden" : "flex"} flex-col min-[900px]:flex`}
@@ -1307,14 +1461,17 @@ function DeckEditorInner({
       )}
       {/* The modals must live OUTSIDE the inert main, otherwise their buttons
           stay non-interactive while a dialog is open. */}
-      <AddSlideModal
-        open={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        dialogRef={addModalRef}
-        addSlide={addSlide}
-        id={id}
-        categoryLabelsMap={categoryLabelsMap}
-      />
+      {showAddModal && (
+        <AddSlideModal
+          open
+          onClose={() => setShowAddModal(false)}
+          dialogRef={addModalRef}
+          addSlide={addSlide}
+          id={id}
+          categoryLabelsMap={categoryLabelsMap}
+          graphicWritesEnabled={serverDeck.graphicWritesEnabled}
+        />
+      )}
       {showExitDialog && (
         <ExitDialog
           onFix={() => {
@@ -1335,6 +1492,7 @@ function DeckEditorInner({
         />
       )}
     </div>
+    </GraphicEditorContext.Provider>
   );
 }
 
@@ -1547,97 +1705,124 @@ function AddSlideModal({
   addSlide,
   id,
   categoryLabelsMap,
+  graphicWritesEnabled,
 }: {
   open: boolean;
   onClose: () => void;
   dialogRef: React.RefObject<HTMLDivElement | null>;
-  addSlide: { isPending: boolean; isError: boolean; error: { message: string } | null; mutate: (v: { id: string; type: SlideTypeName }, opts?: { onSuccess?: (created: { id: string }) => void }) => void };
+  addSlide: {
+    isPending: boolean;
+    isError: boolean;
+    error: { message: string } | null;
+    mutate: (v: AddSlideInput, opts?: { onSuccess?: (created: { id: string }) => void }) => void;
+  };
   id: string;
   categoryLabelsMap: Record<SlideCategory, string>;
+  graphicWritesEnabled: boolean;
 }) {
+  const [graphicPickerOpen, setGraphicPickerOpen] = useState(false);
   if (!open) return null;
   return (
     <div
       className="fixed inset-0 z-30 flex items-center justify-center bg-black/40 p-4"
       onClick={onClose}
     >
-          <div
-            ref={dialogRef}
-            tabIndex={-1}
-            className="flex max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-card border border-line bg-surface text-ink shadow-raised focus:outline-none"
-            onClick={(e) => e.stopPropagation()}
-            role="dialog"
-            aria-modal="true"
-            aria-label={t("editor.slide_types")}
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col overflow-hidden rounded-card border border-line bg-surface text-ink shadow-raised focus:outline-none"
+        onClick={(e) => e.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+        aria-label={graphicPickerOpen ? t("editor.graphic_models_title") : t("editor.slide_types")}
+      >
+        <div className="flex shrink-0 items-center justify-between border-b border-line px-6 py-4">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
+            {graphicPickerOpen ? t("editor.graphic_models") : t("editor.slide_types")}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label={t("editor.close")}
+            className="rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
           >
-            <div className="flex shrink-0 items-center justify-between border-b border-line px-6 py-4">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
-                {t("editor.slide_types")}
-              </h2>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label={t("editor.close")}
-                className="rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
-              >
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth={2}
-                  strokeLinecap="round"
-                  className="h-4 w-4"
-                  aria-hidden="true"
-                >
-                  <path d="M18 6L6 18" />
-                  <path d="M6 6l12 12" />
-                </svg>
-              </button>
-            </div>
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
-              {addSlide.isError && (
-                <p role="alert" className="mb-3 text-sm text-danger">
-                  {addSlide.error?.message ?? t("editor.add")}
-                </p>
-              )}
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                {CATEGORY_ORDER.map((category) => (
-                  <section key={category}>
-                    <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
-                      {categoryLabelsMap[category]}
-                    </h3>
-                    <ul className="mt-2 flex flex-col gap-2">
-                      {slideTypesByCategory(category).map((st) => (
-                        <li key={st}>
-                          {/* The whole card is one button: stable data-slide-type
-                              is the test hook; the accessible name is the
-                              translated "Add {name} slide"; description via
-                              aria-describedby. */}
-                          <button
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth={2}
+              strokeLinecap="round"
+              className="h-4 w-4"
+              aria-hidden="true"
+            >
+              <path d="M18 6L6 18" />
+              <path d="M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
+          {addSlide.isError && (
+            <p role="alert" className="mb-3 text-sm text-danger">
+              {addSlide.error?.message ?? t("editor.add")}
+            </p>
+          )}
+          {graphicPickerOpen ? (
+            <GraphicPresetPicker
+              mode="create"
+              disabled={!graphicWritesEnabled}
+              pending={addSlide.isPending}
+              onBack={() => setGraphicPickerOpen(false)}
+              onSelect={(_preset, data, imageId) => {
+                addSlide.mutate({ id, type: "content", data, imageId });
+              }}
+            />
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {CATEGORY_ORDER.map((category) => (
+                <section key={category}>
+                  <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    {categoryLabelsMap[category]}
+                  </h3>
+                  <ul className="mt-2 flex flex-col gap-2">
+                    {slideTypesByCategory(category).map((st) => (
+                      <li key={st} className="flex flex-col gap-2">
+                        <button
+                          type="button"
+                          data-slide-type={st}
+                          aria-label={t("editor.add_slide", { type: slideTypeName(st) })}
+                          aria-describedby={`slide-type-desc-${st}`}
+                          disabled={addSlide.isPending}
+                          onClick={() => addSlide.mutate({ id, type: st })}
+                          className="flex w-full flex-col gap-1 rounded-card border border-line bg-surface px-4 py-3 text-left transition-colors duration-fast hover:border-primary hover:bg-primary-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                        >
+                          <span className="flex items-center gap-2">
+                            <SlideTypeIcon type={st} className="h-6 w-6 shrink-0 text-primary" />
+                            <span className="font-semibold text-ink">{slideTypeName(st)}</span>
+                          </span>
+                          <span id={`slide-type-desc-${st}`} className="text-sm text-ink-muted">
+                            {slideTypeDesc(st)}
+                          </span>
+                        </button>
+                        {st === "content" && (
+                          <Button
                             type="button"
-                            data-slide-type={st}
-                            aria-label={t("editor.add_slide", { type: slideTypeName(st) })}
-                            aria-describedby={`slide-type-desc-${st}`}
+                            variant="outline"
+                            data-graphic-models
                             disabled={addSlide.isPending}
-                            onClick={() => addSlide.mutate({ id, type: st })}
-                            className="flex w-full flex-col gap-1 rounded-card border border-line bg-surface px-4 py-3 text-left transition-colors duration-fast hover:border-primary hover:bg-primary-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                            onClick={() => setGraphicPickerOpen(true)}
                           >
-                            <span className="flex items-center gap-2">
-                              <SlideTypeIcon type={st} className="h-6 w-6 shrink-0 text-primary" />
-                              <span className="font-semibold text-ink">{slideTypeName(st)}</span>
-                            </span>
-                            <span id={`slide-type-desc-${st}`} className="text-sm text-ink-muted">
-                              {slideTypeDesc(st)}
-                            </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-              </div>
+                            {t("editor.graphic_models")}
+                          </Button>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              ))}
             </div>
-          </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -1724,7 +1909,10 @@ function SlideDetails({ slide }: { slide: DeckSlide }) {
 
 // The projection component rendered inside the reactive stage, with the
 // local-only dummy props (no socket, nothing persisted).
-function StageProjection({ slide, position }: { slide: DeckSlide; position: number }) {
+function StageProjection({ deckId, slide, position }: { deckId: string; slide: DeckSlide; position: number }) {
+  if (slide.data.type === "content" && slide.data.graphic !== undefined) {
+    return <GraphicEditorStage deckId={deckId} slide={slide} />;
+  }
   const components = getSlideComponents(slide.type);
   if (!components) return null;
   const Projector = components.projector;

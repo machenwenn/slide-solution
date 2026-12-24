@@ -4,6 +4,8 @@ import { z } from "zod";
 import { buildSessionCsv, parseSlideData, pinPayloadSchema } from "@slide-solution/shared";
 import { parseHistoricalSlideRow } from "../../lib/document-v1-adapter";
 import { prisma } from "../db";
+import { assertGraphicLaunchReady } from "../graphic-writes";
+import { getOwnedMediaDescriptor, MediaServiceError } from "../media/lifecycle";
 import { protectedProcedure, router } from "../trpc";
 
 /** Resolves the session a host console is attached to: the most recent row
@@ -51,8 +53,8 @@ export const sessionsRouter = router({
         }
         // Lock the slide rows and verify every expected version: these exact
         // rows are copied into the frozen snapshot by the insert trigger.
-        const slides = await tx.$queryRaw<{ id: string; version: number }[]>`
-          SELECT id, version FROM "Slide" WHERE "deckId" = ${input.deckId}
+        const slides = await tx.$queryRaw<{ id: string; version: number; data: unknown; imageId: string | null }[]>`
+          SELECT id, version, data, "imageId" FROM "Slide" WHERE "deckId" = ${input.deckId}
           ORDER BY position FOR UPDATE`;
         if (slides.length === 0) {
           throw new TRPCError({
@@ -66,6 +68,18 @@ export const sessionsRouter = router({
           slides.every((s) => expected[s.id] === s.version);
         if (!coherent) {
           throw new TRPCError({ code: "CONFLICT", message: "Slides modified in another tab" });
+        }
+        for (const slide of slides) {
+          assertGraphicLaunchReady(parseSlideData(slide.data), slide.imageId);
+          if (!slide.imageId) continue;
+          try {
+            await getOwnedMediaDescriptor(tx, ctx.user.id, slide.imageId);
+          } catch (error) {
+            if (error instanceof MediaServiceError) {
+              throw new TRPCError({ code: "BAD_REQUEST", message: "MEDIA_LAUNCH_UNAVAILABLE" });
+            }
+            throw error;
+          }
         }
         let pin = "";
         for (let attempt = 0; attempt < 20; attempt++) {
@@ -89,6 +103,16 @@ export const sessionsRouter = router({
         const session = await tx.gameSession.create({
           data: { deckId: input.deckId, hostId: ctx.user.id, pin },
         });
+        const captured = await tx.sessionSlide.findMany({
+          where: { sessionId: session.id },
+          select: { id: true, imageId: true, mediaId: true },
+        });
+        if (
+          captured.length !== slides.length ||
+          captured.some((slide) => slide.imageId !== slide.mediaId)
+        ) {
+          throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "MEDIA_SNAPSHOT_INCOMPLETE" });
+        }
         return { sessionId: session.id, pin: session.pin };
       });
     }),

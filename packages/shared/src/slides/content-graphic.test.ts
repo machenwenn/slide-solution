@@ -1,0 +1,168 @@
+import { describe, expect, it } from "vitest";
+import { createGraphicPreset } from "../content-graphic/presets";
+import { validateGraphic } from "../content-graphic/schema";
+import { slideDocumentV1Schema } from "../document-v1";
+import { parseSlideData } from "./index";
+import {
+  contentDataFromGraphic,
+  contentLaunchError,
+  contentMediaConcordanceError,
+  convertLegacyContentToGraphic,
+  deriveContentLegacyFields,
+  type ContentSlideData,
+} from "./content";
+
+function preset(kind: "title" | "text-image" | "quote") {
+  return createGraphicPreset(kind, {
+    labels: {
+      title: "Title",
+      subtitle: "Subtitle",
+      text: "Body",
+      quote: "Quote",
+      attribution: "Author",
+      imageAlt: "Local image",
+    },
+    createId: (role) => role,
+  });
+}
+
+describe("content graphic integration", () => {
+  it("derives deterministic legacy fields for every preset", () => {
+    expect(deriveContentLegacyFields(preset("title"))).toEqual({ title: "Title", body: "Subtitle" });
+    expect(deriveContentLegacyFields(preset("text-image"))).toEqual({ title: "Title", body: "Body" });
+    expect(deriveContentLegacyFields(preset("quote"))).toEqual({ title: "Author", body: "Quote" });
+  });
+
+  it("round-trips structured content without stripping graphic", () => {
+    const data = contentDataFromGraphic(preset("text-image"));
+    const parsed = parseSlideData(data);
+    expect(parsed).toEqual(data);
+    expect(parsed.type === "content" && parsed.graphic?.schemaVersion).toBe(1);
+    expect(JSON.parse(JSON.stringify(parsed))).toEqual(parsed);
+  });
+
+  it("rejects legacy fields that disagree with structured text", () => {
+    const data = contentDataFromGraphic(preset("title"));
+    expect(() => parseSlideData({ ...data, title: "Different" })).toThrow(/derived/);
+    expect(() => parseSlideData({ ...data, body: "Different" })).toThrow(/derived/);
+  });
+
+  it("refuses derivation beyond legacy bounds instead of truncating", () => {
+    const graphic = preset("quote");
+    const attribution = graphic.elements.attribution;
+    if (attribution?.kind !== "text") throw new Error("Missing attribution");
+    const longGraphic = validateGraphic({
+      ...graphic,
+      elements: {
+        ...graphic.elements,
+        attribution: {
+          ...attribution,
+          paragraphs: [{ segments: [{ text: "x".repeat(201), bold: false, italic: false }] }],
+        },
+      },
+    });
+    expect(() => deriveContentLegacyFields(longGraphic)).toThrow(/200/);
+  });
+
+  it("preserves a future graphic for reading but not as a current graphic", () => {
+    const data = {
+      ...contentDataFromGraphic(preset("title")),
+      graphic: { schemaVersion: 2, future: { nested: true } },
+    };
+    const parsed = parseSlideData(data);
+    expect(parsed).toEqual(data);
+    expect(parsed.type === "content" && parsed.graphic?.schemaVersion).toBe(2);
+  });
+
+  it("enforces graphic and Slide image identity while preserving legacy images", () => {
+    const initial = preset("text-image");
+    const image = initial.elements.image;
+    if (image?.kind !== "image") throw new Error("Missing image");
+    const graphic = validateGraphic({
+      ...initial,
+      elements: { ...initial.elements, image: { ...image, assetId: "media-1" } },
+    });
+    const data = contentDataFromGraphic(graphic);
+    expect(contentMediaConcordanceError(data, "media-1")).toBeNull();
+    expect(contentMediaConcordanceError(data, "media-2")).toMatch(/does not match/);
+    expect(slideDocumentV1Schema.safeParse({
+      id: "slide",
+      data,
+      timerSeconds: 30,
+      speakerNotes: null,
+      imageId: "media-1",
+    }).success).toBe(true);
+    expect(slideDocumentV1Schema.safeParse({
+      id: "slide",
+      data,
+      timerSeconds: 30,
+      speakerNotes: null,
+      imageId: "media-2",
+    }).success).toBe(false);
+    expect(slideDocumentV1Schema.safeParse({
+      id: "legacy",
+      data: { type: "content", title: "Old", body: "Legacy" },
+      timerSeconds: 30,
+      speakerNotes: null,
+      imageId: "legacy-media",
+    }).success).toBe(true);
+  });
+
+  it("converts every preset without mutating or truncating the legacy content", () => {
+    const legacy: ContentSlideData = {
+      type: "content",
+      title: "Legacy title",
+      body: "First line\nSecond line with accents: éà和 😀",
+    };
+    const original = structuredClone(legacy);
+    for (const kind of ["title", "text-image", "quote"] as const) {
+      const converted = convertLegacyContentToGraphic(legacy, null, kind, {
+        createId: (role) => `converted-${role}`,
+      });
+      expect(converted.imageId).toBeNull();
+      expect(converted.data.title).toBe(legacy.title);
+      expect(converted.data.body).toBe(legacy.body);
+      expect(converted.data.graphic).toMatchObject({ schemaVersion: 1, preset: kind });
+      expect(contentLaunchError(converted.data, null)).toBe(
+        kind === "text-image" ? "image-required" : null,
+      );
+    }
+    expect(legacy).toEqual(original);
+  });
+
+  it("preserves an existing image only for text-image conversion", () => {
+    const legacy: ContentSlideData = { type: "content", title: "Old", body: "Legacy" };
+    const converted = convertLegacyContentToGraphic(legacy, "media-1", "text-image", {
+      createId: (role) => role,
+      imageAlt: "Legacy alt",
+    });
+    expect(converted.imageId).toBe("media-1");
+    expect(contentMediaConcordanceError(converted.data, "media-1")).toBeNull();
+    expect(contentLaunchError(converted.data, "media-1")).toBeNull();
+    expect(converted.data.graphic).toMatchObject({
+      elements: { image: { assetId: "media-1", alt: "Legacy alt" } },
+    });
+    expect(() => convertLegacyContentToGraphic(legacy, "media-1", "title", {
+      createId: (role) => role,
+    })).toThrow(/text-image/);
+    expect(() => convertLegacyContentToGraphic(legacy, "media-1", "quote", {
+      createId: (role) => role,
+    })).toThrow(/text-image/);
+    expect(legacy).toEqual({ type: "content", title: "Old", body: "Legacy" });
+  });
+
+  it("distinguishes a missing launch image from a media identity mismatch", () => {
+    const empty = contentDataFromGraphic(preset("text-image"));
+    expect(contentLaunchError(empty, null)).toBe("image-required");
+    const withImage = convertLegacyContentToGraphic(
+      { type: "content", title: "Title", body: "Body" },
+      "media-1",
+      "text-image",
+      { createId: (role) => role },
+    ).data;
+    expect(contentLaunchError(withImage, null)).toBe("media-mismatch");
+    expect(contentLaunchError(withImage, "media-2")).toBe("media-mismatch");
+    expect(contentLaunchError(withImage, "media-1")).toBeNull();
+    expect(contentLaunchError({ type: "content", title: "Old", body: "Legacy" }, "legacy-media")).toBeNull();
+  });
+});

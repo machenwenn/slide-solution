@@ -117,6 +117,10 @@ jobs:
       NEXT_PUBLIC_APP_URL: http://localhost:3001
       NEXT_PUBLIC_APP_NAME: Slide Solution CI
       PORT: "3001"
+      GRAPHIC_WRITES_ENABLED: "true"
+      MEDIA_API_ENABLED: "true"
+      MEDIA_STORAGE_PERSISTENT: "true"
+      MEDIA_STORAGE_DIR: /tmp/slide-solution-integration-media
     services:
       postgres:
         image: postgres:16
@@ -199,6 +203,12 @@ jobs:
       - name: Concurrency smoke test (same-version writes, structure token, note privacy)
         run: SMOKE_URL=http://localhost:3001 node scripts/smoke-concurrency.mjs
 
+      - name: Media lifecycle smoke test (files, formats, rights, historical sessions)
+        run: node --import tsx scripts/smoke-media.mjs
+
+      - name: Graphic content smoke test (creation, idempotency, conversion, launch guards)
+        run: SMOKE_URL=http://localhost:3001 node --import tsx scripts/smoke-graphic-content.mjs
+
       - name: Realtime smoke test (full session flow over Socket.IO)
         run: SMOKE_URL=http://localhost:3001 SMOKE_GRACE_MS=15000 node scripts/smoke-session.mjs
 
@@ -223,6 +233,10 @@ jobs:
       # E2E auth calls all come from 127.0.0.1; relax the per-IP auth budget
       # for the test server only (production default stays 10/min).
       AUTH_RATE_LIMIT_MAX: "100"
+      GRAPHIC_WRITES_ENABLED: "true"
+      MEDIA_API_ENABLED: "true"
+      MEDIA_STORAGE_PERSISTENT: "true"
+      MEDIA_STORAGE_DIR: /tmp/slide-solution-e2e-media
     services:
       postgres:
         image: postgres:16

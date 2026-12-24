@@ -4,7 +4,12 @@ import { correctOrderDefinition, correctOrderSlideDataObject } from "./corrector
 import { matchPairsDefinition, matchPairsSlideDataObject } from "./matchpairs";
 
 import { leaderboardDefinition, leaderboardSlideDataObject } from "./leaderboard";
-import { contentDefinition, contentSlideDataObject } from "./content";
+import {
+  contentDefinition,
+  contentSlideDataObject,
+  currentGraphic,
+  deriveContentLegacyFields,
+} from "./content";
 import { openTextDefinition, openTextSlideDataObject } from "./opentext";
 
 import { shortAnswerDefinition, shortAnswerSlideDataObject } from "./shortanswer";
@@ -65,6 +70,34 @@ export const slideDataSchema = z
     matchPairsSlideDataObject,
   ])
   .superRefine((data, ctx) => {
+    if (data.type === "content") {
+      const graphic = currentGraphic(data.graphic);
+      if (graphic) {
+        try {
+          const derived = deriveContentLegacyFields(graphic);
+          if (data.title !== derived.title) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ["title"],
+              message: "Content title must be derived from the structured graphic",
+            });
+          }
+          if (data.body !== derived.body) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              path: ["body"],
+              message: "Content body must be derived from the structured graphic",
+            });
+          }
+        } catch (error) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["graphic"],
+            message: error instanceof Error ? error.message : "Invalid derived content fields",
+          });
+        }
+      }
+    }
     if (data.type === "pickanswer") {
       const correct = correctIndexesOf(data);
       if (correct.length === 0) {

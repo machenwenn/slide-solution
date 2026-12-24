@@ -72,6 +72,80 @@ editor.action_delete_slide: Delete slide
 editor.undo: Undo
 editor.redo: Redo
 editor.unknown_document_format: This document uses a newer format that this version cannot read.
+editor.graphic_unsupported: This graphic uses a newer format. Reading is preserved, but editing and presenting are disabled.
+editor.graphic_readonly: Graphic editing is not activated. The existing layout remains read-only.
+editor.media_unavailable: This image is unavailable. The rest of the slide can still be presented.
+editor.media_launch_unavailable: A required image is unavailable. Import it again before presenting.
+editor.graphic_models: Graphic models
+editor.graphic_models_title: Choose a graphic model
+editor.graphic_preset_title: Title
+editor.graphic_preset_text_image: Text and image
+editor.graphic_preset_quote: Quote
+editor.graphic_label_title: Presentation title
+editor.graphic_label_subtitle: Supporting subtitle
+editor.graphic_label_text: Write your text here
+editor.graphic_label_quote: Enter a memorable quote
+editor.graphic_label_attribution: Quote author
+editor.graphic_label_image_alt: Local image
+editor.graphic_empty_image_allowed: Create now and add the image later before presenting.
+editor.graphic_back: Back
+editor.graphic_convert: Convert to graphic
+editor.graphic_conversion_note: Preview a voluntary conversion. Back leaves the original unchanged.
+editor.graphic_conversion_image_incompatible: An existing image can only be preserved with Text and image.
+editor.graphic_activation_required: Activate persistent media and graphic writes to create or convert graphic slides.
+editor.graphic_image_required: Add an image to every Text and image slide before presenting.
+editor.graphic_launch_unsupported: This graphic cannot be presented with the current media or format.
+editor.graphic_role_title: Title
+editor.graphic_role_subtitle: Subtitle
+editor.graphic_role_text: Text
+editor.graphic_role_quote: Quote
+editor.graphic_role_attribution: Attribution
+editor.graphic_role_image: Image
+editor.graphic_select_object: Select an object on the slide to edit its properties.
+editor.graphic_properties: Properties
+editor.graphic_edit_text: Text
+editor.graphic_font_size: Font size
+editor.graphic_color: Color
+editor.graphic_alignment: Alignment
+editor.graphic_align_left: Left
+editor.graphic_align_center: Center
+editor.graphic_align_right: Right
+editor.graphic_bold: Bold
+editor.graphic_italic: Italic
+editor.graphic_position_size: Position and size (logical units)
+editor.graphic_x: X
+editor.graphic_y: Y
+editor.graphic_width: Width
+editor.graphic_height: Height
+editor.graphic_invert_columns: Invert columns
+editor.graphic_overflow: This object overflows its area. Shorten the text or resize the object.
+editor.graphic_overflow_launch: Graphic object “{element}” overflows on slide {position}. Correct it before presenting.
+editor.graphic_edit_hint: Double-click or press Enter to edit the selected object.
+editor.graphic_background: Graphic slide background
+editor.graphic_select_element: Select {element}
+editor.graphic_edit_element: Double-click or press Enter to edit {element}
+editor.graphic_resize_corner: Resize {corner}
+editor.graphic_invalid: Some graphic fields need attention. Invalid values are kept locally and are not saved.
+editor.graphic_import_image: Import image
+editor.graphic_replace_image: Replace image
+editor.graphic_import_loading: Importing image…
+editor.graphic_import_cancel: Cancel
+editor.graphic_import_retry: Retry
+editor.graphic_import_success: Image associated.
+editor.graphic_import_error: Import failed. The previous image is preserved; please retry.
+editor.graphic_import_too_large: The file is too large or its dimensions exceed the limit.
+editor.graphic_import_unsupported: Use a static PNG, JPEG, or WebP image.
+editor.graphic_import_quota: The media storage quota has been reached.
+editor.graphic_import_rate_limited: Too many imports. Please wait before retrying.
+editor.graphic_import_in_progress: This import is already running. Please retry shortly.
+editor.graphic_import_unauthorized: You do not have access to this image.
+editor.graphic_alt_text: Alt text
+editor.graphic_fit: Image fit
+editor.graphic_fit_contain: Show entire
+editor.graphic_fit_cover: Fill
+editor.graphic_focal_point: Focal point
+editor.graphic_focal_hint: Drag the point or use the arrow keys. Hold Shift for fine adjustments.
+editor.graphic_focal_reset: Reset focal point
 editor.replay_failed: This action could not be applied. Retry, or reload the slide.
 editor.speaker_notes_label: Speaker note
 editor.speaker_notes_placeholder: Type your note for this slide…

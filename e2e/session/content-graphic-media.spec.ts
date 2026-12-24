@@ -1,0 +1,372 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+import { createDeckWithSlide, registerHost } from "../support/test-utils";
+
+const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png";
+const PHOTO_B = "e2e/visual/visual.spec.ts-snapshots/register-phone-chromium-linux.png";
+
+interface ImageElement {
+  id: string;
+  kind: string;
+  role: string;
+  assetId: string | null;
+  alt: string;
+  fit: string;
+  focal: { x: number; y: number };
+}
+
+interface DeckSlide {
+  id: string;
+  data: {
+    type: string;
+    graphic?: { elements: Record<string, ImageElement> };
+  };
+  imageId: string | null;
+  version: number;
+  timerSeconds: number | null;
+}
+
+interface DeckResponse {
+  id: string;
+  slides: DeckSlide[];
+}
+
+async function readDeck(host: Page): Promise<DeckResponse> {
+  const deckId = new URL(host.url()).pathname.split("/").pop();
+  const cookies = await host.context().cookies();
+  const cookie = cookies.map((entry) => `${entry.name}=${entry.value}`).join("; ");
+  const input = encodeURIComponent(JSON.stringify({ "0": { json: { id: deckId } } }));
+  const response = await host.request.get(`/api/trpc/decks.get?batch=1&input=${input}`, {
+    headers: { cookie },
+  });
+  const body = await response.json() as Array<{ result?: { data?: { json?: DeckResponse } } }>;
+  const deck = body[0]?.result?.data?.json;
+  if (!deck) throw new Error("Deck response missing");
+  return deck;
+}
+
+async function addTextImage(host: Page): Promise<void> {
+  await host.getByRole("button", { name: "Add slide", exact: true }).click();
+  const dialog = host.getByRole("dialog");
+  await dialog.locator("[data-graphic-models]").click();
+  const created = host.waitForResponse((response) => response.url().includes("decks.addSlide") && response.ok());
+  await dialog.locator("[data-graphic-preset='text-image']").click();
+  await created;
+  await expect(dialog).toHaveCount(0);
+  await host.locator("[data-gesture-id^='image-']").click();
+  await expect(host.locator("[data-import-image]")).toBeVisible();
+}
+
+function waitForImport(host: Page) {
+  return host.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST",
+  );
+}
+
+function waitForSave(host: Page) {
+  return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
+}
+
+async function importPhoto(host: Page, path: string): Promise<void> {
+  const imported = waitForImport(host);
+  const saved = waitForSave(host);
+  await host.locator("[data-import-image]").setInputFiles(path);
+  const response = await imported;
+  expect(response.status()).toBe(201);
+  await saved;
+  await expect(host.getByText("Image associated.")).toBeVisible();
+}
+
+function image(slide: DeckSlide | undefined): ImageElement {
+  const found = Object.values(slide?.data.graphic?.elements ?? {}).find((element) => element.kind === "image");
+  if (!found) throw new Error("Missing image element");
+  return found;
+}
+
+async function continueUnlessPost(route: Route): Promise<boolean> {
+  if (route.request().method() === "POST") return false;
+  await route.continue();
+  return true;
+}
+
+test("real import, alt, fit, focal, replacement and reload preserve one media identity", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-media-real");
+  await createDeckWithSlide(host, "content", "Graphic real media");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addTextImage(host);
+  await importPhoto(host, PHOTO_A);
+  let slide = (await readDeck(host)).slides[1];
+  const firstAsset = image(slide).assetId;
+  expect(firstAsset).toBeTruthy();
+  expect(slide?.imageId).toBe(firstAsset);
+  await expect(host.locator("[data-element-id^='image-'][data-media-state='ready']")).toBeVisible();
+
+  let saved = waitForSave(host);
+  await host.locator("[data-image-alt]").fill("Phone mockup");
+  await saved;
+  saved = waitForSave(host);
+  await host.locator("[data-image-fit]").selectOption("cover");
+  await saved;
+  const pad = host.locator("[data-focal-point]");
+  await pad.scrollIntoViewIfNeeded();
+  const box = await pad.boundingBox();
+  if (!box) throw new Error("Missing focal pad");
+  const writes: string[] = [];
+  host.on("request", (request) => {
+    if (request.url().includes("decks.updateSlide")) writes.push(request.url());
+  });
+  saved = waitForSave(host);
+  await host.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
+  await host.mouse.down();
+  await host.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.75, { steps: 4 });
+  await expect(pad).not.toHaveAttribute("data-focal-value", "0.5,0.5");
+  expect(writes).toEqual([]);
+  await host.mouse.up();
+  await saved;
+  expect(writes).toHaveLength(1);
+  slide = (await readDeck(host)).slides[1];
+  expect(image(slide).alt).toBe("Phone mockup");
+  expect(image(slide).fit).toBe("cover");
+  expect(image(slide).focal.x).toBeCloseTo(0.25, 1);
+  expect(image(slide).focal.y).toBeCloseTo(0.75, 1);
+
+  saved = waitForSave(host);
+  await host.keyboard.press("Control+z");
+  await saved;
+  expect(image((await readDeck(host)).slides[1]).focal).toEqual({ x: 0.5, y: 0.5 });
+  saved = waitForSave(host);
+  await host.keyboard.press("Control+Shift+z");
+  await saved;
+  expect(image((await readDeck(host)).slides[1]).focal.x).toBeCloseTo(0.25, 1);
+
+  await importPhoto(host, PHOTO_B);
+  slide = (await readDeck(host)).slides[1];
+  expect(image(slide).assetId).not.toBe(firstAsset);
+  expect(slide?.imageId).toBe(image(slide).assetId);
+  const replacement = image(slide).assetId;
+  await host.reload();
+  slide = (await readDeck(host)).slides[1];
+  expect(image(slide).assetId).toBe(replacement);
+  expect(slide?.imageId).toBe(replacement);
+  expect(image(slide).alt).toBe("Phone mockup");
+  expect(image(slide).fit).toBe("cover");
+  expect(image(slide).focal.x).toBeCloseTo(0.25, 1);
+});
+
+test("localized import failure preserves the target and retry succeeds", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-media-retry");
+  await createDeckWithSlide(host, "content", "Graphic media retry");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addTextImage(host);
+  let attempts = 0;
+  await host.route("**/api/media", async (route) => {
+    if (await continueUnlessPost(route)) return;
+    attempts += 1;
+    if (attempts === 1) {
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: { code: "MEDIA_IMPORT_FAILED" } }),
+      });
+    } else {
+      await route.continue();
+    }
+  });
+  const failed = waitForImport(host);
+  await host.locator("[data-import-image]").setInputFiles(PHOTO_A);
+  await failed;
+  await expect(host.getByText(/Import failed. The previous image is preserved/)).toBeVisible();
+  expect((await readDeck(host)).slides[1]?.imageId).toBeNull();
+  const retried = waitForImport(host);
+  const saved = waitForSave(host);
+  await host.getByRole("button", { name: "Retry", exact: true }).click();
+  expect((await retried).status()).toBe(201);
+  await saved;
+  expect(attempts).toBe(2);
+  expect((await readDeck(host)).slides[1]?.imageId).toBeTruthy();
+});
+
+test("cancel keeps the previous image and ignores the late replacement", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-media-cancel");
+  await createDeckWithSlide(host, "content", "Graphic media cancel");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addTextImage(host);
+  await importPhoto(host, PHOTO_A);
+  const original = (await readDeck(host)).slides[1]?.imageId;
+  let release = () => undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let fetched = () => undefined;
+  const fetchedGate = new Promise<void>((resolve) => { fetched = resolve; });
+  await host.route("**/api/media", async (route) => {
+    if (await continueUnlessPost(route)) return;
+    fetched();
+    await gate;
+    await route.continue().catch(() => undefined);
+  });
+  const writes: string[] = [];
+  host.on("request", (request) => {
+    if (request.url().includes("decks.updateSlide")) writes.push(request.url());
+  });
+  await host.locator("[data-import-image]").setInputFiles(PHOTO_B);
+  await fetchedGate;
+  await host.getByRole("button", { name: "Cancel", exact: true }).click();
+  release();
+  await host.waitForTimeout(500);
+  expect((await readDeck(host)).slides[1]?.imageId).toBe(original);
+  expect(writes).toEqual([]);
+});
+
+test("newer file and slide change prevent late associations on the wrong target", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-media-generation");
+  await createDeckWithSlide(host, "content", "Graphic media generation");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addTextImage(host);
+  let releaseFirst = () => undefined;
+  const firstGate = new Promise<void>((resolve) => { releaseFirst = resolve; });
+  let markFirstFetched = () => undefined;
+  const firstFetched = new Promise<void>((resolve) => { markFirstFetched = resolve; });
+  let requests = 0;
+  await host.route("**/api/media", async (route) => {
+    if (await continueUnlessPost(route)) return;
+    requests += 1;
+    if (requests === 1) {
+      markFirstFetched();
+      await firstGate;
+    }
+    await route.continue().catch(() => undefined);
+  });
+  await host.locator("[data-import-image]").setInputFiles(PHOTO_A);
+  await firstFetched;
+  const secondImport = waitForImport(host);
+  const secondSave = waitForSave(host);
+  await host.locator("[data-import-image]").setInputFiles(PHOTO_B);
+  await secondImport;
+  await secondSave;
+  const newest = (await readDeck(host)).slides[1]?.imageId;
+  expect(newest).toBeTruthy();
+  releaseFirst();
+  await host.waitForTimeout(500);
+  expect((await readDeck(host)).slides[1]?.imageId).toBe(newest);
+  await host.unroute("**/api/media");
+
+  let releaseThird = () => undefined;
+  const thirdGate = new Promise<void>((resolve) => { releaseThird = resolve; });
+  let markThirdFetched = () => undefined;
+  const thirdFetched = new Promise<void>((resolve) => { markThirdFetched = resolve; });
+  await host.route("**/api/media", async (route) => {
+    if (await continueUnlessPost(route)) return;
+    markThirdFetched();
+    await thirdGate;
+    await route.continue().catch(() => undefined);
+  });
+  await host.locator("[data-import-image]").setInputFiles(PHOTO_A);
+  await thirdFetched;
+  await host.locator("[data-slide-row]").first().click();
+  releaseThird();
+  await host.waitForTimeout(500);
+  const deck = await readDeck(host);
+  expect(deck.slides[1]?.imageId).toBe(newest);
+  expect(deck.slides[0]?.data.graphic).toBeUndefined();
+});
+
+test("association undo and keyboard focal reset are single commands", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-media-keyboard");
+  await createDeckWithSlide(host, "content", "Graphic media keyboard");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addTextImage(host);
+  await importPhoto(host, PHOTO_A);
+  const assetId = (await readDeck(host)).slides[1]?.imageId;
+  let saved = waitForSave(host);
+  await host.keyboard.press("Control+z");
+  await saved;
+  expect((await readDeck(host)).slides[1]?.imageId).toBeNull();
+  expect(image((await readDeck(host)).slides[1]).assetId).toBeNull();
+  saved = waitForSave(host);
+  await host.keyboard.press("Control+Shift+z");
+  await saved;
+  expect((await readDeck(host)).slides[1]?.imageId).toBe(assetId);
+
+  const pad = host.locator("[data-focal-point]");
+  await pad.focus();
+  saved = waitForSave(host);
+  await pad.press("ArrowRight");
+  await saved;
+  expect(image((await readDeck(host)).slides[1]).focal.x).toBeCloseTo(0.55, 2);
+  saved = waitForSave(host);
+  await host.getByRole("button", { name: "Reset focal point", exact: true }).click();
+  await saved;
+  expect(image((await readDeck(host)).slides[1]).focal).toEqual({ x: 0.5, y: 0.5 });
+});
+
+test("another owner cannot associate the first owner's media", async ({ browser }) => {
+  const owner = await registerHost(browser, "graphic-media-owner");
+  await createDeckWithSlide(owner, "content", "Owner media");
+  await expect(owner.getByRole("dialog")).toHaveCount(0);
+  await addTextImage(owner);
+  await importPhoto(owner, PHOTO_A);
+  const assetId = (await readDeck(owner)).slides[1]?.imageId;
+  if (!assetId) throw new Error("Missing owner asset");
+
+  const other = await registerHost(browser, "graphic-media-other");
+  await createDeckWithSlide(other, "content", "Other media");
+  await expect(other.getByRole("dialog")).toHaveCount(0);
+  await addTextImage(other);
+  const otherDeck = await readDeck(other);
+  const otherSlide = otherDeck.slides[1];
+  const graphic = otherSlide?.data.graphic;
+  const target = otherSlide ? image(otherSlide) : null;
+  if (!otherSlide || !graphic || !target) throw new Error("Missing other graphic");
+  const cookies = await other.context().cookies();
+  const cookie = cookies.map((entry) => `${entry.name}=${entry.value}`).join("; ");
+  const response = await other.request.post("/api/trpc/decks.updateSlide?batch=1", {
+    headers: { cookie, "content-type": "application/json" },
+    data: {
+      "0": {
+        json: {
+          deckId: otherDeck.id,
+          slideId: otherSlide.id,
+          data: {
+            ...otherSlide.data,
+            graphic: {
+              ...graphic,
+              elements: {
+                ...graphic.elements,
+                [target.id]: { ...target, assetId },
+              },
+            },
+          },
+          timerSeconds: otherSlide.timerSeconds,
+          imageId: assetId,
+          version: otherSlide.version,
+        },
+      },
+    },
+  });
+  expect(response.status()).toBe(403);
+  const unchanged = (await readDeck(other)).slides[1];
+  expect(unchanged?.imageId).toBeNull();
+  expect(image(unchanged).assetId).toBeNull();
+});
+
+test("present waits for an in-flight import and launches the associated image", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-media-present");
+  await createDeckWithSlide(host, "content", "Graphic media present");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addTextImage(host);
+  let release = () => undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let fetched = () => undefined;
+  const fetchedGate = new Promise<void>((resolve) => { fetched = resolve; });
+  await host.route("**/api/media", async (route) => {
+    if (await continueUnlessPost(route)) return;
+    fetched();
+    await gate;
+    await route.continue().catch(() => undefined);
+  });
+  await host.locator("[data-import-image]").setInputFiles(PHOTO_A);
+  await fetchedGate;
+  await host.getByRole("button", { name: "Present", exact: true }).click();
+  await host.waitForTimeout(300);
+  await expect(host).toHaveURL(/\/presentations\/[^/]+$/);
+  release();
+  await expect(host).toHaveURL(/\/host\/\d{6}$/, { timeout: 20_000 });
+});

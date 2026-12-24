@@ -14,8 +14,10 @@ import type {
 interface GraphicImageProps {
   readonly element: contentGraphic.GraphicImageElement;
   readonly rect: GraphicRect;
+  readonly focal?: contentGraphic.GraphicPoint;
   readonly resolveMedia: GraphicMediaResolver;
   readonly surface: GraphicMediaSurface;
+  readonly onMediaAvailabilityChange?: (assetId: string, available: boolean) => void;
 }
 
 function validSource(source: GraphicMediaSource | null, assetId: string): source is GraphicMediaSource {
@@ -30,7 +32,14 @@ function validSource(source: GraphicMediaSource | null, assetId: string): source
   );
 }
 
-export function GraphicImage({ element, rect, resolveMedia, surface }: GraphicImageProps) {
+export function GraphicImage({
+  element,
+  rect,
+  focal,
+  resolveMedia,
+  surface,
+  onMediaAvailabilityChange,
+}: GraphicImageProps) {
   const imageRef = useRef<HTMLImageElement>(null);
   const [source, setSource] = useState<GraphicMediaSource | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -48,25 +57,34 @@ export function GraphicImage({ element, rect, resolveMedia, surface }: GraphicIm
         if (cancelled) return;
         if (!validSource(resolved, assetId)) {
           setFailed(true);
+          onMediaAvailabilityChange?.(assetId, false);
           return;
         }
         setSource(resolved);
       })
       .catch(() => {
-        if (!cancelled) setFailed(true);
+        if (!cancelled) {
+          setFailed(true);
+          onMediaAvailabilityChange?.(assetId, false);
+        }
       });
     return () => { cancelled = true; };
-  }, [assetId, resolveMedia, surface]);
+  }, [assetId, onMediaAvailabilityChange, resolveMedia, surface]);
 
   useEffect(() => {
     const image = imageRef.current;
-    if (!image?.complete) return;
-    if (image.naturalWidth > 0) setLoaded(true);
-    else setFailed(true);
-  }, [source]);
+    if (!image?.complete || !assetId) return;
+    if (image.naturalWidth > 0) {
+      setLoaded(true);
+      onMediaAvailabilityChange?.(assetId, true);
+    } else {
+      setFailed(true);
+      onMediaAvailabilityChange?.(assetId, false);
+    }
+  }, [assetId, onMediaAvailabilityChange, source]);
 
   const state = !assetId ? "empty" : failed ? "error" : loaded ? "ready" : "loading";
-  const layout = source ? computeGraphicImageLayout(element, rect, source) : null;
+  const layout = source ? computeGraphicImageLayout(focal ? { ...element, focal } : element, rect, source) : null;
   return (
     <div
       data-element-id={element.id}
@@ -85,10 +103,14 @@ export function GraphicImage({ element, rect, resolveMedia, surface }: GraphicIm
             src: source.url,
             alt: element.alt,
             draggable: false,
-            onLoad: () => setLoaded(true),
+            onLoad: () => {
+              setLoaded(true);
+              onMediaAvailabilityChange?.(source.assetId, true);
+            },
             onError: () => {
               setLoaded(false);
               setFailed(true);
+              onMediaAvailabilityChange?.(source.assetId, false);
             },
             style: {
               position: "absolute",

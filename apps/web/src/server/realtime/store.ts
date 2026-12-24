@@ -17,6 +17,7 @@ import { prisma } from "../db";
 
 export interface RuntimeSlide extends RoomSlideMeta {
   data: SlideData;
+  imageId?: string | null;
   imageUrl: string | null;
 }
 
@@ -144,6 +145,7 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     type: s.type,
     timerSeconds: effectiveSlideTimer(s.type, s.timerSeconds),
     data: parseSlideData(s.data),
+    imageId: s.imageId,
     imageUrl: null,
   }));
   const phase = PHASES.includes(session.phase as SessionPhase)

@@ -1,0 +1,30 @@
+[
+  {
+    "label": "d-01a155f-responsive-fix",
+    "count": 100,
+    "loadMs": [
+      86.70950900000003,
+      103.52937400000019,
+      126.76520499999992
+    ],
+    "medianLoadMs": 103.52937400000019,
+    "typingMs": 369.5253950000001,
+    "typingMsPerCharacter": 30.793782916666675,
+    "typingSaveRequests": 1,
+    "selectionResizeSaveRequests": 0
+  },
+  {
+    "label": "d-01a155f-responsive-fix",
+    "count": 500,
+    "loadMs": [
+      238.1198460000005,
+      247.8252739999998,
+      332.4788099999996
+    ],
+    "medianLoadMs": 247.8252739999998,
+    "typingMs": 524.6106089999994,
+    "typingMsPerCharacter": 43.71755074999995,
+    "typingSaveRequests": 1,
+    "selectionResizeSaveRequests": 0
+  }
+]

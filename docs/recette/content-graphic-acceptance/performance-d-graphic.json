@@ -1,0 +1,32 @@
+[
+  {
+    "label": "d-graphic-responsive-fix",
+    "count": 100,
+    "loadMs": [
+      110.01511900000014,
+      113.5207449999998,
+      123.03593799999999
+    ],
+    "medianLoadMs": 113.5207449999998,
+    "typingMs": 341.778241,
+    "typingMsPerCharacter": 28.481520083333333,
+    "typingSaveRequests": 1,
+    "selectionResizeSaveRequests": 0,
+    "presentMs": 2024.4342180000003
+  },
+  {
+    "label": "d-graphic-responsive-fix",
+    "count": 500,
+    "loadMs": [
+      303.243794,
+      304.90577699999994,
+      362.84812899999906
+    ],
+    "medianLoadMs": 304.90577699999994,
+    "typingMs": 445.43079000000034,
+    "typingMsPerCharacter": 37.11923250000003,
+    "typingSaveRequests": 1,
+    "selectionResizeSaveRequests": 0,
+    "presentMs": 10460.650574000001
+  }
+]
