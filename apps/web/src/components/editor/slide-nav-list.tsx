@@ -170,15 +170,38 @@ export function SlideNavList({
 }) {
   const sensors = useSlideListSensors();
   return (
-    <>
-      <div>
-        <Button type="button" ref={addTriggerRef} onClick={onAdd}>
+    // The whole column scrolls (add button included): the scrollbar sits at
+    // the right edge of the panel (replacing the old separator border) and
+    // the content keeps an equal margin on both sides of the column.
+    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto min-[1200px]:pr-6">
+      <div className="flex gap-2">
+        <Button
+          type="button"
+          ref={addTriggerRef}
+          onClick={onAdd}
+          className="flex-1"
+          icon={
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          }
+        >
           {t("editor.add_slide_button")}
         </Button>
+        <Button
+          type="button"
+          variant="outline"
+          disabled
+          aria-label={t("editor.import_slides")}
+          icon={
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+              <path d="M12 16V4" />
+              <path d="m6 10 6-6 6 6" />
+              <path d="M4 20h16" />
+            </svg>
+          }
+        />
       </div>
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
-        {t("editor.slides")}
-      </h2>
       <DndKit
         sensors={sensors}
         onDragEnd={onDragEnd}
@@ -188,7 +211,7 @@ export function SlideNavList({
         }}
       >
         <SortableContext items={slides.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-          <ul className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
+          <ul className="flex flex-col gap-1">
             {slides.map((slide, index) => (
               <SortableSlideItem
                 key={slide.id}
@@ -208,6 +231,20 @@ export function SlideNavList({
           </ul>
         </SortableContext>
       </DndKit>
-    </>
+      <button
+        type="button"
+        disabled
+        aria-label={t("editor.grid_view")}
+        title={t("editor.grid_view")}
+        className="flex h-9 w-full items-center justify-center rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1" />
+          <rect x="14" y="3" width="7" height="7" rx="1" />
+          <rect x="3" y="14" width="7" height="7" rx="1" />
+          <rect x="14" y="14" width="7" height="7" rx="1" />
+        </svg>
+      </button>
+    </div>
   );
 }

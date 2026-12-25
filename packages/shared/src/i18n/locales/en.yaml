@@ -16,6 +16,8 @@ editor.add: Add
 editor.add_option: Add option
 editor.add_slide: Add {type} slide
 editor.add_slide_button: Add slide
+editor.import_slides: Import slides
+editor.grid_view: Grid view
 editor.add_answer: Add answer
 editor.add_statement: Add statement
 editor.accepted_answers: Accepted answers (1–20; matching ignores case)
