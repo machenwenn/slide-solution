@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { APP_NAME, contentLaunchError, currentGraphic, slideTypeName, t } from "@slide-solution/shared";
 import { GraphicEditorContext, graphicRoleName } from "@/lib/graphic-editor-context";
 import { measureGraphicOverflow } from "@/lib/graphic-overflow";
@@ -19,14 +19,11 @@ import { useMediaQuery } from "@/components/editor/use-media-query";
 import { useSlideStructure } from "@/components/editor/useSlideStructure";
 import { useGraphicSelection } from "@/components/editor/useGraphicSelection";
 import { useEditorOperations } from "@/components/editor/useEditorOperations";
+import { useEditorHistoryBindings } from "@/components/editor/useEditorHistoryBindings";
 import type { DeckSlide, MobileView } from "@/components/editor/editor-types";
 import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-draft-context";
 import { EffectiveSlideMerge } from "@/lib/effective-slides";
 import { TITLE_KEY } from "@/lib/deck-draft-store";
-import {
-  type CommandEntry,
-  type CommandLabelKey,
-} from "@/lib/editor-commands";
 import { trpc } from "@/lib/trpc";
 import { Button, useLocale } from "@slide-solution/ui";
 
@@ -104,24 +101,9 @@ function DeckEditorInner({
   const isMedium = useMediaQuery("(min-width: 900px)");
   const [presenting, setPresenting] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
-  const [historyNotice, setHistoryNotice] = useState<string | null>(null);
-  // Screen-reader announcement of the last undo/redo (polite, one per
-  // action — never per keystroke).
-  const [historyAnnouncement, setHistoryAnnouncement] = useState("");
-  // The history is a mutable object outside React: this tick re-renders the
-  // header after the structural records and the undo/redo replays (content
-  // records already re-render through the store snapshot).
-  const [, forceHistoryRender] = useReducer((v: number) => v + 1, 0);
-  // Shortcut modifier label for the tooltips (⌘ on Apple platforms).
-  const [modKeyLabel, setModKeyLabel] = useState("Ctrl");
-  useEffect(() => {
-    if (/Mac|iPhone|iPad|iPod/.test(navigator.userAgent)) setModKeyLabel("⌘");
-  }, []);
   // Set when a drag ends: the click that follows a pointer drop must not
   // select the row (distinguishing click from drag).
   const launchingRef = useRef(false);
-  const historyActionQueueRef = useRef<Promise<void>>(Promise.resolve());
-  const historyActionPendingRef = useRef(0);
   const mobileViews: readonly { id: MobileView; label: string }[] = [
     { id: "slides", label: t("editor.view_slides") },
     { id: "preview", label: t("editor.view_preview") },
@@ -165,6 +147,26 @@ function DeckEditorInner({
   } = useEditorOperations();
 
   const {
+    notifyHistoryChange: forceHistoryRender,
+    waitForCompositionEnd,
+    waitForHistoryActions,
+    hasPendingHistoryActions,
+    compositionHandlers,
+    onUndo,
+    onRedo,
+    undoTooltip,
+    redoTooltip,
+    historyNotice,
+    setHistoryNotice,
+    historyAnnouncement,
+  } = useEditorHistoryBindings({
+    showAddModal,
+    showExitDialog,
+    presenting,
+    onFollowSlide: followSlide,
+  });
+
+  const {
     structureVersionRef,
     suppressSelectRef,
     slides,
@@ -184,24 +186,6 @@ function DeckEditorInner({
     trackStructural,
     onHistoryChange: forceHistoryRender,
   });
-
-  // IME composition: "Present" waits for the end of an ongoing composition
-  // (e.g. Chinese input) so the validated text is the committed one.
-  const composingRef = useRef(false);
-  const compositionEndRef = useRef<(() => void) | null>(null);
-  const waitForCompositionEnd = () => {
-    if (!composingRef.current) return Promise.resolve();
-    return new Promise<void>((resolve) => {
-      compositionEndRef.current = resolve;
-    });
-  };
-
-  // A failed replay keeps its entry (retry stays possible) and announces
-  // the problem instead of failing silently (spec commit 4).
-  useEffect(() => {
-    history.setReplayErrorHandler(() => setHistoryNotice(t("editor.replay_failed")));
-    return () => history.setReplayErrorHandler(undefined);
-  }, [history]);
 
   const selected = (selectedId ? slidesById.get(selectedId) : undefined) ?? slides[0] ?? null;
   const selectedSlideId = selected?.id ?? null;
@@ -243,80 +227,10 @@ function DeckEditorInner({
     }, 0);
   };
 
-  // Undo/redo (header buttons and keyboard shortcuts): exactly one history
-  // step per activation. After the replay the selection follows the entity
-  // concerned — a restored slide resolves to its NEW server identity through
-  // the history's identity map — and screen readers get a polite
-  // announcement of the action undone/redone.
-  const announceHistory = (actionKey: "editor.undo" | "editor.redo", labelKey: CommandLabelKey | null) => {
-    setHistoryAnnouncement(labelKey ? `${t(actionKey)} — ${t(labelKey)}` : t(actionKey));
-  };
-  const followEntry = (entry: CommandEntry) => {
-    if (entry.entityId === TITLE_KEY) {
-      document.getElementById("deck-title-input")?.focus();
-      return;
-    }
-    const resolved = history.resolveEntity(entry.entityId);
-    // A redone deletion leaves no slide to select.
-    if (!store.getSnapshot().slides[resolved]) return;
-    selectSlide(resolved);
-    focusSlideRow(resolved);
-  };
-  const queueHistoryAction = (action: () => Promise<void>): Promise<void> => {
-    historyActionPendingRef.current += 1;
-    const run = historyActionQueueRef.current.then(action, action);
-    historyActionQueueRef.current = run.then(() => undefined, () => undefined).finally(() => {
-      historyActionPendingRef.current -= 1;
-    });
-    return run;
-  };
-  const onUndo = () => queueHistoryAction(async () => {
-    await history.waitForIdle();
-    const entry = await history.undo();
-    forceHistoryRender();
-    if (!entry) return;
-    announceHistory("editor.undo", entry.labelKey);
-    followEntry(entry);
-  });
-  const onRedo = () => queueHistoryAction(async () => {
-    await history.waitForIdle();
-    const entry = await history.redo();
-    forceHistoryRender();
-    if (!entry) return;
-    announceHistory("editor.redo", entry.labelKey);
-    followEntry(entry);
-  });
-  const undoTooltip = `${t("editor.undo")} (${modKeyLabel}+Z)${
-    history.undoLabelKey ? ` — ${t(history.undoLabelKey)}` : ""
-  }`;
-  const redoTooltip = `${t("editor.redo")} (${modKeyLabel}+Shift+Z)${
-    history.redoLabelKey ? ` — ${t(history.redoLabelKey)}` : ""
-  }`;
-
-  // Global editor shortcuts: Ctrl/Cmd+Z (undo), Ctrl/Cmd+Shift+Z and
-  // Ctrl/Cmd+Y (redo) — exactly one step per press. Listened on the window
-  // (not the container) so the shortcut still works when focus left the
-  // editor, e.g. after deleting the last slide. Ignored during IME
-  // composition, on key repeat, while a launch is in flight, and while a
-  // modal is open (the dialog keeps its own keyboard semantics). Re-bound
-  // after every render so the closures always see the current state.
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.repeat || composingRef.current) return;
-      if (showAddModal || showExitDialog || presenting) return;
-      if (!(e.ctrlKey || e.metaKey)) return;
-      const key = e.key.toLowerCase();
-      if (key === "z" && !e.shiftKey) {
-        e.preventDefault();
-        void onUndo();
-      } else if ((key === "z" && e.shiftKey) || key === "y") {
-        e.preventDefault();
-        void onRedo();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  });
+  function followSlide(slideId: string) {
+    selectSlide(slideId);
+    focusSlideRow(slideId);
+  }
 
   // "Present": wait for the IME composition end, for every in-flight
   // structural operation (add, delete, move — buttons and drag) and for all
@@ -335,8 +249,7 @@ function DeckEditorInner({
       await waitForStructuralOps();
       // A launch never overtakes an undo/redo: wait for every queued action
       // and in-flight replay (spec commit 4), then flush and re-read the document.
-      await historyActionQueueRef.current;
-      await history.waitForIdle();
+      await waitForHistoryActions();
       const result = await store.flushAll();
       if (!result.ok) {
         if (result.firstProblemSlideId) {
@@ -428,14 +341,13 @@ function DeckEditorInner({
   // operations, all saves); on failure stay in the editor with fix / retry /
   // leave-without-saving options.
   const onBack = async () => {
-    if (!snapshot.dirty && pendingStructuralRef.current.size === 0 && !history.busy && historyActionPendingRef.current === 0) {
+    if (!snapshot.dirty && pendingStructuralRef.current.size === 0 && !history.busy && !hasPendingHistoryActions()) {
       router.push("/presentations");
       return;
     }
     await waitForCompositionEnd();
     await waitForStructuralOps();
-    await historyActionQueueRef.current;
-    await history.waitForIdle();
+    await waitForHistoryActions();
     const result = await store.flushAll();
     if (result.ok) router.push("/presentations");
     else setShowExitDialog(true);
@@ -446,13 +358,13 @@ function DeckEditorInner({
   // the close (spec commit 4).
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
-      if (store.getSnapshot().dirty || history.busy || pendingStructuralRef.current.size > 0 || historyActionPendingRef.current > 0) {
+      if (store.getSnapshot().dirty || history.busy || pendingStructuralRef.current.size > 0 || hasPendingHistoryActions()) {
         e.preventDefault();
       }
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [store, history, pendingStructuralRef]);
+  }, [store, history, pendingStructuralRef, hasPendingHistoryActions]);
 
   // Tab title follows the confirmed deck title.
   useEffect(() => {
@@ -561,22 +473,7 @@ function DeckEditorInner({
       // edits, no double clicks — the host watches the single launch through.
       inert={presenting}
       aria-busy={presenting}
-      onCompositionStart={() => {
-        composingRef.current = true;
-        // A validated composition counts as ONE history action: interim
-        // updates fold into the open typing group.
-        history.suspend();
-      }}
-      onCompositionEnd={() => {
-        composingRef.current = false;
-        history.resume();
-        compositionEndRef.current?.();
-        compositionEndRef.current = null;
-      }}
-      onPaste={() => {
-        // A distinct paste closes the typing group.
-        history.closeGroup();
-      }}
+      {...compositionHandlers}
     >
       <EditorHeader
         onBack={() => void onBack()}
