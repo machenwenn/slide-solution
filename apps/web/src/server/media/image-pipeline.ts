@@ -1,19 +1,23 @@
 import sharp from "sharp";
-import type { Sharp } from "sharp";
+import type { Metadata, OutputInfo, Sharp } from "sharp";
 import { MediaServiceError } from "./lifecycle";
 
 export interface ImagePipelineConfig {
   readonly maxInputBytes: number;
   readonly maxInputPixels: number;
   readonly maxOutputLongSide: number;
+  readonly maxAnimationFrames: number;
 }
 
 export interface ProcessedImage {
   readonly data: Buffer;
   readonly width: number;
   readonly height: number;
-  readonly mime: "image/jpeg" | "image/png" | "image/webp";
+  readonly mime: "image/jpeg" | "image/png" | "image/webp" | "image/gif";
   readonly size: number;
+  readonly frames?: number;
+  readonly delayMs?: readonly number[];
+  readonly loop?: number;
 }
 
 interface Waiter {
@@ -50,15 +54,86 @@ const formats = {
   webp: { mime: "image/webp", encode: (pipeline: Sharp) => pipeline.webp({ quality: 85, alphaQuality: 100 }) },
 } as const;
 
-type InputFormat = keyof typeof formats;
+type StaticFormat = keyof typeof formats;
+type InputFormat = StaticFormat | "gif";
 
 function isInputFormat(format: string | undefined): format is InputFormat {
-  return format === "jpeg" || format === "png" || format === "webp";
+  return format === "jpeg" || format === "png" || format === "webp" || format === "gif";
+}
+
+function frameHeight(metadata: Metadata): number {
+  return metadata.pageHeight ?? metadata.height ?? 0;
+}
+
+function normalizedDelays(metadata: Metadata, pages: number): number[] {
+  const delays = metadata.delay ?? [];
+  const fallback = delays[delays.length - 1] ?? 0;
+  return Array.from({ length: pages }, (_, index) => delays[index] ?? fallback);
+}
+
+function validGifSignature(bytes: Buffer): boolean {
+  const signature = bytes.subarray(0, 6).toString("ascii");
+  return signature === "GIF87a" || signature === "GIF89a";
+}
+
+function invalidOutput(): MediaServiceError {
+  return new MediaServiceError("MEDIA_DECODE_FAILED", "Normalized image validation failed");
+}
+
+async function validateGifOutput(
+  data: Buffer,
+  info: OutputInfo,
+  input: Metadata,
+  config: ImagePipelineConfig,
+  expectedPages: number,
+): Promise<ProcessedImage> {
+  const output = await sharp(data, {
+    animated: true,
+    pages: -1,
+    limitInputPixels: config.maxInputPixels,
+    limitInputChannels: 4,
+    failOn: "error",
+  }).metadata();
+  const pages = output.pages ?? 1;
+  const height = frameHeight(output);
+  const width = output.width ?? 0;
+  const pixels = width * height * pages;
+  if (
+    output.format !== "gif" ||
+    pages !== expectedPages ||
+    width !== info.width ||
+    height !== (info.pageHeight ?? info.height) ||
+    width <= 0 ||
+    height <= 0 ||
+    Math.max(width, height) > config.maxOutputLongSide ||
+    !Number.isSafeInteger(pixels) ||
+    pixels > config.maxInputPixels ||
+    (input.hasAlpha && !output.hasAlpha)
+  ) throw invalidOutput();
+  if (pages > 1) {
+    const inputDelays = normalizedDelays(input, pages);
+    const outputDelays = normalizedDelays(output, pages);
+    if (
+      inputDelays.some((delay, index) => delay !== outputDelays[index]) ||
+      (input.loop ?? null) !== (output.loop ?? null)
+    ) throw invalidOutput();
+  }
+  return {
+    data,
+    width,
+    height,
+    mime: "image/gif",
+    size: data.byteLength,
+    frames: pages,
+    delayMs: normalizedDelays(output, pages),
+    loop: output.loop,
+  };
 }
 
 async function decodeImage(bytes: Buffer, config: ImagePipelineConfig): Promise<ProcessedImage> {
   try {
     const input = sharp(bytes, {
+      animated: true,
       limitInputPixels: config.maxInputPixels,
       limitInputChannels: 4,
       sequentialRead: true,
@@ -69,48 +144,77 @@ async function decodeImage(bytes: Buffer, config: ImagePipelineConfig): Promise<
     if (!isInputFormat(metadata.format)) {
       throw new MediaServiceError(
         "MEDIA_UNSUPPORTED_FORMAT",
-        "Only static JPEG, PNG, and WebP images are supported",
+        "Only JPEG, PNG, WebP, and GIF images are supported",
       );
     }
-    if (
-      (metadata.pages ?? 1) > 1 ||
+    const pages = metadata.pages ?? 1;
+    if (metadata.format !== "gif" && (
+      pages > 1 ||
       (metadata.pageHeight !== undefined &&
         metadata.height !== undefined &&
         metadata.pageHeight < metadata.height)
-    ) {
-      throw new MediaServiceError("MEDIA_ANIMATED", "Animated images are not supported");
+    )) {
+      throw new MediaServiceError("MEDIA_ANIMATED", "Animated images are only supported for GIF");
+    }
+    if (metadata.format === "gif" && !validGifSignature(bytes)) {
+      throw new MediaServiceError("MEDIA_UNSUPPORTED_FORMAT", "Invalid GIF signature");
+    }
+    if (metadata.format === "gif" && pages > config.maxAnimationFrames) {
+      throw new MediaServiceError(
+        "MEDIA_ANIMATION_FRAMES_EXCEEDED",
+        "The GIF frame count exceeds the limit",
+      );
     }
     const width = metadata.width ?? 0;
-    const height = metadata.height ?? 0;
-    if (width <= 0 || height <= 0 || width * height > config.maxInputPixels) {
+    const height = frameHeight(metadata);
+    const pixels = width * height * pages;
+    if (
+      width <= 0 ||
+      height <= 0 ||
+      !Number.isSafeInteger(pages) ||
+      pages <= 0 ||
+      !Number.isSafeInteger(pixels) ||
+      pixels > config.maxInputPixels
+    ) {
       throw new MediaServiceError("MEDIA_PIXELS_EXCEEDED", "Image pixel dimensions exceed the limit");
     }
 
-    let pipeline = input
-      .rotate()
-      .resize({
-        width: config.maxOutputLongSide,
-        height: config.maxOutputLongSide,
-        fit: "inside",
-        withoutEnlargement: true,
+    let pipeline = (metadata.format === "gif" ? input : input.rotate()).resize({
+      width: config.maxOutputLongSide,
+      height: config.maxOutputLongSide,
+      fit: "inside",
+      withoutEnlargement: true,
+    });
+    if (metadata.format === "gif") {
+      pipeline = pipeline.gif({
+        delay: metadata.delay,
+        loop: metadata.loop,
+        keepDuplicateFrames: true,
+        interFrameMaxError: 0,
+        interPaletteMaxError: 0,
       });
-    pipeline = formats[metadata.format].encode(pipeline);
+    } else {
+      pipeline = formats[metadata.format].encode(pipeline);
+    }
     const { data, info } = await pipeline.toBuffer({ resolveWithObject: true });
+    const outputHeight = info.pageHeight ?? info.height;
     if (
       info.format !== metadata.format ||
       info.width <= 0 ||
-      info.height <= 0 ||
-      Math.max(info.width, info.height) > config.maxOutputLongSide ||
-      info.size <= 0
-    ) {
-      throw new MediaServiceError("MEDIA_DECODE_FAILED", "Normalized image validation failed");
+      outputHeight <= 0 ||
+      Math.max(info.width, outputHeight) > config.maxOutputLongSide ||
+      info.size <= 0 ||
+      data.byteLength <= 0
+    ) throw invalidOutput();
+    if (metadata.format === "gif") {
+      return await validateGifOutput(data, info, metadata, config, pages);
     }
     return {
       data,
       width: info.width,
-      height: info.height,
+      height: outputHeight,
       mime: formats[metadata.format].mime,
-      size: info.size,
+      size: data.byteLength,
     };
   } catch (error) {
     if (error instanceof MediaServiceError) throw error;

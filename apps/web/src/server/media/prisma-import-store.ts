@@ -109,6 +109,13 @@ export class PrismaMediaImportStore implements MediaImportStore {
         data: { state: "ready", errorCode: null },
       });
       if (claimed.count !== 1) return "superseded";
+      const usage = await tx.media.aggregate({
+        where: { ownerId: input.ownerId },
+        _sum: { size: true },
+      });
+      if ((usage._sum.size ?? 0) + input.image.size > input.maxOwnerBytes) {
+        throw new MediaServiceError("MEDIA_QUOTA_EXCEEDED", "Media storage quota exceeded");
+      }
       await tx.media.create({
         data: {
           id: input.assetId,

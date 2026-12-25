@@ -7,6 +7,7 @@ import type { MediaStorage } from "./storage";
 export interface MediaImportServiceConfig {
   readonly maxInputBytes: number;
   readonly maxInputPixels: number;
+  readonly maxAnimationFrames: number;
   readonly maxOutputLongSide: number;
   readonly maxDecodeConcurrency: number;
   readonly maxOwnerBytes: number;
@@ -144,7 +145,11 @@ export class MediaImportService {
     try {
       const image = await this.decode(data);
       await this.storage.writeAtomic(candidate.storageKey, image.data);
-      const result = await this.store.completeOperation({ ...candidate, image });
+      const result = await this.store.completeOperation({
+        ...candidate,
+        image,
+        maxOwnerBytes: this.config.maxOwnerBytes,
+      });
       if (result === "superseded") {
         await this.storage.remove(candidate.storageKey).catch(() => undefined);
         const current = await this.store.getOperation(candidate.ownerId, candidate.key);

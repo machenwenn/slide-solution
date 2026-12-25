@@ -4,6 +4,7 @@ export interface MediaConfig {
   readonly storageDir: string;
   readonly maxInputBytes: number;
   readonly maxInputPixels: number;
+  readonly maxAnimationFrames: number;
   readonly maxOutputLongSide: number;
   readonly maxDecodeConcurrency: number;
   readonly maxOwnerBytes: number;
@@ -35,6 +36,7 @@ export function getMediaConfig(env: NodeJS.ProcessEnv = process.env): MediaConfi
     storageDir: env.MEDIA_STORAGE_DIR ?? "",
     maxInputBytes: integerEnv(env, "MEDIA_MAX_INPUT_BYTES", 10 * 1024 * 1024),
     maxInputPixels: integerEnv(env, "MEDIA_MAX_INPUT_PIXELS", 24_000_000),
+    maxAnimationFrames: integerEnv(env, "MEDIA_MAX_ANIMATION_FRAMES", 200),
     maxOutputLongSide: integerEnv(env, "MEDIA_MAX_OUTPUT_LONG_SIDE", 2560),
     maxDecodeConcurrency: integerEnv(env, "MEDIA_MAX_DECODE_CONCURRENCY", 2),
     maxOwnerBytes: integerEnv(env, "MEDIA_MAX_OWNER_BYTES", 1024 * 1024 * 1024),

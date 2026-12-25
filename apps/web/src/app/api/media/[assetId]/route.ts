@@ -5,9 +5,13 @@ import {
   type MediaReadGrant,
 } from "../../../../server/media/access";
 import { getMediaConfig } from "../../../../server/media/config";
+import type {
+  MediaDerivative,
+  MediaDerivativeOptions,
+} from "../../../../server/media/derivative-service";
 import { MediaServiceError } from "../../../../server/media/lifecycle";
 import { PrismaMediaAccessStore } from "../../../../server/media/prisma-access-store";
-import { mediaErrorResponse } from "../../../../server/media/runtime";
+import { getMediaDerivativeService, mediaErrorResponse } from "../../../../server/media/runtime";
 import { MediaStorage } from "../../../../server/media/storage";
 import { clientIpFromHeaders, getRateLimiter } from "../../../../server/rate-limit";
 import { getSessionUser } from "../../../../server/session";
@@ -22,6 +26,21 @@ interface RouteContext {
 interface AuthorizedMedia {
   readonly grant: MediaReadGrant;
   readonly storageDir: string;
+  readonly derivative: MediaDerivativeOptions | null;
+}
+
+function derivativeOptions(url: URL): MediaDerivativeOptions | null {
+  const thumbnail = url.searchParams.get("thumbnail");
+  const staticFrame = url.searchParams.get("static");
+  if (thumbnail !== null && thumbnail !== "320") {
+    throw new MediaServiceError("MEDIA_INVALID_INPUT", "Only 320px thumbnails are supported");
+  }
+  if (staticFrame !== null && staticFrame !== "1") {
+    throw new MediaServiceError("MEDIA_INVALID_INPUT", "Invalid static frame request");
+  }
+  if (thumbnail === "320") return { kind: "thumbnail", width: 320 };
+  if (staticFrame === "1") return { kind: "static" };
+  return null;
 }
 
 async function authorizeRequest(
@@ -43,6 +62,7 @@ async function authorizeRequest(
   }
   const { assetId } = await context.params;
   const url = new URL(request.url);
+  const derivative = derivativeOptions(url);
   const pin = url.searchParams.get("pin");
   const slideId = url.searchParams.get("slideId");
   const sessionId = url.searchParams.get("sessionId") ?? undefined;
@@ -69,16 +89,20 @@ async function authorizeRequest(
   const grant = await prisma.$transaction((tx) =>
     authorizeMediaRead(new PrismaMediaAccessStore(tx), readContext, assetId),
   );
-  return { grant, storageDir: config.storageDir };
+  return { grant, storageDir: config.storageDir, derivative };
 }
 
-function responseHeaders(grant: MediaReadGrant, contentLength?: number): Headers {
+function responseHeaders(
+  grant: MediaReadGrant,
+  contentLength?: number,
+  derivative?: MediaDerivative,
+): Headers {
   const headers = new Headers({
-    "Content-Type": grant.mime,
+    "Content-Type": derivative?.mime ?? grant.mime,
     "Cache-Control": grant.cacheControl,
     "X-Content-Type-Options": "nosniff",
-    "X-Media-Width": String(grant.descriptor.width),
-    "X-Media-Height": String(grant.descriptor.height),
+    "X-Media-Width": String(derivative?.width ?? grant.descriptor.width),
+    "X-Media-Height": String(derivative?.height ?? grant.descriptor.height),
   });
   if (contentLength !== undefined) headers.set("Content-Length", String(contentLength));
   return headers;
@@ -94,6 +118,16 @@ export async function HEAD(request: Request, context: RouteContext): Promise<Res
   try {
     const authorized = await authorizeRequest(request, context);
     if (authorized instanceof Response) return authorized;
+    if (authorized.derivative) {
+      const derivative = await getMediaDerivativeService().read(
+        authorized.grant.storageKey,
+        authorized.grant.mime,
+        authorized.derivative,
+      );
+      return new Response(null, {
+        headers: responseHeaders(authorized.grant, derivative.size, derivative),
+      });
+    }
     return new Response(null, { headers: responseHeaders(authorized.grant) });
   } catch (error) {
     return errorResponse(error);
@@ -104,6 +138,16 @@ export async function GET(request: Request, context: RouteContext): Promise<Resp
   try {
     const authorized = await authorizeRequest(request, context);
     if (authorized instanceof Response) return authorized;
+    if (authorized.derivative) {
+      const derivative = await getMediaDerivativeService().read(
+        authorized.grant.storageKey,
+        authorized.grant.mime,
+        authorized.derivative,
+      );
+      return new Response(new Uint8Array(derivative.data), {
+        headers: responseHeaders(authorized.grant, derivative.size, derivative),
+      });
+    }
     const bytes = await new MediaStorage(authorized.storageDir).read(authorized.grant.storageKey);
     return new Response(new Uint8Array(bytes), {
       headers: responseHeaders(authorized.grant, bytes.byteLength),

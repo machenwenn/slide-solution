@@ -10,6 +10,7 @@ import {
 import { DeckDraftStore, type DeckDraftMutations } from "./deck-draft-store";
 import { CommandHistory, createStoreApplier } from "./editor-commands";
 import { patchGraphicTextElement } from "./graphic-editing";
+import { removeGraphicImage } from "./graphic-import";
 
 const initial = contentGraphic.createGraphicPreset("text-image", {
   labels: { title: "Title", text: "Body" },
@@ -95,6 +96,42 @@ describe("graphic draft persistence", () => {
     expect(store.getSnapshot().slides.slide?.data).toEqual(withAsset("media-2"));
     await store.flushAll();
     expect(updateSlide).toHaveBeenCalledTimes(1);
+    unsubscribe();
+  });
+
+  it("undoes and redoes image removal with the exact media identity and properties", async () => {
+    const initialData = withAsset("media-1");
+    const graphic = currentGraphic(initialData.graphic);
+    const image = graphic?.elements.image;
+    if (!graphic || image?.kind !== "image") throw new Error("Missing image");
+    const customized = contentDataFromGraphic({
+      ...graphic,
+      elements: {
+        ...graphic.elements,
+        image: { ...image, alt: "Keep me", fit: "cover", focal: { x: 0.2, y: 0.8 } },
+      },
+    });
+    const { store } = setup({
+      data: customized,
+      timerSeconds: 30,
+      speakerNotes: null,
+      imageId: "media-1",
+    });
+    const history = new CommandHistory(createStoreApplier(store));
+    const unsubscribe = store.onBusinessChange((change) => history.handle(change));
+    const slide = store.getSnapshot().slides.slide;
+    if (slide?.data.type !== "content") throw new Error("Missing content slide");
+    const current = currentGraphic(slide.data.graphic);
+    if (!current) throw new Error("Missing current graphic");
+    const removed = removeGraphicImage(current, "image");
+    store.setSlideData("slide", contentDataFromGraphic(removed), 30, true, undefined, null);
+    expect(store.getSnapshot().slides.slide?.imageId).toBeNull();
+    await history.undo();
+    expect(store.getSnapshot().slides.slide?.imageId).toBe("media-1");
+    expect(store.getSnapshot().slides.slide?.data).toEqual(customized);
+    await history.redo();
+    expect(store.getSnapshot().slides.slide?.imageId).toBeNull();
+    expect(store.getSnapshot().slides.slide?.data).toEqual(contentDataFromGraphic(removed));
     unsubscribe();
   });
 

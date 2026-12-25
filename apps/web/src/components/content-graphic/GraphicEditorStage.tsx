@@ -144,7 +144,10 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
         onSelect={editor.selectElement}
         onPreview={setTemporaryRects}
         onCancel={() => setTemporaryRects(null)}
-        onEditRequest={editor.editElement}
+        onEditRequest={(elementId) => {
+          if (graphic.elements[elementId]?.kind === "image") editor.openImagePicker(elementId);
+          else editor.editElement(elementId);
+        }}
         onCommit={(gesture) => {
           setTemporaryRects(null);
           commit(

@@ -87,9 +87,8 @@ Animated WebP rejection, output resizing without enlargement, PNG alpha preserva
 
 CI results for each pushed SHA are recorded in PR #52. The B3 SHA `7c15cf00478c5b3a33e99a57fba45455b14f7eeb` initially failed only the existing editor undo/redo E2E scenario. A rerun of run `51387010331` completed successfully: `changes`, `check`, `integration`, `e2e`, and `load-test` all pass, with `deploy` skipped as configured. B4 was pushed only after that green result; its own final CI result is recorded in PR #52.
 
-## Activation checks still required
+## Production activation checks still required
 
-- D must wire imports, slide association, resolver URLs, and transactional authorization into the real application.
-- The operations owner must attest a persistent volume, provision permissions, configure reverse-proxy request-body limits and timeouts, and test a coordinated backup/restore before setting `MEDIA_API_ENABLED=true`.
-- Real multipart HTTP, reverse-proxy, browser, and cross-surface checks remain integration/activation work. The local smoke test deliberately exercises services rather than exposing a public endpoint.
+- Application wiring, transactional authorization, the two-tab picker, personal library, animated GIF, static derivatives, and cross-surface browser checks are now implemented and recorded in [the image-picker acceptance report](recette/image-picker-library-acceptance.md). The historical service-smoke results above remain useful lower-level evidence rather than a description of the current UI.
+- The operations owner must attest a persistent volume, provision permissions, configure reverse-proxy request-body limits and timeouts, and test a coordinated backup/restore in the intended environment before setting `MEDIA_API_ENABLED=true`. The branch executed this restore only against disposable local PostgreSQL and filesystem targets.
 - Automatic physical purge remains disabled. Orphan inventory and retention cost must be reviewed before any future deletion policy is added.

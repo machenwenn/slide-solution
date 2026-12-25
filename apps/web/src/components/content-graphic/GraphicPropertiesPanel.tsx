@@ -270,7 +270,6 @@ export function GraphicPropertiesPanel({
           aria-label={t("editor.graphic_object_selector")}
           data-graphic-object-selector
           value={selected?.id ?? ""}
-          disabled={disabled}
           onChange={(event) => editor.selectElement(event.target.value || null)}
           className="min-h-11 rounded-control border border-line-strong bg-surface px-2 py-2 text-ink"
         >

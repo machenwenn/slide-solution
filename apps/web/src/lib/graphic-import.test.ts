@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { contentGraphic } from "@slide-solution/shared";
-import { importResponseIsCurrent, patchGraphicImageElement } from "./graphic-import";
+import {
+  associateGraphicImage,
+  importResponseIsCurrent,
+  patchGraphicImageElement,
+  removeGraphicImage,
+} from "./graphic-import";
 
 function preset() {
   return contentGraphic.createGraphicPreset("text-image", {
@@ -32,6 +37,42 @@ describe("graphic image association", () => {
     const original = graphic.elements.image;
     if (original?.kind !== "image") throw new Error("Missing original image");
     expect(original.assetId).toBeNull();
+  });
+
+  it("replaces media with centered focal and no inherited alt while preserving geometry and fit", () => {
+    const graphic = preset();
+    const image = graphic.elements.image;
+    if (image?.kind !== "image") throw new Error("Missing image");
+    const customized = {
+      ...graphic,
+      elements: {
+        ...graphic.elements,
+        image: {
+          ...image,
+          assetId: "media-old",
+          alt: "Old description",
+          fit: "cover" as const,
+          focal: { x: 0.2, y: 0.8 },
+          rect: { x: 10, y: 20, width: 300, height: 200 },
+        },
+      },
+    };
+    const next = associateGraphicImage(customized, "image", "media-new");
+    expect(next.elements.image).toMatchObject({
+      assetId: "media-new",
+      alt: "",
+      fit: "cover",
+      focal: { x: 0.5, y: 0.5 },
+      rect: { x: 10, y: 20, width: 300, height: 200 },
+    });
+    const removed = removeGraphicImage(next, "image");
+    expect(removed.elements.image).toMatchObject({
+      assetId: null,
+      alt: "",
+      fit: "cover",
+      focal: { x: 0.5, y: 0.5 },
+      rect: { x: 10, y: 20, width: 300, height: 200 },
+    });
   });
 
   it("accepts only the current mounted import generation and target", () => {

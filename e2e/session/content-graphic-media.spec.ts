@@ -65,14 +65,25 @@ function waitForSave(host: Page) {
   return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
 }
 
+async function chooseImageFile(host: Page, path: string): Promise<void> {
+  await host.locator("[data-import-image]").click();
+  await host.locator("[data-image-file-input]").setInputFiles(path);
+}
+
+async function cancelAndCloseImagePicker(host: Page): Promise<void> {
+  await host.getByRole("button", { name: "Cancel", exact: true }).click();
+  await host.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(host.locator("[data-media-picker]")).toHaveCount(0);
+}
+
 async function importPhoto(host: Page, path: string): Promise<void> {
   const imported = waitForImport(host);
   const saved = waitForSave(host);
-  await host.locator("[data-import-image]").setInputFiles(path);
+  await chooseImageFile(host, path);
   const response = await imported;
   expect(response.status()).toBe(201);
   await saved;
-  await expect(host.getByText("Image associated.")).toBeVisible();
+  await expect(host.locator("[data-media-picker]")).toHaveCount(0);
 }
 
 function image(slide: DeckSlide | undefined): ImageElement {
@@ -148,12 +159,13 @@ test("real import, alt, fit, centered replacement and reload preserve media iden
   expect(image(slide).assetId).not.toBe(firstAsset);
   expect(slide?.imageId).toBe(image(slide).assetId);
   const replacement = image(slide).assetId;
+  expect(image(slide).alt).toBe("");
   expect(image(slide).focal).toEqual({ x: 0.5, y: 0.5 });
   await host.reload();
   slide = (await readDeck(host)).slides[1];
   expect(image(slide).assetId).toBe(replacement);
   expect(slide?.imageId).toBe(replacement);
-  expect(image(slide).alt).toBe("Phone mockup");
+  expect(image(slide).alt).toBe("");
   expect(image(slide).fit).toBe("cover");
   expect(image(slide).focal).toEqual({ x: 0.5, y: 0.5 });
 });
@@ -178,7 +190,7 @@ test("localized import failure preserves the target and retry succeeds", async (
     }
   });
   const failed = waitForImport(host);
-  await host.locator("[data-import-image]").setInputFiles(PHOTO_A);
+  await chooseImageFile(host, PHOTO_A);
   await failed;
   await expect(host.getByText(/Import failed. The previous image is preserved/)).toBeVisible();
   expect((await readDeck(host)).slides[1]?.imageId).toBeNull();
@@ -212,16 +224,16 @@ test("cancel keeps the previous image and ignores the late replacement", async (
   host.on("request", (request) => {
     if (request.url().includes("decks.updateSlide")) writes.push(request.url());
   });
-  await host.locator("[data-import-image]").setInputFiles(PHOTO_B);
+  await chooseImageFile(host, PHOTO_B);
   await fetchedGate;
-  await host.getByRole("button", { name: "Cancel", exact: true }).click();
+  await cancelAndCloseImagePicker(host);
   release();
   await host.waitForTimeout(500);
   expect((await readDeck(host)).slides[1]?.imageId).toBe(original);
   expect(writes).toEqual([]);
 });
 
-test("newer file and slide change prevent late associations on the wrong target", async ({ browser }) => {
+test("double file and slide change after cancellation prevent late associations", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-media-generation");
   await createDeckWithSlide(host, "content", "Graphic media generation");
   await expect(host.getByRole("dialog")).toHaveCount(0);
@@ -234,24 +246,23 @@ test("newer file and slide change prevent late associations on the wrong target"
   await host.route("**/api/media", async (route) => {
     if (await continueUnlessPost(route)) return;
     requests += 1;
-    if (requests === 1) {
-      markFirstFetched();
-      await firstGate;
-    }
+    markFirstFetched();
+    await firstGate;
     await route.continue().catch(() => undefined);
   });
-  await host.locator("[data-import-image]").setInputFiles(PHOTO_A);
+  await chooseImageFile(host, PHOTO_A);
   await firstFetched;
-  const secondImport = waitForImport(host);
-  const secondSave = waitForSave(host);
-  await host.locator("[data-import-image]").setInputFiles(PHOTO_B);
-  await secondImport;
-  await secondSave;
-  const newest = (await readDeck(host)).slides[1]?.imageId;
-  expect(newest).toBeTruthy();
+  await host.locator("[data-image-file-input]").setInputFiles(PHOTO_B);
+  await host.waitForTimeout(200);
+  expect(requests).toBe(1);
+  const firstImport = waitForImport(host);
+  const firstSave = waitForSave(host);
   releaseFirst();
-  await host.waitForTimeout(500);
-  expect((await readDeck(host)).slides[1]?.imageId).toBe(newest);
+  expect((await firstImport).status()).toBe(201);
+  await firstSave;
+  await expect(host.locator("[data-media-picker]")).toHaveCount(0);
+  const associated = (await readDeck(host)).slides[1]?.imageId;
+  expect(associated).toBeTruthy();
   await host.unroute("**/api/media");
 
   let releaseThird = () => undefined;
@@ -264,13 +275,14 @@ test("newer file and slide change prevent late associations on the wrong target"
     await thirdGate;
     await route.continue().catch(() => undefined);
   });
-  await host.locator("[data-import-image]").setInputFiles(PHOTO_A);
+  await chooseImageFile(host, PHOTO_A);
   await thirdFetched;
+  await cancelAndCloseImagePicker(host);
   await host.locator("[data-slide-row]").first().click();
   releaseThird();
   await host.waitForTimeout(500);
   const deck = await readDeck(host);
-  expect(deck.slides[1]?.imageId).toBe(newest);
+  expect(deck.slides[1]?.imageId).toBe(associated);
   expect(deck.slides[0]?.data.graphic).toBeUndefined();
 });
 
@@ -381,6 +393,19 @@ test("another owner cannot associate the first owner's media", async ({ browser 
   if (!assetId) throw new Error("Missing owner asset");
 
   const other = await registerHost(browser, "graphic-media-other");
+  const privateList = await other.request.get("/api/media/library");
+  expect(privateList.status()).toBe(200);
+  expect(await privateList.json()).toMatchObject({ items: [], nextCursor: null });
+  expect((await other.request.get(`/api/media/${assetId}?thumbnail=320`)).status()).toBe(404);
+  const anonymous = await browser.newContext();
+  try {
+    const anonymousList = await anonymous.request.get(new URL("/api/media/library", other.url()).href);
+    expect(anonymousList.status()).toBe(401);
+    const anonymousThumbnail = await anonymous.request.get(new URL(`/api/media/${assetId}?thumbnail=320`, other.url()).href);
+    expect(anonymousThumbnail.status()).toBe(404);
+  } finally {
+    await anonymous.close();
+  }
   await createDeckWithSlide(other, "content", "Other media");
   await expect(other.getByRole("dialog")).toHaveCount(0);
   await addTextImage(other);
@@ -421,31 +446,35 @@ test("another owner cannot associate the first owner's media", async ({ browser 
   expect(image(unchanged).assetId).toBeNull();
 });
 
-test("present waits for an in-flight import and launches the associated image", async ({ browser }) => {
+test("present waits for the accepted association save and launches its image", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-media-present");
   await createDeckWithSlide(host, "content", "Graphic media present");
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
+  const deckId = (await readDeck(host)).id;
   let release = () => undefined;
   const gate = new Promise<void>((resolve) => { release = resolve; });
-  let fetched = () => undefined;
-  const fetchedGate = new Promise<void>((resolve) => { fetched = resolve; });
-  await host.route("**/api/media", async (route) => {
-    if (await continueUnlessPost(route)) return;
-    fetched();
+  let markSave = () => undefined;
+  const saveStarted = new Promise<void>((resolve) => { markSave = resolve; });
+  await host.route("**/api/trpc/decks.updateSlide**", async (route) => {
+    markSave();
     await gate;
     await route.continue().catch(() => undefined);
   });
-  await host.locator("[data-import-image]").setInputFiles(PHOTO_A);
-  await fetchedGate;
+  const imported = waitForImport(host);
+  await chooseImageFile(host, PHOTO_A);
+  expect((await imported).status()).toBe(201);
+  await saveStarted;
+  await expect(host.locator("[data-media-picker]")).toHaveCount(0);
   await host.getByRole("button", { name: "Present", exact: true }).click();
   await host.waitForTimeout(300);
   await expect(host).toHaveURL(/\/presentations\/[^/]+$/);
   release();
   await expect(host).toHaveURL(/\/host\/\d{6}$/, { timeout: 20_000 });
+  expect((await readDeck(host, deckId)).slides[1]?.imageId).toBeTruthy();
 });
 
-test("deleting the target slide unmounts the import without a late association", async ({ browser }) => {
+test("cancelling before target deletion prevents a late association", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-media-delete");
   await createDeckWithSlide(host, "content", "Graphic media delete");
   await expect(host.getByRole("dialog")).toHaveCount(0);
@@ -465,8 +494,9 @@ test("deleting the target slide unmounts the import without a late association",
   host.on("request", (request) => {
     if (request.url().includes("decks.updateSlide")) writes.push(request.url());
   });
-  await host.locator("[data-import-image]").setInputFiles(PHOTO_A);
+  await chooseImageFile(host, PHOTO_A);
   await fetchedGate;
+  await cancelAndCloseImagePicker(host);
   const deleted = host.waitForResponse((response) => response.url().includes("decks.deleteSlide") && response.ok());
   await host.getByRole("button", { name: "Delete", exact: true }).nth(1).click();
   await deleted;
@@ -478,7 +508,7 @@ test("deleting the target slide unmounts the import without a late association",
   expect(writes).toEqual([]);
 });
 
-test("back waits for an in-flight import and preserves its association", async ({ browser }) => {
+test("back waits for the accepted association save and preserves it", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-media-back");
   await createDeckWithSlide(host, "content", "Graphic media back");
   await expect(host.getByRole("dialog")).toHaveCount(0);
@@ -486,16 +516,18 @@ test("back waits for an in-flight import and preserves its association", async (
   const deckId = (await readDeck(host)).id;
   let release = () => undefined;
   const gate = new Promise<void>((resolve) => { release = resolve; });
-  let fetched = () => undefined;
-  const fetchedGate = new Promise<void>((resolve) => { fetched = resolve; });
-  await host.route("**/api/media", async (route) => {
-    if (await continueUnlessPost(route)) return;
-    fetched();
+  let markSave = () => undefined;
+  const saveStarted = new Promise<void>((resolve) => { markSave = resolve; });
+  await host.route("**/api/trpc/decks.updateSlide**", async (route) => {
+    markSave();
     await gate;
     await route.continue().catch(() => undefined);
   });
-  await host.locator("[data-import-image]").setInputFiles(PHOTO_A);
-  await fetchedGate;
+  const imported = waitForImport(host);
+  await chooseImageFile(host, PHOTO_A);
+  expect((await imported).status()).toBe(201);
+  await saveStarted;
+  await expect(host.locator("[data-media-picker]")).toHaveCount(0);
   await host.getByRole("button", { name: "Back to my decks", exact: true }).click();
   await host.waitForTimeout(300);
   expect(host.url()).toContain(`/presentations/${deckId}`);
