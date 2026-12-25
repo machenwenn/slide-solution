@@ -47,7 +47,7 @@ import { createRoomFromSession, enqueue, removeRoom, type RoomParticipant, type 
 import { applyIntent, scheduleAnswerWrite } from "./session-engine";
 import { handleAnswer, handleReact } from "./answer-service";
 import { handleHostAction, handleHostKick } from "./host-controller";
-import { handlePlayerRejoin } from "./player-controller";
+import { handleDisconnect, handlePlayerRejoin } from "./player-controller";
 
 const PIN = "123456";
 const PICK_ANSWER_DATA = {
@@ -58,13 +58,14 @@ const PICK_ANSWER_DATA = {
   correctIndex: 1,
 };
 
-function fakeIo(): Server {
+function fakeIo(): Server & { emitMock: ReturnType<typeof vi.fn> } {
   const emit = vi.fn();
   const roomEmitter = { emit, except: () => ({ emit }) };
   return {
     to: () => roomEmitter,
     sockets: { sockets: new Map() },
-  } as unknown as Server;
+    emitMock: emit,
+  } as unknown as Server & { emitMock: ReturnType<typeof vi.fn> };
 }
 
 function fakeSocket(id: string): {
@@ -313,7 +314,7 @@ describe("serialized live actions and spinner draws", () => {
 
     expect(room.slideIndex).toBe(1);
     expect(ackOf(cb)).toEqual({ ok: false, reason: "wrong_slide" });
-    expect(io.to(room.sessionId).emit).not.toHaveBeenCalledWith(
+    expect(io.emitMock).not.toHaveBeenCalledWith(
       SOCKET_EVENTS.SLIDE_EVENT,
       expect.anything(),
     );
@@ -356,6 +357,7 @@ describe("rejoin validates the token BEFORE joining the room", () => {
     const room = await makeRoom();
     addParticipant(room, "s1", "tok-current");
     mockRejoinLookup("tok-current");
+    pm.participant.updateMany.mockResolvedValueOnce({ count: 0 });
     const { socket: s2, join } = fakeSocket("s2");
 
     const cb = vi.fn();
@@ -423,6 +425,104 @@ describe("rejoin validates the token BEFORE joining the room", () => {
     expect(participant.socketIds.has("s2")).toBe(false);
     expect(participant.reconnectToken).toBe("tok-current");
   });
+
+  it("allows only one successor when two rejoins rotate the same token", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    addParticipant(room, "s1", "tok-current");
+    mockRejoinLookup("tok-current");
+    let persistedToken = "tok-current";
+    pm.participant.updateMany.mockImplementation(({
+      where,
+      data,
+    }: {
+      where: { reconnectToken: string };
+      data: { reconnectToken: string };
+    }) => {
+      if (where.reconnectToken !== persistedToken) return Promise.resolve({ count: 0 });
+      persistedToken = data.reconnectToken;
+      return Promise.resolve({ count: 1 });
+    });
+    const first = fakeSocket("s2");
+    const second = fakeSocket("s3");
+    const firstCb = vi.fn();
+    const secondCb = vi.fn();
+
+    await Promise.all([
+      handlePlayerRejoin(io, first.socket, { pin: PIN, reconnectToken: "tok-current" }, firstCb),
+      handlePlayerRejoin(io, second.socket, { pin: PIN, reconnectToken: "tok-current" }, secondCb),
+    ]);
+
+    const acks = [ackOf(firstCb), ackOf(secondCb)];
+    expect(acks.filter((ack) => ack?.ok)).toHaveLength(1);
+    expect(acks.filter((ack) => !ack?.ok)).toHaveLength(1);
+    expect(first.join.mock.calls.length + second.join.mock.calls.length).toBe(1);
+  });
+
+  it("restores spinner eligibility on rejoin before the next draw", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    useSpinner(room);
+    const participant = addParticipant(room, "s1", "tok-current");
+    addRoomParticipant(room, "p2", "s2");
+    room.slideState[SPINNER_EXCLUDED_KEY] = [participant.id];
+    const host = hostSocket(room);
+    const firstDraw = vi.fn();
+    await handleHostAction(io, host, { action: "spin" }, firstDraw);
+    expect((ackOf(firstDraw) as { event?: { data: SpinResultPayload } }).event?.data.eligibleIds).toEqual(["p2"]);
+
+    participant.socketIds.clear();
+    mockRejoinLookup("tok-current");
+    const rejoined = fakeSocket("s3");
+    const rejoinCb = vi.fn();
+    await handlePlayerRejoin(io, rejoined.socket, { pin: PIN, reconnectToken: "tok-current" }, rejoinCb);
+    expect(ackOf(rejoinCb)?.ok).toBe(true);
+    expect(room.slideState[SPINNER_EXCLUDED_KEY]).toEqual([]);
+
+    const secondDraw = vi.fn();
+    await handleHostAction(io, host, { action: "spin" }, secondDraw);
+    const result = (ackOf(secondDraw) as { event?: { data: SpinResultPayload } }).event?.data;
+    expect(result?.eligibleIds).toEqual(["p1", "p2"]);
+  });
+
+  it("does not restore eligibility on a refused rejoin or a tab close", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    useSpinner(room);
+    const participant = addParticipant(room, "s1", "tok-current");
+    room.slideState[SPINNER_EXCLUDED_KEY] = [participant.id];
+    mockRejoinLookup("tok-current");
+    pm.participant.updateMany.mockResolvedValueOnce({ count: 0 });
+    const rejected = fakeSocket("s2");
+    const rejectedCb = vi.fn();
+
+    await handlePlayerRejoin(io, rejected.socket, { pin: PIN, reconnectToken: "tok-current" }, rejectedCb);
+    expect(ackOf(rejectedCb)?.ok).toBe(false);
+    expect(room.slideState[SPINNER_EXCLUDED_KEY]).toEqual(["p1"]);
+
+    const current = playerSocket(room, "s1");
+    handleDisconnect(io, current);
+    await enqueue(room, () => Promise.resolve());
+    expect(room.slideState[SPINNER_EXCLUDED_KEY]).toEqual(["p1"]);
+  });
+
+  it("restores eligibility on any accepted rejoin while another tab stays open", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    useSpinner(room);
+    const participant = addParticipant(room, "s1", "tok-current");
+    participant.socketIds.add("s2");
+    room.slideState[SPINNER_EXCLUDED_KEY] = [participant.id];
+    mockRejoinLookup("tok-current");
+    const thirdTab = fakeSocket("s3");
+    const cb = vi.fn();
+
+    await handlePlayerRejoin(io, thirdTab.socket, { pin: PIN, reconnectToken: "tok-current" }, cb);
+
+    expect(ackOf(cb)?.ok).toBe(true);
+    expect(participant.socketIds).toEqual(new Set(["s1", "s2", "s3"]));
+    expect(room.slideState[SPINNER_EXCLUDED_KEY]).toEqual([]);
+  });
 });
 
 describe("reaction persistence (Reaction rows for past-session totals)", () => {
@@ -473,6 +573,57 @@ describe("reaction persistence (Reaction rows for past-session totals)", () => {
     expect(ackOf(cb2)).toEqual({ ok: false, reason: "rate_limited" });
     expect(room.reactions.wow).toBe(1);
     expect(pm.reaction.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares the anti-flood budget across all sockets of one participant", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    const participant = addParticipant(room, "s1");
+    participant.socketIds.add("s2");
+    const firstCb = vi.fn();
+    const secondCb = vi.fn();
+
+    await handleReact(io, playerSocket(room, "s1"), { type: "heart" }, firstCb);
+    await handleReact(io, playerSocket(room, "s2"), { type: "heart" }, secondCb);
+
+    expect(ackOf(firstCb)).toEqual({ ok: true });
+    expect(ackOf(secondCb)).toEqual({ ok: false, reason: "rate_limited" });
+    expect(pm.reaction.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not count, broadcast or acknowledge a reaction whose write fails", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    const participant = addParticipant(room, "s1");
+    const socket = playerSocket(room, "s1");
+    pm.reaction.create.mockRejectedValueOnce(new Error("write failed"));
+    const cb = vi.fn();
+
+    await handleReact(io, socket, { type: "thumbsup" }, cb);
+
+    expect(ackOf(cb)).toEqual({ ok: false, reason: "persistence_failed" });
+    expect(room.reactions.thumbsup).toBe(0);
+    expect(participant.lastReactAt).toBe(0);
+    expect(io.emitMock).not.toHaveBeenCalledWith(SOCKET_EVENTS.REACTION, expect.anything());
+
+    const retryCb = vi.fn();
+    await handleReact(io, socket, { type: "thumbsup" }, retryCb);
+    expect(ackOf(retryCb)).toEqual({ ok: true });
+    expect(room.reactions.thumbsup).toBe(1);
+  });
+
+  it("rejects a reaction after the session ended", async () => {
+    const room = await makeRoom();
+    room.status = "ended";
+    room.phase = "ended";
+    addParticipant(room, "s1");
+    const cb = vi.fn();
+
+    await handleReact(fakeIo(), playerSocket(room, "s1"), { type: "heart" }, cb);
+
+    expect(ackOf(cb)).toEqual({ ok: false, reason: "session_ended" });
+    expect(pm.reaction.create).not.toHaveBeenCalled();
+    expect(room.reactions.heart).toBe(0);
   });
 });
 

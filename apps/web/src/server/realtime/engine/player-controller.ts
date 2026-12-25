@@ -11,6 +11,7 @@ import {
 import { prisma } from "../../db";
 import { endedSessionGraceMs } from "../../ended-grace";
 import { admitParticipant } from "../participant-admission";
+import { restoreSpinnerEligibility } from "../slide-handlers/spinner";
 import {
   enqueue,
   getOrLoadOpenRoomByPin,
@@ -139,44 +140,50 @@ export async function handlePlayerRejoin(
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }
-  const rotated = await enqueue(room, async (): Promise<string | null> => {
-    const existing = room.participants.get(participant.id);
-    const currentToken = existing?.reconnectToken ?? participant.reconnectToken;
-    if (currentToken !== parsed.data.reconnectToken) return null;
-    const newToken = randomUUID();
-    const updated = await prisma.participant.updateMany({
-      where: {
-        id: participant.id,
-        sessionId: session.id,
-        reconnectToken: parsed.data.reconnectToken,
-        session: { pin: parsed.data.pin },
-      },
-      data: {
-        reconnectToken: newToken,
-        rejoinCount: { increment: 1 },
-        lastRejoinAt: new Date(),
-        lastSeenAt: new Date(),
-        kickedAt: null,
-      },
-    });
-    if (updated.count !== 1) return null;
-    if (existing) {
-      existing.socketIds.add(socket.id);
-      existing.reconnectToken = newToken;
-      existing.kickedAt = null;
-    } else {
-      room.participants.set(participant.id, {
-        id: participant.id,
-        displayName: participant.displayName,
-        score: participant.score,
-        reconnectToken: newToken,
-        socketIds: new Set([socket.id]),
-        lastReactAt: 0,
-        kickedAt: null,
+  let rotated: string | null;
+  try {
+    rotated = await enqueue(room, async (): Promise<string | null> => {
+      const existing = room.participants.get(participant.id);
+      const newToken = randomUUID();
+      const updated = await prisma.participant.updateMany({
+        where: {
+          id: participant.id,
+          sessionId: session.id,
+          reconnectToken: parsed.data.reconnectToken,
+          session: { pin: parsed.data.pin },
+        },
+        data: {
+          reconnectToken: newToken,
+          rejoinCount: { increment: 1 },
+          lastRejoinAt: new Date(),
+          lastSeenAt: new Date(),
+          kickedAt: null,
+        },
       });
-    }
-    return newToken;
-  });
+      if (updated.count !== 1) return null;
+      restoreSpinnerEligibility(room, participant.id);
+      if (existing) {
+        existing.socketIds.add(socket.id);
+        existing.reconnectToken = newToken;
+        existing.kickedAt = null;
+      } else {
+        room.participants.set(participant.id, {
+          id: participant.id,
+          displayName: participant.displayName,
+          score: participant.score,
+          reconnectToken: newToken,
+          socketIds: new Set([socket.id]),
+          lastReactAt: 0,
+          kickedAt: null,
+        });
+      }
+      return newToken;
+    });
+  } catch {
+    console.error("Participant rejoin persistence failed");
+    cb?.({ ok: false, reason: "session_not_found" });
+    return;
+  }
   if (rotated === null) {
     cb?.({ ok: false, reason: "session_not_found" });
     return;

@@ -18,6 +18,15 @@ function excludedIds(room: RoomRuntime): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
+export function restoreSpinnerEligibility(room: RoomRuntime, participantId: string): void {
+  const excluded = excludedIds(room);
+  if (!excluded.includes(participantId)) return;
+  room.slideState = {
+    ...room.slideState,
+    [SPINNER_EXCLUDED_KEY]: excluded.filter((id) => id !== participantId),
+  };
+}
+
 export const spinnerHandler: SlideHandler = {
   buildResults({ slide }) {
     return Promise.resolve({ slideId: slide.id, aggregate: aggregateSpinner() });
