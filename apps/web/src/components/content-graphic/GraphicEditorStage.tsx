@@ -26,6 +26,10 @@ function rectField(graphic: GraphicContentV1, elementId: string | null): string 
   return `graphic:${constraints.groupId ?? elementId}:rect`;
 }
 
+// Layout-phase invalidation must not warn during server rendering.
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
 function sameGeometry(current: OverlayGeometry, next: OverlayGeometry): boolean {
   return (
     current.slideId === next.slideId &&
@@ -52,7 +56,7 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
   // gesture rectangle in the layout phase, before the first paint of the
   // new document: the portal can never expose hit targets computed for the
   // previous slide, even when two graphics reuse the same element IDs.
-  useLayoutEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     setTemporaryRects(null);
     setGeometry(null);
   }, [slide.id]);

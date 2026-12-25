@@ -2,6 +2,7 @@
 
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEventHandler,
@@ -24,6 +25,10 @@ import { useMediaQuery } from "./use-media-query";
 // non-interactive layer. Reduced motion switches instantly.
 
 const TRANSITION_MS = 200;
+
+// Layout-phase measurement must not warn during server rendering.
+const useIsomorphicLayoutEffect =
+  typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 function SortableGridTile({
   slide,
@@ -255,8 +260,10 @@ export function SlideGridOverlay({
   }, [open, reducedMotion]);
 
   // Column count follows the usable width (after padding and scrollbar) and
-  // recomputes on resize, rotate and zoom while the mode is preserved.
-  useEffect(() => {
+  // recomputes on resize, rotate and zoom while the mode is preserved. The
+  // first measurement runs in the layout phase so the opening paint already
+  // uses the right column count.
+  useIsomorphicLayoutEffect(() => {
     if (!rendered) return;
     const element = measureRef.current;
     if (!element) return;
@@ -270,8 +277,10 @@ export function SlideGridOverlay({
 
   // Modal behavior while open: focus moves to the selected tile (revealed
   // first) or the first tile or the close control, Tab is trapped inside,
-  // Escape closes only the topmost interaction, and the document does not
-  // scroll behind the layer.
+  // Escape closes only the topmost interaction. The editor root is already
+  // height-locked and overflow-hidden, so the document cannot scroll behind
+  // the layer and no body overflow is touched here (the add modal owns that
+  // independently).
   useEffect(() => {
     if (!open || !rendered) return;
     const layer = layerRef.current;
@@ -285,8 +294,6 @@ export function SlideGridOverlay({
         selected ?? layer.querySelector<HTMLElement>("[data-grid-tile]") ?? closeRef.current;
       target?.focus({ preventScroll: true });
     });
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const onKey = (event: KeyboardEvent) => {
       // A higher dialog owns every key while it is open, including the
       // focus trap; an active drag keeps its own Escape cancellation.
@@ -318,7 +325,6 @@ export function SlideGridOverlay({
     return () => {
       cancelAnimationFrame(raf);
       document.removeEventListener("keydown", onKey, true);
-      document.body.style.overflow = previousOverflow;
     };
     // selectedId is read once on entry; selection changes while open happen
     // through tile activation, which closes the layer.
