@@ -34,7 +34,8 @@ export type MediaServiceErrorCode =
   | "MEDIA_DECODE_FAILED"
   | "MEDIA_STORAGE_UNAVAILABLE"
   | "MEDIA_STORAGE_CONFLICT"
-  | "MEDIA_API_DISABLED";
+  | "MEDIA_API_DISABLED"
+  | "METHOD_NOT_ALLOWED";
 
 export class MediaServiceError extends Error {
   readonly code: MediaServiceErrorCode;

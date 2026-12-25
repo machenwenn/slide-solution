@@ -41,6 +41,7 @@ const statuses: Partial<Record<MediaServiceErrorCode, number>> = {
   MEDIA_STORAGE_UNAVAILABLE: 503,
   MEDIA_STORAGE_CONFLICT: 409,
   MEDIA_API_DISABLED: 404,
+  METHOD_NOT_ALLOWED: 405,
 };
 
 export function mediaErrorResponse(error: unknown): Response {

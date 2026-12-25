@@ -59,6 +59,10 @@ Without configuration, both `POST /api/media` and `GET /api/media/{assetId}` ret
 
 The import route rejects a declared `Content-Length` above `MEDIA_MAX_INPUT_BYTES + 1 MiB` before parsing multipart data, then checks the actual file size. The additional 1 MiB is bounded multipart overhead, not extra image capacity. The reverse proxy must enforce the same request-body bound, including for chunked requests or requests without `Content-Length`, and must configure suitable request timeouts. Import rate limits are 60 requests/minute/IP and `MEDIA_IMPORTS_PER_MINUTE` per authenticated user; reads are limited to 120 requests/minute/IP. Excess requests return 429 with `MEDIA_RATE_LIMITED`.
 
+## Collection methods
+
+`GET /api/media` does not list media. When the module is fully enabled it returns 405 with `{ "error": { "code": "METHOD_NOT_ALLOWED", "message": "Use POST /api/media to import an image" } }`, `Allow: POST, OPTIONS`, and `Cache-Control: no-store`. `HEAD /api/media` returns the same status and headers without a body. `OPTIONS /api/media` returns 204 with the same Allow header. Disabled and storage-unconfigured behavior remains the existing 404 `MEDIA_API_DISABLED` and 503 `MEDIA_STORAGE_UNAVAILABLE` respectively. No public listing, redirect, physical deletion route, or media-management page is provided. Application callers use POST only for import and `/api/media/{assetId}` only for authorized reads; the nginx `location /` proxy has no collection-specific interception.
+
 ## Idempotency and files
 
 Migration `20261223050000_media_import_operations` stores the operation key scoped by owner, deck id, SHA-256 payload hash, generated asset/storage ids, state, and error code. An identical retry returns the original descriptor without another decode or file. Different bytes or a different deck with the same owner/key returns `MEDIA_OPERATION_CONFLICT` (409). Identical concurrent retries wait for the existing claim; a stale claim can be replaced only with an optimistic version check. A failed operation can be retried with the same payload and receives a new identity.

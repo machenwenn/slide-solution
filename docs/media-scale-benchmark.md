@@ -1,6 +1,6 @@
 # Media scale benchmark comparison
 
-Baseline: `3fa8dca9e22d81a21df40d062edde4b7d64e878e` (lot 7). Current: lot 8 working tree. Five repetitions per cell on isolated PostgreSQL `d_bench_1`, Chromium, loopback production servers. Values are milliseconds; each cell is median / maximum.
+Baseline: `3fa8dca9e22d81a21df40d062edde4b7d64e878e` (lot 7). Current: `4b1dd0fd1ff98dda63247a80b2e97d8daaf11fa9` (lot 8). Five repetitions per cell on isolated PostgreSQL `d_bench_1`, Chromium, loopback production servers. Values are milliseconds; each cell is median / maximum.
 
 | Mode | Slides | Phase | Baseline median / max | Current median / max |
 |---|---:|---|---:|---:|

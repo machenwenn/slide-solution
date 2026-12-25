@@ -100,6 +100,7 @@ A future numeric graphic version is preserved for reading and receives a localiz
 - Free-layout lot 5 (`5343c0069dfccec8795f96880c334702dcc7c804`): edge-to-edge editor/projection, exact aspect-ratio letterboxing, and stable live overlays. Full CI run `51807972720` is green.
 - Free-layout lot 6 (`9f7cf306a8fe06168f0fc41f46fc88fc0a18b692`): free off-plan geometry, real-rectangle gestures, stable paint/hit order, native object selection, individual numeric editing, and reversible Recenter. Full CI run `51810442468` is green.
 - Free-layout lot 7 (`3fa8dca9e22d81a21df40d062edde4b7d64e878e`): transparent image rendering, focal-editing removal with legacy crop compatibility, centered replacements, exact media/focal Undo/Redo, and editor-only read retry. Full CI run `51813723413` is green.
+- Free-layout lot 8 (`4b1dd0fd1ff98dda63247a80b2e97d8daaf11fa9`): grouped owner-scoped launch media reads, shared validation, stronger snapshot concordance, context-scoped descriptor LRU, legacy inventory, and five-repetition scale benchmarks. Full CI run `51817896167` is green.
 
 ## E2E race found during commit 1 CI
 
