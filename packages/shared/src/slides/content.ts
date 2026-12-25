@@ -142,11 +142,10 @@ export function convertLegacyContentToGraphic(
 export function contentLaunchError(
   data: ContentSlideData,
   imageId: string | null,
-): "image-required" | "media-mismatch" | null {
+): "media-mismatch" | null {
   const graphic = currentGraphic(data.graphic);
   if (!graphic) return null;
   const assetId = graphicAssetId(graphic);
-  if (graphic.preset === "text-image" && !assetId) return "image-required";
   return assetId === imageId ? null : "media-mismatch";
 }
 

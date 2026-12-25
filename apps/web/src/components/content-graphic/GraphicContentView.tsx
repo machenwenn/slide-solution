@@ -19,7 +19,6 @@ export interface GraphicContentViewProps extends GraphicMediaRequest {
   readonly className?: string;
   readonly temporaryRects?: Readonly<Record<string, GraphicRect>>;
   readonly temporaryFocal?: Readonly<Record<string, contentGraphic.GraphicPoint>>;
-  readonly onOverflowChange?: (elementIds: readonly string[]) => void;
   readonly resolveMedia?: GraphicMediaResolver;
 }
 
@@ -32,7 +31,6 @@ export function GraphicContentView({
   className,
   temporaryRects,
   temporaryFocal,
-  onOverflowChange,
   resolveMedia,
 }: GraphicContentViewProps) {
   const graphic = currentGraphic(data.graphic);
@@ -73,7 +71,6 @@ export function GraphicContentView({
         surface={surface}
         temporaryRects={temporaryRects}
         temporaryFocal={temporaryFocal}
-        onOverflowChange={onOverflowChange}
         onMediaAvailabilityChange={onMediaAvailabilityChange}
         className="h-full w-full"
       />

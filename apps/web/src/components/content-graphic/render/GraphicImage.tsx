@@ -91,7 +91,7 @@ export function GraphicImage({
       data-media-state={state}
       role="img"
       aria-label={element.alt}
-      className="absolute overflow-hidden bg-surface-muted"
+      className={`absolute overflow-hidden ${state === "empty" ? "" : "bg-surface-muted"}`}
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
     >
       {state === "error"

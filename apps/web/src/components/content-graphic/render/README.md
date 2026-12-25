@@ -9,10 +9,9 @@
 - `surface`: `editor`, `projector`, `player`, or `thumbnail`; defaults to `editor`.
 - `temporaryRects`: optional logical rectangles keyed by element id. They affect rendering only and never mutate the document.
 - `viewport`: optional available `{ width, height }` in CSS pixels. Without it, the component observes its parent with `ResizeObserver`.
-- `onOverflowChange(ids)`: receives text element ids whose content exceeds their logical rectangles after layout and font loading.
 - `className`: optional class for the outer measured container.
 
-Every element has `data-element-id`. Images additionally expose `data-media-state` as `empty`, `loading`, `ready`, or `error`. Text elements expose `data-overflow="true"` when measured overflow is present. The component has no store, socket, mutation, edit handle, or business-network dependency.
+Every element has `data-element-id`. Images additionally expose `data-media-state` as `empty`, `loading`, `ready`, or `error`. Text keeps its natural line wrapping and may visibly overflow its logical rectangle; only pixels outside the 1600×900 plan are clipped. The component performs no overflow measurement and has no store, socket, mutation, edit handle, or business-network dependency.
 
 The shared package exposes the model as `contentGraphic` and geometry as `imageGeometry`, avoiding root-name collisions.
 
@@ -40,11 +39,10 @@ const resolveMedia = (assetId: string) =>
   document={graphic}
   resolveMedia={resolveMedia}
   viewport={{ width: 1280, height: 720 }}
-  onOverflowChange={(ids) => console.log(ids)}
 />;
 ```
 
-An image element with `assetId: null` is an explicit empty editor zone. Publishing validation belongs to D and must require a real asset for the text-image model. Unknown schema versions throw `GraphicValidationError` with `UNSUPPORTED_SCHEMA_VERSION`; unknown fields and invalid rectangles are rejected rather than stripped.
+An image element with `assetId: null` is an explicit transparent empty zone and performs no media request. Empty and whitespace text remain valid, and visual overflow does not block publishing. Media identity mismatch and unavailable referenced media still block launch. Unknown schema versions throw `GraphicValidationError` with `UNSUPPORTED_SCHEMA_VERSION`; unknown fields and invalid rectangles are rejected rather than stripped.
 
 ## Fixtures and verification
 

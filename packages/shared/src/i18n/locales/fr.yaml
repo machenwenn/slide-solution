@@ -86,13 +86,12 @@ editor.graphic_label_text: Saisissez votre texte ici
 editor.graphic_label_quote: Saisissez une citation marquante
 editor.graphic_label_attribution: Auteur de la citation
 editor.graphic_label_image_alt: Image locale
-editor.graphic_empty_image_allowed: Créez maintenant et ajoutez l’image avant de présenter.
+editor.graphic_empty_image_allowed: Créez maintenant et ajoutez une image plus tard si nécessaire.
 editor.graphic_back: Retour
 editor.graphic_convert: Convertir en graphique
 editor.graphic_conversion_note: Prévisualisez une conversion volontaire. Retour laisse l’original inchangé.
 editor.graphic_conversion_image_incompatible: Une image existante ne peut être conservée qu’avec Texte et image.
 editor.graphic_activation_required: Activez le stockage persistant et les écritures graphiques pour créer ou convertir des diapositives.
-editor.graphic_image_required: Ajoutez une image à chaque diapositive Texte et image avant de présenter.
 editor.graphic_launch_unsupported: Ce graphique ne peut pas être présenté avec le média ou le format actuel.
 editor.graphic_role_title: Titre
 editor.graphic_role_subtitle: Sous-titre
@@ -117,8 +116,6 @@ editor.graphic_y: Y
 editor.graphic_width: Largeur
 editor.graphic_height: Hauteur
 editor.graphic_invert_columns: Inverser les colonnes
-editor.graphic_overflow: Cet objet dépasse de sa zone. Raccourcissez le texte ou redimensionnez l’objet.
-editor.graphic_overflow_launch: L’objet graphique « {element} » déborde sur la diapositive {position}. Corrigez-le avant de présenter.
 editor.graphic_edit_hint: Double-cliquez ou appuyez sur Entrée pour modifier l’objet sélectionné.
 editor.graphic_background: Arrière-plan de la diapositive graphique
 editor.graphic_select_element: Sélectionner {element}
@@ -127,6 +124,7 @@ editor.graphic_resize_corner: Redimensionner {corner}
 editor.graphic_invalid: Certains champs graphiques sont invalides. Les valeurs sont conservées localement et ne sont pas enregistrées.
 editor.graphic_import_image: Importer une image
 editor.graphic_replace_image: Remplacer l’image
+editor.graphic_remove_image: Retirer l’image
 editor.graphic_import_loading: Importation de l’image…
 editor.graphic_import_cancel: Annuler
 editor.graphic_import_retry: Réessayer

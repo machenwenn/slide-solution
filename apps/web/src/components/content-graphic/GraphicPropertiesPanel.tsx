@@ -298,23 +298,6 @@ export function GraphicPropertiesPanel({
           {t("editor.graphic_invert_columns")}
         </Button>
       )}
-      {editor.overflowIds.length > 0 && (
-        <div role="alert" className="rounded-control border border-danger p-2 text-sm text-danger">
-          <p>{t("editor.graphic_overflow")}</p>
-          <ul className="mt-1 flex flex-col gap-1">
-            {editor.overflowIds.map((id) => {
-              const element = graphic.elements[id];
-              return element ? (
-                <li key={id}>
-                  <button type="button" className="underline" onClick={() => editor.selectElement(id)}>
-                    {graphicRoleName(element.role)}
-                  </button>
-                </li>
-              ) : null;
-            })}
-          </ul>
-        </div>
-      )}
       {!selected ? (
         <div className="text-sm text-ink-muted">
           <p>{t("editor.graphic_select_object")}</p>

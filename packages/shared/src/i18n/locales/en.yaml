@@ -87,13 +87,12 @@ editor.graphic_label_text: Write your text here
 editor.graphic_label_quote: Enter a memorable quote
 editor.graphic_label_attribution: Quote author
 editor.graphic_label_image_alt: Local image
-editor.graphic_empty_image_allowed: Create now and add the image later before presenting.
+editor.graphic_empty_image_allowed: Create now and add an image later if needed.
 editor.graphic_back: Back
 editor.graphic_convert: Convert to graphic
 editor.graphic_conversion_note: Preview a voluntary conversion. Back leaves the original unchanged.
 editor.graphic_conversion_image_incompatible: An existing image can only be preserved with Text and image.
 editor.graphic_activation_required: Activate persistent media and graphic writes to create or convert graphic slides.
-editor.graphic_image_required: Add an image to every Text and image slide before presenting.
 editor.graphic_launch_unsupported: This graphic cannot be presented with the current media or format.
 editor.graphic_role_title: Title
 editor.graphic_role_subtitle: Subtitle
@@ -118,8 +117,6 @@ editor.graphic_y: Y
 editor.graphic_width: Width
 editor.graphic_height: Height
 editor.graphic_invert_columns: Invert columns
-editor.graphic_overflow: This object overflows its area. Shorten the text or resize the object.
-editor.graphic_overflow_launch: Graphic object “{element}” overflows on slide {position}. Correct it before presenting.
 editor.graphic_edit_hint: Double-click or press Enter to edit the selected object.
 editor.graphic_background: Graphic slide background
 editor.graphic_select_element: Select {element}
@@ -128,6 +125,7 @@ editor.graphic_resize_corner: Resize {corner}
 editor.graphic_invalid: Some graphic fields need attention. Invalid values are kept locally and are not saved.
 editor.graphic_import_image: Import image
 editor.graphic_replace_image: Replace image
+editor.graphic_remove_image: Remove image
 editor.graphic_import_loading: Importing image…
 editor.graphic_import_cancel: Cancel
 editor.graphic_import_retry: Retry

@@ -6,11 +6,9 @@ export interface GraphicEditorContextValue {
   readonly writesEnabled: boolean;
   readonly selectedElementId: string | null;
   readonly editingElementId: string | null;
-  readonly overflowIds: readonly string[];
   readonly focalPreview: { readonly elementId: string; readonly point: contentGraphic.GraphicPoint } | null;
   readonly selectElement: (id: string | null) => void;
   readonly editElement: (id: string | null) => void;
-  readonly setOverflowIds: (ids: readonly string[]) => void;
   readonly previewFocal: (elementId: string, point: contentGraphic.GraphicPoint | null) => void;
   readonly trackOperation: <T>(promise: Promise<T>) => Promise<T | null>;
   readonly openProperties: () => void;

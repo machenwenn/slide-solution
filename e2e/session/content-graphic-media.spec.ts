@@ -296,6 +296,55 @@ test("association undo and keyboard focal reset are single commands", async ({ b
   expect(image((await readDeck(host)).slides[1]).focal).toEqual({ x: 0.5, y: 0.5 });
 });
 
+test("remove image is atomic, reversible, retained, and launchable while empty", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-media-remove");
+  await createDeckWithSlide(host, "content", "Graphic media removal");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addTextImage(host);
+  await importPhoto(host, PHOTO_A);
+  const assetId = (await readDeck(host)).slides[1]?.imageId;
+  if (!assetId) throw new Error("Missing imported asset");
+  const mediaReads: string[] = [];
+  const deletions: string[] = [];
+  host.on("request", (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === `/api/media/${assetId}` && (request.method() === "GET" || request.method() === "HEAD")) {
+      mediaReads.push(request.url());
+    }
+    if (request.method() === "DELETE") deletions.push(request.url());
+  });
+
+  let saved = waitForSave(host);
+  await host.locator("[data-remove-image]").click();
+  await saved;
+  let slide = (await readDeck(host)).slides[1];
+  expect(slide?.imageId).toBeNull();
+  expect(image(slide).assetId).toBeNull();
+  const empty = host.locator("[data-element-id^='image-'][data-media-state='empty']");
+  await expect(empty).toBeVisible();
+  await expect(empty).not.toHaveClass(/bg-surface-muted/);
+  expect(mediaReads).toEqual([]);
+
+  saved = waitForSave(host);
+  await host.keyboard.press("Control+z");
+  await saved;
+  slide = (await readDeck(host)).slides[1];
+  expect(slide?.imageId).toBe(assetId);
+  expect(image(slide).assetId).toBe(assetId);
+
+  saved = waitForSave(host);
+  await host.keyboard.press("Control+Shift+z");
+  await saved;
+  slide = (await readDeck(host)).slides[1];
+  expect(slide?.imageId).toBeNull();
+  expect(image(slide).assetId).toBeNull();
+  expect((await host.request.get(`/api/media/${assetId}`)).status()).toBe(200);
+  expect(deletions).toEqual([]);
+
+  await host.getByRole("button", { name: "Present", exact: true }).click();
+  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+});
+
 test("another owner cannot associate the first owner's media", async ({ browser }) => {
   const owner = await registerHost(browser, "graphic-media-owner");
   await createDeckWithSlide(owner, "content", "Owner media");

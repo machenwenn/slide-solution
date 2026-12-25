@@ -32,6 +32,8 @@ describe("ContentGraphicRenderer", () => {
     expect(html).toContain("transform:scale(0.8)");
     expect(html).toContain('data-element-id="title"');
     expect(html).toContain('data-media-state="empty"');
+    expect(html).not.toContain("bg-surface-muted");
+    expect(html).not.toContain("data-overflow");
     expect(html).toContain("font-weight:700");
     expect(html).toContain("font-style:italic");
     expect(html).toContain("Bonjour ");
@@ -67,5 +69,19 @@ describe("ContentGraphicRenderer", () => {
     expect(html).toContain("left:999px");
     expect(html).toContain("width:500px");
     expect(graphic).toEqual(before);
+  });
+
+  it("clips off-plan pixels at the logical viewport without moving the object", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(ContentGraphicRenderer, {
+        document: fixture(),
+        resolveMedia,
+        viewport: { width: 1600, height: 900 },
+        temporaryRects: { title: { x: -120, y: -60, width: 400, height: 300 } },
+      }),
+    );
+    expect(html).toContain("left:-120px");
+    expect(html).toContain("top:-60px");
+    expect(html).toMatch(/data-graphic-viewport="true" style="[^"]*overflow:hidden/);
   });
 });

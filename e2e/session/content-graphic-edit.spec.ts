@@ -231,7 +231,7 @@ test("quote gesture moves attribution by the same logical delta", async ({ brows
   expect(afterAttribution.rect.y - beforeAttribution.rect.y).toBeCloseTo(delta.y, 10);
 });
 
-test("present measures an unselected slide and names its overflowing object", async ({ browser }) => {
+test("present allows visible text overflow on an unselected slide", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-overflow");
   await createDeckWithSlide(host, "content", "Graphic overflow");
   await expect(host.getByRole("dialog")).toHaveCount(0);
@@ -243,6 +243,14 @@ test("present measures an unselected slide and names its overflowing object", as
   await text.fill("W".repeat(200));
   await saved;
   await expect(host.getByText("All changes saved")).toBeVisible();
+  const overflowing = host.locator("[data-element-id^='title-']");
+  await expect(overflowing).toHaveCSS("overflow", "visible");
+  await expect(overflowing).not.toHaveAttribute("data-overflow", "true");
+  const dimensions = await overflowing.evaluate((element: HTMLElement) => ({
+    client: element.clientHeight,
+    scroll: element.scrollHeight,
+  }));
+  expect(dimensions.scroll).toBeGreaterThan(dimensions.client);
 
   await host.getByRole("button", { name: "Add slide", exact: true }).click();
   const dialog = host.getByRole("dialog");
@@ -250,9 +258,9 @@ test("present measures an unselected slide and names its overflowing object", as
   await dialog.locator("[data-slide-type='content']").click();
   await added;
   await expect(dialog).toHaveCount(0);
+  await expect(host.getByText(/overflows on slide/)).toHaveCount(0);
   await host.getByRole("button", { name: "Present", exact: true }).click();
-  await expect(host.getByText(/overflows on slide 2/)).toBeVisible();
-  await expect(host).toHaveURL(/\/presentations\/[^/]+$/);
+  await expect(host).toHaveURL(/\/host\/\d{6}$/);
 });
 
 test("invalid numeric input stays local and recovers without an invalid save", async ({ browser }) => {

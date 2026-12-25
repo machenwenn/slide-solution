@@ -31,6 +31,5 @@ export interface ContentGraphicRendererProps {
   readonly temporaryFocal?: Readonly<Record<string, contentGraphic.GraphicPoint>>;
   readonly viewport?: GraphicViewport;
   readonly className?: string;
-  readonly onOverflowChange?: (elementIds: readonly string[]) => void;
   readonly onMediaAvailabilityChange?: (assetId: string, available: boolean) => void;
 }

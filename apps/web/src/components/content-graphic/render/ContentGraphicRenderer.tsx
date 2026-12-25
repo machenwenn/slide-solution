@@ -10,10 +10,6 @@ import type { ContentGraphicRendererProps, GraphicViewport } from "./types";
 const logicalWidth = contentGraphic.GRAPHIC_SURFACE_WIDTH;
 const logicalHeight = contentGraphic.GRAPHIC_SURFACE_HEIGHT;
 
-function hasOverflow(element: Pick<HTMLElement, "scrollWidth" | "scrollHeight" | "clientWidth" | "clientHeight">) {
-  return element.scrollWidth > element.clientWidth + 1 || element.scrollHeight > element.clientHeight + 1;
-}
-
 export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
   const {
     document: graphic,
@@ -23,13 +19,10 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
     temporaryFocal,
     viewport,
     className,
-    onOverflowChange,
     onMediaAvailabilityChange,
   } = props;
   const containerRef = useRef<HTMLDivElement>(null);
-  const textRefs = useRef(new Map<string, HTMLDivElement>());
   const [measured, setMeasured] = useState<GraphicViewport | null>(null);
-  const [overflowIds, setOverflowIds] = useState<readonly string[]>([]);
   const available = viewport ?? measured ?? { width: logicalWidth, height: logicalHeight };
   const scale = Math.max(0, Math.min(available.width / logicalWidth, available.height / logicalHeight));
   const offsetX = (available.width - logicalWidth * scale) / 2;
@@ -48,40 +41,6 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
     return () => observer.disconnect();
   }, [viewport]);
 
-  useEffect(() => {
-    let cancelled = false;
-    let frame = 0;
-    const measure = () => {
-      if (cancelled) return;
-      const next = graphic.elementOrder.filter((id) => {
-        const element = textRefs.current.get(id);
-        return element ? hasOverflow(element) : false;
-      });
-      setOverflowIds((current) =>
-        current.length === next.length && current.every((id, index) => id === next[index])
-          ? current
-          : next,
-      );
-    };
-    const schedule = () => {
-      if (cancelled) return;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(measure);
-    };
-    schedule();
-    if (typeof document !== "undefined" && "fonts" in document) {
-      void document.fonts.ready.then(schedule);
-    }
-    return () => {
-      cancelled = true;
-      cancelAnimationFrame(frame);
-    };
-  }, [graphic, temporaryRects, scale]);
-
-  useEffect(() => {
-    onOverflowChange?.(overflowIds);
-  }, [overflowIds, onOverflowChange]);
-
   return (
     <div
       ref={containerRef}
@@ -96,6 +55,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
           top: offsetY,
           width: logicalWidth * scale,
           height: logicalHeight * scale,
+          overflow: "hidden",
         }}
       >
         <div
@@ -131,12 +91,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
             return (
               <div
                 key={id}
-                ref={(node) => {
-                  if (node) textRefs.current.set(id, node);
-                  else textRefs.current.delete(id);
-                }}
                 data-element-id={id}
-                data-overflow={overflowIds.includes(id) ? "true" : undefined}
                 style={{
                   position: "absolute",
                   left: rect.x,

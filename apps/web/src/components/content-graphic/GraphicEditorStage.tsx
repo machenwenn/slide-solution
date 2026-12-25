@@ -146,7 +146,6 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
         slideId={slide.id}
         temporaryRects={temporaryRects ?? undefined}
         temporaryFocal={editor.focalPreview ? { [editor.focalPreview.elementId]: editor.focalPreview.point } : undefined}
-        onOverflowChange={editor.setOverflowIds}
         className="h-full w-full"
       />
       {overlay}

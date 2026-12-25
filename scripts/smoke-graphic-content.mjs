@@ -70,6 +70,13 @@ function presetData(preset) {
   }));
 }
 
+function emptyPresetData(preset) {
+  return contentDataFromGraphic(contentGraphic.createGraphicPreset(preset, {
+    labels: {},
+    createId: (role) => `empty-${preset}-${role}`,
+  }));
+}
+
 function graphicWithImage(data, assetId) {
   const next = structuredClone(data);
   for (const element of Object.values(next.graphic.elements)) {
@@ -285,7 +292,7 @@ async function main() {
   result = await trpc("decks.addSlide", {
     id: deckId,
     type: "content",
-    data: presetData("text-image"),
+    data: emptyPresetData("text-image"),
     imageId: null,
     structureVersion: deck.structureVersion,
     operationKey: randomUUID(),
@@ -293,12 +300,12 @@ async function main() {
   check("text-image creation does not require an existing image", !!result.data?.id, result.error);
   deck = (await trpcQuery("decks.get", { id: deckId }, cookie)).data;
   const sessionsBefore = await prisma.gameSession.count({ where: { deckId } });
-  const missingImageLaunch = await trpc("sessions.create", launchInput(deck), cookie);
+  const emptyImageLaunch = await trpc("sessions.create", launchInput(deck), cookie);
   check(
-    "launch refuses a text-image slide with no image",
-    missingImageLaunch.error?.data?.code === "BAD_REQUEST" &&
-      (await prisma.gameSession.count({ where: { deckId } })) === sessionsBefore,
-    missingImageLaunch.error,
+    "direct API launch accepts completely empty text and image zones",
+    !!emptyImageLaunch.data?.pin &&
+      (await prisma.gameSession.count({ where: { deckId } })) === sessionsBefore + 1,
+    emptyImageLaunch.error,
   );
 
   result = await trpc("decks.create", { title: "Valid graphic launch" }, cookie);

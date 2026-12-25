@@ -2,10 +2,8 @@
 
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { useRouter } from "next/navigation";
-import { contentLaunchError, currentGraphic, t } from "@slide-solution/shared";
+import { contentLaunchError, t } from "@slide-solution/shared";
 import { useDeckDraft } from "@/lib/deck-draft-context";
-import { graphicRoleName } from "@/lib/graphic-editor-context";
-import { measureGraphicOverflow } from "@/lib/graphic-overflow";
 import { trpc } from "@/lib/trpc";
 import type { DeckSlide, MobileView } from "./editor-types";
 
@@ -16,14 +14,11 @@ export function usePresentationLaunch({
   mobileView,
   setMobileView,
   lastWorkViewRef,
-  isMedium,
   pendingOperationsRef,
   waitForOperations,
   waitForCompositionEnd,
   waitForHistoryActions,
   hasPendingHistoryActions,
-  showGraphicOverflow,
-  openGraphicProperties,
   setSelectedId,
   focusSlideRow,
   setPresenting,
@@ -35,14 +30,11 @@ export function usePresentationLaunch({
   mobileView: MobileView;
   setMobileView: (view: MobileView) => void;
   lastWorkViewRef: RefObject<Exclude<MobileView, "slides">>;
-  isMedium: boolean;
   pendingOperationsRef: RefObject<Set<Promise<unknown>>>;
   waitForOperations: () => Promise<void>;
   waitForCompositionEnd: () => Promise<void>;
   waitForHistoryActions: () => Promise<void>;
   hasPendingHistoryActions: () => boolean;
-  showGraphicOverflow: (slideId: string, elementId: string, ids: readonly string[]) => void;
-  openGraphicProperties: () => void;
   setSelectedId: (id: string | null) => void;
   focusSlideRow: (id: string) => void;
   setPresenting: (presenting: boolean) => void;
@@ -93,28 +85,9 @@ export function usePresentationLaunch({
         if (graphicError) {
           setSelectedId(slideId);
           focusSlideRow(slideId);
-          setLaunchError(t(graphicError === "image-required" ? "editor.graphic_image_required" : "editor.graphic_launch_unsupported"));
+          setLaunchError(t("editor.graphic_launch_unsupported"));
           return;
         }
-      }
-      for (const [index, slideId] of launchDocument.slideOrder.entries()) {
-        const slide = launchDocument.slides[slideId];
-        if (!slide || slide.data.type !== "content") continue;
-        const graphic = currentGraphic(slide.data.graphic);
-        if (!graphic) continue;
-        const overflowIds = await measureGraphicOverflow(graphic);
-        const elementId = overflowIds[0];
-        if (!elementId) continue;
-        const element = graphic.elements[elementId];
-        showGraphicOverflow(slideId, elementId, overflowIds);
-        setSelectedId(slideId);
-        focusSlideRow(slideId);
-        if (!isMedium) openGraphicProperties();
-        setLaunchError(t("editor.graphic_overflow_launch", {
-          element: element ? graphicRoleName(element.role) : elementId,
-          position: index + 1,
-        }));
-        return;
       }
       const slideVersions = Object.fromEntries(
         launchDocument.slideOrder.map((slideId) => [slideId, fresh.slides[slideId]?.version ?? 0]),

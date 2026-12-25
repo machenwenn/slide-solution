@@ -21,7 +21,6 @@ export function useGraphicSelection({
   const { history } = useDeckDraft();
   const [graphicSelection, setGraphicSelection] = useState<GraphicTarget | null>(null);
   const [graphicEditing, setGraphicEditing] = useState<GraphicTarget | null>(null);
-  const [graphicOverflow, setGraphicOverflow] = useState<Record<string, readonly string[]>>({});
   const [graphicFocalPreview, setGraphicFocalPreview] = useState<(GraphicTarget & {
     point: contentGraphic.GraphicPoint;
   }) | null>(null);
@@ -57,17 +56,6 @@ export function useGraphicSelection({
     history.closeGroup();
   }, [history, onOpenProperties, selectedSlideId, writesEnabled]);
 
-  const setCurrentGraphicOverflow = useCallback((ids: readonly string[]) => {
-    if (!selectedSlideId) return;
-    setGraphicOverflow((current) => {
-      const previous = current[selectedSlideId] ?? [];
-      if (previous.length === ids.length && previous.every((id, index) => id === ids[index])) {
-        return current;
-      }
-      return { ...current, [selectedSlideId]: ids };
-    });
-  }, [selectedSlideId]);
-
   const previewGraphicFocal = useCallback((elementId: string, point: contentGraphic.GraphicPoint | null) => {
     if (!selectedSlideId) return;
     setGraphicFocalPreview(point ? { slideId: selectedSlideId, elementId, point } : null);
@@ -78,17 +66,14 @@ export function useGraphicSelection({
     writesEnabled,
     selectedElementId: selectedGraphicElementId,
     editingElementId: selectedGraphicEditingId,
-    overflowIds: selectedSlideId ? graphicOverflow[selectedSlideId] ?? [] : [],
     focalPreview: selectedGraphicFocalPreview,
     selectElement: selectGraphicElement,
     editElement: editGraphicElement,
-    setOverflowIds: setCurrentGraphicOverflow,
     previewFocal: previewGraphicFocal,
     trackOperation,
     openProperties: onOpenProperties,
   }), [
     editGraphicElement,
-    graphicOverflow,
     onOpenProperties,
     previewGraphicFocal,
     selectedGraphicEditingId,
@@ -96,21 +81,15 @@ export function useGraphicSelection({
     selectedGraphicFocalPreview,
     selectedSlideId,
     selectGraphicElement,
-    setCurrentGraphicOverflow,
     trackOperation,
     writesEnabled,
   ]);
 
   const clearFocalPreview = useCallback(() => setGraphicFocalPreview(null), []);
-  const showGraphicOverflow = useCallback((slideId: string, elementId: string, ids: readonly string[]) => {
-    setGraphicSelection({ slideId, elementId });
-    setGraphicOverflow((current) => ({ ...current, [slideId]: ids }));
-  }, []);
 
   return {
     context,
     selectedGraphicElementId,
     clearFocalPreview,
-    showGraphicOverflow,
   };
 }

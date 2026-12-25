@@ -7,7 +7,7 @@ interface GraphicSlideData {
   body: string;
   graphic?: {
     preset?: string;
-    elements?: Record<string, { kind?: string; assetId?: string | null }>;
+    elements?: Record<string, { id?: string; kind?: string; assetId?: string | null }>;
   };
 }
 
@@ -55,6 +55,12 @@ async function addGraphic(host: Page, preset: "title" | "text-image" | "quote"):
   await dialog.locator(`[data-graphic-preset="${preset}"]`).click();
   await created;
   await expect(dialog).toHaveCount(0);
+}
+
+function waitForSave(host: Page) {
+  return host.waitForResponse((response) =>
+    response.url().includes("decks.updateSlide") && response.ok(),
+  );
 }
 
 function watchWrites(host: Page): { writes: string[]; stop: () => void } {
@@ -113,6 +119,8 @@ test("graphic picker cancel writes nothing and all three presets survive reload"
     await host.locator(`[data-slide-row="${slide.id}"]`).click();
     await expect(host.getByText("Select an object on the slide to edit its properties.")).toBeVisible();
   }
+  await host.getByRole("button", { name: "Present", exact: true }).click();
+  await expect(host).toHaveURL(/\/host\/\d{6}$/);
 });
 
 test("conversion preview is read-only and one undo and redo restore exact content", async ({ browser }) => {
@@ -170,12 +178,37 @@ test("conversion preview is read-only and one undo and redo restore exact conten
   expect((await readDeck(host)).slides[0]?.data.graphic?.preset).toBe("quote");
 });
 
-test("present explains and blocks a text-image graphic without an image", async ({ browser }) => {
-  const host = await registerHost(browser, "graphic-launch");
-  await createDeckWithSlide(host, "content", "Graphic launch guard");
+test("all empty presets present without media requests or a gray empty image", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-empty-launch");
+  await createDeckWithSlide(host, "content", "Graphic empty launch");
   await expect(host.getByRole("dialog")).toHaveCount(0);
-  await addGraphic(host, "text-image");
+  for (const preset of ["title", "text-image", "quote"] as const) {
+    await addGraphic(host, preset);
+    const slide = (await readDeck(host)).slides.at(-1);
+    for (const element of Object.values(slide?.data.graphic?.elements ?? {})) {
+      if (element.kind !== "text" || !element.id) continue;
+      const gesture = host.locator(`[data-gesture-id='${element.id}']`);
+      await gesture.dblclick();
+      const input = host.locator(`[data-graphic-text-input^='${element.id}']`);
+      await expect(input).toBeFocused();
+      const saved = waitForSave(host);
+      await input.fill("");
+      await saved;
+      await expect(gesture).toBeVisible();
+    }
+  }
+  const deck = await readDeck(host);
+  const textImage = deck.slides.find((slide) => slide.data.graphic?.preset === "text-image");
+  if (!textImage) throw new Error("Missing empty text-image slide");
+  await host.locator(`[data-slide-row="${textImage.id}"]`).click();
+  const emptyImage = host.locator("[data-element-id^='image-'][data-media-state='empty']");
+  await expect(emptyImage).toBeVisible();
+  await expect(emptyImage).not.toHaveClass(/bg-surface-muted/);
+  const mediaRequests: string[] = [];
+  host.on("request", (request) => {
+    if (new URL(request.url()).pathname.startsWith("/api/media/")) mediaRequests.push(request.url());
+  });
   await host.getByRole("button", { name: "Present", exact: true }).click();
-  await expect(host.getByText("Add an image to every Text and image slide before presenting.")).toBeVisible();
-  await expect(host).toHaveURL(/\/presentations\/[^/]+$/);
+  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  expect(mediaRequests).toEqual([]);
 });

@@ -208,6 +208,26 @@ export function ImagePropertiesPanel({
           }}
         />
       </label>
+      {(element.assetId || slide.imageId) && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={disabled}
+          data-remove-image
+          onClick={() => {
+            cancelImport();
+            commitPatch(
+              "assetId",
+              true,
+              (current, image) => patchGraphicImageElement(current, image.id, { assetId: null }),
+              null,
+            );
+          }}
+        >
+          {t("editor.graphic_remove_image")}
+        </Button>
+      )}
       {status === "loading" && (
         <div role="status" className="flex items-center gap-2 text-sm text-ink-muted">
           <span>{t("editor.graphic_import_loading")}</span>
