@@ -162,7 +162,7 @@ test("direct text, style and numeric editing persist with isolated undo and redo
   expect(slide?.data.title).toBe("Hello 和 😀\nSecond line");
 });
 
-test("pointer movement saves only on commit and column inversion is one command", async ({ browser }) => {
+test("pointer and numeric geometry save on commit and recenter is reversible", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-gesture");
   await createDeckWithSlide(host, "content", "Graphic gestures");
   await expect(host.getByRole("dialog")).toHaveCount(0);
@@ -188,20 +188,86 @@ test("pointer movement saves only on commit and column inversion is one command"
   expect(moved.rect.x).not.toBe(before.rect.x);
   expect(moved.rect.y).not.toBe(before.rect.y);
 
-  const inverted = waitForSave(host);
-  await host.locator("[data-invert-graphic-columns]").click();
-  await inverted;
-  expect((await readDeck(host)).slides[1]?.data.graphic?.imageSide).toBe("left");
+  const image = element((await readDeck(host)).slides[1], "image");
+  await host.getByRole("combobox", { name: "Object to edit" }).selectOption(image.id);
+  for (const [field, value] of [["x", -120], ["y", -60], ["width", 1800], ["height", 1000]] as const) {
+    const saved = waitForSave(host);
+    await host.locator(`[data-graphic-number-field='${image.id}.${field}']`).fill(String(value));
+    await saved;
+  }
+  expect(element((await readDeck(host)).slides[1], "image").rect).toEqual({
+    x: -120,
+    y: -60,
+    width: 1800,
+    height: 1000,
+  });
+
+  const recentered = waitForSave(host);
+  await host.locator("[data-recenter-graphic-element]").click();
+  await recentered;
+  const centered = element((await readDeck(host)).slides[1], "image").rect;
+  expect(centered).toEqual({ x: -100, y: -50, width: 1800, height: 1000 });
   const undone = waitForSave(host);
   await host.keyboard.press("Control+z");
   await undone;
-  const restored = (await readDeck(host)).slides[1];
-  expect(restored?.data.graphic?.imageSide).toBe("right");
-  expect(element(restored, "title").rect).toEqual(moved.rect);
+  expect(element((await readDeck(host)).slides[1], "image").rect).toEqual({
+    x: -120,
+    y: -60,
+    width: 1800,
+    height: 1000,
+  });
   const redone = waitForSave(host);
   await host.keyboard.press("Control+Shift+z");
   await redone;
-  expect((await readDeck(host)).slides[1]?.data.graphic?.imageSide).toBe("left");
+  expect(element((await readDeck(host)).slides[1], "image").rect).toEqual(centered);
+
+  const plan = await host.locator("[data-graphic-viewport='true']").boundingBox();
+  if (!plan) throw new Error("Missing graphic plan");
+  const startOffPlanDrag = { x: plan.x + plan.width * 0.9, y: plan.y + plan.height * 0.95 };
+  const writesBeforeDrag = writes.length;
+  await host.mouse.move(startOffPlanDrag.x, startOffPlanDrag.y);
+  await host.mouse.down();
+  await host.mouse.move(startOffPlanDrag.x - 120, startOffPlanDrag.y - 80, { steps: 8 });
+  expect(writes).toHaveLength(writesBeforeDrag);
+  const dragSaved = waitForSave(host);
+  await host.mouse.up();
+  await dragSaved;
+  expect(writes).toHaveLength(writesBeforeDrag + 1);
+  const dragged = element((await readDeck(host)).slides[1], "image").rect;
+  expect(dragged.x).toBeLessThan(centered.x);
+  expect(dragged.y).toBeLessThan(centered.y);
+  expect(dragged.x).toBeLessThan(0);
+  expect(dragged.y).toBeLessThan(0);
+});
+
+test("viewport changes cancel temporary gestures without a save", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-viewport-cancel");
+  await createDeckWithSlide(host, "content", "Graphic viewport cancel");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addGraphic(host, "title");
+  const before = element((await readDeck(host)).slides[1], "title");
+  const writes: string[] = [];
+  host.on("request", (request) => {
+    if (request.url().includes("decks.updateSlide")) writes.push(request.url());
+  });
+  const gesture = host.locator(`[data-gesture-id='${before.id}']`);
+  const box = await gesture.boundingBox();
+  if (!box) throw new Error("Missing title gesture box");
+  const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await host.mouse.move(start.x, start.y);
+  await host.mouse.down();
+  await host.mouse.move(start.x + 60, start.y + 35, { steps: 8 });
+  await host.setViewportSize({ width: 1000, height: 700 });
+  await host.mouse.up();
+  await host.waitForTimeout(400);
+  expect(writes).toEqual([]);
+  expect(element((await readDeck(host)).slides[1], "title").rect).toEqual(before.rect);
+
+  await host.locator("[data-graphic-object-selector]").selectOption(before.id);
+  const saved = waitForSave(host);
+  await host.locator(`[data-graphic-number-field='${before.id}.x']`).fill("-120");
+  await saved;
+  expect(element((await readDeck(host)).slides[1], "title").rect.x).toBe(-120);
 });
 
 test("quote gesture moves attribution by the same logical delta", async ({ browser }) => {
@@ -229,6 +295,13 @@ test("quote gesture moves attribution by the same logical delta", async ({ brows
   expect(delta.y).not.toBe(0);
   expect(afterAttribution.rect.x - beforeAttribution.rect.x).toBeCloseTo(delta.x, 10);
   expect(afterAttribution.rect.y - beforeAttribution.rect.y).toBeCloseTo(delta.y, 10);
+
+  const numericSave = waitForSave(host);
+  await host.locator(`[data-graphic-number-field='${afterQuote.id}.x']`).fill(String(afterQuote.rect.x + 25));
+  await numericSave;
+  const individuallyMoved = (await readDeck(host)).slides[1];
+  expect(element(individuallyMoved, "quote").rect.x).toBe(afterQuote.rect.x + 25);
+  expect(element(individuallyMoved, "attribution").rect).toEqual(afterAttribution.rect);
 });
 
 test("present allows visible text overflow on an unselected slide", async ({ browser }) => {

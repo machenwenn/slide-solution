@@ -115,7 +115,9 @@ editor.graphic_x: X
 editor.graphic_y: Y
 editor.graphic_width: Breite
 editor.graphic_height: Höhe
-editor.graphic_invert_columns: Spalten umkehren
+editor.graphic_object_selector: Zu bearbeitendes Objekt
+editor.graphic_no_object_selected: Kein Objekt ausgewählt
+editor.graphic_recenter: Zentrieren
 editor.graphic_edit_hint: Doppelklicken Sie oder drücken Sie die Eingabetaste, um das ausgewählte Objekt zu bearbeiten.
 editor.graphic_background: Hintergrund der Grafikfolie
 editor.graphic_select_element: "{element} auswählen"

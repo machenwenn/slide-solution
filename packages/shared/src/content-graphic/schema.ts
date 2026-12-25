@@ -7,6 +7,8 @@ export const GRAPHIC_TITLE_MAX_LENGTH = 200;
 export const GRAPHIC_TEXT_MAX_LENGTH = 5000;
 export const GRAPHIC_PARAGRAPHS_MAX = 200;
 export const GRAPHIC_SEGMENTS_PER_PARAGRAPH_MAX = 500;
+export const GRAPHIC_COORDINATE_LIMIT = 1_000_000;
+export const GRAPHIC_DIMENSION_LIMIT = 100_000;
 
 const finiteNumber = z.number().finite();
 const elementIdSchema = z
@@ -129,17 +131,17 @@ export const graphicContentV1Schema = z
       const right = element.rect.x + element.rect.width;
       const bottom = element.rect.y + element.rect.height;
       if (
-        element.rect.x < 0 ||
-        element.rect.y < 0 ||
+        Math.abs(element.rect.x) > GRAPHIC_COORDINATE_LIMIT ||
+        Math.abs(element.rect.y) > GRAPHIC_COORDINATE_LIMIT ||
+        element.rect.width > GRAPHIC_DIMENSION_LIMIT ||
+        element.rect.height > GRAPHIC_DIMENSION_LIMIT ||
         !Number.isFinite(right) ||
-        !Number.isFinite(bottom) ||
-        right > GRAPHIC_SURFACE_WIDTH ||
-        bottom > GRAPHIC_SURFACE_HEIGHT
+        !Number.isFinite(bottom)
       ) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: [...path, "rect"],
-          message: `Element must stay inside ${GRAPHIC_SURFACE_WIDTH}x${GRAPHIC_SURFACE_HEIGHT}`,
+          message: "Element exceeds the technical geometry bounds",
         });
       }
       if (element.kind === "image") {

@@ -115,7 +115,9 @@ editor.graphic_x: X
 editor.graphic_y: Y
 editor.graphic_width: Largeur
 editor.graphic_height: Hauteur
-editor.graphic_invert_columns: Inverser les colonnes
+editor.graphic_object_selector: Objet à modifier
+editor.graphic_no_object_selected: Aucun objet sélectionné
+editor.graphic_recenter: Recentrer
 editor.graphic_edit_hint: Double-cliquez ou appuyez sur Entrée pour modifier l’objet sélectionné.
 editor.graphic_background: Arrière-plan de la diapositive graphique
 editor.graphic_select_element: Sélectionner {element}

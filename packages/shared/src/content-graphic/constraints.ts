@@ -1,6 +1,10 @@
-import type { GraphicContentV1, GraphicRect } from "./schema";
+import {
+  GRAPHIC_COORDINATE_LIMIT,
+  GRAPHIC_DIMENSION_LIMIT,
+  type GraphicContentV1,
+  type GraphicRect,
+} from "./schema";
 
-export const GRAPHIC_SURFACE_MARGIN = 64;
 export const GRAPHIC_COLUMN_LAYOUT = {
   leftX: 80,
   rightX: 840,
@@ -8,6 +12,13 @@ export const GRAPHIC_COLUMN_LAYOUT = {
   width: 680,
   height: 600,
 } as const;
+
+export const GRAPHIC_TECHNICAL_ZONE: GraphicRect = {
+  x: -GRAPHIC_COORDINATE_LIMIT,
+  y: -GRAPHIC_COORDINATE_LIMIT,
+  width: GRAPHIC_COORDINATE_LIMIT * 2 + GRAPHIC_DIMENSION_LIMIT,
+  height: GRAPHIC_COORDINATE_LIMIT * 2 + GRAPHIC_DIMENSION_LIMIT,
+};
 
 export const GRAPHIC_ROLE_MINIMUMS = {
   title: { width: 240, height: 64 },
@@ -31,23 +42,6 @@ export interface GraphicElementConstraints {
   };
 }
 
-const surfaceZone: GraphicRect = {
-  x: GRAPHIC_SURFACE_MARGIN,
-  y: GRAPHIC_SURFACE_MARGIN,
-  width: 1600 - GRAPHIC_SURFACE_MARGIN * 2,
-  height: 900 - GRAPHIC_SURFACE_MARGIN * 2,
-};
-
-function columnZone(side: "left" | "right"): GraphicRect {
-  const x = side === "left" ? GRAPHIC_COLUMN_LAYOUT.leftX : GRAPHIC_COLUMN_LAYOUT.rightX;
-  return {
-    x: x - 16,
-    y: GRAPHIC_COLUMN_LAYOUT.y - 40,
-    width: GRAPHIC_COLUMN_LAYOUT.width + 32,
-    height: GRAPHIC_COLUMN_LAYOUT.height + 80,
-  };
-}
-
 export function getElementConstraints(
   graphic: GraphicContentV1,
   elementId: string,
@@ -57,28 +51,16 @@ export function getElementConstraints(
     throw new RangeError(`Unknown graphic element: ${elementId}`);
   }
   const minimum = GRAPHIC_ROLE_MINIMUMS[element.role];
-  let zone = surfaceZone;
-  let groupId: string | null = null;
-  let resize = true;
-
-  if (graphic.preset === "quote") {
-    groupId = "quote-group";
-    resize = false;
-  } else if (graphic.preset === "text-image" && element.role !== "title") {
-    const imageOnLeft = graphic.imageSide === "left";
-    const elementOnLeft = element.kind === "image" ? imageOnLeft : !imageOnLeft;
-    zone = columnZone(elementOnLeft ? "left" : "right");
-  }
 
   return {
     id: element.id,
-    zone: { ...zone },
+    zone: { ...GRAPHIC_TECHNICAL_ZONE },
     minWidth: minimum.width,
     minHeight: minimum.height,
-    groupId,
+    groupId: graphic.preset === "quote" ? "quote-group" : null,
     operations: {
       move: true,
-      resize,
+      resize: true,
       ratioLockable: element.kind === "image",
     },
   };

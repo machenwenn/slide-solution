@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { contentGraphic, currentGraphic, t } from "@slide-solution/shared";
 import { graphicRoleName, useGraphicEditor } from "@/lib/graphic-editor-context";
-import { patchGraphicRects } from "@/lib/graphic-editing";
+import { graphicElementText, patchGraphicRects } from "@/lib/graphic-editing";
 import type { EditorSlide } from "@/components/slides/types";
 import { GraphicContentView } from "./GraphicContentView";
 import { GraphicGestureOverlay } from "./gestures/GraphicGestureOverlay";
@@ -33,6 +33,7 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
   const [geometry, setGeometry] = useState<OverlayGeometry | null>(null);
 
   useEffect(() => {
+    let frame: number | null = null;
     const update = () => {
       const element = containerRef.current?.querySelector<HTMLElement>("[data-graphic-viewport='true']");
       if (!element) return;
@@ -51,30 +52,47 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
             x: rect.left,
             y: rect.top,
             width: rect.width,
-            height: rect.width * contentGraphic.GRAPHIC_SURFACE_HEIGHT / contentGraphic.GRAPHIC_SURFACE_WIDTH,
+            height: rect.height,
           },
         },
         clipPath: `inset(${rect.top}px ${window.innerWidth - rect.right}px ${window.innerHeight - rect.bottom}px ${rect.left}px)`,
       };
       setGeometry((current) => JSON.stringify(current) === JSON.stringify(next) ? current : next);
     };
-    update();
-    const frame = requestAnimationFrame(update);
-    const observer = new ResizeObserver(update);
-    if (containerRef.current) observer.observe(containerRef.current);
-    window.addEventListener("resize", update);
-    document.addEventListener("scroll", update, true);
-    return () => {
-      cancelAnimationFrame(frame);
-      observer.disconnect();
-      window.removeEventListener("resize", update);
-      document.removeEventListener("scroll", update, true);
+    const schedule = () => {
+      if (frame !== null) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        update();
+      });
     };
-  }, [slide.id]);
+    schedule();
+    const observer = new ResizeObserver(schedule);
+    const container = containerRef.current;
+    if (container) {
+      observer.observe(container);
+      if (container.parentElement) observer.observe(container.parentElement);
+    }
+    const visualViewport = window.visualViewport;
+    window.addEventListener("resize", schedule);
+    window.addEventListener("focus", schedule);
+    document.addEventListener("scroll", schedule, true);
+    visualViewport?.addEventListener("resize", schedule);
+    visualViewport?.addEventListener("scroll", schedule);
+    return () => {
+      if (frame !== null) cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("focus", schedule);
+      document.removeEventListener("scroll", schedule, true);
+      visualViewport?.removeEventListener("resize", schedule);
+      visualViewport?.removeEventListener("scroll", schedule);
+    };
+  }, [slide.id, editor.selectedElementId, editor.editingElementId]);
 
   const items = useMemo(() => {
     if (!graphic) return [];
-    return graphic.elementOrder.flatMap((id) => {
+    return contentGraphic.graphicHitTestOrder(graphic).reverse().flatMap((id) => {
       const element = graphic.elements[id];
       if (!element) return [];
       const constraints = contentGraphic.getElementConstraints(graphic, id);
@@ -86,6 +104,7 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
         minHeight: constraints.minHeight,
         groupId: constraints.groupId,
         operations: constraints.operations,
+        hitTest: element.kind !== "text" || graphicElementText(element).trim().length > 0,
       }];
     });
   }, [graphic]);

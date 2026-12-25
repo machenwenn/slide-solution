@@ -31,10 +31,18 @@ A future numeric graphic version is preserved for reading and receives a localiz
 
 ## Direct editing and properties
 
-- C's gesture overlay is mounted only in the deck editor. A fixed, clipped portal aligns it with A's real logical viewport; the height is derived at exactly 1600×900 to avoid aspect-ratio errors from nested CSS rounding. Pointer and keyboard previews stay in temporary rectangles and reach the store only once on commit. Projector and player never mount the overlay.
+- C's gesture overlay is mounted only in the deck editor. A fixed, clipped portal aligns it with A's real displayed rectangle and converts horizontal and vertical scales independently. Pointer and keyboard previews stay in temporary rectangles and reach the store only once on commit. Projector and player never mount the overlay.
 - Structured text editing preserves segment styles outside the edited range and supports accents, Chinese, emoji, newlines, and IME composition. No HTML is persisted. Font size, color, alignment, bold, italic, and logical rectangle fields use the same store commit path as gestures. Invalid numeric drafts remain visible but are not sent; the stage keeps the last valid rendering.
-- History keys include object id and field, so typing in separate objects or properties does not merge. Selection changes close the group. Quote movement includes attribution, column inversion is one isolated command, and the existing global Undo/Redo queue remains the only replay path. Mobile properties open from the selected object and returning to Preview preserves that selection.
-- Text retains natural wrapping and may visibly overflow its logical rectangle without warnings, automatic resizing, sequential measurement, or a launch guard. The displayed 1600×900 plan clips only pixels outside its boundary. Empty objects remain in the document and selectable in the editor.
+- History keys include object id and field, so typing in separate objects or properties does not merge. Selection changes close the group. Quote pointer movement includes attribution, while numeric fields act on the selected object individually. The existing global Undo/Redo queue remains the only replay path. Mobile properties open from the selected object and returning to Preview preserves that selection.
+- Text retains natural wrapping and may visibly overflow its logical rectangle without warnings, automatic resizing, sequential measurement, or a launch guard. The displayed 1600×900 plan clips only pixels outside its boundary. Empty objects remain in the document and selectable through the native object selector.
+
+## Free geometry and layers
+
+- Rectangles may have negative coordinates, lie wholly or partly outside the plan, and exceed 1600×900. Validation retains finite values, positive dimensions, and explicit technical bounds of ±1,000,000 logical coordinate units and 100,000 logical dimension units. Gestures and numeric fields retain role-specific manipulation minimums. Former surface and column zones no longer confine movement or resizing.
+- Geometry uses the actual DOM rectangle, including its real height. Resize, ancestor scroll, panel/origin changes, window focus, and `visualViewport` changes schedule frame-coalesced measurements with complete listener cleanup. A viewport change during a gesture cancels the temporary preview without writing.
+- A shared ordering helper paints images first and text second, preserving `elementOrder` within each family; hit testing traverses the reverse order. Empty text remains visible but does not intercept pointers. The compact native selector provides keyboard and touch access to empty, covered, and off-screen objects.
+- Numeric rectangle fields and Recenter modify only the selected object. Recenter preserves dimensions and content, uses `x=(1600-width)/2` and `y=(900-height)/2` even for negative results, and creates one reversible command. Quote gestures remain grouped by default. The column-inversion UI is removed; its shared transformation and old `imageSide`/position reading remain available for compatibility.
+- Older validators can reject newly allowed off-plan geometry. Application rollback must retain this compatible reader and must not restore surface/column validation or strip `graphic`.
 
 ## Edge-to-edge preview and projection
 
@@ -78,6 +86,7 @@ A future numeric graphic version is preserved for reading and receives a localiz
 - Commit 6 (`38dfef76f48c47aac14c60dac2fb8ed162429943`): responsive measurement correction, real restart proof, integrated desktop/mobile captures, socket/HTTP privacy proofs, and base/D plus graphic 100/500-slide acceptance results. Full CI run `51454256008` is green, including all 151 E2E tests.
 - Free-layout lot 3 (`142b7e661ceb7376c73b1b0547586237621eacf0`): empty text/image launch, natural overflow with plan-only clipping, and atomic reversible image removal. Full CI run `51802633568` is green.
 - Free-layout lot 4 (`e164369baba956e8470e72aff5519d38b9b337de`): content duration removed from editor and live playback, legacy values normalized only on the next write, and historical snapshots preserved. Full CI run `51805871005` is green.
+- Free-layout lot 5 (`5343c0069dfccec8795f96880c334702dcc7c804`): edge-to-edge editor/projection, exact aspect-ratio letterboxing, and stable live overlays. Full CI run `51807972720` is green.
 
 ## E2E race found during commit 1 CI
 

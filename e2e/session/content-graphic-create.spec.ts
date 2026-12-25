@@ -211,6 +211,10 @@ test("all empty presets present without media requests or a gray empty image", a
       const saved = waitForSave(host);
       await input.fill("");
       await saved;
+      const selector = host.locator("[data-graphic-object-selector]");
+      await selector.selectOption("");
+      await selector.selectOption(element.id);
+      await expect(input).toBeVisible();
       await expect(gesture).toBeVisible();
     }
   }

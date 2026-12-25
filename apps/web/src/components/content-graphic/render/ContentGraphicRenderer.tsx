@@ -77,7 +77,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
             fontFamily: GRAPHIC_FONT_FAMILY,
           }}
         >
-          {graphic.elementOrder.map((id) => {
+          {contentGraphic.graphicPaintOrder(graphic).map((id) => {
             const element = graphic.elements[id];
             if (!element) return null;
             const rect = temporaryRects?.[id] ?? element.rect;

@@ -1,3 +1,4 @@
+import { contentGraphic } from "@slide-solution/shared";
 import { describe, expect, it } from "vitest";
 import {
   clientDeltaToLogical,
@@ -20,7 +21,7 @@ function item(id: string, overrides: Partial<GestureItem> = {}): GestureItem {
   return {
     id,
     rect: { x: 100, y: 100, width: 200, height: 100 },
-    zone: { x: 0, y: 0, width: 1600, height: 900 },
+    zone: contentGraphic.GRAPHIC_TECHNICAL_ZONE,
     minWidth: 50,
     minHeight: 40,
     groupId: null,
@@ -37,13 +38,10 @@ describe("gesture coordinate conversion", () => {
     expect(clientDeltaToLogical(offset, { x: 30, y: 15 })).toEqual({ x: 60, y: 30 });
   });
 
-  it("rejects non-uniform scaling", () => {
-    expect(() =>
-      clientToLogicalPoint(
-        { ...viewport, content: { x: 0, y: 0, width: 800, height: 400 } },
-        { x: 0, y: 0 },
-      ),
-    ).toThrow(RangeError);
+  it("uses independent horizontal and vertical scales for real rectangle rounding", () => {
+    const rounded = { ...viewport, content: { x: 10, y: 20, width: 800, height: 400 } };
+    expect(clientToLogicalPoint(rounded, { x: 410, y: 220 })).toEqual({ x: 800, y: 450 });
+    expect(clientDeltaToLogical(rounded, { x: 80, y: 40 })).toEqual({ x: 160, y: 90 });
   });
 
   it("maps logical rectangles back to the displayed content", () => {
@@ -76,7 +74,7 @@ describe("move transformations", () => {
     expect(items).toEqual(before);
   });
 
-  it("bounds a group by its most constrained member", () => {
+  it("moves a group by the same delta beyond the plan and column boundaries", () => {
     const items = [
       item("quote", {
         rect: { x: 100, y: 100, width: 500, height: 100 },
@@ -84,13 +82,23 @@ describe("move transformations", () => {
       }),
       item("attribution", {
         rect: { x: 100, y: 250, width: 200, height: 50 },
-        zone: { x: 0, y: 0, width: 400, height: 900 },
         groupId: "quote-group",
       }),
     ];
-    const result = moveItemsByLogicalDelta(items, "quote", { x: 500, y: 20 });
-    expect(result.quote).toMatchObject({ x: 200, y: 120 });
-    expect(result.attribution).toMatchObject({ x: 200, y: 270 });
+    const result = moveItemsByLogicalDelta(items, "quote", { x: 500, y: -200 });
+    expect(result.quote).toMatchObject({ x: 600, y: -100 });
+    expect(result.attribution).toMatchObject({ x: 600, y: 50 });
+  });
+
+  it("keeps the required off-plan visible intersection", () => {
+    const rect = item("a", { rect: { x: -120, y: -60, width: 400, height: 300 } }).rect;
+    const visibleWidth = Math.min(1600, rect.x + rect.width) - Math.max(0, rect.x);
+    const visibleHeight = Math.min(900, rect.y + rect.height) - Math.max(0, rect.y);
+    expect({ visibleWidth, visibleHeight }).toEqual({ visibleWidth: 280, visibleHeight: 240 });
+    expect(moveItemsByLogicalDelta([item("a", { rect })], "a", { x: -500, y: -400 }).a).toMatchObject({
+      x: -620,
+      y: -460,
+    });
   });
 
   it("does not move disabled items", () => {

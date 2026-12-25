@@ -41,6 +41,24 @@ describe("ContentGraphicRenderer", () => {
     expect(html).toContain("<br/>");
   });
 
+  it("paints images before text while preserving order within each family", () => {
+    const graphic = fixture();
+    graphic.elementOrder = ["title", "text", "image"];
+    const html = renderToStaticMarkup(
+      React.createElement(ContentGraphicRenderer, {
+        document: graphic,
+        resolveMedia,
+        viewport: { width: 1600, height: 900 },
+      }),
+    );
+    const image = html.indexOf('data-element-id="image"');
+    const title = html.indexOf('data-element-id="title"');
+    const text = html.indexOf('data-element-id="text"');
+    expect(image).toBeGreaterThanOrEqual(0);
+    expect(image).toBeLessThan(title);
+    expect(title).toBeLessThan(text);
+  });
+
   it("centers the logical surface inside a 4:3 viewport", () => {
     const html = renderToStaticMarkup(
       React.createElement(ContentGraphicRenderer, {
@@ -83,5 +101,8 @@ describe("ContentGraphicRenderer", () => {
     expect(html).toContain("left:-120px");
     expect(html).toContain("top:-60px");
     expect(html).toMatch(/data-graphic-viewport="true" style="[^"]*overflow:hidden/);
+    const rect = { x: -120, y: -60, width: 400, height: 300 };
+    expect(Math.min(1600, rect.x + rect.width) - Math.max(0, rect.x)).toBe(280);
+    expect(Math.min(900, rect.y + rect.height) - Math.max(0, rect.y)).toBe(240);
   });
 });

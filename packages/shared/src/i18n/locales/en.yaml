@@ -116,7 +116,9 @@ editor.graphic_x: X
 editor.graphic_y: Y
 editor.graphic_width: Width
 editor.graphic_height: Height
-editor.graphic_invert_columns: Invert columns
+editor.graphic_object_selector: Object to edit
+editor.graphic_no_object_selected: No object selected
+editor.graphic_recenter: Recenter
 editor.graphic_edit_hint: Double-click or press Enter to edit the selected object.
 editor.graphic_background: Graphic slide background
 editor.graphic_select_element: Select {element}

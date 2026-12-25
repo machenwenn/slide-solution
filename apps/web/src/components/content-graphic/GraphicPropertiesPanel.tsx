@@ -11,7 +11,6 @@ import { useDeckDraft } from "@/lib/deck-draft-context";
 import { graphicRoleName, useGraphicEditor } from "@/lib/graphic-editor-context";
 import {
   graphicElementText,
-  moveGraphicElementTo,
   patchGraphicRects,
   patchGraphicTextElement,
   patchGraphicTextRange,
@@ -93,9 +92,7 @@ function RectFields({
   const group = constraints.groupId ?? element.id;
   const update = (field: RectField, value: number) => {
     const rect = { ...element.rect, [field]: value };
-    const next = constraints.groupId
-      ? moveGraphicElementTo(graphic, element.id, rect)
-      : patchGraphicRects(graphic, { [element.id]: rect });
+    const next = patchGraphicRects(graphic, { [element.id]: rect });
     commit(next, [`graphic:${group}:rect.${field}`], false);
   };
   const fields: readonly { id: RectField; label: string }[] = [
@@ -116,7 +113,8 @@ function RectFields({
               label={field.label}
               dataField={`${element.id}.${field.id}`}
               disabled={disabled || (field.id !== "x" && field.id !== "y" && !constraints.operations.resize)}
-              min={field.id === "width" ? constraints.minWidth : field.id === "height" ? constraints.minHeight : undefined}
+              min={field.id === "width" ? constraints.minWidth : field.id === "height" ? constraints.minHeight : -contentGraphic.GRAPHIC_COORDINATE_LIMIT}
+              max={field.id === "width" || field.id === "height" ? contentGraphic.GRAPHIC_DIMENSION_LIMIT : contentGraphic.GRAPHIC_COORDINATE_LIMIT}
               onValue={(value) => update(field.id, value)}
               onBlur={() => history.closeGroup()}
             />
@@ -266,17 +264,23 @@ export function GraphicPropertiesPanel({
     <div className="flex flex-col gap-4">
       {disabled && <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_readonly")}</p>}
       {!currentGraphic(data.graphic) && <p role="alert" className="text-sm text-danger">{t("editor.graphic_invalid")}</p>}
-      {graphic.preset === "text-image" && (
-        <Button
-          type="button"
-          variant="outline"
-          data-invert-graphic-columns
+      <label className="flex flex-col gap-1 text-sm">
+        {t("editor.graphic_object_selector")}
+        <select
+          aria-label={t("editor.graphic_object_selector")}
+          data-graphic-object-selector
+          value={selected?.id ?? ""}
           disabled={disabled}
-          onClick={() => commit(contentGraphic.invertTextImageColumns(graphic), ["graphic:imageSide"])}
+          onChange={(event) => editor.selectElement(event.target.value || null)}
+          className="min-h-11 rounded-control border border-line-strong bg-surface px-2 py-2 text-ink"
         >
-          {t("editor.graphic_invert_columns")}
-        </Button>
-      )}
+          <option value="">{t("editor.graphic_no_object_selected")}</option>
+          {graphic.elementOrder.map((id) => {
+            const element = graphic.elements[id];
+            return element ? <option key={id} value={id}>{graphicRoleName(element.role)}</option> : null;
+          })}
+        </select>
+      </label>
       {!selected ? (
         <div className="text-sm text-ink-muted">
           <p>{t("editor.graphic_select_object")}</p>
@@ -285,6 +289,24 @@ export function GraphicPropertiesPanel({
       ) : (
         <section key={selected.id} className="flex flex-col gap-3 border-t border-line pt-3" aria-label={t("editor.graphic_properties")}>
           <h3 className="font-semibold text-ink">{graphicRoleName(selected.role)}</h3>
+          <Button
+            type="button"
+            variant="outline"
+            data-recenter-graphic-element
+            disabled={disabled}
+            onClick={() => commit(
+              patchGraphicRects(graphic, {
+                [selected.id]: {
+                  ...selected.rect,
+                  x: (contentGraphic.GRAPHIC_SURFACE_WIDTH - selected.rect.width) / 2,
+                  y: (contentGraphic.GRAPHIC_SURFACE_HEIGHT - selected.rect.height) / 2,
+                },
+              }),
+              [`graphic:${selected.id}:recenter`],
+            )}
+          >
+            {t("editor.graphic_recenter")}
+          </Button>
           {selected.kind === "text" ? (
             <TextProperties
               graphic={graphic}
