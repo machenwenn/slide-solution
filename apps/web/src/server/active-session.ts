@@ -3,40 +3,64 @@ import { isEndedSessionViewable, type SessionStatus } from "@slide-solution/shar
 import { prisma } from "./db";
 import { endedSessionGraceMs } from "./ended-grace";
 
-/**
- * Session lookup for the /host/[pin] and /s/[pin] server pages.
- *
- * - Unknown or malformed PIN -> null (the pages answer 404).
- * - The most recent session with this PIN decides: while open, the page
- *   renders; once ended, it stays viewable (thank-you screen) only within
- *   ENDED_SESSION_GRACE_MS of endedAt, then it 404s like an unknown PIN.
- * - PINs are unique only among OPEN sessions (partial unique index), and an
- *   open session is always the most recent one for its PIN.
- */
-export async function findSessionPageView(pin: string, requiredHostId?: string) {
-  if (!/^\d{6}$/.test(pin)) return null;
-  const session = await prisma.gameSession.findFirst({
-    where: { pin },
-    orderBy: { id: "desc" },
-    select: { id: true, hostId: true, pin: true, status: true, endedAt: true },
-  });
-  // Resolve the current PIN before checking ownership, even during the grace period.
-  if (!session || (requiredHostId !== undefined && session.hostId !== requiredHostId)) return null;
+const pageViewSelect = {
+  id: true,
+  hostId: true,
+  pin: true,
+  status: true,
+  endedAt: true,
+} as const;
+
+interface SessionPageRow {
+  id: string;
+  hostId: string;
+  pin: string;
+  status: SessionStatus;
+  endedAt: Date | null;
+}
+
+function toPageView(session: SessionPageRow | null, requiredHostId?: string) {
+  if (!session || (requiredHostId !== undefined && session.hostId !== requiredHostId)) {
+    return null;
+  }
   if (
-    session.status === ("ended" as SessionStatus) &&
+    session.status === "ended" &&
     !isEndedSessionViewable(session.endedAt?.getTime() ?? null, Date.now(), endedSessionGraceMs())
   ) {
     return null;
   }
-  const { id, status, endedAt } = session;
+  const { id, pin, status, endedAt } = session;
   return { id, pin, status, endedAt };
 }
 
-/**
- * Same lookup, restricted to sessions launched by userId (GameSession.hostId).
- * Used by /host/[pin] so a logged-in non-owner gets the same 404 as an
- * unknown PIN (no session-existence leak).
- */
+export async function findSessionPageView(pin: string, requiredHostId?: string) {
+  if (!/^\d{6}$/.test(pin)) return null;
+  const openSession = await prisma.gameSession.findFirst({
+    where: { pin, status: { not: "ended" } },
+    orderBy: { createdAt: "desc" },
+    select: pageViewSelect,
+  });
+  const session = openSession ?? await prisma.gameSession.findFirst({
+    where: { pin, status: "ended" },
+    orderBy: { endedAt: "desc" },
+    select: pageViewSelect,
+  });
+  return toPageView(session, requiredHostId);
+}
+
+export async function findSessionPageViewById(sessionId: string, requiredHostId?: string) {
+  if (sessionId.length === 0 || sessionId.length > 128) return null;
+  const session = await prisma.gameSession.findFirst({
+    where: { id: sessionId },
+    select: pageViewSelect,
+  });
+  return toPageView(session, requiredHostId);
+}
+
 export function findOwnedSessionPageView(pin: string, userId: string) {
   return findSessionPageView(pin, userId);
+}
+
+export function findOwnedSessionPageViewById(sessionId: string, userId: string) {
+  return findSessionPageViewById(sessionId, userId);
 }

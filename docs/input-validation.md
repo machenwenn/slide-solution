@@ -19,6 +19,7 @@ All boundaries reject before mutation. Transport limits run before Zod or other 
 | Reconnect tokens | 1–200 characters |
 | Structural idempotency keys | 1–128 characters |
 | PIN | Exactly 6 ASCII digits |
+| Historical session reads and exports | `sessionId` 1–128 plus authenticated `hostId`; no PIN fallback |
 | Email / password | Email max 255; password 8–128 (current password 1–128) |
 | Account display name | Max 40; participant display name 1–30 after trimming |
 | Deck title | 1–50 after trimming |
@@ -60,7 +61,7 @@ Numbers use integer and range checks where required; graphic geometry uses finit
 
 ## Verification
 
-`packages/shared/src/input-limits.test.ts` covers exact/overflow IDs and collections, response arrays, deep and wide graphic JSON, and Chinese text at the code-point boundary. `apps/web/src/server/http-input.test.ts` covers exact/overflow chunked tRPC bodies, invalid lengths and long URLs. Existing document, slide, graphic, router and realtime suites cover backward compatibility and rejection without partial writes.
+`packages/shared/src/input-limits.test.ts` covers exact/overflow IDs and collections, response arrays, deep and wide graphic JSON, and Chinese text at the code-point boundary. `apps/web/src/server/http-input.test.ts` covers exact/overflow chunked tRPC bodies, invalid lengths and long URLs. Existing document, slide, graphic, router and realtime suites cover backward compatibility and rejection without partial writes. `apps/web/src/server/routers/sessions.test.ts` covers two same-PIN exports, deleted decks and third-party hosts; `apps/web/src/server/active-session.test.ts` covers exact-ID resolution; `packages/shared/src/csv.test.ts` covers formula variants, controls, Unicode and numeric cells.
 
 ## Zod advisory and compatibility
 

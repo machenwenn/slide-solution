@@ -13,10 +13,29 @@ describe("csvEscape", () => {
     expect(csvEscape('say "hi"')).toBe('"say ""hi"""');
     expect(csvEscape("line1\nline2")).toBe('"line1\nline2"');
   });
+
+  it("neutralizes formula prefixes after whitespace, controls and fullwidth variants", () => {
+    expect(csvEscape("=1+1")).toBe("'=1+1");
+    expect(csvEscape("  @command")).toBe("'  @command");
+    expect(csvEscape("\t-2")).toBe("'\t-2");
+    expect(csvEscape("　＋SUM")).toBe("'　＋SUM");
+    expect(csvEscape("＝1+1")).toBe("'＝1+1");
+    expect(csvEscape("－2")).toBe("'－2");
+    expect(csvEscape("＠command")).toBe("'＠command");
+    expect(csvEscape("\uFEFF@command")).toBe("'\uFEFF@command");
+  });
+
+  it("treats leading tabs and line breaks as risky and preserves plain text", () => {
+    expect(csvEscape("\tplain")).toBe("'\tplain");
+    expect(csvEscape("\r\nplain")).toBe('"\'\r\nplain"');
+    expect(csvEscape("  plain")).toBe("  plain");
+    expect(csvEscape("plain = text")).toBe("plain = text");
+  });
 });
 
 describe("buildSessionCsv", () => {
   const input = {
+    sessionId: "session-1",
     pin: "123456",
     deckTitle: "Demo, deck",
     exportedAt: "2026-01-01T00:00:00.000Z",
@@ -53,6 +72,7 @@ describe("buildSessionCsv", () => {
 
   it("emits session metadata with escaped deck title", () => {
     const csv = buildSessionCsv(input);
+    expect(csv).toContain("session,session_id,session-1");
     expect(csv).toContain("session,pin,123456");
     expect(csv).toContain('session,deck_title,"Demo, deck"');
     expect(csv).toContain("session,exported_at,2026-01-01T00:00:00.000Z");
@@ -91,6 +111,29 @@ describe("buildSessionCsv", () => {
     expect(aliceAnswer).toBeDefined();
     expect(bobAnswer).toBeDefined();
     expect(lines.indexOf(aliceAnswer ?? "")).toBeLessThan(lines.indexOf(bobAnswer ?? ""));
+  });
+
+  it("keeps server numbers numeric while neutralizing untrusted text", () => {
+    const csv = buildSessionCsv({
+      ...input,
+      participants: [{
+        displayName: "=2+2",
+        score: -10,
+        joinedAt: "2026-01-01T00:00:01.000Z",
+        kickedAt: null,
+      }],
+      answers: [],
+    });
+    expect(csv).toContain("participants,'=2+2,-10,2026-01-01T00:00:01.000Z,");
+    expect(() => buildSessionCsv({
+      ...input,
+      participants: [{
+        displayName: "Alice",
+        score: Number.NaN,
+        joinedAt: "2026-01-01T00:00:01.000Z",
+        kickedAt: null,
+      }],
+    })).toThrow(RangeError);
   });
 
   it("handles unknown slide ids without crashing", () => {

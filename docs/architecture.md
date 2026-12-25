@@ -38,6 +38,8 @@ scripts/                         deploy, backup, load-test, smoke, external-call
 
 Design notes: keep `Slide.data` schema-validated with Zod per slide type in `packages/shared`; keep scoring results denormalized on `Answer.points` for cheap leaderboard reads; `GameSession` live state (current slide index, phase, timers) lives in Redis, persisted to Postgres at slide transitions so a crash loses at most one transition.
 
+Historical session reads, speaker notes and CSV exports resolve `GameSession.id` together with the authenticated `hostId`, never an ambiguous PIN. They use frozen session data, so deck deletion and PIN reuse cannot change the result. Profile and console links carry `sessionId`, exports include a `session_id` metadata row and filenames use that ID. CSV text cells share one escaper: formula prefixes (including fullwidth variants and prefixes after whitespace or controls) and leading tabs/CR/LF are prefixed with an apostrophe before RFC 4180 quoting. Finite numbers produced by the server remain numeric and are never formula-neutralized.
+
 ## 4. Realtime protocol (Socket.IO)
 
 A single namespace; roles are separated by room membership and event permissions:
