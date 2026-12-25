@@ -2,7 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import sharp from "sharp";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { MediaImportService, type MediaImportServiceConfig } from "./import-service";
 import type {
   ClaimMediaImport,
@@ -11,6 +11,8 @@ import type {
   CompleteMediaImportResult,
   MediaImportOperation,
   MediaImportStore,
+  ReserveMediaImport,
+  ReserveMediaImportResult,
 } from "./import-types";
 import { DecodeLimiter, processImage, type ProcessedImage } from "./image-pipeline";
 import { MediaServiceError, type MediaDescriptor } from "./lifecycle";
@@ -58,7 +60,27 @@ class MemoryImportStore implements MediaImportStore {
 
   async getStorageUsage(): Promise<number> {
     await Promise.resolve();
-    return this.usage;
+    return this.usage + [...this.operations.values()]
+      .filter((operation) => operation.state === "processing")
+      .reduce((total, operation) => total + operation.reservedBytes, 0);
+  }
+
+  async reconcileStaleOperations(ownerId: string, staleBefore: number): Promise<void> {
+    await Promise.resolve();
+    for (const [id, operation] of this.operations) {
+      if (
+        operation.ownerId === ownerId &&
+        operation.state === "processing" &&
+        operation.updatedAt.getTime() < staleBefore
+      ) {
+        this.operations.set(id, {
+          ...operation,
+          state: "failed",
+          errorCode: "MEDIA_IMPORT_FAILED",
+          reservedBytes: 0,
+        });
+      }
+    }
   }
 
   async getOperation(ownerId: string, key: string): Promise<MediaImportOperation | null> {
@@ -78,6 +100,7 @@ class MemoryImportStore implements MediaImportStore {
       this.operations.set(id, {
         ...candidate,
         state: "processing",
+        reservedBytes: 0,
         errorCode: null,
         createdAt: date,
         updatedAt: date,
@@ -92,6 +115,7 @@ class MemoryImportStore implements MediaImportStore {
     this.operations.set(id, {
       ...candidate,
       state: "processing",
+      reservedBytes: 0,
       errorCode: null,
       createdAt: existing.createdAt,
       updatedAt: new Date(this.now()),
@@ -99,14 +123,44 @@ class MemoryImportStore implements MediaImportStore {
     return "claimed";
   }
 
+  reserveOperation(input: ReserveMediaImport): Promise<ReserveMediaImportResult> {
+    const id = this.id(input.ownerId, input.key);
+    const existing = this.operations.get(id);
+    if (!existing || existing.state !== "processing" || existing.assetId !== input.assetId) {
+      return Promise.resolve("superseded");
+    }
+    const otherReservations = [...this.operations.values()]
+      .filter((operation) => operation.state === "processing" && operation.key !== input.key)
+      .reduce((total, operation) => total + operation.reservedBytes, 0);
+    if (this.usage + otherReservations + input.reservedBytes > input.maxOwnerBytes) {
+      return Promise.reject(
+        new MediaServiceError("MEDIA_QUOTA_EXCEEDED", "Media storage quota exceeded"),
+      );
+    }
+    this.operations.set(id, {
+      ...existing,
+      reservedBytes: input.reservedBytes,
+      updatedAt: new Date(this.now()),
+    });
+    return Promise.resolve("reserved");
+  }
+
   async completeOperation(input: CompleteMediaImport): Promise<CompleteMediaImportResult> {
     await Promise.resolve();
     const id = this.id(input.ownerId, input.key);
     const existing = this.operations.get(id);
-    if (!existing || existing.state !== "processing" || existing.assetId !== input.assetId) {
+    if (
+      !existing ||
+      existing.state !== "processing" ||
+      existing.assetId !== input.assetId ||
+      existing.reservedBytes !== input.image.size
+    ) {
       return "superseded";
     }
-    if (this.usage + input.image.size > input.maxOwnerBytes) {
+    const otherReservations = [...this.operations.values()]
+      .filter((operation) => operation.state === "processing" && operation.key !== input.key)
+      .reduce((total, operation) => total + operation.reservedBytes, 0);
+    if (this.usage + otherReservations + input.image.size > input.maxOwnerBytes) {
       throw new MediaServiceError("MEDIA_QUOTA_EXCEEDED", "Media storage quota exceeded");
     }
     this.usage += input.image.size;
@@ -119,6 +173,7 @@ class MemoryImportStore implements MediaImportStore {
     this.operations.set(id, {
       ...existing,
       state: "ready",
+      reservedBytes: 0,
       errorCode: null,
       updatedAt: new Date(this.now()),
     });
@@ -138,6 +193,7 @@ class MemoryImportStore implements MediaImportStore {
       this.operations.set(id, {
         ...existing,
         state: "failed",
+        reservedBytes: 0,
         errorCode,
         updatedAt: new Date(this.now()),
       });
@@ -160,6 +216,7 @@ afterEach(async () => {
 async function fixture(
   decode: (data: Uint8Array) => Promise<ProcessedImage>,
   dependencies: { now?: () => number; sleep?: (milliseconds: number) => Promise<void> } = {},
+  overrides: Partial<MediaImportServiceConfig> = {},
 ) {
   const directory = await mkdtemp(join(tmpdir(), "slide-import-"));
   directories.push(directory);
@@ -167,7 +224,7 @@ async function fixture(
   store.decks.add("owner:deck");
   const storage = new MediaStorage(directory);
   let asset = 0;
-  const service = new MediaImportService(store, storage, config, {
+  const service = new MediaImportService(store, storage, { ...config, ...overrides }, {
     decode,
     createAssetId: () => `asset-${++asset}`,
     ...dependencies,
@@ -274,6 +331,66 @@ describe("MediaImportService", () => {
     expect(store.operations.get("owner:operation-1")?.state).toBe("failed");
     expect(store.media.size).toBe(0);
     expect(await storage.inventory()).toEqual([]);
+  });
+
+  it("allows only one of two concurrent normalized reservations within the quota", async () => {
+    let decodes = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const { service, store } = await fixture(async () => {
+      decodes += 1;
+      await gate;
+      return image;
+    }, {}, { maxOwnerBytes: image.size });
+    const first = service.importMedia({ ...input, operationKey: "operation-1" });
+    const second = service.importMedia({
+      ...input,
+      operationKey: "operation-2",
+      data: Buffer.from("other"),
+    });
+    await vi.waitFor(() => expect(decodes).toBe(2));
+    release();
+
+    const results = await Promise.allSettled([first, second]);
+
+    expect(results.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    const rejected = results.find((result) => result.status === "rejected");
+    expect(rejected).toMatchObject({
+      status: "rejected",
+      reason: { code: "MEDIA_QUOTA_EXCEEDED" },
+    });
+    expect(store.usage).toBe(image.size);
+    expect([...store.operations.values()]
+      .reduce((total, operation) => total + operation.reservedBytes, 0)).toBe(0);
+  });
+
+  it("releases an interrupted reservation before recalculating usage", async () => {
+    const { service, store } = await fixture(() => Promise.resolve(image), {
+      now: () => 10_000,
+    });
+    store.operations.set("owner:stale", {
+      ownerId: "owner",
+      key: "stale",
+      deckId: "deck",
+      payloadHash: "stale-hash",
+      assetId: "stale-asset",
+      storageKey: "stale-key",
+      reservedBytes: config.maxOwnerBytes,
+      state: "processing",
+      errorCode: null,
+      createdAt: new Date(0),
+      updatedAt: new Date(0),
+    });
+
+    await expect(service.importMedia({ ...input, operationKey: "fresh" })).resolves.toMatchObject({
+      assetId: "asset-1",
+    });
+    expect(store.operations.get("owner:stale")).toMatchObject({
+      state: "failed",
+      reservedBytes: 0,
+    });
   });
 
   it("stores animated GIF bytes with frame-based metadata", async () => {
