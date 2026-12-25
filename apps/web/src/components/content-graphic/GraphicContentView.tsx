@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type Ref } from "react";
 import { currentGraphic, t, type ContentSlideData } from "@slide-solution/shared";
 import { Button } from "@slide-solution/ui";
 import {
@@ -16,6 +16,7 @@ export interface GraphicContentViewProps extends GraphicMediaRequest {
   readonly className?: string;
   readonly temporaryRects?: Readonly<Record<string, GraphicRect>>;
   readonly resolveMedia?: GraphicMediaResolver;
+  readonly viewportRef?: Ref<HTMLDivElement>;
 }
 
 export function GraphicContentView({
@@ -27,6 +28,7 @@ export function GraphicContentView({
   className,
   temporaryRects,
   resolveMedia,
+  viewportRef,
 }: GraphicContentViewProps) {
   const graphic = currentGraphic(data.graphic);
   const [unavailableAssetId, setUnavailableAssetId] = useState<string | null>(null);
@@ -69,6 +71,7 @@ export function GraphicContentView({
         resolveMedia={resolving}
         surface={surface}
         temporaryRects={temporaryRects}
+        viewportRef={viewportRef}
         onMediaAvailabilityChange={onMediaAvailabilityChange}
         className="h-full w-full"
       />

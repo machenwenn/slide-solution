@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDeckDraft } from "@/lib/deck-draft-context";
 import type { GraphicEditorContextValue } from "@/lib/graphic-editor-context";
 import type { MediaPickerCapabilities } from "@/components/media-picker/types";
@@ -32,6 +32,12 @@ export function useGraphicSelection({
   const selectedGraphicEditingId = graphicEditing && graphicEditing.slideId === selectedSlideId
     ? graphicEditing.elementId
     : null;
+
+  // A picker requested on a previous slide must never reopen on a different
+  // document, even when both graphics reuse the same element IDs.
+  useEffect(() => {
+    pendingImagePicker.current = null;
+  }, [selectedSlideId]);
 
   const selectGraphicElement = useCallback((elementId: string | null) => {
     pendingImagePicker.current = null;

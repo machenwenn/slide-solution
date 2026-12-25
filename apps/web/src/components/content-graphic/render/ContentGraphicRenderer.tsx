@@ -17,6 +17,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
     surface = "editor",
     temporaryRects,
     viewport,
+    viewportRef,
     className,
     onMediaAvailabilityChange,
   } = props;
@@ -53,6 +54,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
       }}
     >
       <div
+        ref={viewportRef}
         data-graphic-viewport="true"
         style={{
           position: "absolute",
