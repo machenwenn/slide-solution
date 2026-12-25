@@ -25,6 +25,7 @@ concurrency:
 permissions:
   contents: read
   actions: read
+  pull-requests: read
 
 env:
   NEXT_TELEMETRY_DISABLED: 1
@@ -54,6 +55,16 @@ jobs:
               - 'pnpm-workspace.yaml'
               - '.npmrc'
               - '.nvmrc'
+
+      - name: Read cumulative PR files
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files?per_page=100" --jq '.[].filename' > /tmp/pr-files.txt
+
+      - name: Verify path filter against the cumulative PR diff
+        if: github.event_name == 'pull_request'
+        run: node scripts/ci-path-filter.mjs --workflow .github/workflows/ci.yml --files /tmp/pr-files.txt --expect-app "${{ steps.filter.outputs.app }}"
 
   check:
     runs-on: ubuntu-latest
@@ -247,17 +258,21 @@ jobs:
       - name: Realtime smoke test (full session flow over Socket.IO)
         run: SMOKE_URL=http://localhost:3001 SMOKE_GRACE_MS=15000 node scripts/smoke-session.mjs
 
-  # Playwright E2E (minimal suite: e2e/auth.spec.ts + e2e/happy-path.spec.ts;
-  # lifecycle.spec.ts joins later). Real Postgres + Redis, migrations + seed
-  # applied (the seed provides the qa-tester@admin.com account the auth spec
-  # uses), production build, production server, Chromium headless.
+  # Playwright E2E: three clean runners with independent Postgres databases,
+  # Redis logical DBs, media directories, seeds, installs and production builds.
+  # Each shard has one worker; local runs default to two. No worktree or shared
+  # generated directory is used. Blob reports are merged by e2e_merge below.
   e2e:
     needs: changes
     if: needs.changes.outputs.app == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/slide_solution
-      REDIS_URL: redis://localhost:6379
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/slide_solution_shard_${{ matrix.shard }}
+      REDIS_URL: redis://localhost:6379/${{ matrix.shard }}
       SESSION_SECRET: ci-only-secret-not-for-production
       NEXT_PUBLIC_APP_URL: http://localhost:3001
       NEXT_PUBLIC_APP_NAME: Slide Solution CI
@@ -265,24 +280,23 @@ jobs:
       E2E_BASE_URL: http://localhost:3001
       # The server is started by a dedicated step below, not by Playwright.
       E2E_NO_WEBSERVER: "1"
-      # E2E auth calls all come from 127.0.0.1; relax the per-IP auth budget
-      # for the test server only (production default stays 10/min).
-      AUTH_RATE_LIMIT_MAX: "100"
+      # Test-only budget: unique fixtures must not share the production limit.
+      AUTH_RATE_LIMIT_MAX: "1000"
       GRAPHIC_WRITES_ENABLED: "true"
       MEDIA_API_ENABLED: "true"
       MEDIA_STORAGE_PERSISTENT: "true"
-      MEDIA_STORAGE_DIR: /tmp/slide-solution-e2e-media
+      MEDIA_STORAGE_DIR: /tmp/slide-solution-e2e-media-${{ matrix.shard }}
     services:
       postgres:
         image: postgres:16
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: slide_solution
+          POSTGRES_DB: slide_solution_shard_${{ matrix.shard }}
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d slide_solution"
+          --health-cmd "pg_isready -U postgres -d slide_solution_shard_${{ matrix.shard }}"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
@@ -347,17 +361,106 @@ jobs:
       - name: Install Playwright browser (Chromium + system deps)
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Run E2E suite
-        run: pnpm e2e
+      - name: Run E2E shard
+        run: pnpm exec playwright test --shard=${{ matrix.shard }}/3 --workers=1
 
       - name: Upload graphic acceptance captures
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: content-graphic-acceptance
+          name: content-graphic-acceptance-${{ matrix.shard }}
           path: test-results/content-graphic-acceptance
           if-no-files-found: ignore
           retention-days: 14
+
+      - name: Upload Playwright blob report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-blob-${{ matrix.shard }}
+          path: blob-report/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload Playwright failure artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-failures-${{ matrix.shard }}
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  e2e_merge:
+    needs: [changes, e2e]
+    if: always() && needs.changes.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12.23.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        run: pnpm install --frozen-lockfile
+
+      - name: Download every shard blob
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/download-e2e-blobs.mjs --repo "${{ github.repository }}" --run-id "${{ github.run_id }}" --shards 3 --output artifacts/blobs
+
+      - name: Verify the full test ID union
+        run: node scripts/verify-e2e-shards.mjs --shards=3
+
+      - name: Merge shard reports with the locked Playwright version
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: artifacts/merged/results.json
+        run: |
+          mkdir -p artifacts/merged
+          pnpm exec playwright merge-reports --reporter=github,list,json,html artifacts/blobs
+
+      - name: Summarize the merged report
+        if: always()
+        run: |
+          if [ ! -f artifacts/merged/results.json ]; then
+            echo '## E2E merged report' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Merged JSON report is missing.' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          node scripts/playwright-summary.mjs --input artifacts/merged/results.json --output artifacts/merged/summary.md
+          cat artifacts/merged/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload merged report and failure artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: playwright-merged-report
+          path: |
+            playwright-report/
+            artifacts/merged/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Require every E2E shard and a merged report
+        if: always()
+        env:
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: |
+          if [ "$E2E_RESULT" != "success" ]; then
+            echo "E2E matrix result is $E2E_RESULT; deployment is blocked."
+            exit 1
+          fi
+          test "$(find artifacts/blobs -maxdepth 1 -name 'playwright-blob-*.zip' | wc -l)" -eq 3
+          test -f artifacts/merged/results.json
+          node scripts/verify-e2e-shards.mjs --shards=3 --merged=artifacts/merged/results.json
+          node scripts/playwright-summary.mjs \
+            --input artifacts/merged/results.json \
+            --output artifacts/merged/summary.md \
+            --fail-on-error
 
   # Load test: boots the app against real
   # Postgres + Redis and drives PLAYERS concurrent participants through
@@ -444,12 +547,17 @@ jobs:
         run: SMOKE_URL=http://localhost:3001 node scripts/load-test-multisession.mjs
 
   deploy:
-    needs: [check, integration, e2e, load-test]
-    # !failure()/!cancelled() instead of success(): e2e and load-test are
-    # path-gated and may be skipped, and a skipped needed job must not block
-    # the deploy — but a failed one still must.
+    needs: [changes, check, integration, e2e, e2e_merge, load-test]
+    # Required jobs must succeed. E2E, its merge and load-test may be skipped
+    # only when the cumulative path filter proves that no app file changed.
     if: >-
-      !cancelled() && !failure() &&
+      always() &&
+      needs.changes.result == 'success' &&
+      needs.check.result == 'success' &&
+      needs.integration.result == 'success' &&
+      (needs.e2e.result == 'success' || (needs.e2e.result == 'skipped' && needs.changes.outputs.app != 'true')) &&
+      (needs.e2e_merge.result == 'success' || (needs.e2e_merge.result == 'skipped' && needs.changes.outputs.app != 'true')) &&
+      (needs['load-test'].result == 'success' || (needs['load-test'].result == 'skipped' && needs.changes.outputs.app != 'true')) &&
       github.ref == 'refs/heads/dev' &&
       (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.deploy))
     uses: ./.github/workflows/deploy.yml
