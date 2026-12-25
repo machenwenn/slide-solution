@@ -15,6 +15,8 @@ editor.add: Hinzufügen
 editor.add_option: Option hinzufügen
 editor.add_slide: "{type}-Folie hinzufügen"
 editor.add_slide_button: Folie hinzufügen
+editor.import_slides: Folien importieren
+editor.grid_view: Rasteransicht
 editor.add_answer: Antwort hinzufügen
 editor.add_statement: Aussage hinzufügen
 editor.accepted_answers: Akzeptierte Antworten (1–20; Groß-/Kleinschreibung egal)

@@ -41,13 +41,13 @@ export function EditorHeader({
   const composingRef = useRef(false);
 
   return (
-    <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 sm:px-6">
+    <header className="flex h-16 shrink-0 items-center gap-2 border-b border-line bg-surface px-4 sm:px-6">
       <button
         type="button"
         onClick={onBack}
         aria-label={t("decks.back")}
         title={t("decks.back")}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-line-strong text-ink transition-colors duration-fast hover:bg-surface-muted"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-ink transition-colors duration-fast hover:bg-surface-muted"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
           <path d="M19 12H5" />
@@ -59,7 +59,7 @@ export function EditorHeader({
         disabled
         aria-label={t("editor.menu_unavailable")}
         title={t("editor.menu_unavailable")}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-line-strong text-ink-muted disabled:cursor-not-allowed disabled:opacity-40"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-ink-muted disabled:cursor-not-allowed disabled:opacity-40"
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
           <path d="M4 7h16" />
@@ -67,7 +67,7 @@ export function EditorHeader({
           <path d="M4 17h16" />
         </svg>
       </button>
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-1">
         <input
           id="deck-title-input"
           value={snapshot.title}
@@ -90,6 +90,7 @@ export function EditorHeader({
           aria-invalid={!snapshot.titleValid}
           className="w-32 min-w-0 truncate rounded-control border border-transparent bg-transparent px-2 py-1 text-lg font-bold text-ink transition-colors duration-fast hover:border-line-strong focus:border-line-strong focus:bg-surface focus:outline-none sm:w-48 lg:w-64"
         />
+        <span aria-hidden="true" className="mx-1 h-6 w-px shrink-0 bg-line" />
         <SaveStatusIndicator />
         {/* Undo/redo: curved arrows right after the save status (spec
             commit 7). Disabled when the stack is empty or an incompatible
@@ -101,7 +102,7 @@ export function EditorHeader({
           disabled={!canUndo}
           aria-label={t("editor.undo")}
           title={undoTooltip}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-line-strong text-ink transition-colors duration-fast hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-ink transition-colors duration-fast hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
             <path d="M9 14 4 9l5-5" />
@@ -114,7 +115,7 @@ export function EditorHeader({
           disabled={!canRedo}
           aria-label={t("editor.redo")}
           title={redoTooltip}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control border border-line-strong text-ink transition-colors duration-fast hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-ink transition-colors duration-fast hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
             <path d="m15 14 5-5-5-5" />
@@ -131,6 +132,7 @@ export function EditorHeader({
         onClick={onPresent}
         disabled={presentDisabled || presenting}
         loading={presenting}
+        className="rounded-[6px]"
       >
         {presenting ? t("editor.starting") : t("editor.start_live")}
       </Button>

@@ -15,6 +15,8 @@ editor.add: Ajouter
 editor.add_option: Ajouter une option
 editor.add_slide: "Ajouter une diapositive {type}"
 editor.add_slide_button: Ajouter une diapositive
+editor.import_slides: Importer des diapositives
+editor.grid_view: Vue grille
 editor.add_answer: Ajouter une réponse
 editor.add_statement: Ajouter un énoncé
 editor.accepted_answers: Réponses acceptées (1–20 ; insensible à la casse)
