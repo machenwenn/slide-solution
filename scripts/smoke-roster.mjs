@@ -166,7 +166,7 @@ async function main() {
 
   // 3. same session ID from a second window (multi-tab): rejoin, both sockets live
   const winB = await connectSocket();
-  ack = await emitAck(winB, "player:rejoin", { reconnectToken: token });
+  ack = await emitAck(winB, "player:rejoin", { pin, reconnectToken: token });
   check("second window rejoins with the SAME session ID (no new pseudo)", ack.ok === true && ack.participantId === aliceId, ack);
   token = ack.reconnectToken; // rejoin rotates the token
   let roster = await displayRoster(pin);
@@ -195,7 +195,7 @@ async function main() {
 
   // 6. rejoin after disconnect via session ID -> back in the display roster
   const winC = await connectSocket();
-  ack = await emitAck(winC, "player:rejoin", { reconnectToken: token });
+  ack = await emitAck(winC, "player:rejoin", { pin, reconnectToken: token });
   check("rejoin after disconnect restores same participant", ack.ok === true && ack.participantId === aliceId && ack.state?.self?.score > 0, ack);
   token = ack.reconnectToken;
   roster = await displayRoster(pin);
@@ -221,12 +221,12 @@ async function main() {
   // The rejoin ROTATES the token: the previous one must be revoked.
   const prevToken = token;
   const winD = await connectSocket();
-  ack = await emitAck(winD, "player:rejoin", { reconnectToken: token });
+  ack = await emitAck(winD, "player:rejoin", { pin, reconnectToken: token });
   check("kicked player CAN rejoin via session ID (same participant, score kept)", ack.ok === true && ack.participantId === aliceId && ack.state?.self?.score > 0, ack);
   token = ack.reconnectToken;
   check("rejoin rotates the token", token !== prevToken, { prevToken, token });
   const staleSocket = await connectSocket();
-  const staleAck = await emitAck(staleSocket, "player:rejoin", { reconnectToken: prevToken });
+  const staleAck = await emitAck(staleSocket, "player:rejoin", { pin, reconnectToken: prevToken });
   check("OLD token is revoked after rotation (rejoin rejected)", staleAck?.ok === false, staleAck);
   staleSocket.close();
   row = await prisma.participant.findUnique({ where: { id: aliceId } });
