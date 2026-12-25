@@ -90,7 +90,7 @@ export const slideDocumentV1Schema = z
       const mediaError = contentMediaConcordanceError(slide.data, slide.imageId);
       if (mediaError) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["imageId"],
           message: mediaError,
         });
@@ -98,7 +98,7 @@ export const slideDocumentV1Schema = z
     }
     if (slide.data.type !== "content" && !hasSlideTimer(slide.data.type) && slide.timerSeconds !== null) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["timerSeconds"],
         message: "This slide type has no timer",
       });
@@ -124,7 +124,7 @@ export const presentationDocumentV1Schema = z
   .superRefine((doc, ctx) => {
     if (Object.keys(doc.slides).length > PRESENTATION_SLIDES_MAX) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["slides"],
         message: `Presentation exceeds ${PRESENTATION_SLIDES_MAX} slides`,
       });
@@ -133,7 +133,7 @@ export const presentationDocumentV1Schema = z
     for (const [index, id] of doc.slideOrder.entries()) {
       if (seen.has(id)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["slideOrder", index],
           message: "Duplicate slide id in slideOrder",
         });
@@ -141,7 +141,7 @@ export const presentationDocumentV1Schema = z
       seen.add(id);
       if (!doc.slides[id]) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["slideOrder", index],
           message: "slideOrder references a missing slide",
         });
@@ -150,14 +150,14 @@ export const presentationDocumentV1Schema = z
     for (const [key, slide] of Object.entries(doc.slides)) {
       if (!seen.has(key)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["slides", key],
           message: "Slide key is missing from slideOrder",
         });
       }
       if (slide.id !== key) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["slides", key, "id"],
           message: "Slide id does not match its record key",
         });

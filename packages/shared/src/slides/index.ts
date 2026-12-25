@@ -77,21 +77,21 @@ export const slideDataSchema = z
           const derived = deriveContentLegacyFields(graphic);
           if (data.title !== derived.title) {
             ctx.addIssue({
-              code: z.ZodIssueCode.custom,
+              code: "custom",
               path: ["title"],
               message: "Content title must be derived from the structured graphic",
             });
           }
           if (data.body !== derived.body) {
             ctx.addIssue({
-              code: z.ZodIssueCode.custom,
+              code: "custom",
               path: ["body"],
               message: "Content body must be derived from the structured graphic",
             });
           }
         } catch (error) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: "custom",
             path: ["graphic"],
             message: error instanceof Error ? error.message : "Invalid derived content fields",
           });
@@ -102,7 +102,7 @@ export const slideDataSchema = z
       const correct = correctIndexesOf(data);
       if (correct.length === 0) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["correctIndexes"],
           message: "at least one correct answer is required",
         });
@@ -110,7 +110,7 @@ export const slideDataSchema = z
       for (const idx of correct) {
         if (idx >= data.options.length) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: "custom",
             path: ["correctIndexes"],
             message: "correct indexes must reference existing options",
           });

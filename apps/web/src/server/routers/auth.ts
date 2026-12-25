@@ -7,7 +7,7 @@ import { clearSessionCookie, setSessionCookie } from "../session";
 import { protectedProcedure, publicProcedure, router } from "../trpc";
 
 const credentialsSchema = z.object({
-  email: z.string().email().max(255),
+  email: z.email().max(255),
   password: z.string().min(8).max(128),
 });
 

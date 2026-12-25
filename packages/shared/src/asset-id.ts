@@ -8,5 +8,5 @@ export const assetIdSchema = z
   .min(1)
   .max(INPUT_ID_MAX_LENGTH)
   .refine((value) => !value.includes("://") && !value.startsWith("/") && !/^(data|blob):/.test(value), {
-    message: "Asset reference must be a stable id, not a URL, path or inline data",
+    error: "Asset reference must be a stable id, not a URL, path or inline data",
   });

@@ -28,9 +28,9 @@ export interface SlideTypeDefinition<D = unknown, P = unknown, A = unknown> {
   type: string;
   category: SlideCategory;
   /** Zod schema for the authoring data (stored in Slide.data). Input is unknown: schemas may use defaults. */
-  dataSchema: z.ZodType<D, z.ZodTypeDef, unknown>;
+  dataSchema: z.ZodType<D>;
   /** Zod schema for the player payload, or null when the type accepts no input. */
-  playerPayloadSchema: z.ZodType<P, z.ZodTypeDef, unknown> | null;
+  playerPayloadSchema: z.ZodType<P> | null;
   /** Pure server-side reducer over all submitted payloads. */
   aggregate(payloads: P[], data: D): A;
   /** Default authoring data when the host adds a slide of this type. */

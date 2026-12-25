@@ -41,7 +41,7 @@ export const correctOrderPlayerPayloadSchema = z
   .superRefine((p, ctx) => {
     if (new Set(p.order).size !== p.order.length) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["order"],
         message: "order must not contain duplicate indexes",
       });

@@ -61,3 +61,9 @@ Numbers use integer and range checks where required; graphic geometry uses finit
 ## Verification
 
 `packages/shared/src/input-limits.test.ts` covers exact/overflow IDs and collections, response arrays, deep and wide graphic JSON, and Chinese text at the code-point boundary. `apps/web/src/server/http-input.test.ts` covers exact/overflow chunked tRPC bodies, invalid lengths and long URLs. Existing document, slide, graphic, router and realtime suites cover backward compatibility and rejection without partial writes.
+
+## Zod advisory and compatibility
+
+The initial lockfile resolved Zod 3.25.76. [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5) affects every version below 4.6.6 and has no patched v3 release, so the major upgrade is required rather than optional. The manifests now use `^4.6.7` and the lockfile resolves 4.6.7; the old audit exception is removed. `pnpm audit --prod --registry=https://registry.npmjs.org` changed from one reviewed high-severity finding to `No known vulnerabilities found`.
+
+`packages/shared/src/zod-v4.test.ts` verifies structured errors, legacy and multi-correct unions, defaults, nullable conversions and Unicode documents. The v4 type changes are limited to schema generics and the now-explicit record key schema; runtime formats and transformation behavior remain covered by the existing suites.

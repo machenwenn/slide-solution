@@ -18,12 +18,3 @@ allowBuilds:
 overrides:
   ws: ^8.23.0
   postcss: ^8.5.18
-
-# Zod <4.6.6 (GHSA-mrhx-c7xc-m3w5, memory exhaustion on oversized constrained
-# collections) has no patch in the v3 line we use; the v4 migration is tracked
-# separately. Accepted risk: all zod schemas here validate small client
-# payloads (socket events, slide data), and a payload cap is enforced at the
-# socket/HTTP layer. Do not remove without the zod v4 migration.
-auditConfig:
-  ignoreGhsas:
-    - GHSA-mrhx-c7xc-m3w5

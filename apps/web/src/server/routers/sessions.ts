@@ -43,7 +43,7 @@ export const sessionsRouter = router({
         slideVersions: z.record(opaqueIdSchema, z.number().int().min(0)),
       }).refine(
         (input) => Object.keys(input.slideVersions).length <= PRESENTATION_SLIDES_MAX,
-        { message: `Presentation exceeds ${PRESENTATION_SLIDES_MAX} slides` },
+        { error: `Presentation exceeds ${PRESENTATION_SLIDES_MAX} slides` },
       ),
     )
     .mutation(async ({ ctx, input }) => {

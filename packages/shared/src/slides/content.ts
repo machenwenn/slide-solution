@@ -27,11 +27,11 @@ export type GraphicJsonValue =
 const graphicJsonValueSchema: z.ZodType<GraphicJsonValue> = z.lazy(() =>
   z.union([
     z.string(),
-    z.number().finite(),
+    z.number(),
     z.boolean(),
     z.null(),
     z.array(graphicJsonValueSchema),
-    z.record(graphicJsonValueSchema),
+    z.record(z.string(), graphicJsonValueSchema),
   ]),
 );
 
@@ -68,7 +68,7 @@ export const futureGraphicContentSchema = z
   .superRefine((input, ctx) => {
     const message = graphicJsonBoundsError(input);
     if (message) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+      ctx.addIssue({ code: "custom", message });
     }
   })
   .pipe(

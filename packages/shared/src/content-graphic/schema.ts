@@ -10,7 +10,7 @@ export const GRAPHIC_SEGMENTS_PER_PARAGRAPH_MAX = 500;
 export const GRAPHIC_COORDINATE_LIMIT = 1_000_000;
 export const GRAPHIC_DIMENSION_LIMIT = 100_000;
 
-const finiteNumber = z.number().finite();
+const finiteNumber = z.number();
 const elementIdSchema = z
   .string()
   .min(1)
@@ -94,7 +94,7 @@ export const graphicContentV1Schema = z
   .superRefine((graphic, ctx) => {
     if (Object.keys(graphic.elements).length > 32) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["elements"],
         message: "GraphicContentV1 supports at most 32 elements",
       });
@@ -103,7 +103,7 @@ export const graphicContentV1Schema = z
     graphic.elementOrder.forEach((id, index) => {
       if (orderedIds.has(id)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["elementOrder", index],
           message: `Duplicate element id: ${id}`,
         });
@@ -111,7 +111,7 @@ export const graphicContentV1Schema = z
       orderedIds.add(id);
       if (!graphic.elements[id]) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["elementOrder", index],
           message: `Unknown element reference: ${id}`,
         });
@@ -123,14 +123,14 @@ export const graphicContentV1Schema = z
       const path = ["elements", key] as const;
       if (element.id !== key) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: [...path, "id"],
           message: "Element id must match its record key",
         });
       }
       if (!orderedIds.has(key)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: [...path, "id"],
           message: "Element is missing from elementOrder",
         });
@@ -146,7 +146,7 @@ export const graphicContentV1Schema = z
         !Number.isFinite(bottom)
       ) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: [...path, "rect"],
           message: "Element exceeds the technical geometry bounds",
         });
@@ -162,7 +162,7 @@ export const graphicContentV1Schema = z
         const maximum = element.role === "title" ? GRAPHIC_TITLE_MAX_LENGTH : GRAPHIC_TEXT_MAX_LENGTH;
         if (textLength > maximum) {
           ctx.addIssue({
-            code: z.ZodIssueCode.custom,
+            code: "custom",
             path: [...path, "paragraphs"],
             message: `Text element exceeds ${maximum} characters`,
           });
@@ -172,28 +172,28 @@ export const graphicContentV1Schema = z
 
     if (imageCount > 1) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["elements"],
         message: "GraphicContentV1 supports at most one image element",
       });
     }
     if (graphic.preset === "text-image" && imageCount !== 1) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["elements"],
         message: "The text-image preset requires one explicit image zone",
       });
     }
     if (graphic.preset === "text-image" && !graphic.imageSide) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["imageSide"],
         message: "The text-image preset requires an image side",
       });
     }
     if (graphic.preset !== "text-image" && graphic.imageSide !== undefined) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["imageSide"],
         message: "imageSide is only valid for the text-image preset",
       });
@@ -214,9 +214,9 @@ export type GraphicValidationErrorCode = "INVALID_GRAPHIC" | "UNSUPPORTED_SCHEMA
 
 export class GraphicValidationError extends Error {
   readonly code: GraphicValidationErrorCode;
-  readonly issues: z.ZodIssue[];
+  readonly issues: z.core.$ZodIssue[];
 
-  constructor(code: GraphicValidationErrorCode, message: string, issues: z.ZodIssue[] = []) {
+  constructor(code: GraphicValidationErrorCode, message: string, issues: z.core.$ZodIssue[] = []) {
     super(message);
     this.name = "GraphicValidationError";
     this.code = code;
