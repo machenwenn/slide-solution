@@ -1,0 +1,94 @@
+name: Player bundle weekly
+
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: player-bundle-weekly
+  cancel-in-progress: false
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: dev
+
+      - name: Check whether dev changed since the last successful report
+        id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          current=$(git rev-parse HEAD)
+          previous=$(gh api "repos/${{ github.repository }}/actions/workflows/player-bundle-weekly.yml/runs?branch=dev&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')
+          if [ -n "$previous" ] && [ "$previous" = "$current" ]; then
+            echo "Dev is unchanged since the last report; skipping."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: steps.changed.outputs.changed == 'true'
+        with:
+          version: 12.23.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.changed.outputs.changed == 'true'
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies (frozen lockfile)
+        if: steps.changed.outputs.changed == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Prisma client
+        if: steps.changed.outputs.changed == 'true'
+        run: pnpm db:generate
+
+      - name: Full isolated production build with private source maps
+        if: steps.changed.outputs.changed == 'true'
+        env:
+          BUNDLE_SOURCE_MAPS: "1"
+        run: pnpm build
+
+      - name: Measure routes and analyze all build modules
+        if: steps.changed.outputs.changed == 'true'
+        run: |
+          sha=$(git rev-parse HEAD)
+          node scripts/player-bundle.mjs \
+            --route /play \
+            --route '/host/[pin]' \
+            --route '/presentations/[id]' \
+            --modules \
+            --sha "$sha" \
+            --output artifacts/player-bundle-weekly/report.json \
+            --summary artifacts/player-bundle-weekly/summary.md
+
+      - name: Publish weekly bundle summary
+        if: steps.changed.outputs.changed == 'true'
+        run: cat artifacts/player-bundle-weekly/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload weekly report without source maps
+        if: steps.changed.outputs.changed == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: player-bundle-weekly
+          path: artifacts/player-bundle-weekly/
+          if-no-files-found: error
+          retention-days: 30

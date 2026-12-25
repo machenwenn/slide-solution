@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "pnpm --filter @slide-solution/web dev",
     "build": "pnpm -r --if-present build",
-    "test": "pnpm -r --if-present test",
+    "test": "pnpm test:scripts && pnpm -r --if-present test",
+    "test:scripts": "node --test scripts/*.test.mjs",
     "typecheck": "pnpm -r --if-present typecheck",
     "lint": "eslint .",
     "db:generate": "prisma generate",
@@ -14,6 +15,7 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "audit:external": "node scripts/audit-external-calls.mjs",
+    "bundle:player": "node scripts/player-bundle.mjs --route /play --output artifacts/player-bundle/report.json --summary artifacts/player-bundle/summary.md",
     "i18n:gen": "node scripts/i18n-gen.mjs",
     "i18n:check": "node scripts/i18n-gen.mjs --check",
     "load-test": "node scripts/load-test.mjs",
