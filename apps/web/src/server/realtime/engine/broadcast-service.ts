@@ -196,7 +196,7 @@ export function emitLeaderboard(io: Server, room: RoomRuntime): void {
 /**
  * Wheel colors are server-authoritative: stored per slide in slideState and
  * broadcast with the state, so every screen renders the identical wheel.
- * Entering a spinner slide assigns them; every join/kick/disconnect while the
+ * Entering a spinner slide assigns them; every join/rejoin/disconnect while the
  * spinner slide is current reshuffles ALL colors (adjacency-safe, see wheel.ts).
  * Disconnected participants are excluded from the wheel (they stay in the
  * persisted roster, just not on screen).
