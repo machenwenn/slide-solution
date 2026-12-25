@@ -150,16 +150,20 @@ afterEach(async () => {
   await Promise.all(directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })));
 });
 
-async function fixture(decode: (data: Uint8Array) => Promise<ProcessedImage>) {
+async function fixture(
+  decode: (data: Uint8Array) => Promise<ProcessedImage>,
+  dependencies: { now?: () => number; sleep?: (milliseconds: number) => Promise<void> } = {},
+) {
   const directory = await mkdtemp(join(tmpdir(), "slide-import-"));
   directories.push(directory);
-  const store = new MemoryImportStore();
+  const store = new MemoryImportStore(dependencies.now);
   store.decks.add("owner:deck");
   const storage = new MediaStorage(directory);
   let asset = 0;
   const service = new MediaImportService(store, storage, config, {
     decode,
     createAssetId: () => `asset-${++asset}`,
+    ...dependencies,
   });
   return { service, store, storage };
 }
@@ -192,20 +196,28 @@ describe("MediaImportService", () => {
 
   it("serializes concurrent identical retries behind one decode", async () => {
     let release: () => void = () => undefined;
-    let notify: () => void = () => undefined;
+    let notifyStarted: () => void = () => undefined;
+    let notifyPolling: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => { release = resolve; });
-    const started = new Promise<void>((resolve) => { notify = resolve; });
+    const started = new Promise<void>((resolve) => { notifyStarted = resolve; });
+    const polling = new Promise<void>((resolve) => { notifyPolling = resolve; });
     let decodes = 0;
     const { service } = await fixture(async () => {
       decodes += 1;
-      notify();
+      notifyStarted();
       await gate;
       return image;
+    }, {
+      now: () => 0,
+      sleep: async (milliseconds) => {
+        notifyPolling();
+        await new Promise((resolve) => setTimeout(resolve, milliseconds));
+      },
     });
     const first = service.importMedia(input);
     await started;
     const second = service.importMedia(input);
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await polling;
     release();
     const [firstResult, secondResult] = await Promise.all([first, second]);
     expect(secondResult).toEqual(firstResult);
