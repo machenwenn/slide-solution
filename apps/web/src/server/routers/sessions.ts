@@ -5,7 +5,7 @@ import { buildSessionCsv, parseSlideData, pinPayloadSchema } from "@slide-soluti
 import { parseHistoricalSlideRow } from "../../lib/document-v1-adapter";
 import { prisma } from "../db";
 import { assertGraphicLaunchReady } from "../graphic-writes";
-import { getOwnedMediaDescriptor, MediaServiceError } from "../media/lifecycle";
+import { getOwnedMediaDescriptors, MediaServiceError } from "../media/lifecycle";
 import { protectedProcedure, router } from "../trpc";
 
 /** Resolves the session a host console is attached to: the most recent row
@@ -38,7 +38,8 @@ export const sessionsRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      return prisma.$transaction(async (tx) => {
+      const transactionStarted = process.env.MEDIA_BENCH_TRANSACTION_LOG === "1" ? performance.now() : null;
+      const result = await prisma.$transaction(async (tx) => {
         // Lock the deck row and verify both tokens.
         const decks = await tx.$queryRaw<{ version: number; structureVersion: number }[]>`
           SELECT version, "structureVersion" FROM "Deck"
@@ -71,15 +72,15 @@ export const sessionsRouter = router({
         }
         for (const slide of slides) {
           assertGraphicLaunchReady(parseSlideData(slide.data), slide.imageId);
-          if (!slide.imageId) continue;
-          try {
-            await getOwnedMediaDescriptor(tx, ctx.user.id, slide.imageId);
-          } catch (error) {
-            if (error instanceof MediaServiceError) {
-              throw new TRPCError({ code: "BAD_REQUEST", message: "MEDIA_LAUNCH_UNAVAILABLE" });
-            }
-            throw error;
+        }
+        const imageIds = [...new Set(slides.flatMap((slide) => slide.imageId ? [slide.imageId] : []))];
+        try {
+          await getOwnedMediaDescriptors(tx, ctx.user.id, imageIds);
+        } catch (error) {
+          if (error instanceof MediaServiceError) {
+            throw new TRPCError({ code: "BAD_REQUEST", message: "MEDIA_LAUNCH_UNAVAILABLE" });
           }
+          throw error;
         }
         let pin = "";
         for (let attempt = 0; attempt < 20; attempt++) {
@@ -107,14 +108,23 @@ export const sessionsRouter = router({
           where: { sessionId: session.id },
           select: { id: true, imageId: true, mediaId: true },
         });
+        const sourceMediaBySlide = new Map(slides.map((slide) => [slide.id, slide.imageId]));
         if (
           captured.length !== slides.length ||
-          captured.some((slide) => slide.imageId !== slide.mediaId)
+          captured.some((slide) =>
+            slide.imageId !== slide.mediaId || slide.imageId !== sourceMediaBySlide.get(slide.id))
         ) {
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "MEDIA_SNAPSHOT_INCOMPLETE" });
         }
         return { sessionId: session.id, pin: session.pin };
       });
+      if (transactionStarted !== null) {
+        console.info(`BENCH_TRANSACTION ${JSON.stringify({
+          deckId: input.deckId,
+          transactionMs: performance.now() - transactionStarted,
+        })}`);
+      }
+      return result;
     }),
 
   /** Host view of a session: session row + deck + typed slides. Session host only.

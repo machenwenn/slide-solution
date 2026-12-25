@@ -71,6 +71,15 @@ describe("GraphicGestureOverlay", () => {
     expect(render({ selectedId: "top" })).not.toContain("data-resize-handle=");
   });
 
+  it("keeps empty text visible without intercepting pointer hit-testing", () => {
+    const html = render({
+      items: items.map((item) => item.id === "top" ? { ...item, hitTest: false } : item),
+    });
+    expect(html).toContain('data-gesture-id="top"');
+    expect(html).toContain("pointer-events:none");
+    expect(html).toContain('tabindex="-1"');
+  });
+
   it("leaves editing and disabled zones transparent to pointers and focus", () => {
     const editing = render({ editingId: "bottom" });
     expect(editing).toContain("pointer-events:none");

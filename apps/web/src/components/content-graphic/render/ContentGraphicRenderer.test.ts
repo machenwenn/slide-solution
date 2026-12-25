@@ -32,11 +32,51 @@ describe("ContentGraphicRenderer", () => {
     expect(html).toContain("transform:scale(0.8)");
     expect(html).toContain('data-element-id="title"');
     expect(html).toContain('data-media-state="empty"');
+    expect(html).not.toContain("bg-surface-muted");
+    expect(html).not.toContain("data-overflow");
     expect(html).toContain("font-weight:700");
     expect(html).toContain("font-style:italic");
     expect(html).toContain("Bonjour ");
     expect(html).toContain("世界");
     expect(html).toContain("<br/>");
+  });
+
+  it.each(["editor", "projector", "player", "thumbnail"] as const)(
+    "paints images before text on %s while preserving order within each family",
+    (surface) => {
+      const graphic = fixture();
+      graphic.elementOrder = ["title", "text", "image"];
+      const html = renderToStaticMarkup(
+        React.createElement(ContentGraphicRenderer, {
+          document: graphic,
+          resolveMedia,
+          surface,
+          viewport: { width: 1600, height: 900 },
+        }),
+      );
+      const image = html.indexOf('data-element-id="image"');
+      const title = html.indexOf('data-element-id="title"');
+      const text = html.indexOf('data-element-id="text"');
+      expect(image).toBeGreaterThanOrEqual(0);
+      expect(image).toBeLessThan(title);
+      expect(title).toBeLessThan(text);
+    },
+  );
+
+  it("keeps loading media transparent while metadata is unresolved", () => {
+    const graphic = fixture();
+    const image = graphic.elements.image;
+    if (!image || image.kind !== "image") throw new Error("Missing image");
+    image.assetId = "media-1";
+    const html = renderToStaticMarkup(
+      React.createElement(ContentGraphicRenderer, {
+        document: graphic,
+        resolveMedia,
+        viewport: { width: 1600, height: 900 },
+      }),
+    );
+    expect(html).toContain('data-media-state="loading"');
+    expect(html).not.toContain("bg-surface-muted");
   });
 
   it("centers the logical surface inside a 4:3 viewport", () => {
@@ -67,5 +107,22 @@ describe("ContentGraphicRenderer", () => {
     expect(html).toContain("left:999px");
     expect(html).toContain("width:500px");
     expect(graphic).toEqual(before);
+  });
+
+  it("clips off-plan pixels at the logical viewport without moving the object", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(ContentGraphicRenderer, {
+        document: fixture(),
+        resolveMedia,
+        viewport: { width: 1600, height: 900 },
+        temporaryRects: { title: { x: -120, y: -60, width: 400, height: 300 } },
+      }),
+    );
+    expect(html).toContain("left:-120px");
+    expect(html).toContain("top:-60px");
+    expect(html).toMatch(/data-graphic-viewport="true" style="[^"]*overflow:hidden/);
+    const rect = { x: -120, y: -60, width: 400, height: 300 };
+    expect(Math.min(1600, rect.x + rect.width) - Math.max(0, rect.x)).toBe(280);
+    expect(Math.min(900, rect.y + rect.height) - Math.max(0, rect.y)).toBe(240);
   });
 });

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
 import { createDeckWithSlide, registerHost } from "../support/test-utils";
 
 interface Rect {
@@ -77,6 +78,23 @@ function waitForSave(host: Page) {
   return host.waitForResponse((response) =>
     response.url().includes("decks.updateSlide") && response.ok(),
   );
+}
+
+async function setNumericRect(host: Page, id: string, rect: Rect): Promise<void> {
+  for (const field of ["x", "y", "width", "height"] as const) {
+    const input = host.locator(`[data-graphic-number-field='${id}.${field}']`);
+    const value = String(rect[field]);
+    if (await input.inputValue() === value) continue;
+    const saved = waitForSave(host);
+    await input.fill(value);
+    await saved;
+  }
+}
+
+function expectRectClose(actual: Rect, expected: Rect): void {
+  for (const field of ["x", "y", "width", "height"] as const) {
+    expect(actual[field]).toBeCloseTo(expected[field], 8);
+  }
 }
 
 function element(slide: DeckSlide | undefined, role: string): GraphicElement {
@@ -162,7 +180,7 @@ test("direct text, style and numeric editing persist with isolated undo and redo
   expect(slide?.data.title).toBe("Hello 和 😀\nSecond line");
 });
 
-test("pointer movement saves only on commit and column inversion is one command", async ({ browser }) => {
+test("pointer and numeric geometry save on commit and recenter is reversible", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-gesture");
   await createDeckWithSlide(host, "content", "Graphic gestures");
   await expect(host.getByRole("dialog")).toHaveCount(0);
@@ -188,20 +206,86 @@ test("pointer movement saves only on commit and column inversion is one command"
   expect(moved.rect.x).not.toBe(before.rect.x);
   expect(moved.rect.y).not.toBe(before.rect.y);
 
-  const inverted = waitForSave(host);
-  await host.locator("[data-invert-graphic-columns]").click();
-  await inverted;
-  expect((await readDeck(host)).slides[1]?.data.graphic?.imageSide).toBe("left");
+  const image = element((await readDeck(host)).slides[1], "image");
+  await host.getByRole("combobox", { name: "Object to edit" }).selectOption(image.id);
+  for (const [field, value] of [["x", -120], ["y", -60], ["width", 1800], ["height", 1000]] as const) {
+    const saved = waitForSave(host);
+    await host.locator(`[data-graphic-number-field='${image.id}.${field}']`).fill(String(value));
+    await saved;
+  }
+  expect(element((await readDeck(host)).slides[1], "image").rect).toEqual({
+    x: -120,
+    y: -60,
+    width: 1800,
+    height: 1000,
+  });
+
+  const recentered = waitForSave(host);
+  await host.locator("[data-recenter-graphic-element]").click();
+  await recentered;
+  const centered = element((await readDeck(host)).slides[1], "image").rect;
+  expect(centered).toEqual({ x: -100, y: -50, width: 1800, height: 1000 });
   const undone = waitForSave(host);
   await host.keyboard.press("Control+z");
   await undone;
-  const restored = (await readDeck(host)).slides[1];
-  expect(restored?.data.graphic?.imageSide).toBe("right");
-  expect(element(restored, "title").rect).toEqual(moved.rect);
+  expect(element((await readDeck(host)).slides[1], "image").rect).toEqual({
+    x: -120,
+    y: -60,
+    width: 1800,
+    height: 1000,
+  });
   const redone = waitForSave(host);
   await host.keyboard.press("Control+Shift+z");
   await redone;
-  expect((await readDeck(host)).slides[1]?.data.graphic?.imageSide).toBe("left");
+  expect(element((await readDeck(host)).slides[1], "image").rect).toEqual(centered);
+
+  const plan = await host.locator("[data-graphic-viewport='true']").boundingBox();
+  if (!plan) throw new Error("Missing graphic plan");
+  const startOffPlanDrag = { x: plan.x + plan.width * 0.9, y: plan.y + plan.height * 0.95 };
+  const writesBeforeDrag = writes.length;
+  await host.mouse.move(startOffPlanDrag.x, startOffPlanDrag.y);
+  await host.mouse.down();
+  await host.mouse.move(startOffPlanDrag.x - 120, startOffPlanDrag.y - 80, { steps: 8 });
+  expect(writes).toHaveLength(writesBeforeDrag);
+  const dragSaved = waitForSave(host);
+  await host.mouse.up();
+  await dragSaved;
+  expect(writes).toHaveLength(writesBeforeDrag + 1);
+  const dragged = element((await readDeck(host)).slides[1], "image").rect;
+  expect(dragged.x).toBeLessThan(centered.x);
+  expect(dragged.y).toBeLessThan(centered.y);
+  expect(dragged.x).toBeLessThan(0);
+  expect(dragged.y).toBeLessThan(0);
+});
+
+test("viewport changes cancel temporary gestures without a save", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-viewport-cancel");
+  await createDeckWithSlide(host, "content", "Graphic viewport cancel");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addGraphic(host, "title");
+  const before = element((await readDeck(host)).slides[1], "title");
+  const writes: string[] = [];
+  host.on("request", (request) => {
+    if (request.url().includes("decks.updateSlide")) writes.push(request.url());
+  });
+  const gesture = host.locator(`[data-gesture-id='${before.id}']`);
+  const box = await gesture.boundingBox();
+  if (!box) throw new Error("Missing title gesture box");
+  const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await host.mouse.move(start.x, start.y);
+  await host.mouse.down();
+  await host.mouse.move(start.x + 60, start.y + 35, { steps: 8 });
+  await host.setViewportSize({ width: 1000, height: 700 });
+  await host.mouse.up();
+  await host.waitForTimeout(400);
+  expect(writes).toEqual([]);
+  expect(element((await readDeck(host)).slides[1], "title").rect).toEqual(before.rect);
+
+  await host.locator("[data-graphic-object-selector]").selectOption(before.id);
+  const saved = waitForSave(host);
+  await host.locator(`[data-graphic-number-field='${before.id}.x']`).fill("-120");
+  await saved;
+  expect(element((await readDeck(host)).slides[1], "title").rect.x).toBe(-120);
 });
 
 test("quote gesture moves attribution by the same logical delta", async ({ browser }) => {
@@ -229,9 +313,16 @@ test("quote gesture moves attribution by the same logical delta", async ({ brows
   expect(delta.y).not.toBe(0);
   expect(afterAttribution.rect.x - beforeAttribution.rect.x).toBeCloseTo(delta.x, 10);
   expect(afterAttribution.rect.y - beforeAttribution.rect.y).toBeCloseTo(delta.y, 10);
+
+  const numericSave = waitForSave(host);
+  await host.locator(`[data-graphic-number-field='${afterQuote.id}.x']`).fill(String(afterQuote.rect.x + 25));
+  await numericSave;
+  const individuallyMoved = (await readDeck(host)).slides[1];
+  expect(element(individuallyMoved, "quote").rect.x).toBe(afterQuote.rect.x + 25);
+  expect(element(individuallyMoved, "attribution").rect).toEqual(afterAttribution.rect);
 });
 
-test("present measures an unselected slide and names its overflowing object", async ({ browser }) => {
+test("present allows visible text overflow on an unselected slide", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-overflow");
   await createDeckWithSlide(host, "content", "Graphic overflow");
   await expect(host.getByRole("dialog")).toHaveCount(0);
@@ -243,6 +334,14 @@ test("present measures an unselected slide and names its overflowing object", as
   await text.fill("W".repeat(200));
   await saved;
   await expect(host.getByText("All changes saved")).toBeVisible();
+  const overflowing = host.locator("[data-element-id^='title-']");
+  await expect(overflowing).toHaveCSS("overflow", "visible");
+  await expect(overflowing).not.toHaveAttribute("data-overflow", "true");
+  const dimensions = await overflowing.evaluate((element: HTMLElement) => ({
+    client: element.clientHeight,
+    scroll: element.scrollHeight,
+  }));
+  expect(dimensions.scroll).toBeGreaterThan(dimensions.client);
 
   await host.getByRole("button", { name: "Add slide", exact: true }).click();
   const dialog = host.getByRole("dialog");
@@ -250,9 +349,9 @@ test("present measures an unselected slide and names its overflowing object", as
   await dialog.locator("[data-slide-type='content']").click();
   await added;
   await expect(dialog).toHaveCount(0);
+  await expect(host.getByText(/overflows on slide/)).toHaveCount(0);
   await host.getByRole("button", { name: "Present", exact: true }).click();
-  await expect(host.getByText(/overflows on slide 2/)).toBeVisible();
-  await expect(host).toHaveURL(/\/presentations\/[^/]+$/);
+  await expect(host).toHaveURL(/\/host\/\d{6}$/);
 });
 
 test("invalid numeric input stays local and recovers without an invalid save", async ({ browser }) => {
@@ -294,4 +393,126 @@ test("mobile properties open from the selected object and preserve selection on 
   await expect(properties).toBeVisible();
   await properties.click();
   await expect(host.locator("[data-graphic-text-input^='title-']")).toBeVisible();
+});
+
+test("off-plan pointer, keyboard and numeric geometry agree across history and reload", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-geometry-acceptance", { viewport: { width: 1440, height: 900 } });
+  await createDeckWithSlide(host, "content", "Graphic geometry acceptance");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addGraphic(host, "text-image");
+  const initial = element((await readDeck(host)).slides[1], "title");
+  await host.locator("[data-graphic-object-selector]").selectOption(initial.id);
+  const origin = { x: 0, y: 0, width: 400, height: 300 };
+  const target = { x: -120, y: -60, width: 400, height: 300 };
+  await setNumericRect(host, initial.id, origin);
+
+  const gesture = host.locator(`[data-gesture-id='${initial.id}']`);
+  await gesture.click();
+  const keyboardSaved = waitForSave(host);
+  await host.keyboard.down("Shift");
+  for (let index = 0; index < 12; index += 1) await host.keyboard.down("ArrowLeft");
+  for (let index = 0; index < 6; index += 1) await host.keyboard.down("ArrowUp");
+  await host.keyboard.up("ArrowLeft");
+  await host.keyboard.up("ArrowUp");
+  await host.keyboard.up("Shift");
+  await keyboardSaved;
+  expect(element((await readDeck(host)).slides[1], "title").rect).toEqual(target);
+
+  await setNumericRect(host, initial.id, origin);
+  const plan = await host.locator("[data-graphic-viewport='true']").boundingBox();
+  const box = await gesture.boundingBox();
+  if (!plan || !box) throw new Error("Missing geometry acceptance rectangles");
+  const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await host.mouse.move(start.x, start.y);
+  await host.mouse.down();
+  await host.mouse.move(start.x - 120 * plan.width / 1600, start.y - 60 * plan.height / 900, { steps: 8 });
+  const pointerSaved = waitForSave(host);
+  await host.mouse.up();
+  await pointerSaved;
+  expectRectClose(element((await readDeck(host)).slides[1], "title").rect, target);
+
+  let saved = waitForSave(host);
+  await host.keyboard.press("Control+z");
+  await saved;
+  expect(element((await readDeck(host)).slides[1], "title").rect).toEqual(origin);
+  saved = waitForSave(host);
+  await host.keyboard.press("Control+Shift+z");
+  await saved;
+  expectRectClose(element((await readDeck(host)).slides[1], "title").rect, target);
+  saved = waitForSave(host);
+  await host.keyboard.press("Control+z");
+  await saved;
+  await setNumericRect(host, initial.id, target);
+  expect(element((await readDeck(host)).slides[1], "title").rect).toEqual(target);
+
+  await host.reload();
+  expect(element((await readDeck(host)).slides[1], "title").rect).toEqual(target);
+});
+
+test("present after a drop waits for the slow save and freezes exactly one latest session", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-drop-present-acceptance", { viewport: { width: 1440, height: 900 } });
+  await createDeckWithSlide(host, "content", "Graphic drop present acceptance");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addGraphic(host, "text-image");
+  const deckId = new URL(host.url()).pathname.split("/").pop();
+  if (!deckId) throw new Error("Missing drop-present deck");
+  const initial = element((await readDeck(host)).slides[1], "title");
+  await host.locator("[data-graphic-object-selector]").selectOption(initial.id);
+  await setNumericRect(host, initial.id, { x: 0, y: 0, width: initial.rect.width, height: initial.rect.height });
+
+  let release = () => undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let markStarted = () => undefined;
+  const started = new Promise<void>((resolve) => { markStarted = resolve; });
+  let intercept = true;
+  await host.route("**/api/trpc/decks.updateSlide*", async (route) => {
+    if (!intercept) {
+      await route.continue();
+      return;
+    }
+    intercept = false;
+    markStarted();
+    await gate;
+    await route.continue().catch(() => undefined);
+  });
+  const prisma = new PrismaClient();
+  try {
+    const gesture = host.locator(`[data-gesture-id='${initial.id}']`);
+    const plan = await host.locator("[data-graphic-viewport='true']").boundingBox();
+    const box = await gesture.boundingBox();
+    if (!plan || !box) throw new Error("Missing drop-present rectangles");
+    const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await host.mouse.move(start.x, start.y);
+    await host.mouse.down();
+    await host.mouse.move(start.x - 120 * plan.width / 1600, start.y - 60 * plan.height / 900, { steps: 8 });
+    await host.mouse.up();
+    await started;
+    await host.getByRole("button", { name: "Present", exact: true }).click();
+    await host.waitForTimeout(300);
+    expect(host.url()).toContain(`/presentations/${deckId}`);
+    expect(await prisma.gameSession.count({ where: { deckId } })).toBe(0);
+    release();
+    await expect(host).toHaveURL(/\/host\/\d{6}$/, { timeout: 20_000 });
+
+    const currentDeck = await prisma.deck.findUniqueOrThrow({
+      where: { id: deckId },
+      include: { slides: { orderBy: { position: "asc" } } },
+    });
+    const sessions = await prisma.gameSession.findMany({
+      where: { deckId },
+      include: { slides: { orderBy: { position: "asc" } } },
+    });
+    expect(sessions).toHaveLength(1);
+    const currentData = currentDeck.slides[1]?.data as unknown as DeckSlide["data"] | undefined;
+    const frozenData = sessions[0]?.slides[1]?.data as unknown as DeckSlide["data"] | undefined;
+    expect(frozenData).toEqual(currentData);
+    const currentTitle = Object.values(currentData?.graphic?.elements ?? {}).find((candidate) => candidate.role === "title");
+    const frozenTitle = Object.values(frozenData?.graphic?.elements ?? {}).find((candidate) => candidate.role === "title");
+    if (!currentTitle || !frozenTitle) throw new Error("Missing frozen drop-present title");
+    expect(frozenTitle.rect).toEqual(currentTitle.rect);
+    expectRectClose(frozenTitle.rect, { x: -120, y: -60, width: initial.rect.width, height: initial.rect.height });
+  } finally {
+    release();
+    await prisma.$disconnect();
+  }
 });

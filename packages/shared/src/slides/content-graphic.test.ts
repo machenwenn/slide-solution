@@ -123,9 +123,7 @@ describe("content graphic integration", () => {
       expect(converted.data.title).toBe(legacy.title);
       expect(converted.data.body).toBe(legacy.body);
       expect(converted.data.graphic).toMatchObject({ schemaVersion: 1, preset: kind });
-      expect(contentLaunchError(converted.data, null)).toBe(
-        kind === "text-image" ? "image-required" : null,
-      );
+      expect(contentLaunchError(converted.data, null)).toBeNull();
     }
     expect(legacy).toEqual(original);
   });
@@ -151,9 +149,9 @@ describe("content graphic integration", () => {
     expect(legacy).toEqual({ type: "content", title: "Old", body: "Legacy" });
   });
 
-  it("distinguishes a missing launch image from a media identity mismatch", () => {
+  it("allows an empty launch image but rejects a media identity mismatch", () => {
     const empty = contentDataFromGraphic(preset("text-image"));
-    expect(contentLaunchError(empty, null)).toBe("image-required");
+    expect(contentLaunchError(empty, null)).toBeNull();
     const withImage = convertLegacyContentToGraphic(
       { type: "content", title: "Title", body: "Body" },
       "media-1",
@@ -164,5 +162,24 @@ describe("content graphic integration", () => {
     expect(contentLaunchError(withImage, "media-2")).toBe("media-mismatch");
     expect(contentLaunchError(withImage, "media-1")).toBeNull();
     expect(contentLaunchError({ type: "content", title: "Old", body: "Legacy" }, "legacy-media")).toBeNull();
+  });
+
+  it("keeps empty and whitespace text canonical and launchable for every preset", () => {
+    for (const kind of ["title", "text-image", "quote"] as const) {
+      const empty = createGraphicPreset(kind, { labels: {}, createId: (role) => role });
+      const data = contentDataFromGraphic(empty);
+      expect(parseSlideData(data)).toEqual(data);
+      expect(contentLaunchError(data, null)).toBeNull();
+      for (const element of Object.values(empty.elements)) {
+        if (element.kind === "text") expect(element.paragraphs).toEqual([{ segments: [] }]);
+      }
+
+      const whitespace = createGraphicPreset(kind, {
+        labels: { title: " ", subtitle: " ", text: " ", quote: " ", attribution: " " },
+        createId: (role) => role,
+      });
+      expect(parseSlideData(contentDataFromGraphic(whitespace))).toEqual(contentDataFromGraphic(whitespace));
+      expect(contentLaunchError(contentDataFromGraphic(whitespace), null)).toBeNull();
+    }
   });
 });

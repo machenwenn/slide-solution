@@ -34,6 +34,7 @@ export interface GestureItem {
   readonly minHeight: number;
   readonly groupId: string | null;
   readonly operations: GestureOperations;
+  readonly hitTest?: boolean;
 }
 
 export type GestureRectangles = Record<string, GestureRect>;

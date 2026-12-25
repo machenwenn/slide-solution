@@ -88,7 +88,7 @@ export const RATE_LIMITS = {
   rejoinToken: { limit: 20, windowMs: 60_000 }, // per token hash (bearer-token abuse, independent of IP)
   answer: { limit: 30, windowMs: 60_000 }, // per participant + session
   react: { limit: 20, windowMs: 10_000 }, // per participant + session (reactions can be spammy)
-  hostHello: { limit: 30, windowMs: 60_000 }, // per IP
+  hostHello: { limit: Number(process.env.HOST_HELLO_RATE_LIMIT_MAX ?? 30), windowMs: 60_000 }, // per IP
   viewerHello: { limit: 60, windowMs: 60_000 }, // per IP (anti PIN-enumeration oracle)
   // AUTH_RATE_LIMIT_MAX exists for the E2E suite only (all its calls come from
   // 127.0.0.1 and would exhaust the production budget); default stays 10.

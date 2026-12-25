@@ -171,7 +171,7 @@ export function buildRestoreSlideInput(
     position,
     type: slide.data.type,
     data: slide.data,
-    timerSeconds: slide.timerSeconds,
+    timerSeconds: slide.data.type === "content" ? null : slide.timerSeconds,
     speakerNotes: slide.speakerNotes,
     imageId: slide.imageId,
   };
@@ -212,7 +212,7 @@ export function buildRestoreSlidesInput(
       position: positions[slideId] ?? document.slideOrder.indexOf(slideId),
       type: slide.data.type,
       data: slide.data,
-      timerSeconds: slide.timerSeconds,
+      timerSeconds: slide.data.type === "content" ? null : slide.timerSeconds,
       speakerNotes: slide.speakerNotes,
       imageId: slide.imageId,
     };
@@ -246,7 +246,7 @@ export function buildUpdateSlideInput(
     deckId: document.id,
     slideId,
     data: slide.data,
-    timerSeconds: slide.timerSeconds,
+    timerSeconds: slide.data.type === "content" ? null : slide.timerSeconds,
     imageId: slide.imageId,
     version,
   };
@@ -273,7 +273,7 @@ export function projectPublicSlide(
     position,
     type: slide.data.type,
     title: "title" in slide.data ? (slide.data.title ?? "") : "",
-    timerSeconds: slide.timerSeconds,
+    timerSeconds: slide.data.type === "content" ? null : slide.timerSeconds,
     imageUrl,
     data: role === "host" ? slide.data : maskSlideData(slide.data, phase),
   };

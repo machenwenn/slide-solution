@@ -17,7 +17,13 @@ interface GraphicMediaDescriptor {
   readonly mime: string;
 }
 
-const descriptors = new Map<string, GraphicMediaDescriptor>();
+interface CacheEntry {
+  readonly context: string;
+  readonly descriptor: GraphicMediaDescriptor;
+}
+
+export const GRAPHIC_MEDIA_CACHE_LIMIT = 128;
+const descriptors = new Map<string, CacheEntry>();
 
 function validDescriptor(descriptor: GraphicMediaDescriptor): boolean {
   return descriptor.assetId.length > 0 &&
@@ -25,14 +31,57 @@ function validDescriptor(descriptor: GraphicMediaDescriptor): boolean {
     Number.isSafeInteger(descriptor.height) && descriptor.height > 0 && descriptor.mime.length > 0;
 }
 
-export function rememberGraphicMediaDescriptor(descriptor: GraphicMediaDescriptor): boolean {
+function contextKey(request: GraphicMediaRequest): string {
+  return JSON.stringify([
+    request.surface,
+    request.pin ?? null,
+    request.slideId ?? null,
+    request.sessionId ?? null,
+  ]);
+}
+
+function cacheKey(context: string, assetId: string): string {
+  return JSON.stringify([context, assetId]);
+}
+
+function readDescriptor(key: string): GraphicMediaDescriptor | null {
+  const entry = descriptors.get(key);
+  if (!entry) return null;
+  descriptors.delete(key);
+  descriptors.set(key, entry);
+  return entry.descriptor;
+}
+
+function writeDescriptor(key: string, entry: CacheEntry): void {
+  descriptors.delete(key);
+  descriptors.set(key, entry);
+  if (descriptors.size <= GRAPHIC_MEDIA_CACHE_LIMIT) return;
+  const oldest = descriptors.keys().next();
+  if (!oldest.done) descriptors.delete(oldest.value);
+}
+
+export function rememberGraphicMediaDescriptor(
+  descriptor: GraphicMediaDescriptor,
+  request: GraphicMediaRequest = { surface: "editor" },
+): boolean {
   if (!validDescriptor(descriptor)) return false;
-  descriptors.set(descriptor.assetId, { ...descriptor });
+  const context = contextKey(request);
+  writeDescriptor(cacheKey(context, descriptor.assetId), {
+    context,
+    descriptor: { ...descriptor },
+  });
   return true;
 }
 
-export function clearGraphicMediaDescriptorCache(): void {
-  descriptors.clear();
+export function clearGraphicMediaDescriptorCache(request?: GraphicMediaRequest): void {
+  if (!request) {
+    descriptors.clear();
+    return;
+  }
+  const context = contextKey(request);
+  for (const [key, entry] of descriptors) {
+    if (entry.context === context) descriptors.delete(key);
+  }
 }
 
 export function graphicMediaUrl(assetId: string, request: GraphicMediaRequest): string | null {
@@ -50,10 +99,12 @@ export function graphicMediaUrl(assetId: string, request: GraphicMediaRequest): 
 export function createGraphicMediaResolver(
   request: GraphicMediaRequest,
 ): GraphicMediaResolver {
+  const context = contextKey(request);
   return async (assetId) => {
     const url = graphicMediaUrl(assetId, request);
     if (!url) return null;
-    const cached = descriptors.get(assetId);
+    const key = cacheKey(context, assetId);
+    const cached = readDescriptor(key);
     if (cached) return { ...cached, url };
     const response = await fetch(url, {
       method: "HEAD",
@@ -64,10 +115,8 @@ export function createGraphicMediaResolver(
     const width = Number(response.headers.get("X-Media-Width"));
     const height = Number(response.headers.get("X-Media-Height"));
     const mime = response.headers.get("Content-Type")?.split(";", 1)[0] ?? "";
-    if (!Number.isSafeInteger(width) || width <= 0 || !Number.isSafeInteger(height) || height <= 0 || !mime) {
-      return null;
-    }
-    rememberGraphicMediaDescriptor({ assetId, width, height, mime });
-    return { assetId, width, height, mime, url };
+    const descriptor = { assetId, width, height, mime };
+    if (!rememberGraphicMediaDescriptor(descriptor, request)) return null;
+    return { ...descriptor, url };
   };
 }

@@ -1,5 +1,6 @@
 import type { SessionPhase, SessionStatus } from "./session";
 import { getSlideDefinition } from "./slides";
+import { hasSlideTimer } from "./timer";
 
 // Pure session state machine. The server is the only writer (ADR 0004);
 // this reducer is pure and unit-tested here, the server executes the
@@ -53,7 +54,8 @@ function timerFor(
   slide: RoomSlideMeta | null,
   now: number,
 ): { phaseEndsAt: number | null; effect: Effect } {
-  const endsAt = slide?.timerSeconds ? now + slide.timerSeconds * 1000 : null;
+  const duration = slide && hasSlideTimer(slide.type) ? slide.timerSeconds : null;
+  const endsAt = duration ? now + duration * 1000 : null;
   return {
     phaseEndsAt: endsAt,
     effect: endsAt === null ? { type: "timer_clear" } : { type: "timer", endsAt },

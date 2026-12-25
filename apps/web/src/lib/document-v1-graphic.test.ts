@@ -42,11 +42,13 @@ describe("graphic document adapter", () => {
     expect(buildUpdateSlideInput(document, "slide-1", 4)).toMatchObject({
       data,
       imageId: "media-1",
+      timerSeconds: null,
       version: 4,
     });
     expect(buildRestoreSlideInput(document, "slide-1", 2, undefined, "operation-1")).toMatchObject({
       data,
       imageId: "media-1",
+      timerSeconds: null,
       speakerNotes: null,
       operationKey: "operation-1",
     });
@@ -64,6 +66,7 @@ describe("graphic document adapter", () => {
     });
     const projected = projectPublicSlide(slide, 0, "show", null, "public");
     expect(projected.data).toEqual(data);
+    expect(projected.timerSeconds).toBeNull();
     expect(projected).not.toHaveProperty("speakerNotes");
     expect(projected).not.toHaveProperty("imageId");
     expect(JSON.stringify(projected)).not.toContain("Private note");

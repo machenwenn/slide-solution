@@ -89,9 +89,9 @@ describe("graphic write activation", () => {
     expect(errorCode(() => assertGraphicLaunchReadable(future))).toBe("BAD_REQUEST");
   });
 
-  it("refuses launch with a missing image or mismatched media identity", () => {
+  it("allows an empty launch image but refuses mismatched media identity", () => {
     expect(() => assertGraphicLaunchReady(current, null)).not.toThrow();
-    expect(errorCode(() => assertGraphicLaunchReady(emptyTextImage, null))).toBe("BAD_REQUEST");
+    expect(() => assertGraphicLaunchReady(emptyTextImage, null)).not.toThrow();
     expect(errorCode(() => assertGraphicLaunchReady(textImageWithMedia, null))).toBe("BAD_REQUEST");
     expect(errorCode(() => assertGraphicLaunchReady(textImageWithMedia, "media-2"))).toBe("BAD_REQUEST");
     expect(() => assertGraphicLaunchReady(textImageWithMedia, "media-1")).not.toThrow();

@@ -1,6 +1,11 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { MediaServiceError, toMediaDescriptor } from "./lifecycle";
+import { describe, expect, it, vi } from "vitest";
+import {
+  getOwnedMediaDescriptors,
+  MediaServiceError,
+  toMediaDescriptor,
+  toOwnedMediaDescriptors,
+} from "./lifecycle";
 
 const migration = readFileSync(
   new URL(
@@ -9,6 +14,17 @@ const migration = readFileSync(
   ),
   "utf8",
 );
+
+function expectMediaCode(action: () => unknown, code: string): void {
+  try {
+    action();
+  } catch (error) {
+    expect(error).toBeInstanceOf(MediaServiceError);
+    expect(error).toMatchObject({ code });
+    return;
+  }
+  throw new Error(`Expected media error ${code}`);
+}
 
 describe("media ownership migration", () => {
   it("keeps additive compatibility fields and backfills independent owners", () => {
@@ -78,5 +94,46 @@ describe("media descriptors", () => {
     expect(() => toMediaDescriptor({ ...readyMedia, width: null })).toThrowError(
       MediaServiceError,
     );
+  });
+
+  it("validates every distinct grouped id with the single-read owner and descriptor rules", () => {
+    const second = { ...readyMedia, id: "media-2" };
+    const descriptors = toOwnedMediaDescriptors(
+      [readyMedia, second],
+      "user-1",
+      ["media-1", "media-1", "media-2"],
+    );
+    expect([...descriptors.keys()]).toEqual(["media-1", "media-2"]);
+    expect(descriptors.get("media-2")).toEqual({
+      assetId: "media-2",
+      width: 1920,
+      height: 1080,
+      mime: "image/webp",
+    });
+    expectMediaCode(
+      () => toOwnedMediaDescriptors([readyMedia], "another-user", ["media-1"]),
+      "MEDIA_NOT_FOUND",
+    );
+    expectMediaCode(
+      () => toOwnedMediaDescriptors([readyMedia], "user-1", ["missing"]),
+      "MEDIA_NOT_FOUND",
+    );
+    expectMediaCode(
+      () => toOwnedMediaDescriptors([{ ...readyMedia, width: null }], "user-1", ["media-1"]),
+      "MEDIA_INCOMPLETE",
+    );
+  });
+
+  it("loads distinct media in one query and performs no query for an empty list", async () => {
+    const findMany = vi.fn().mockResolvedValue([readyMedia]);
+    const tx = { media: { findMany } } as unknown as Parameters<typeof getOwnedMediaDescriptors>[0];
+    const descriptors = await getOwnedMediaDescriptors(tx, "user-1", ["media-1", "media-1"]);
+    expect(descriptors.get("media-1")?.assetId).toBe("media-1");
+    expect(findMany).toHaveBeenCalledTimes(1);
+    expect(findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { id: { in: ["media-1"] }, ownerId: "user-1" },
+    }));
+    await expect(getOwnedMediaDescriptors(tx, "user-1", [])).resolves.toEqual(new Map());
+    expect(findMany).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,3 +1,4 @@
+import { contentGraphic } from "@slide-solution/shared";
 import type { GestureItem, GestureViewport } from "./types";
 
 export interface GraphicGestureFixture {
@@ -11,20 +12,20 @@ export function createGraphicGestureFixture(): GraphicGestureFixture {
       {
         id: "quote",
         rect: { x: 160, y: 200, width: 1280, height: 360 },
-        zone: { x: 64, y: 64, width: 1472, height: 772 },
+        zone: contentGraphic.GRAPHIC_TECHNICAL_ZONE,
         minWidth: 240,
         minHeight: 80,
         groupId: "quote-group",
-        operations: { move: true, resize: false, ratioLockable: false },
+        operations: { move: true, resize: true, ratioLockable: false },
       },
       {
         id: "attribution",
         rect: { x: 160, y: 600, width: 1280, height: 100 },
-        zone: { x: 64, y: 64, width: 1472, height: 772 },
+        zone: contentGraphic.GRAPHIC_TECHNICAL_ZONE,
         minWidth: 160,
         minHeight: 48,
         groupId: "quote-group",
-        operations: { move: true, resize: false, ratioLockable: false },
+        operations: { move: true, resize: true, ratioLockable: false },
       },
     ],
     viewport: {

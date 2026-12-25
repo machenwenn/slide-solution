@@ -10,6 +10,7 @@ import {
 
 import {
   buildRestoreSlideInput,
+  buildRestoreSlidesInput,
   buildUpdateSlideInput,
   parseDocumentEnvelope,
   parseHistoricalSlideRow,
@@ -38,7 +39,7 @@ function row(id: string, position: number, type: SlideTypeName, overrides: Parti
     position,
     type,
     data: defaultData(type),
-    timerSeconds: type === "spinner" || type === "leaderboard" ? null : 30,
+    timerSeconds: type === "content" || type === "spinner" || type === "leaderboard" ? null : 30,
     speakerNotes: null,
     imageId: null,
     ...overrides,
@@ -147,6 +148,27 @@ describe("mutation construction", () => {
     const input = buildUpdateSlideInput(doc, "a", 42);
     expect(input).toMatchObject({ deckId: "deck-1", slideId: "a", version: 42 });
     expect(input.data.type).toBe("content");
+  });
+
+  it("reads a legacy content duration but normalizes every write construction", () => {
+    const doc = readHistoricalDocument({ id: "deck-1", title: "T" }, [
+      row("a", 0, "content", { timerSeconds: 45 }),
+    ]);
+    expect(doc.slides.a?.timerSeconds).toBe(45);
+    expect(buildUpdateSlideInput(doc, "a", 42).timerSeconds).toBeNull();
+    expect(buildRestoreSlideInput(doc, "a", 3).timerSeconds).toBeNull();
+    expect(buildRestoreSlidesInput(doc, ["a"], 3, { a: 0 }).slides[0]?.timerSeconds).toBeNull();
+  });
+
+  it("preserves legacy null timers for other interactive types", () => {
+    const doc = readHistoricalDocument({ id: "deck-1", title: "T" }, [
+      row("a", 0, "poll", { timerSeconds: null }),
+    ]);
+    const slide = doc.slides.a;
+    if (!slide) throw new Error("Missing poll");
+    expect(buildUpdateSlideInput(doc, "a", 42).timerSeconds).toBeNull();
+    expect(buildRestoreSlideInput(doc, "a", 3).timerSeconds).toBeNull();
+    expect(projectPublicSlide(slide, 0, "show", null, "public").timerSeconds).toBeNull();
   });
 
   it("refuses to construct writes for an unknown slide", () => {

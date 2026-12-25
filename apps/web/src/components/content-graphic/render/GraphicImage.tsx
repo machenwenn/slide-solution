@@ -14,7 +14,6 @@ import type {
 interface GraphicImageProps {
   readonly element: contentGraphic.GraphicImageElement;
   readonly rect: GraphicRect;
-  readonly focal?: contentGraphic.GraphicPoint;
   readonly resolveMedia: GraphicMediaResolver;
   readonly surface: GraphicMediaSurface;
   readonly onMediaAvailabilityChange?: (assetId: string, available: boolean) => void;
@@ -35,7 +34,6 @@ function validSource(source: GraphicMediaSource | null, assetId: string): source
 export function GraphicImage({
   element,
   rect,
-  focal,
   resolveMedia,
   surface,
   onMediaAvailabilityChange,
@@ -84,19 +82,16 @@ export function GraphicImage({
   }, [assetId, onMediaAvailabilityChange, source]);
 
   const state = !assetId ? "empty" : failed ? "error" : loaded ? "ready" : "loading";
-  const layout = source ? computeGraphicImageLayout(focal ? { ...element, focal } : element, rect, source) : null;
+  const layout = source ? computeGraphicImageLayout(element, rect, source) : null;
   return (
     <div
       data-element-id={element.id}
       data-media-state={state}
       role="img"
       aria-label={element.alt}
-      className="absolute overflow-hidden bg-surface-muted"
+      className="absolute overflow-hidden"
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
     >
-      {state === "error"
-        ? React.createElement("span", { "aria-hidden": true, className: "block h-full w-full bg-surface-muted" })
-        : null}
       {source && layout
         ? React.createElement("img", {
             ref: imageRef,

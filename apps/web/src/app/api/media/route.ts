@@ -7,15 +7,42 @@ import { getSessionUser } from "../../../server/session";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const collectionAllow = "POST, OPTIONS";
+
+function getActivatedMediaConfig(): ReturnType<typeof getMediaConfig> {
+  const config = getMediaConfig();
+  if (!config.apiEnabled) {
+    throw new MediaServiceError("MEDIA_API_DISABLED", "Media API is disabled");
+  }
+  if (!config.storagePersistent || !config.storageDir) {
+    throw new MediaServiceError("MEDIA_STORAGE_UNAVAILABLE", "Persistent media storage is not configured");
+  }
+  return config;
+}
+
+function collectionConfigError(): Response | null {
+  try {
+    getActivatedMediaConfig();
+    return null;
+  } catch (error) {
+    const response = mediaErrorResponse(error);
+    response.headers.set("Cache-Control", "no-store");
+    return response;
+  }
+}
+
+function methodNotAllowed(): Response {
+  const response = mediaErrorResponse(
+    new MediaServiceError("METHOD_NOT_ALLOWED", "Use POST /api/media to import an image"),
+  );
+  response.headers.set("Allow", collectionAllow);
+  response.headers.set("Cache-Control", "no-store");
+  return response;
+}
+
 export async function POST(request: Request): Promise<Response> {
   try {
-    const config = getMediaConfig();
-    if (!config.apiEnabled) {
-      throw new MediaServiceError("MEDIA_API_DISABLED", "Media API is disabled");
-    }
-    if (!config.storagePersistent || !config.storageDir) {
-      throw new MediaServiceError("MEDIA_STORAGE_UNAVAILABLE", "Persistent media storage is not configured");
-    }
+    const config = getActivatedMediaConfig();
     const limiter = await getRateLimiter();
     const ip = clientIpFromHeaders(request.headers);
     const ipRate = await limiter.check("mediaImportIp", ip, 60, 60_000);
@@ -71,4 +98,22 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error) {
     return mediaErrorResponse(error);
   }
+}
+
+export function GET(): Response {
+  return collectionConfigError() ?? methodNotAllowed();
+}
+
+export function HEAD(): Response {
+  const response = GET();
+  return new Response(null, { status: response.status, headers: response.headers });
+}
+
+export function OPTIONS(): Response {
+  const error = collectionConfigError();
+  if (error) return error;
+  return new Response(null, {
+    status: 204,
+    headers: { Allow: collectionAllow, "Cache-Control": "no-store" },
+  });
 }

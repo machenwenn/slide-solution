@@ -13,8 +13,12 @@ export async function register(
   password = "sup3r-secret",
 ): Promise<void> {
   await page.goto("/register");
-  await page.getByPlaceholder("Email").fill(email);
-  await page.getByPlaceholder(/Password/).fill(password);
+  const emailInput = page.getByPlaceholder("Email");
+  const passwordInput = page.getByPlaceholder(/Password/);
+  await emailInput.pressSequentially(email);
+  await passwordInput.pressSequentially(password);
+  await expect(emailInput).toHaveValue(email);
+  await expect(passwordInput).toHaveValue(password);
   await page.getByRole("button", { name: "Create account", exact: true }).click();
 }
 
@@ -24,8 +28,12 @@ export async function login(
   password: string,
 ): Promise<void> {
   await page.goto("/login");
-  await page.getByPlaceholder("Email").fill(email);
-  await page.getByPlaceholder(/Password/).fill(password);
+  const emailInput = page.getByPlaceholder("Email");
+  const passwordInput = page.getByPlaceholder(/Password/);
+  await emailInput.pressSequentially(email);
+  await passwordInput.pressSequentially(password);
+  await expect(emailInput).toHaveValue(email);
+  await expect(passwordInput).toHaveValue(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
@@ -86,8 +94,12 @@ export async function joinPlayer(
 ): Promise<Page> {
   const player = await (await browser.newContext()).newPage();
   await player.goto(`/play?pin=${pin}`);
-  await player.getByPlaceholder("6-digit PIN").fill(pin);
-  await player.getByPlaceholder("Display name").fill(name);
+  const pinInput = player.getByPlaceholder("6-digit PIN");
+  const nameInput = player.getByPlaceholder("Display name");
+  await pinInput.pressSequentially(pin);
+  await nameInput.pressSequentially(name);
+  await expect(pinInput).toHaveValue(pin);
+  await expect(nameInput).toHaveValue(name);
   await player.getByRole("button", { name: "Join", exact: true }).click();
   await expect(player.getByPlaceholder("6-digit PIN")).toHaveCount(0);
   return player;

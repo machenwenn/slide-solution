@@ -535,7 +535,7 @@ describe("CommandHistory × DeckDraftStore integration", () => {
             {
               id: "a",
               data: { type: "content", title: "T", body: "typed" },
-              timerSeconds: 30,
+              timerSeconds: null,
               speakerNotes: null,
               version: 1,
             },

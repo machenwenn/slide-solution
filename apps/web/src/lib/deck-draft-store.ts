@@ -277,6 +277,11 @@ export function timerTextOf(data: SlideData, timerSeconds: number | null): strin
   return effective == null ? "" : String(effective);
 }
 
+function draftTimerValue(data: SlideData, timerSeconds: number | null, timerText?: string) {
+  if (data.type === "content") return { timerSeconds: null, timerText: "" };
+  return { timerSeconds, timerText: timerText ?? timerTextOf(data, timerSeconds) };
+}
+
 function hasGraphicField(data: SlideData): boolean {
   return data.type === "content" && data.graphic !== undefined;
 }
@@ -594,9 +599,9 @@ export class DeckDraftStore {
   ): void {
     const d = this.snapshot.slides[slideId];
     if (!d) return;
-    const text = timerText ?? timerTextOf(data, timerSeconds);
+    const nextTimer = draftTimerValue(data, timerSeconds, timerText);
     const nextImageId = imageId === undefined ? d.imageId : imageId;
-    const json = dataJson(data, timerSeconds, text, nextImageId);
+    const json = dataJson(data, nextTimer.timerSeconds, nextTimer.timerText, nextImageId);
     const changed = json !== dataJson(d.data, d.timerSeconds, d.timerText, d.imageId);
     if (changed) this.intent(`${slideId}:data`).gen += 1;
     const dataDirty = json !== this.confirmedData.get(slideId);
@@ -609,15 +614,15 @@ export class DeckDraftStore {
     };
     this.mutateSlide(slideId, (copy) => {
       copy.data = data;
-      copy.timerSeconds = timerSeconds;
-      copy.timerText = text;
+      copy.timerSeconds = nextTimer.timerSeconds;
+      copy.timerText = nextTimer.timerText;
       copy.imageId = nextImageId;
       copy.valid = valid;
       copy.dataDirty = dataDirty;
       if (valid) {
         copy.lastValidData = data;
-        copy.lastValidTimerSeconds = timerSeconds;
-        copy.lastValidTimerText = text;
+        copy.lastValidTimerSeconds = nextTimer.timerSeconds;
+        copy.lastValidTimerText = nextTimer.timerText;
       }
       if (!copy.conflict) copy.error = null;
     });
@@ -626,13 +631,19 @@ export class DeckDraftStore {
     if (changed) {
       const changedFields = historyFields
         ? [...historyFields]
-        : changedDataFields(before.data, data, before.timerText, text);
+        : changedDataFields(before.data, data, before.timerText, nextTimer.timerText);
       if (d.imageId !== nextImageId && !changedFields.includes("imageId")) changedFields.push("imageId");
       this.emitBusinessChange({
         kind: "slide",
         slideId,
         before,
-        after: { data, timerSeconds, timerText: text, valid, imageId: nextImageId },
+        after: {
+          data,
+          timerSeconds: nextTimer.timerSeconds,
+          timerText: nextTimer.timerText,
+          valid,
+          imageId: nextImageId,
+        },
         changedFields: changedFields.sort(),
       });
     }
@@ -1386,14 +1397,15 @@ export class DeckDraftStore {
   ): void {
     const d = this.snapshot.slides[slideId];
     if (!d) return;
+    const nextTimer = draftTimerValue(draft.data, draft.timerSeconds, draft.timerText);
     this.mutateSlide(slideId, (copy) => {
       copy.data = draft.data;
-      copy.timerSeconds = draft.timerSeconds;
-      copy.timerText = draft.timerText;
+      copy.timerSeconds = nextTimer.timerSeconds;
+      copy.timerText = nextTimer.timerText;
       copy.valid = draft.valid;
       copy.speakerNotes = draft.speakerNotes;
       copy.noteValid = draft.noteValid;
-      copy.dataDirty = dataJson(draft.data, draft.timerSeconds, draft.timerText, d.imageId) !== this.confirmedData.get(slideId);
+      copy.dataDirty = dataJson(draft.data, nextTimer.timerSeconds, nextTimer.timerText, d.imageId) !== this.confirmedData.get(slideId);
       copy.noteDirty = normalizeSpeakerNote(draft.speakerNotes) !== this.confirmedNote.get(slideId);
       if (!copy.conflict) copy.error = null;
     });

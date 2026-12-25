@@ -32,20 +32,20 @@ export function useGraphicCommit(deckId: string, slide: EditorSlide) {
       nextData = { ...base, graphic: next } as ContentSlideData;
       graphicValid = false;
     }
-    const valid = editor.timerValid && graphicValid && slideDataSchema.safeParse(nextData).success;
+    const valid = graphicValid && slideDataSchema.safeParse(nextData).success;
     const nextImageId = imageId === undefined ? current?.imageId ?? slide.imageId : imageId;
     if (isolated) history.closeGroup();
     store.setSlideData(
       slide.id,
       nextData,
-      current?.timerSeconds ?? slide.timerSeconds,
+      null,
       valid,
-      current?.timerText,
+      "",
       nextImageId,
       historyFields,
     );
     if (isolated) history.closeGroup();
-  }, [data, editor.timerValid, history, slide.id, slide.imageId, slide.timerSeconds, store]);
+  }, [data, history, slide.id, slide.imageId, store]);
   const draft = store.getSnapshot().slides[slide.id];
   const lastValid = draft?.lastValidData.type === "content" ? draft.lastValidData : null;
   const stageData = !currentGraphic(data.graphic) && lastValid?.graphic !== undefined ? lastValid : data;

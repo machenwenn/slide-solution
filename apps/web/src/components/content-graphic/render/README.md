@@ -8,11 +8,10 @@
 - `resolveMedia(assetId, surface)`: returns a promise of `{ assetId, width, height, mime, url }` or `null`. The resolver is the only source of media URLs and dimensions. A mismatched id, invalid dimensions, rejection, or image load error produces the local error fallback.
 - `surface`: `editor`, `projector`, `player`, or `thumbnail`; defaults to `editor`.
 - `temporaryRects`: optional logical rectangles keyed by element id. They affect rendering only and never mutate the document.
-- `viewport`: optional available `{ width, height }` in CSS pixels. Without it, the component observes its parent with `ResizeObserver`.
-- `onOverflowChange(ids)`: receives text element ids whose content exceeds their logical rectangles after layout and font loading.
+- `viewport`: optional available `{ width, height }` in CSS pixels. Without it, the component observes its parent with `ResizeObserver`. The full available area uses `document.background`, while the complete 1600×900 plan is centered with aspect-ratio-preserving letterboxing.
 - `className`: optional class for the outer measured container.
 
-Every element has `data-element-id`. Images additionally expose `data-media-state` as `empty`, `loading`, `ready`, or `error`. Text elements expose `data-overflow="true"` when measured overflow is present. The component has no store, socket, mutation, edit handle, or business-network dependency.
+Every element has `data-element-id`. Images additionally expose `data-media-state` as `empty`, `loading`, `ready`, or `error`. Image containers and placeholders are transparent: contain-mode bands and transparent PNG pixels reveal the actual graphic background, while cover retains its local crop mask. Stored focal values still drive legacy cover crops, but the renderer exposes no focal-editing or temporary-focal API. Text keeps its natural line wrapping and may visibly overflow its logical rectangle; only pixels outside the 1600×900 plan are clipped. The component performs no overflow measurement and has no store, socket, mutation, edit handle, or business-network dependency.
 
 The shared package exposes the model as `contentGraphic` and geometry as `imageGeometry`, avoiding root-name collisions.
 
@@ -40,14 +39,13 @@ const resolveMedia = (assetId: string) =>
   document={graphic}
   resolveMedia={resolveMedia}
   viewport={{ width: 1280, height: 720 }}
-  onOverflowChange={(ids) => console.log(ids)}
 />;
 ```
 
-An image element with `assetId: null` is an explicit empty editor zone. Publishing validation belongs to D and must require a real asset for the text-image model. Unknown schema versions throw `GraphicValidationError` with `UNSUPPORTED_SCHEMA_VERSION`; unknown fields and invalid rectangles are rejected rather than stripped.
+An image element with `assetId: null` is an explicit transparent empty zone and performs no media request. Empty and whitespace text remain valid, and visual overflow does not block publishing. Media identity mismatch and unavailable referenced media still block launch. Unknown schema versions throw `GraphicValidationError` with `UNSUPPORTED_SCHEMA_VERSION`; unknown fields and invalid rectangles are rejected rather than stripped.
 
 ## Fixtures and verification
 
 `createRendererFixtures()` returns fresh typed title, quote, landscape, portrait, and 5000-character long-text fixtures. `resolveFixtureMedia(fixture)` supplies a local data URL; no document contains a URL or binary value.
 
-See `proofs/VERIFICATION.md` for browser results and known limits. Real editor/projector/player comparisons, write integration, visual overflow diagnostics, and cross-browser mobile verification remain D work.
+See `proofs/VERIFICATION.md` for the historical isolated-renderer results. Real editor/projector/player/thumbnail ordering, write integration, overflow, viewport, privacy, and restart proofs are covered by the graphic Vitest/Playwright suites and `docs/recette/free-content-layout-acceptance.md`. Chromium touch is emulated; physical phones and Safari remain explicit limits.

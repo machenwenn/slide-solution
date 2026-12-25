@@ -31,6 +31,17 @@ describe("graphic image layout", () => {
     expect(layout.image.y).toBeCloseTo(0);
   });
 
+  it("retains legacy off-center cover crops without mutating their focal values", () => {
+    const legacy = { ...imageElement("cover"), focal: { x: 0.75, y: 0.75 } };
+    const landscape = computeGraphicImageLayout(legacy, frame, { width: 1920, height: 1080 });
+    expect(landscape.image.x).toBeCloseTo(-386.6667, 3);
+    expect(landscape.image.y).toBeCloseTo(0, 3);
+    const portrait = computeGraphicImageLayout(legacy, frame, { width: 1000, height: 1000 });
+    expect(portrait.image.x).toBeCloseTo(0, 3);
+    expect(portrait.image.y).toBeCloseTo(-80, 3);
+    expect(legacy.focal).toEqual({ x: 0.75, y: 0.75 });
+  });
+
   it.each([
     ["landscape", { width: 1920, height: 1080 }],
     ["portrait", { width: 1080, height: 1920 }],

@@ -33,7 +33,7 @@ function slide(id: string, type: SlideTypeName, overrides: Partial<SlideDocument
   return {
     id,
     data,
-    timerSeconds: data.type === "spinner" || data.type === "leaderboard" ? null : 30,
+    timerSeconds: data.type === "content" || data.type === "spinner" || data.type === "leaderboard" ? null : 30,
     speakerNotes: null,
     imageId: null,
     ...overrides,
@@ -116,19 +116,21 @@ describe("every current slide type", () => {
     }
   });
 
-  it("enforces the timer rules per type", () => {
-    // Timed type: bounds are 5..300 seconds, null allowed (legacy decks).
+  it("enforces timer bounds and keeps legacy content durations readable", () => {
     expect(() =>
-      parsePresentationDocumentV1(document([slide("a", "content", { timerSeconds: SLIDE_TIMER_MIN_SECONDS - 1 })])),
+      parsePresentationDocumentV1(document([slide("a", "poll", { timerSeconds: SLIDE_TIMER_MIN_SECONDS - 1 })])),
     ).toThrowError();
     expect(() =>
-      parsePresentationDocumentV1(document([slide("a", "content", { timerSeconds: SLIDE_TIMER_MAX_SECONDS + 1 })])),
+      parsePresentationDocumentV1(document([slide("a", "poll", { timerSeconds: SLIDE_TIMER_MAX_SECONDS + 1 })])),
     ).toThrowError();
     expect(
-      parsePresentationDocumentV1(document([slide("a", "content", { timerSeconds: null })])).slides.a
+      parsePresentationDocumentV1(document([slide("a", "poll", { timerSeconds: null })])).slides.a
         ?.timerSeconds,
     ).toBeNull();
-    // Non-timed types must carry null.
+    expect(
+      parsePresentationDocumentV1(document([slide("a", "content", { timerSeconds: 45 })])).slides.a
+        ?.timerSeconds,
+    ).toBe(45);
     expect(() =>
       parsePresentationDocumentV1(document([slide("a", "spinner", { timerSeconds: 30 })])),
     ).toThrowError(/no timer/);
