@@ -143,9 +143,7 @@ editor.graphic_alt_text: Alt text
 editor.graphic_fit: Image fit
 editor.graphic_fit_contain: Show entire
 editor.graphic_fit_cover: Fill
-editor.graphic_focal_point: Focal point
-editor.graphic_focal_hint: Drag the point or use the arrow keys. Hold Shift for fine adjustments.
-editor.graphic_focal_reset: Reset focal point
+editor.graphic_media_retry: Retry image loading
 editor.replay_failed: This action could not be applied. Retry, or reload the slide.
 editor.speaker_notes_label: Speaker note
 editor.speaker_notes_placeholder: Type your note for this slide…

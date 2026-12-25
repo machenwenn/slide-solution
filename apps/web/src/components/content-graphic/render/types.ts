@@ -28,7 +28,6 @@ export interface ContentGraphicRendererProps {
   readonly resolveMedia: GraphicMediaResolver;
   readonly surface?: GraphicMediaSurface;
   readonly temporaryRects?: Readonly<Record<string, GraphicRect>>;
-  readonly temporaryFocal?: Readonly<Record<string, contentGraphic.GraphicPoint>>;
   readonly viewport?: GraphicViewport;
   readonly className?: string;
   readonly onMediaAvailabilityChange?: (assetId: string, available: boolean) => void;

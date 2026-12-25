@@ -142,9 +142,7 @@ editor.graphic_alt_text: Alternativer Text
 editor.graphic_fit: Bildanpassung
 editor.graphic_fit_contain: Vollständig anzeigen
 editor.graphic_fit_cover: Füllen
-editor.graphic_focal_point: Fokuspunkt
-editor.graphic_focal_hint: Ziehen Sie den Punkt oder verwenden Sie die Pfeiltasten. Mit der Umschalttaste feinjustieren.
-editor.graphic_focal_reset: Fokuspunkt zurücksetzen
+editor.graphic_media_retry: Bildladen wiederholen
 editor.replay_failed: Diese Aktion konnte nicht angewendet werden. Erneut versuchen oder Folie neu laden.
 editor.speaker_notes_label: Moderationsnotiz
 editor.speaker_notes_placeholder: Notiz für diese Folie eingeben…

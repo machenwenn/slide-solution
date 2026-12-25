@@ -190,7 +190,6 @@ function DeckEditorInner({
   const {
     context: graphicEditorContext,
     selectedGraphicElementId,
-    clearFocalPreview,
   } = useGraphicSelection({
     selectedSlideId,
     writesEnabled: serverDeck.graphicWritesEnabled,
@@ -206,7 +205,6 @@ function DeckEditorInner({
     // Changing slide closes the typing group: the next keystroke starts a
     // new history entry.
     history.closeGroup();
-    clearFocalPreview();
     setSelectedId(slideId);
     if (mobileView === "slides") setMobileView(lastWorkViewRef.current);
     setSlidesDrawerOpen(false);

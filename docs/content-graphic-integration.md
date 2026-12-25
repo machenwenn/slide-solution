@@ -58,10 +58,16 @@ A future numeric graphic version is preserved for reading and receives a localiz
 
 ## Image import and association
 
-- The image panel reuses B's multipart import route and normalized descriptor. File selection, retry, replacement, cancellation, slide/object changes, and unmount all invalidate earlier work through an abort controller and a generation/target guard. A response is applied only after re-reading the latest slide from the store, so it cannot overwrite newer alt/fit/focal edits or attach to another target. The previous image remains until a successful association; failures are localized and retry uses the same idempotency key.
+- The image panel reuses B's multipart import route and normalized descriptor. File selection, retry, replacement, cancellation, slide/object changes, and unmount all invalidate earlier work through an abort controller and a generation/target guard. A response is applied only after re-reading the latest slide from the store, so it cannot overwrite newer alt/fit edits or attach to another target. The previous image remains until a successful association; failures are localized and retry uses the same idempotency key.
 - Normalized dimensions and MIME are cached by asset id without caching bytes or bypassing media GET authorization. Association updates structured `assetId` and `Slide.imageId` through one store mutation and one server transaction/version, with owner rights rechecked. Import promises join the existing global operation tracker, so Present, Back, and close wait for them before flushing or launching.
-- Alt text and contain/cover are structured edits. Remove image cancels any pending import and sets structured `assetId` and `Slide.imageId` to null in one reversible command; it never deletes the retained media needed by existing sessions and history. Undo and Redo restore the complete association. Focal pointer movement is a temporary render-only preview with no save per pointer movement; pointer release, keyboard arrows, and reset are single commands. Cropping uses the existing normalized geometry and never re-encodes the source.
+- Alt text and contain/cover are structured edits. New imports and replacements atomically center the stored focal point at `(0.5, 0.5)`. Existing focal values remain readable and drive the internal legacy cover-crop calculation, but focal editing, markers, shortcuts, and temporary-preview plumbing are removed. Undo and Redo restore the exact previous asset and focal snapshot. Remove image cancels any pending import and sets structured `assetId` and `Slide.imageId` to null in one reversible command; it never deletes the retained media needed by existing sessions and history. Cropping never re-encodes the source.
 - The media lifecycle smoke now runs in CI alongside the graphic smoke. It covers atomic files, concurrent idempotency, EXIF normalization, formats and bounds, cross-account refusal, frozen session media, deck deletion, and historical reads.
+
+## Transparency and read recovery
+
+- Image containers and placeholders have no opaque gray background. Contain-mode bands and transparent PNG pixels reveal the actual graphic background, while cover retains its local mask. The import pipeline preserves the alpha channel; browser proofs sample the rendered pixels rather than only inspecting classes.
+- Empty, loading, ready, and actual read-error states are distinct. A read error never clears structured `assetId` or `Slide.imageId`; voluntary removal alone produces the empty state. The editor offers a localized Retry image loading action above the gesture portal, while projector and player retain the passive localized fallback and remain operational during a live read incident.
+- Legacy off-center cover values, replacement Undo/Redo, transparent overlap, and gesture alignment after panel, resize, 125% zoom, and mobile rotation changes are covered without persistence writes during those viewport changes.
 
 ## Session activation and historical media
 
@@ -87,6 +93,7 @@ A future numeric graphic version is preserved for reading and receives a localiz
 - Free-layout lot 3 (`142b7e661ceb7376c73b1b0547586237621eacf0`): empty text/image launch, natural overflow with plan-only clipping, and atomic reversible image removal. Full CI run `51802633568` is green.
 - Free-layout lot 4 (`e164369baba956e8470e72aff5519d38b9b337de`): content duration removed from editor and live playback, legacy values normalized only on the next write, and historical snapshots preserved. Full CI run `51805871005` is green.
 - Free-layout lot 5 (`5343c0069dfccec8795f96880c334702dcc7c804`): edge-to-edge editor/projection, exact aspect-ratio letterboxing, and stable live overlays. Full CI run `51807972720` is green.
+- Free-layout lot 6 (`9f7cf306a8fe06168f0fc41f46fc88fc0a18b692`): free off-plan geometry, real-rectangle gestures, stable paint/hit order, native object selection, individual numeric editing, and reversible Recenter. Full CI run `51810442468` is green.
 
 ## E2E race found during commit 1 CI
 

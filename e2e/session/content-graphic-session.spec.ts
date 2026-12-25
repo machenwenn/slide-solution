@@ -212,6 +212,7 @@ test("missing historical bytes show a localized fallback without blocking the ro
   await reopened.evaluate(() => localStorage.setItem("slide_solution_locale", "fr"));
   await reopened.goto(`/s/${pin}`);
   await expect(reopened.locator("[data-element-id^='image-']")).toHaveAttribute("data-media-state", "error");
+  await expect(reopened.locator("[data-media-retry]")).toHaveCount(0);
   await expect(reopened.getByText("Cette image est indisponible. Le reste de la diapositive peut encore être présenté.")).toBeVisible();
   await expect(reopened.locator("[data-element-id^='title-']")).toContainText("Remaining graphic title");
   await host.getByRole("button", { name: "Next", exact: true }).click();

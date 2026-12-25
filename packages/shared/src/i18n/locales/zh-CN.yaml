@@ -142,9 +142,7 @@ editor.graphic_alt_text: 替代文本
 editor.graphic_fit: 图片适应方式
 editor.graphic_fit_contain: 完整显示
 editor.graphic_fit_cover: 填满
-editor.graphic_focal_point: 焦点
-editor.graphic_focal_hint: 拖动焦点或使用方向键。按住 Shift 可微调。
-editor.graphic_focal_reset: 重置焦点
+editor.graphic_media_retry: 重新加载图片
 editor.replay_failed: 无法应用此操作。请重试或重新加载幻灯片。
 editor.speaker_notes_label: 演讲者备注
 editor.speaker_notes_placeholder: 输入此幻灯片的备注…

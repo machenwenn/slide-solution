@@ -142,9 +142,7 @@ editor.graphic_alt_text: Texte alternatif
 editor.graphic_fit: Ajustement de l’image
 editor.graphic_fit_contain: Afficher en entier
 editor.graphic_fit_cover: Remplir
-editor.graphic_focal_point: Point focal
-editor.graphic_focal_hint: Faites glisser le point ou utilisez les flèches. Maintenez Maj pour un réglage fin.
-editor.graphic_focal_reset: Réinitialiser le point focal
+editor.graphic_media_retry: Réessayer le chargement de l’image
 editor.replay_failed: Cette action n’a pas pu être appliquée. Réessayez ou rechargez la diapositive.
 editor.speaker_notes_label: Note de l'animateur
 editor.speaker_notes_placeholder: Saisissez votre note pour cette diapositive…

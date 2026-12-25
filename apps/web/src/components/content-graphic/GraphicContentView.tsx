@@ -1,24 +1,16 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import {
-  currentGraphic,
-  t,
-  type ContentSlideData,
-  type contentGraphic,
-} from "@slide-solution/shared";
+import { currentGraphic, t, type ContentSlideData } from "@slide-solution/shared";
+import { Button } from "@slide-solution/ui";
 import { createGraphicMediaResolver, type GraphicMediaRequest } from "./media-resolver";
 import { ContentGraphicRenderer } from "./render";
-import type {
-  GraphicMediaResolver,
-  GraphicRect,
-} from "./render/types";
+import type { GraphicMediaResolver, GraphicRect } from "./render/types";
 
 export interface GraphicContentViewProps extends GraphicMediaRequest {
   readonly data: ContentSlideData;
   readonly className?: string;
   readonly temporaryRects?: Readonly<Record<string, GraphicRect>>;
-  readonly temporaryFocal?: Readonly<Record<string, contentGraphic.GraphicPoint>>;
   readonly resolveMedia?: GraphicMediaResolver;
 }
 
@@ -30,11 +22,11 @@ export function GraphicContentView({
   sessionId,
   className,
   temporaryRects,
-  temporaryFocal,
   resolveMedia,
 }: GraphicContentViewProps) {
   const graphic = currentGraphic(data.graphic);
   const [unavailableAssetId, setUnavailableAssetId] = useState<string | null>(null);
+  const [mediaRetry, setMediaRetry] = useState(0);
   const onMediaAvailabilityChange = useCallback((assetId: string, available: boolean) => {
     setUnavailableAssetId((current) => {
       if (!available) return assetId;
@@ -66,21 +58,35 @@ export function GraphicContentView({
   return (
     <div className={className} style={{ position: "relative" }}>
       <ContentGraphicRenderer
+        key={mediaRetry}
         document={graphic}
         resolveMedia={resolving}
         surface={surface}
         temporaryRects={temporaryRects}
-        temporaryFocal={temporaryFocal}
         onMediaAvailabilityChange={onMediaAvailabilityChange}
         className="h-full w-full"
       />
       {mediaUnavailable && (
-        <p
+        <div
           role="status"
-          className="absolute inset-x-0 bottom-0 bg-surface/90 px-3 py-2 text-center text-sm text-ink"
+          className="absolute inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 bg-surface/90 px-3 py-2 text-center text-sm text-ink"
         >
-          {t("editor.media_unavailable")}
-        </p>
+          <p>{t("editor.media_unavailable")}</p>
+          {surface === "editor" && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-media-retry
+              onClick={() => {
+                setUnavailableAssetId(null);
+                setMediaRetry((current) => current + 1);
+              }}
+            >
+              {t("editor.graphic_media_retry")}
+            </Button>
+          )}
+        </div>
       )}
     </div>
   );

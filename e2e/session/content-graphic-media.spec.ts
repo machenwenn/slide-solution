@@ -81,13 +81,45 @@ function image(slide: DeckSlide | undefined): ImageElement {
   return found;
 }
 
+async function setLegacyFocal(host: Page, focal: { x: number; y: number }): Promise<void> {
+  const deck = await readDeck(host);
+  const slide = deck.slides[1];
+  const graphic = slide?.data.graphic;
+  if (!slide || !graphic) throw new Error("Missing legacy graphic");
+  const target = image(slide);
+  const cookies = await host.context().cookies();
+  const cookie = cookies.map((entry) => `${entry.name}=${entry.value}`).join("; ");
+  const response = await host.request.post("/api/trpc/decks.updateSlide?batch=1", {
+    headers: { cookie, "content-type": "application/json" },
+    data: {
+      "0": {
+        json: {
+          deckId: deck.id,
+          slideId: slide.id,
+          data: {
+            ...slide.data,
+            graphic: {
+              ...graphic,
+              elements: { ...graphic.elements, [target.id]: { ...target, focal } },
+            },
+          },
+          timerSeconds: slide.timerSeconds,
+          imageId: slide.imageId,
+          version: slide.version,
+        },
+      },
+    },
+  });
+  expect(response.ok()).toBeTruthy();
+}
+
 async function continueUnlessPost(route: Route): Promise<boolean> {
   if (route.request().method() === "POST") return false;
   await route.continue();
   return true;
 }
 
-test("real import, alt, fit, focal, replacement and reload preserve one media identity", async ({ browser }) => {
+test("real import, alt, fit, centered replacement and reload preserve media identity", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-media-real");
   await createDeckWithSlide(host, "content", "Graphic real media");
   await expect(host.getByRole("dialog")).toHaveCount(0);
@@ -105,50 +137,25 @@ test("real import, alt, fit, focal, replacement and reload preserve one media id
   saved = waitForSave(host);
   await host.locator("[data-image-fit]").selectOption("cover");
   await saved;
-  const pad = host.locator("[data-focal-point]");
-  await pad.scrollIntoViewIfNeeded();
-  const box = await pad.boundingBox();
-  if (!box) throw new Error("Missing focal pad");
-  const writes: string[] = [];
-  host.on("request", (request) => {
-    if (request.url().includes("decks.updateSlide")) writes.push(request.url());
-  });
-  saved = waitForSave(host);
-  await host.mouse.move(box.x + box.width * 0.5, box.y + box.height * 0.5);
-  await host.mouse.down();
-  await host.mouse.move(box.x + box.width * 0.25, box.y + box.height * 0.75, { steps: 4 });
-  await expect(pad).not.toHaveAttribute("data-focal-value", "0.5,0.5");
-  expect(writes).toEqual([]);
-  await host.mouse.up();
-  await saved;
-  expect(writes).toHaveLength(1);
+  await expect(host.locator("[data-focal-point]")).toHaveCount(0);
   slide = (await readDeck(host)).slides[1];
   expect(image(slide).alt).toBe("Phone mockup");
   expect(image(slide).fit).toBe("cover");
-  expect(image(slide).focal.x).toBeCloseTo(0.25, 1);
-  expect(image(slide).focal.y).toBeCloseTo(0.75, 1);
-
-  saved = waitForSave(host);
-  await host.keyboard.press("Control+z");
-  await saved;
-  expect(image((await readDeck(host)).slides[1]).focal).toEqual({ x: 0.5, y: 0.5 });
-  saved = waitForSave(host);
-  await host.keyboard.press("Control+Shift+z");
-  await saved;
-  expect(image((await readDeck(host)).slides[1]).focal.x).toBeCloseTo(0.25, 1);
+  expect(image(slide).focal).toEqual({ x: 0.5, y: 0.5 });
 
   await importPhoto(host, PHOTO_B);
   slide = (await readDeck(host)).slides[1];
   expect(image(slide).assetId).not.toBe(firstAsset);
   expect(slide?.imageId).toBe(image(slide).assetId);
   const replacement = image(slide).assetId;
+  expect(image(slide).focal).toEqual({ x: 0.5, y: 0.5 });
   await host.reload();
   slide = (await readDeck(host)).slides[1];
   expect(image(slide).assetId).toBe(replacement);
   expect(slide?.imageId).toBe(replacement);
   expect(image(slide).alt).toBe("Phone mockup");
   expect(image(slide).fit).toBe("cover");
-  expect(image(slide).focal.x).toBeCloseTo(0.25, 1);
+  expect(image(slide).focal).toEqual({ x: 0.5, y: 0.5 });
 });
 
 test("localized import failure preserves the target and retry succeeds", async ({ browser }) => {
@@ -267,13 +274,13 @@ test("newer file and slide change prevent late associations on the wrong target"
   expect(deck.slides[0]?.data.graphic).toBeUndefined();
 });
 
-test("association undo and keyboard focal reset are single commands", async ({ browser }) => {
-  const host = await registerHost(browser, "graphic-media-keyboard");
-  await createDeckWithSlide(host, "content", "Graphic media keyboard");
+test("association and replacement undo restore exact media and legacy focal snapshots", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-media-snapshots");
+  await createDeckWithSlide(host, "content", "Graphic media snapshots");
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
   await importPhoto(host, PHOTO_A);
-  const assetId = (await readDeck(host)).slides[1]?.imageId;
+  const firstAsset = (await readDeck(host)).slides[1]?.imageId;
   let saved = waitForSave(host);
   await host.keyboard.press("Control+z");
   await saved;
@@ -282,18 +289,37 @@ test("association undo and keyboard focal reset are single commands", async ({ b
   saved = waitForSave(host);
   await host.keyboard.press("Control+Shift+z");
   await saved;
-  expect((await readDeck(host)).slides[1]?.imageId).toBe(assetId);
+  expect((await readDeck(host)).slides[1]?.imageId).toBe(firstAsset);
 
-  const pad = host.locator("[data-focal-point]");
-  await pad.focus();
-  saved = waitForSave(host);
-  await pad.press("ArrowRight");
-  await saved;
-  expect(image((await readDeck(host)).slides[1]).focal.x).toBeCloseTo(0.55, 2);
-  saved = waitForSave(host);
-  await host.getByRole("button", { name: "Reset focal point", exact: true }).click();
-  await saved;
+  const legacyFocal = { x: 0.25, y: 0.75 };
+  await setLegacyFocal(host, legacyFocal);
+  const slideId = (await readDeck(host)).slides[1]?.id;
+  const elementId = image((await readDeck(host)).slides[1]).id;
+  if (!slideId) throw new Error("Missing graphic slide");
+  await host.reload();
+  await host.locator(`[data-slide-row='${slideId}']`).click();
+  await host.locator(`[data-gesture-id='${elementId}']`).click();
+  await importPhoto(host, PHOTO_B);
+  const replacement = (await readDeck(host)).slides[1]?.imageId;
+  expect(replacement).toBeTruthy();
+  expect(replacement).not.toBe(firstAsset);
   expect(image((await readDeck(host)).slides[1]).focal).toEqual({ x: 0.5, y: 0.5 });
+
+  saved = waitForSave(host);
+  await host.keyboard.press("Control+z");
+  await saved;
+  let slide = (await readDeck(host)).slides[1];
+  expect(slide?.imageId).toBe(firstAsset);
+  expect(image(slide).assetId).toBe(firstAsset);
+  expect(image(slide).focal).toEqual(legacyFocal);
+  saved = waitForSave(host);
+  await host.keyboard.press("Control+Shift+z");
+  await saved;
+  slide = (await readDeck(host)).slides[1];
+  expect(slide?.imageId).toBe(replacement);
+  expect(image(slide).assetId).toBe(replacement);
+  expect(image(slide).focal).toEqual({ x: 0.5, y: 0.5 });
+  await expect(host.locator("[data-focal-point]")).toHaveCount(0);
 });
 
 test("remove image is atomic, reversible, retained, and launchable while empty", async ({ browser }) => {

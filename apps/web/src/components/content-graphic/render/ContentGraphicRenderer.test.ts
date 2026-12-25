@@ -59,6 +59,22 @@ describe("ContentGraphicRenderer", () => {
     expect(title).toBeLessThan(text);
   });
 
+  it("keeps loading media transparent while metadata is unresolved", () => {
+    const graphic = fixture();
+    const image = graphic.elements.image;
+    if (!image || image.kind !== "image") throw new Error("Missing image");
+    image.assetId = "media-1";
+    const html = renderToStaticMarkup(
+      React.createElement(ContentGraphicRenderer, {
+        document: graphic,
+        resolveMedia,
+        viewport: { width: 1600, height: 900 },
+      }),
+    );
+    expect(html).toContain('data-media-state="loading"');
+    expect(html).not.toContain("bg-surface-muted");
+  });
+
   it("centers the logical surface inside a 4:3 viewport", () => {
     const html = renderToStaticMarkup(
       React.createElement(ContentGraphicRenderer, {

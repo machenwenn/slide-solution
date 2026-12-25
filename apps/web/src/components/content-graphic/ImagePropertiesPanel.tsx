@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from "react";
 import { currentGraphic, t, type contentGraphic } from "@slide-solution/shared";
 import { Button, Input } from "@slide-solution/ui";
 import { useDeckDraft } from "@/lib/deck-draft-context";
@@ -12,7 +11,6 @@ import type { useGraphicCommit } from "./useGraphicCommit";
 
 type GraphicContentV1 = contentGraphic.GraphicContentV1;
 type GraphicImageElement = contentGraphic.GraphicImageElement;
-type GraphicPoint = contentGraphic.GraphicPoint;
 type GraphicCommitState = ReturnType<typeof useGraphicCommit>;
 
 function errorMessage(code: string): string {
@@ -25,114 +23,6 @@ function errorMessage(code: string): string {
   if (code === "MEDIA_IMPORT_IN_PROGRESS") return t("editor.graphic_import_in_progress");
   if (code === "MEDIA_UNAUTHORIZED" || code === "MEDIA_NOT_FOUND") return t("editor.graphic_import_unauthorized");
   return t("editor.graphic_import_error");
-}
-
-function clampPoint(point: GraphicPoint): GraphicPoint {
-  return {
-    x: Math.min(1, Math.max(0, point.x)),
-    y: Math.min(1, Math.max(0, point.y)),
-  };
-}
-
-function FocalPointEditor({
-  element,
-  disabled,
-  commitPatch,
-}: {
-  element: GraphicImageElement;
-  disabled: boolean;
-  commitPatch: (
-    field: string,
-    isolated: boolean,
-    update: (current: GraphicContentV1, image: GraphicImageElement) => GraphicContentV1,
-  ) => void;
-}) {
-  const editor = useGraphicEditor();
-  const pointerId = useRef<number | null>(null);
-  const displayedFocal = editor.focalPreview?.elementId === element.id
-    ? editor.focalPreview.point
-    : element.focal;
-  const pointFromEvent = (event: ReactPointerEvent<HTMLDivElement>): GraphicPoint => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    return clampPoint({
-      x: (event.clientX - rect.left) / rect.width,
-      y: (event.clientY - rect.top) / rect.height,
-    });
-  };
-  const update = (point: GraphicPoint, commit: boolean) => {
-    const next = clampPoint(point);
-    if (!commit) {
-      editor.previewFocal(element.id, next);
-      return;
-    }
-    editor.previewFocal(element.id, null);
-    commitPatch("focal", true, (current, image) => patchGraphicImageElement(current, image.id, { focal: next }));
-  };
-  const previewFocal = editor.previewFocal;
-  useEffect(() => () => previewFocal(element.id, null), [previewFocal, element.id]);
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="text-sm font-medium text-ink">{t("editor.graphic_focal_point")}</legend>
-      <div
-        role="group"
-        tabIndex={disabled ? -1 : 0}
-        aria-label={t("editor.graphic_focal_point")}
-        aria-description={t("editor.graphic_focal_hint")}
-        data-focal-point
-        data-focal-value={`${displayedFocal.x},${displayedFocal.y}`}
-        className="relative h-36 touch-none overflow-hidden rounded-control border border-line-strong bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-        onPointerDown={(event) => {
-          if (disabled || event.button !== 0) return;
-          pointerId.current = event.pointerId;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          update(pointFromEvent(event), false);
-        }}
-        onPointerMove={(event) => {
-          if (pointerId.current === event.pointerId) update(pointFromEvent(event), false);
-        }}
-        onPointerUp={(event) => {
-          if (pointerId.current !== event.pointerId) return;
-          pointerId.current = null;
-          update(pointFromEvent(event), true);
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-            event.currentTarget.releasePointerCapture(event.pointerId);
-          }
-        }}
-        onPointerCancel={() => {
-          pointerId.current = null;
-          editor.previewFocal(element.id, null);
-        }}
-        onKeyDown={(event) => {
-          if (disabled) return;
-          const step = event.shiftKey ? 0.01 : 0.05;
-          const point = { ...element.focal };
-          if (event.key === "ArrowLeft") point.x -= step;
-          else if (event.key === "ArrowRight") point.x += step;
-          else if (event.key === "ArrowUp") point.y -= step;
-          else if (event.key === "ArrowDown") point.y += step;
-          else return;
-          event.preventDefault();
-          update(point, true);
-        }}
-      >
-        <span
-          data-focal-marker
-          className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary bg-surface shadow-card"
-          style={{ left: `${displayedFocal.x * 100}%`, top: `${displayedFocal.y * 100}%` }}
-        />
-      </div>
-      <p className="text-xs text-ink-muted">{t("editor.graphic_focal_hint")}</p>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={disabled}
-        onClick={() => update({ x: 0.5, y: 0.5 }, true)}
-      >
-        {t("editor.graphic_focal_reset")}
-      </Button>
-    </fieldset>
-  );
 }
 
 export function ImagePropertiesPanel({
@@ -185,7 +75,10 @@ export function ImagePropertiesPanel({
       commitPatch(
         "assetId",
         true,
-        (current, image) => patchGraphicImageElement(current, image.id, { assetId: descriptor.assetId }),
+        (current, image) => patchGraphicImageElement(current, image.id, {
+          assetId: descriptor.assetId,
+          focal: { x: 0.5, y: 0.5 },
+        }),
         descriptor.assetId,
       );
       return true;
@@ -280,7 +173,6 @@ export function ImagePropertiesPanel({
           <option value="cover">{t("editor.graphic_fit_cover")}</option>
         </select>
       </label>
-      <FocalPointEditor element={element} disabled={disabled} commitPatch={commitPatch} />
     </div>
   );
 }

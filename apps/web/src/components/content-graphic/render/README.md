@@ -11,7 +11,7 @@
 - `viewport`: optional available `{ width, height }` in CSS pixels. Without it, the component observes its parent with `ResizeObserver`. The full available area uses `document.background`, while the complete 1600×900 plan is centered with aspect-ratio-preserving letterboxing.
 - `className`: optional class for the outer measured container.
 
-Every element has `data-element-id`. Images additionally expose `data-media-state` as `empty`, `loading`, `ready`, or `error`. Text keeps its natural line wrapping and may visibly overflow its logical rectangle; only pixels outside the 1600×900 plan are clipped. The component performs no overflow measurement and has no store, socket, mutation, edit handle, or business-network dependency.
+Every element has `data-element-id`. Images additionally expose `data-media-state` as `empty`, `loading`, `ready`, or `error`. Image containers and placeholders are transparent: contain-mode bands and transparent PNG pixels reveal the actual graphic background, while cover retains its local crop mask. Stored focal values still drive legacy cover crops, but the renderer exposes no focal-editing or temporary-focal API. Text keeps its natural line wrapping and may visibly overflow its logical rectangle; only pixels outside the 1600×900 plan are clipped. The component performs no overflow measurement and has no store, socket, mutation, edit handle, or business-network dependency.
 
 The shared package exposes the model as `contentGraphic` and geometry as `imageGeometry`, avoiding root-name collisions.
 

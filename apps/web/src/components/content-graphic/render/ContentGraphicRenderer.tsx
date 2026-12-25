@@ -16,7 +16,6 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
     resolveMedia,
     surface = "editor",
     temporaryRects,
-    temporaryFocal,
     viewport,
     className,
     onMediaAvailabilityChange,
@@ -87,7 +86,6 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
                   key={id}
                   element={element}
                   rect={rect}
-                  focal={temporaryFocal?.[id]}
                   resolveMedia={resolveMedia}
                   surface={surface}
                   onMediaAvailabilityChange={onMediaAvailabilityChange}
