@@ -42,7 +42,6 @@ function PlayPage() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
   const [answered, setAnswered] = useState(false);
   const [slideEvent, setSlideEvent] = useState<SlideEventPayload | null>(null);
-  const [kicked, setKicked] = useState(false);
 
   useEffect(() => {
     const socket = getSocket();
@@ -64,16 +63,6 @@ function PlayPage() {
     socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
     socket.on(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
     socket.on(SOCKET_EVENTS.STATE_DIFF, onDiff);
-    // Kicked by the host: show the kicked message and drop the socket, but
-    // KEEP the session ID (reconnectToken) — the kick is intentional and shown
-    // to the player, yet a later visit via the same session ID rejoins the
-    // game with the same pseudo and score (the server clears kickedAt).
-    const onKicked = () => {
-      setKicked(true);
-      setState(null);
-      disconnectSocket();
-    };
-    socket.on(SOCKET_EVENTS.KICKED, onKicked);
     // Reconnect recovery via the session ID: whenever this device holds a
     // reconnectToken for this PIN (socket drop, browser closed, page refresh),
     // rejoin automatically — the user never re-enters their pseudo; the server
@@ -85,7 +74,6 @@ function PlayPage() {
         const key = rejoinTokenKey(targetPin);
         if (ack.ok) {
           storeRotatedRejoinToken(localStorage, key, token, ack.reconnectToken);
-          setKicked(false);
           setState(ack.state);
           return;
         }
@@ -113,7 +101,6 @@ function PlayPage() {
       socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
       socket.off(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
       socket.off(SOCKET_EVENTS.STATE_DIFF, onDiff);
-      socket.off(SOCKET_EVENTS.KICKED, onKicked);
       socket.off("connect", onConnect);
       disconnectSocket();
     };
@@ -196,14 +183,6 @@ function PlayPage() {
   };
 
   if (!state) {
-    if (kicked) {
-      return (
-        <main className="mx-auto min-h-screen max-w-sm bg-canvas p-4 text-ink sm:p-8">
-          <h1 className="text-2xl font-bold text-ink">{t("play.join_title")}</h1>
-          <p className="mt-4 text-lg text-ink">{t("play.kicked")}</p>
-        </main>
-      );
-    }
     return (
       <main className="mx-auto min-h-screen max-w-sm bg-canvas p-4 text-ink sm:p-8">
         <h1 className="text-2xl font-bold text-ink">{t("play.join_title")}</h1>

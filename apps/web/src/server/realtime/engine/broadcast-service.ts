@@ -22,10 +22,10 @@ import { connectedParticipants, roomName, type CachedAnswer, type RoomRuntime } 
 // rules, no transitions (those live in session-engine.ts).
 
 /**
- * Display roster: only participants currently connected and not kicked.
- * Disconnected or kicked players disappear from the pseudo lists (host,
- * projector) but stay in room.participants / Postgres, so the leaderboard,
- * results and the CSV export keep everyone. A rejoin re-adds them here.
+ * Display roster: only participants currently connected. Disconnected players
+ * disappear from the pseudo lists (host, projector) but stay in
+ * room.participants / Postgres, so the leaderboard, results and CSV export
+ * keep everyone. A rejoin re-adds them here.
  */
 function listParticipants(room: RoomRuntime) {
   return connectedParticipants(room)
@@ -198,8 +198,8 @@ export function emitLeaderboard(io: Server, room: RoomRuntime): void {
  * broadcast with the state, so every screen renders the identical wheel.
  * Entering a spinner slide assigns them; every join/kick/disconnect while the
  * spinner slide is current reshuffles ALL colors (adjacency-safe, see wheel.ts).
- * Kicked or disconnected participants are excluded from the wheel (they stay
- * in the persisted roster, just not on screen).
+ * Disconnected participants are excluded from the wheel (they stay in the
+ * persisted roster, just not on screen).
  */
 export function refreshWheelColors(room: RoomRuntime, reshuffle: boolean): void {
   const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;

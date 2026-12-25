@@ -46,7 +46,7 @@ import { emptyReactionCounts, SOCKET_EVENTS, SPINNER_EXCLUDED_KEY, type SpinResu
 import { createRoomFromSession, enqueue, removeRoom, type RoomParticipant, type RoomRuntime } from "../store";
 import { applyIntent, scheduleAnswerWrite } from "./session-engine";
 import { handleAnswer, handleReact } from "./answer-service";
-import { handleHostAction, handleHostKick } from "./host-controller";
+import { handleHostAction } from "./host-controller";
 import { handleDisconnect, handlePlayerRejoin } from "./player-controller";
 
 const PIN = "123456";
@@ -206,39 +206,17 @@ describe("serialized authorization (per-session queue)", () => {
     expect(room.answers.get("slide1")?.has("p1")).toBe(true);
   });
 
-  it("host:kick enqueued before player:answer rejects the answer as kicked", async () => {
+  it("does not use a legacy kickedAt timestamp to block a connected answer", async () => {
     const io = fakeIo();
     const room = await makeRoom();
-    addParticipant(room, "s1");
-    const s = playerSocket(room, "s1");
-    const host = hostSocket(room);
+    const participant = addParticipant(room, "s1");
+    participant.kickedAt = 123;
+    const cb = vi.fn();
 
-    const kickCb = vi.fn();
-    const kickP = handleHostKick(io, host, { participantId: "p1" }, kickCb);
-    const ansCb = vi.fn();
-    const ansP = handleAnswer(io, s, answerPayload, ansCb);
-    await Promise.all([kickP, ansP]);
+    await handleAnswer(io, playerSocket(room, "s1"), answerPayload, cb);
 
-    expect(ackOf(kickCb)).toEqual({ ok: true });
-    expect(ackOf(ansCb)).toEqual({ ok: false, reason: "kicked" });
-    expect(pm.answer.create).not.toHaveBeenCalled();
-  });
-
-  it("player:answer enqueued before host:kick is accepted", async () => {
-    const io = fakeIo();
-    const room = await makeRoom();
-    addParticipant(room, "s1");
-    const s = playerSocket(room, "s1");
-    const host = hostSocket(room);
-
-    const ansCb = vi.fn();
-    await handleAnswer(io, s, answerPayload, ansCb);
-    const kickCb = vi.fn();
-    await handleHostKick(io, host, { participantId: "p1" }, kickCb);
-
-    expect(ackOf(ansCb)).toEqual({ ok: true });
-    expect(ackOf(kickCb)).toEqual({ ok: true });
-    expect(room.answers.get("slide1")?.has("p1")).toBe(true);
+    expect(ackOf(cb)).toEqual({ ok: true });
+    expect(pm.answer.create).toHaveBeenCalledTimes(1);
   });
 
   it("two simultaneous answers on a once slide: one ok, one duplicate", async () => {
@@ -267,7 +245,8 @@ describe("serialized live actions and spinner draws", () => {
     const room = await makeRoom();
     useSpinner(room);
     addParticipant(room, "s1");
-    addRoomParticipant(room, "p2", "s2");
+    const connected = addRoomParticipant(room, "p2", "s2");
+    connected.kickedAt = 123;
     const disconnected = addRoomParticipant(room, "p3", "s3");
     disconnected.socketIds.clear();
     room.slideState[SPINNER_EXCLUDED_KEY] = ["p1"];
@@ -464,6 +443,7 @@ describe("rejoin validates the token BEFORE joining the room", () => {
     const room = await makeRoom();
     useSpinner(room);
     const participant = addParticipant(room, "s1", "tok-current");
+    participant.kickedAt = 123;
     addRoomParticipant(room, "p2", "s2");
     room.slideState[SPINNER_EXCLUDED_KEY] = [participant.id];
     const host = hostSocket(room);
@@ -478,6 +458,7 @@ describe("rejoin validates the token BEFORE joining the room", () => {
     await handlePlayerRejoin(io, rejoined.socket, { pin: PIN, reconnectToken: "tok-current" }, rejoinCb);
     expect(ackOf(rejoinCb)?.ok).toBe(true);
     expect(room.slideState[SPINNER_EXCLUDED_KEY]).toEqual([]);
+    expect(participant.kickedAt).toBe(123);
 
     const secondDraw = vi.fn();
     await handleHostAction(io, host, { action: "spin" }, secondDraw);
@@ -526,10 +507,11 @@ describe("rejoin validates the token BEFORE joining the room", () => {
 });
 
 describe("reaction persistence (Reaction rows for past-session totals)", () => {
-  it("accepted reaction increments the in-memory tally AND writes one Reaction row", async () => {
+  it("persists a connected reaction without using legacy kickedAt as a filter", async () => {
     const io = fakeIo();
     const room = await makeRoom();
-    addParticipant(room, "s1");
+    const participant = addParticipant(room, "s1");
+    participant.kickedAt = 123;
     const s = playerSocket(room, "s1");
 
     const cb = vi.fn();

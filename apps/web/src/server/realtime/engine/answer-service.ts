@@ -47,14 +47,14 @@ export async function handleAnswer(
   }
   // Check-then-write on the answer, serialized per session. ALL room-state-
   // dependent authorization checks run INSIDE the queue, at the moment the
-  // write actually executes: a host:lock or host:kick enqueued in between
-  // invalidates the answer instead of racing it. Two answers arriving almost
+  // write actually executes: a host:lock enqueued in between invalidates
+  // the answer instead of racing it. Two answers arriving almost
   // simultaneously also cannot both see "no existing answer" — the loser
   // cleanly gets a "duplicate" ack instead of crashing on the unique
   // (participantId, slideId) constraint without an ack.
   type AnswerResult =
     | { status: "ok"; pending: Promise<boolean>; once: boolean; liveResults: boolean; slideId: string }
-    | { status: "rejected"; reason: "not_joined" | "kicked" | "locked" | "wrong_slide" | "invalid" }
+    | { status: "rejected"; reason: "not_joined" | "locked" | "wrong_slide" | "invalid" }
     | { status: "duplicate" };
   // Reserve the write synchronously. Only published answers are visible to scoring.
   const decide = (): AnswerResult => {
@@ -65,15 +65,8 @@ export async function handleAnswer(
     if (!participant) {
       return { status: "rejected", reason: "not_joined" };
     }
-    // A kicked participant cannot answer until they rejoin (rejoin clears the mark).
-    if (participant.kickedAt !== null) {
-      return { status: "rejected", reason: "kicked" };
-    }
-    // The socket must still be attached to the participant: a kick detaches the
-    // old sockets (socketIds cleared) without disconnecting them, so after a
-    // rejoin from another window a stale socket could otherwise answer again.
     if (!participant.socketIds.has(socket.id)) {
-      return { status: "rejected", reason: "kicked" };
+      return { status: "rejected", reason: "not_joined" };
     }
     // Enforce the deadline even before a delayed timer callback reaches the queue.
     if (room.phaseEndsAt !== null && Date.now() >= room.phaseEndsAt) {
@@ -193,7 +186,7 @@ export async function handleReact(
     | { status: "ok" }
     | {
         status: "rejected";
-        reason: "not_joined" | "session_ended" | "lobby" | "kicked" | "rate_limited" | "persistence_failed";
+        reason: "not_joined" | "session_ended" | "lobby" | "rate_limited" | "persistence_failed";
       };
   let result: ReactResult;
   try {
@@ -215,9 +208,8 @@ export async function handleReact(
       }
       const participant = room.participants.get(participantId);
       if (!participant) return { status: "rejected", reason: "not_joined" };
-      if (participant.kickedAt !== null) return { status: "rejected", reason: "kicked" };
       if (!participant.socketIds.has(socket.id)) {
-        return { status: "rejected", reason: "kicked" };
+        return { status: "rejected", reason: "not_joined" };
       }
       if (!canReact(participant.lastReactAt, Date.now(), REACTION_MIN_INTERVAL_MS)) {
         return { status: "rejected", reason: "rate_limited" };

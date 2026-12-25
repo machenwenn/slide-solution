@@ -36,11 +36,7 @@ export interface RoomParticipant {
   socketIds: Set<string>;
   /** Last accepted reaction timestamp (ms) — anti-flood throttle (0.5s min). */
   lastReactAt: number;
-  /**
-   * Last host:kick time (ms epoch), null when not currently kicked. Kick never
-   * removes the participant from the room: the roster never shrinks and the
-   * score/answers are preserved. Rejoin clears it.
-   */
+  /** Legacy moderation timestamp retained for historical exports only. */
   kickedAt: number | null;
 }
 

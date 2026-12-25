@@ -2,13 +2,11 @@ import type { Server, Socket } from "socket.io";
 import {
   SOCKET_EVENTS,
   hostActionPayloadSchema,
-  hostKickPayloadSchema,
   isEndedSessionViewable,
   isQuizCategory,
   pinPayloadSchema,
   type HostActionAck,
   type HostIntent,
-  type HostKickAck,
   type HostHelloAck,
   type SlideEventPayload,
   type ViewerHelloAck,
@@ -28,10 +26,9 @@ import {
 import { allow, data, hostIdentityFromSocket, socketIp, type Ack } from "./context";
 import { buildState, emitResults } from "./broadcast-service";
 import { applyIntent } from "./session-engine";
-import { kickParticipant } from "./player-controller";
 
 // Host- and viewer-facing socket handlers: hello handshakes, host intents
-// (start/next/reveal/end), per-slide host actions and moderation (kick).
+// (start/next/reveal/end) and per-slide host actions.
 
 export async function handleHostHello(
   io: Server,
@@ -248,48 +245,6 @@ export async function handleHostIntent(
   if (!ok) {
     const currentAccessError = hostAccessError(socket, room);
     cb?.({ ok: false, reason: currentAccessError ?? "invalid_transition" });
-    return;
-  }
-  cb?.({ ok: true });
-}
-
-/** Shared guard for host moderation events: only the room's host socket may act. */
-function hostModerationGuard(
-  socket: Socket,
-  raw: unknown,
-  schema: typeof hostKickPayloadSchema,
-): { room?: RoomRuntime; participantId?: string; error?: "invalid" | "session_not_found" | "forbidden" } {
-  const parsed = schema.safeParse(raw);
-  const d = data(socket);
-  const room = d.sessionId ? getRoom(d.sessionId) : undefined;
-  if (!parsed.success || !room) {
-    return { error: parsed.success ? "session_not_found" : "invalid" };
-  }
-  const accessError = hostAccessError(socket, room);
-  if (accessError) return { error: accessError };
-  return { room, participantId: parsed.data.participantId };
-}
-
-/**
- * Host moderation: kick marks the participant as kicked — purely cosmetic
- * from the data point of view: they stay in the session record (roster, score,
- * answers, CSV) and may rejoin, which clears the mark. Only the host socket
- * of the room may kick (same check as host intents).
- */
-export async function handleHostKick(
-  io: Server,
-  socket: Socket,
-  raw: unknown,
-  cb?: Ack<HostKickAck>,
-): Promise<void> {
-  const g = hostModerationGuard(socket, raw, hostKickPayloadSchema);
-  if (g.error || !g.room || !g.participantId) {
-    cb?.({ ok: false, reason: g.error ?? "invalid" });
-    return;
-  }
-  const kicked = await kickParticipant(io, g.room, g.participantId);
-  if (!kicked) {
-    cb?.({ ok: false, reason: "not_found" });
     return;
   }
   cb?.({ ok: true });
