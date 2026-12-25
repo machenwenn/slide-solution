@@ -186,7 +186,7 @@ try {
     deckId,
     slideId: slide.id,
     data: withImage(slide.data, assetId),
-    timerSeconds: 300,
+    timerSeconds: null,
     imageId: assetId,
     version: slide.version,
   }, cookie);

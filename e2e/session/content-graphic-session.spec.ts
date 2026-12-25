@@ -7,7 +7,6 @@ import {
   createDeckWithSlide,
   joinPlayer,
   registerHost,
-  setSlideTimerMax,
   startSession,
 } from "../support/test-utils";
 
@@ -116,7 +115,6 @@ async function createImportedGraphic(host: Page, title: string): Promise<void> {
   const noted = host.waitForResponse((response) => response.url().includes("decks.updateSpeakerNote") && response.ok());
   await host.locator("#speaker-note").fill(PRIVATE_NOTE);
   await noted;
-  await setSlideTimerMax(host);
 }
 
 function graphicImage(slide: DeckSlide | undefined): GraphicElement {

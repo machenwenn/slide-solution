@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
 import { createDeckWithSlide, registerHost } from "../support/test-utils";
 
 interface GraphicSlideData {
@@ -123,18 +124,32 @@ test("graphic picker cancel writes nothing and all three presets survive reload"
   await expect(host).toHaveURL(/\/host\/\d{6}$/);
 });
 
-test("conversion preview is read-only and one undo and redo restore exact content", async ({ browser }) => {
+test("conversion preview is read-only and undo and redo normalize content duration", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-convert");
   await createDeckWithSlide(host, "content", "Graphic conversion");
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await host.getByRole("main").getByRole("textbox", { name: "Title", exact: true }).fill("Exact legacy title");
   await host.getByRole("textbox", { name: "Body" }).fill("First line\nSecond line é和 😀");
-  await host.getByRole("spinbutton", { name: /Duration/ }).fill("45");
   await host.locator("#speaker-note").fill("Private note");
   await expect(host.getByText("All changes saved")).toBeVisible();
   await expect.poll(async () => (await readDeck(host)).slides[0]?.speakerNotes).toBe("Private note");
+  const initial = (await readDeck(host)).slides[0];
+  if (!initial) throw new Error("Legacy slide missing");
+  const prisma = new PrismaClient();
+  try {
+    await prisma.slide.update({ where: { id: initial.id }, data: { timerSeconds: 45 } });
+  } finally {
+    await prisma.$disconnect();
+  }
+  const openingWrites = watchWrites(host);
+  await host.reload();
+  await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
+  await host.waitForTimeout(1200);
+  expect(openingWrites.writes).toEqual([]);
+  openingWrites.stop();
   const before = (await readDeck(host)).slides[0];
   if (!before) throw new Error("Legacy slide missing");
+  expect(before.timerSeconds).toBe(45);
 
   const watched = watchWrites(host);
   await host.locator("[data-convert-graphic]").click();
@@ -154,8 +169,9 @@ test("conversion preview is read-only and one undo and redo restore exact conten
   await expect(host.getByText("All changes saved")).toBeVisible();
   const convertedSlide = (await readDeck(host)).slides[0];
   expect(convertedSlide?.data.graphic?.preset).toBe("quote");
-  expect(convertedSlide?.timerSeconds).toBe(45);
+  expect(convertedSlide?.timerSeconds).toBeNull();
   expect(convertedSlide?.speakerNotes).toBe("Private note");
+  await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
 
   const undone = host.waitForResponse((response) =>
     response.url().includes("decks.updateSlide") && response.ok(),
@@ -165,7 +181,7 @@ test("conversion preview is read-only and one undo and redo restore exact conten
   await expect(host.getByText("All changes saved")).toBeVisible();
   const legacySlide = (await readDeck(host)).slides[0];
   expect(legacySlide?.data).toEqual(before.data);
-  expect(legacySlide?.timerSeconds).toBe(45);
+  expect(legacySlide?.timerSeconds).toBeNull();
   expect(legacySlide?.speakerNotes).toBe("Private note");
   expect(legacySlide?.imageId).toBe(before.imageId);
 
@@ -176,6 +192,7 @@ test("conversion preview is read-only and one undo and redo restore exact conten
   await redone;
   await expect(host.getByText("All changes saved")).toBeVisible();
   expect((await readDeck(host)).slides[0]?.data.graphic?.preset).toBe("quote");
+  expect((await readDeck(host)).slides[0]?.timerSeconds).toBeNull();
 });
 
 test("all empty presets present without media requests or a gray empty image", async ({ browser }) => {

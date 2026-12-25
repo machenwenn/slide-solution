@@ -4,8 +4,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   contentGraphic,
   currentGraphic,
-  SLIDE_TIMER_MAX_SECONDS,
-  SLIDE_TIMER_MIN_SECONDS,
   t,
 } from "@slide-solution/shared";
 import { Button, Input } from "@slide-solution/ui";
@@ -256,7 +254,7 @@ export function GraphicPropertiesPanel({
   state: GraphicCommitState;
 }) {
   const editor = useGraphicEditor();
-  const { data, editor: slideEditor, commit } = state;
+  const { data, commit } = state;
   const graphic = data.graphic?.schemaVersion === 1 ? data.graphic as GraphicContentV1 : null;
   const selected = editor.selectedElementId ? graphic?.elements[editor.selectedElementId] : undefined;
   const disabled = !editor.writesEnabled;
@@ -266,25 +264,6 @@ export function GraphicPropertiesPanel({
   if (!graphic) return null;
   return (
     <div className="flex flex-col gap-4">
-      <label className="flex flex-col gap-1 text-sm">
-        {t("editor.timer")}
-        <Input
-          value={slideEditor.timer}
-          onChange={(event) => slideEditor.setTimer(event.target.value)}
-          disabled={disabled}
-          inputMode="numeric"
-          min={SLIDE_TIMER_MIN_SECONDS}
-          max={SLIDE_TIMER_MAX_SECONDS}
-          type="number"
-          required
-          step={1}
-          aria-invalid={!slideEditor.timerValid}
-          className="w-32"
-        />
-        <span className={slideEditor.timerValid ? "text-xs text-ink-muted" : "text-xs text-danger"}>
-          {t("editor.timer_hint")}
-        </span>
-      </label>
       {disabled && <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_readonly")}</p>}
       {!currentGraphic(data.graphic) && <p role="alert" className="text-sm text-danger">{t("editor.graphic_invalid")}</p>}
       {graphic.preset === "text-image" && (

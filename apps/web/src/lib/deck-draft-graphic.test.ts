@@ -98,7 +98,7 @@ describe("graphic draft persistence", () => {
     unsubscribe();
   });
 
-  it("restores the exact legacy representation in one conversion undo", async () => {
+  it("restores legacy content in one conversion undo and normalizes its duration", async () => {
     const legacy: ContentSlideData = {
       type: "content",
       title: "Exact legacy title",
@@ -127,8 +127,8 @@ describe("graphic draft persistence", () => {
     await history.undo();
     expect(store.getSnapshot().slides.slide).toMatchObject({
       data: legacy,
-      timerSeconds: 45,
-      timerText: "45",
+      timerSeconds: null,
+      timerText: "",
       speakerNotes: "Private note",
       imageId: null,
     });
@@ -143,8 +143,8 @@ describe("graphic draft persistence", () => {
     await history.redo();
     expect(store.getSnapshot().slides.slide).toMatchObject({
       data: converted.data,
-      timerSeconds: 45,
-      timerText: "45",
+      timerSeconds: null,
+      timerText: "",
       speakerNotes: "Private note",
       imageId: null,
     });

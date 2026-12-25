@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type PointerEventHandler, type RefObject } from "react";
-import { slideDisplayTitle, slideTypeName, t } from "@slide-solution/shared";
+import { hasSlideTimer, slideDisplayTitle, slideTypeName, t } from "@slide-solution/shared";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -104,7 +104,7 @@ function SortableSlideItem({
               ⚠
             </span>
           )}
-          {slide.timerSeconds != null && (
+          {hasSlideTimer(slide.data.type) && slide.timerSeconds != null && (
             <span className="shrink-0 font-mono text-xs text-ink-muted">{slide.timerSeconds}s</span>
           )}
         </button>

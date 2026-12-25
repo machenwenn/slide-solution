@@ -68,9 +68,10 @@ const slideIdSchema = z.string().min(1);
 
 /** One slide of the document. The timer follows the existing rules: timed
  *  types accept null (legacy decks saved without a duration) or an integer
- *  within 5–300 seconds; non-timed types (spinner, leaderboard) must be
- *  null. Raw invalid input never reaches the validated document — it stays
- *  in the draft. */
+ *  within 5–300 seconds; spinner and leaderboard must be null. Legacy content
+ *  durations remain readable and are normalized to null on the next write.
+ *  Raw invalid input never reaches the validated document — it stays in the
+ *  draft. */
 export const slideDocumentV1Schema = z
   .object({
     id: slideIdSchema,
@@ -90,7 +91,7 @@ export const slideDocumentV1Schema = z
         });
       }
     }
-    if (!hasSlideTimer(slide.data.type) && slide.timerSeconds !== null) {
+    if (slide.data.type !== "content" && !hasSlideTimer(slide.data.type) && slide.timerSeconds !== null) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["timerSeconds"],

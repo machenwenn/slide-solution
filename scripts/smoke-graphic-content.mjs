@@ -150,7 +150,8 @@ async function main() {
     const replay = await trpc("decks.addSlide", input, cookie);
     check(
       `${preset} created with its initial graphic`,
-      first.data?.data?.graphic?.preset === preset && first.data?.imageId === null,
+      first.data?.data?.graphic?.preset === preset && first.data?.imageId === null &&
+        first.data?.timerSeconds === null,
       first.error ?? first.data,
     );
     check(
@@ -161,7 +162,7 @@ async function main() {
     const stored = await prisma.slide.findUnique({ where: { id: first.data?.id } });
     check(
       `${preset} initial data persisted`,
-      stored?.data?.graphic?.preset === preset && stored?.imageId === null,
+      stored?.data?.graphic?.preset === preset && stored?.imageId === null && stored?.timerSeconds === null,
       stored,
     );
   }
@@ -238,9 +239,9 @@ async function main() {
   }, cookie);
   const convertedVersion = result.data?.version;
   check(
-    "voluntary conversion persists graphic, timer and note together",
+    "voluntary conversion persists graphic and note with a null duration",
     result.data?.data?.graphic?.preset === "quote" &&
-      result.data?.timerSeconds === 45 &&
+      result.data?.timerSeconds === null &&
       result.data?.speakerNotes === "Private graphic note",
     result.error ?? result.data,
   );
@@ -269,12 +270,12 @@ async function main() {
   }, cookie);
   const undoVersion = result.data?.version;
   check(
-    "explicit conversion undo restores the exact legacy representation",
+    "explicit conversion undo restores legacy content with a null duration",
     result.data?.data?.type === "content" &&
       result.data?.data?.graphic === undefined &&
       result.data?.data?.title === legacy.title &&
       result.data?.data?.body === legacy.body &&
-      result.data?.timerSeconds === 45 &&
+      result.data?.timerSeconds === null &&
       result.data?.speakerNotes === "Private graphic note",
     result.error ?? result.data,
   );
@@ -298,7 +299,9 @@ async function main() {
     operationKey: randomUUID(),
   }, cookie);
   check("text-image creation does not require an existing image", !!result.data?.id, result.error);
+  await prisma.slide.update({ where: { id: legacySlideId }, data: { timerSeconds: 45 } });
   deck = (await trpcQuery("decks.get", { id: deckId }, cookie)).data;
+  const legacyPosition = deck.slides.findIndex((slide) => slide.id === legacySlideId);
   const sessionsBefore = await prisma.gameSession.count({ where: { deckId } });
   const emptyImageLaunch = await trpc("sessions.create", launchInput(deck), cookie);
   check(
@@ -307,6 +310,43 @@ async function main() {
       (await prisma.gameSession.count({ where: { deckId } })) === sessionsBefore + 1,
     emptyImageLaunch.error,
   );
+  const historicalLegacy = await prisma.sessionSlide.findUniqueOrThrow({
+    where: {
+      sessionId_id: { sessionId: emptyImageLaunch.data?.sessionId, id: legacySlideId },
+    },
+  });
+  check("a new snapshot reads the legacy content duration without rewriting it", historicalLegacy.timerSeconds === 45);
+
+  result = await trpc("decks.deleteSlide", {
+    deckId,
+    slideId: legacySlideId,
+    structureVersion: deck.structureVersion,
+    operationKey: randomUUID(),
+  }, cookie);
+  check("legacy content slide deleted for restore proof", !!result.data?.ok, result.error);
+  deck = (await trpcQuery("decks.get", { id: deckId }, cookie)).data;
+  result = await trpc("decks.restoreSlide", {
+    deckId,
+    structureVersion: deck.structureVersion,
+    position: Math.max(0, legacyPosition),
+    type: "content",
+    data: converted.data,
+    timerSeconds: 45,
+    speakerNotes: "Private graphic note",
+    imageId: null,
+    operationKey: randomUUID(),
+  }, cookie);
+  check(
+    "restore normalizes content duration and preserves private notes",
+    result.data?.timerSeconds === null && result.data?.speakerNotes === "Private graphic note",
+    result.error ?? result.data,
+  );
+  const historicalAfterRestore = await prisma.sessionSlide.findUniqueOrThrow({
+    where: {
+      sessionId_id: { sessionId: emptyImageLaunch.data?.sessionId, id: legacySlideId },
+    },
+  });
+  check("restore never rewrites historical session duration", historicalAfterRestore.timerSeconds === 45);
 
   result = await trpc("decks.create", { title: "Valid graphic launch" }, cookie);
   const validDeckId = result.data?.id;

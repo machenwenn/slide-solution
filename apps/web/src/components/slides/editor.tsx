@@ -2,6 +2,7 @@
 
 import { useCallback, type ReactNode } from "react";
 import {
+  hasSlideTimer,
   slideDataSchema,
   slideTimerSchema,
   SLIDE_TIMER_MAX_SECONDS,
@@ -37,9 +38,9 @@ export function useSlideEditor(
 ) {
   const { store, snapshot } = useDeckDraft();
   const slideId = slide.id;
-  const noTimer = opts?.noTimer ?? false;
   const draft = snapshot.slides[slideId];
   const data = draft?.data ?? slide.data;
+  const noTimer = opts?.noTimer ?? !hasSlideTimer(data.type);
   const timerText = noTimer
     ? ""
     : (draft?.timerText ?? timerTextOf(data, draft?.timerSeconds ?? slide.timerSeconds));
@@ -123,13 +124,14 @@ export function EditorCommon({
   editor,
   children,
   showTitle = true,
-  showTimer = true,
+  showTimer,
 }: {
   editor: SlideEditor;
   children?: ReactNode;
   showTitle?: boolean;
   showTimer?: boolean;
 }) {
+  const displayTimer = showTimer ?? hasSlideTimer(editor.data.type);
   return (
     <>
       {showTitle && (
@@ -141,7 +143,7 @@ export function EditorCommon({
         />
       </label>
       )}
-      {showTimer && (
+      {displayTimer && (
       <label className="flex flex-col gap-1 text-sm">
         {t("editor.timer")}
         <Input

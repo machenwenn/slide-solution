@@ -14,7 +14,7 @@ export const slideTimerSchema = z
   .max(SLIDE_TIMER_MAX_SECONDS);
 
 export function hasSlideTimer(type: string): boolean {
-  return type !== "spinner" && type !== "leaderboard";
+  return type !== "content" && type !== "spinner" && type !== "leaderboard";
 }
 
 /** Legacy decks may have been saved without a duration. */

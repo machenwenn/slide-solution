@@ -25,8 +25,8 @@ A future numeric graphic version is preserved for reading and receives a localiz
 
 - The existing Add slide modal keeps its direct Content action. An adjacent Graphic models action opens localized previews for Title, Text and image, and Quote, with a Back action that writes nothing. Selection creates fresh element identifiers and sends the initial content in the same idempotent `addSlide` operation. Initial data and image identity are content-only; other slide types keep their existing defaults.
 - Every preset supports empty and whitespace text. Text and image can be created and presented with a transparent empty image zone; no media request is made for a null asset. Present and `sessions.create` still refuse a graphic/`Slide.imageId` mismatch, unavailable referenced media, and unsupported formats with a localized explanation.
-- Legacy content has a voluntary conversion picker with real previews. Opening, previewing, backing out, and changing slides do not write. A confirmed conversion closes the current history group and makes one store change, preserving title, body, timer, notes, and any compatible image reference. Existing images are accepted only by Text and image; incompatible choices leave the original untouched.
-- Conversion Undo and Redo each restore one complete business snapshot. The store tracks the confirmed graphic state and marks only graphic-to-legacy conversion Undo for the server guard. Data, timer, image identity, notes, and the slide version remain in their existing transactional channels.
+- Legacy content has a voluntary conversion picker with real previews. Opening, previewing, backing out, and changing slides do not write. A confirmed conversion closes the current history group and makes one store change, preserving title, body, notes, and any compatible image reference while setting the content duration to null. Existing images are accepted only by Text and image; incompatible choices leave the original untouched.
+- Conversion Undo and Redo each restore one complete business snapshot with a null content duration. The store tracks the confirmed graphic state and marks only graphic-to-legacy conversion Undo for the server guard. Data, image identity, notes, and the slide version remain in their existing transactional channels.
 - CI integration and Playwright servers opt into graphic writes with isolated absolute `/tmp` media directories. This is test-only activation; production and local defaults remain disabled.
 
 ## Direct editing and properties
@@ -35,6 +35,12 @@ A future numeric graphic version is preserved for reading and receives a localiz
 - Structured text editing preserves segment styles outside the edited range and supports accents, Chinese, emoji, newlines, and IME composition. No HTML is persisted. Font size, color, alignment, bold, italic, and logical rectangle fields use the same store commit path as gestures. Invalid numeric drafts remain visible but are not sent; the stage keeps the last valid rendering.
 - History keys include object id and field, so typing in separate objects or properties does not merge. Selection changes close the group. Quote movement includes attribution, column inversion is one isolated command, and the existing global Undo/Redo queue remains the only replay path. Mobile properties open from the selected object and returning to Preview preserves that selection.
 - Text retains natural wrapping and may visibly overflow its logical rectangle without warnings, automatic resizing, sequential measurement, or a launch guard. The displayed 1600×900 plan clips only pixels outside its boundary. Empty objects remain in the document and selectable in the editor.
+
+## Content duration
+
+- Classic and graphic content have no duration field, validation, history entry, countdown, automatic lock, or automatic advance. Slide-list duration badges are hidden for content even when an old row still contains a value.
+- Legacy content durations remain readable without a write on open. Runtime room construction and the session machine ignore them. Creation, conversion, update, single restore, group restore, and Undo/Redo writes normalize content to `timerSeconds = null`; historical `SessionSlide` rows are never rewritten.
+- Quiz timers and their 5–300 second rules are unchanged. Poll, word cloud, and open text also remain timed under the existing rules and are flagged for separate product arbitration rather than changed by this lot.
 
 ## Image import and association
 
@@ -64,6 +70,7 @@ A future numeric graphic version is preserved for reading and receives a localiz
 - Test fix (`250ac150bdafaea889602846f2ec18e7d5279bcf`): the quote gesture assertion now uses a tight floating-point tolerance. Full CI run `51440269887` is green on this SHA, including all 145 E2E tests. The preceding run `51438521394` failed only because two equivalent subtraction orders differed by `3×10⁻¹⁴`; all seven new media scenarios passed and no check was disabled.
 - Commit 5 (`01a155f6968e03f1988d2b2416a90c42039ca2e9`): launch media guards, frozen session binding proofs, reconnect/historical authorization, localized byte-failure fallback, and activation/rollback runbooks. Full CI run `51447137878` is green, including all 148 E2E tests.
 - Commit 6 (`38dfef76f48c47aac14c60dac2fb8ed162429943`): responsive measurement correction, real restart proof, integrated desktop/mobile captures, socket/HTTP privacy proofs, and base/D plus graphic 100/500-slide acceptance results. Full CI run `51454256008` is green, including all 151 E2E tests.
+- Free-layout lot 3 (`142b7e661ceb7376c73b1b0547586237621eacf0`): empty text/image launch, natural overflow with plan-only clipping, and atomic reversible image removal. Full CI run `51802633568` is green.
 
 ## E2E race found during commit 1 CI
 
