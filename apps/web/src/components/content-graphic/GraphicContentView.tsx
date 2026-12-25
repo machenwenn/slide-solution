@@ -1,10 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type Ref } from "react";
+import { useCallback, useMemo, useState, type Ref } from "react";
 import { currentGraphic, t, type ContentSlideData } from "@slide-solution/shared";
 import { Button } from "@slide-solution/ui";
 import {
-  clearGraphicMediaDescriptorCache,
   createGraphicMediaResolver,
   type GraphicMediaRequest,
 } from "./media-resolver";
@@ -44,7 +43,6 @@ export function GraphicContentView({
     [surface, pin, slideId, sessionId],
   );
   const defaultResolver = useMemo(() => createGraphicMediaResolver(request), [request]);
-  useEffect(() => () => clearGraphicMediaDescriptorCache(request), [request]);
   const resolving = useMemo<GraphicMediaResolver>(
     () => async (assetId, requestedSurface) => {
       try {
@@ -76,7 +74,15 @@ export function GraphicContentView({
         onMediaAvailabilityChange={onMediaAvailabilityChange}
         className="h-full w-full"
       />
-      {mediaUnavailable && (
+      {mediaUnavailable && surface === "thumbnail" ? (
+        <div
+          aria-hidden="true"
+          data-thumbnail-media-fallback
+          className="absolute inset-x-0 bottom-0 z-30 bg-surface/90 px-2 py-1 text-center text-xs text-ink"
+        >
+          {t("editor.graphic_thumbnail_unavailable")}
+        </div>
+      ) : mediaUnavailable ? (
         <div
           role="status"
           className="absolute inset-x-0 bottom-0 z-30 flex flex-col items-center gap-2 bg-surface/90 px-3 py-2 text-center text-sm text-ink"
@@ -97,7 +103,7 @@ export function GraphicContentView({
             </Button>
           )}
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

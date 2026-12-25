@@ -24,6 +24,8 @@ interface CacheEntry {
 
 export const GRAPHIC_MEDIA_CACHE_LIMIT = 128;
 const descriptors = new Map<string, CacheEntry>();
+const pendingReads = new Map<string, Promise<GraphicMediaDescriptor | null>>();
+let cacheGeneration = 0;
 
 function validDescriptor(descriptor: GraphicMediaDescriptor): boolean {
   return descriptor.assetId.length > 0 &&
@@ -42,6 +44,13 @@ function contextKey(request: GraphicMediaRequest): string {
 
 function cacheKey(context: string, assetId: string): string {
   return JSON.stringify([context, assetId]);
+}
+
+function sharedReadKey(request: GraphicMediaRequest, assetId: string): string {
+  const ownerRequest = request.surface === "thumbnail"
+    ? { ...request, surface: "editor" as const }
+    : request;
+  return cacheKey(contextKey(ownerRequest), assetId);
 }
 
 function readDescriptor(key: string): GraphicMediaDescriptor | null {
@@ -74,6 +83,8 @@ export function rememberGraphicMediaDescriptor(
 }
 
 export function clearGraphicMediaDescriptorCache(request?: GraphicMediaRequest): void {
+  cacheGeneration += 1;
+  pendingReads.clear();
   if (!request) {
     descriptors.clear();
     return;
@@ -104,19 +115,34 @@ export function createGraphicMediaResolver(
     const url = graphicMediaUrl(assetId, request);
     if (!url) return null;
     const key = cacheKey(context, assetId);
-    const cached = readDescriptor(key);
+    const cached = readDescriptor(key) ?? (request.surface === "thumbnail"
+      ? readDescriptor(sharedReadKey(request, assetId))
+      : null);
     if (cached) return { ...cached, url };
-    const response = await fetch(url, {
-      method: "HEAD",
-      credentials: "same-origin",
-      cache: "no-store",
-    });
-    if (!response.ok) return null;
-    const width = Number(response.headers.get("X-Media-Width"));
-    const height = Number(response.headers.get("X-Media-Height"));
-    const mime = response.headers.get("Content-Type")?.split(";", 1)[0] ?? "";
-    const descriptor = { assetId, width, height, mime };
-    if (!rememberGraphicMediaDescriptor(descriptor, request)) return null;
-    return { ...descriptor, url };
+    const readKey = sharedReadKey(request, assetId);
+    const generation = cacheGeneration;
+    const existing = pendingReads.get(readKey);
+    const read = existing ?? (async () => {
+      const response = await fetch(url, {
+        method: "HEAD",
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (!response.ok) return null;
+      const width = Number(response.headers.get("X-Media-Width"));
+      const height = Number(response.headers.get("X-Media-Height"));
+      const mime = response.headers.get("Content-Type")?.split(";", 1)[0] ?? "";
+      const descriptor = { assetId, width, height, mime };
+      return validDescriptor(descriptor) ? descriptor : null;
+    })();
+    if (!existing) pendingReads.set(readKey, read);
+    try {
+      const descriptor = await read;
+      if (!descriptor || generation !== cacheGeneration) return null;
+      if (!rememberGraphicMediaDescriptor(descriptor, request)) return null;
+      return { ...descriptor, url };
+    } finally {
+      if (!existing && pendingReads.get(readKey) === read) pendingReads.delete(readKey);
+    }
   };
 }
