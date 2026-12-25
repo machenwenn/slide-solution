@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { currentGraphic, t, type contentGraphic } from "@slide-solution/shared";
 import { Button, Input, useLocale } from "@slide-solution/ui";
 import { MediaPickerDialog, requestMediaLibraryPage } from "@/components/media-picker";
@@ -222,7 +223,7 @@ export function ImagePropertiesPanel({
           </select>
         </label>
       </div>
-      {pickerOpen && (
+      {pickerOpen && createPortal(
         <MediaPickerDialog
           key={targetKey}
           texts={texts}
@@ -248,7 +249,8 @@ export function ImagePropertiesPanel({
           getThumbnailUrl={(image, attempt) =>
             `/api/media/${encodeURIComponent(image.assetId)}?thumbnail=320&retry=${attempt}`}
           trackOperation={editor.trackOperation}
-        />
+        />,
+        document.body,
       )}
     </>
   );

@@ -145,4 +145,18 @@ describe("MediaPickerDialog", () => {
     expect(onAssociate).not.toHaveBeenCalled();
     expect(onLoadLibrary).not.toHaveBeenCalled();
   });
+
+  it("allows read-only browsing while disabling file mutation", () => {
+    const markup = renderToStaticMarkup(createElement(MediaPickerDialog, {
+      texts: mediaPickerTextsFixture,
+      capabilities: mediaPickerCapabilitiesFixture,
+      readOnly: true,
+      ...mediaPickerCallbacksFixture,
+      ...mediaPickerFormattersFixture,
+    }));
+    expect(markup).toContain(mediaPickerTextsFixture.readOnlyNote);
+    expect(markup).toMatch(/data-upload-image="true" disabled=""/);
+    expect(markup).toMatch(/data-picker-tab="library"/);
+    expect(markup).toContain(mediaPickerTextsFixture.libraryTab);
+  });
 });

@@ -34,12 +34,11 @@ export function useGraphicSelection({
     : null;
 
   const selectGraphicElement = useCallback((elementId: string | null) => {
-    if (elementId && !writesEnabled) return;
     pendingImagePicker.current = null;
     setGraphicSelection(elementId && selectedSlideId ? { slideId: selectedSlideId, elementId } : null);
     setGraphicEditing(null);
     history.closeGroup();
-  }, [history, selectedSlideId, writesEnabled]);
+  }, [history, selectedSlideId]);
 
   const editGraphicElement = useCallback((elementId: string | null) => {
     if (elementId && !writesEnabled) return;
@@ -70,9 +69,18 @@ export function useGraphicSelection({
       current.open();
       return;
     }
+    if (!writesEnabled) {
+      if (!selectedSlideId) return;
+      setGraphicSelection({ slideId: selectedSlideId, elementId });
+      setGraphicEditing(null);
+      onOpenProperties();
+      pendingImagePicker.current = elementId;
+      history.closeGroup();
+      return;
+    }
     editGraphicElement(elementId);
     pendingImagePicker.current = elementId;
-  }, [editGraphicElement]);
+  }, [editGraphicElement, history, onOpenProperties, selectedSlideId, writesEnabled]);
 
   const context = useMemo<GraphicEditorContextValue>(() => ({
     slideId: selectedSlideId,

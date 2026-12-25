@@ -393,6 +393,19 @@ test("another owner cannot associate the first owner's media", async ({ browser 
   if (!assetId) throw new Error("Missing owner asset");
 
   const other = await registerHost(browser, "graphic-media-other");
+  const privateList = await other.request.get("/api/media/library");
+  expect(privateList.status()).toBe(200);
+  expect(await privateList.json()).toMatchObject({ items: [], nextCursor: null });
+  expect((await other.request.get(`/api/media/${assetId}?thumbnail=320`)).status()).toBe(404);
+  const anonymous = await browser.newContext();
+  try {
+    const anonymousList = await anonymous.request.get(new URL("/api/media/library", other.url()).href);
+    expect(anonymousList.status()).toBe(401);
+    const anonymousThumbnail = await anonymous.request.get(new URL(`/api/media/${assetId}?thumbnail=320`, other.url()).href);
+    expect(anonymousThumbnail.status()).toBe(404);
+  } finally {
+    await anonymous.close();
+  }
   await createDeckWithSlide(other, "content", "Other media");
   await expect(other.getByRole("dialog")).toHaveCount(0);
   await addTextImage(other);

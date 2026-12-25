@@ -1,0 +1,15 @@
+{
+  "browser": "chromium",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "firstPageItems": 24,
+  "listElapsedMs": 132.93,
+  "gridElapsedMs": 389.7,
+  "thumbnailRequests": 24,
+  "thumbnailBytes": 67488,
+  "originalBytes": 626208,
+  "readRequestsIncludingList": 25,
+  "readBudgetPerMinute": 120
+}

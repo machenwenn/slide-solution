@@ -110,6 +110,19 @@ describe("image pipeline", () => {
     ).rejects.toMatchObject({ code: "MEDIA_PIXELS_EXCEEDED" });
   });
 
+  it("accepts a valid file at the exact byte limit and rejects one additional byte", async () => {
+    const valid = await png();
+    const atLimit = Buffer.concat([valid, Buffer.alloc(config.maxInputBytes - valid.byteLength)]);
+    await expect(processImage(atLimit, config, new DecodeLimiter(1))).resolves.toMatchObject({
+      mime: "image/png",
+    });
+    await expect(processImage(
+      Buffer.concat([atLimit, Buffer.alloc(1)]),
+      config,
+      new DecodeLimiter(1),
+    )).rejects.toMatchObject({ code: "MEDIA_TOO_LARGE" });
+  });
+
   it("accepts a static GIF with frame-based descriptor dimensions", async () => {
     const input = await joinGif([await solidFrame(64, 32, "red")], [0]);
     const result = await processImage(input, config, new DecodeLimiter(1));

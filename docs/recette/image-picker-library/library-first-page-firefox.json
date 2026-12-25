@@ -1,0 +1,15 @@
+{
+  "browser": "firefox",
+  "viewport": {
+    "width": 1280,
+    "height": 720
+  },
+  "firstPageItems": 24,
+  "listElapsedMs": 164.97,
+  "gridElapsedMs": 432.71,
+  "thumbnailRequests": 24,
+  "thumbnailBytes": 67488,
+  "originalBytes": 626208,
+  "readRequestsIncludingList": 25,
+  "readBudgetPerMinute": 120
+}

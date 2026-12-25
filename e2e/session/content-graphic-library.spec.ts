@@ -1,11 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
-import { copyFile, mkdir, stat } from "node:fs/promises";
+import { copyFile, mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { createDeckWithSlide, registerHost } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png";
+const PHOTO_B = "e2e/visual/visual.spec.ts-snapshots/register-phone-chromium-linux.png";
+const PROOFS = "test-results/content-graphic-acceptance";
 
 interface GraphicImage {
   id: string;
@@ -45,6 +47,10 @@ interface LibraryResponse {
   items: LibraryItem[];
   nextCursor: string | null;
 }
+
+test.beforeAll(async () => {
+  await mkdir(PROOFS, { recursive: true });
+});
 
 async function cookieHeader(host: Page): Promise<string> {
   const cookies = await host.context().cookies();
@@ -163,6 +169,24 @@ async function seedMedia(
     },
   });
 }
+
+test("a new account gets an empty library and returns to Upload without a mutation", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-library-empty");
+  await createGraphicDeck(host, "Empty personal library");
+  const before = (await readDeck(host)).slides[1];
+  let writes = 0;
+  host.on("request", (request) => {
+    if (request.url().includes("decks.updateSlide")) writes += 1;
+  });
+  const page = await openLibrary(host);
+  expect(page).toEqual({ items: [], nextCursor: null });
+  await expect(host.getByText("You have not imported an image yet", { exact: true })).toBeVisible();
+  await host.getByRole("button", { name: "Upload an image", exact: true }).click();
+  await expect(host.locator("[data-picker-tab='upload']")).toHaveAttribute("aria-selected", "true");
+  await host.getByRole("button", { name: "Close", exact: true }).click();
+  expect((await readDeck(host)).slides[1]).toEqual(before);
+  expect(writes).toBe(0);
+});
 
 test("library reuse across decks preserves identity and quota, current selection and removal history", async ({ browser }) => {
   test.setTimeout(120_000);
@@ -338,6 +362,86 @@ test("dialog keyboard, focus, backdrop and multi-file guards do not mutate the d
   await host.keyboard.press("Escape");
 });
 
+test("picker captures cover desktop, phone, landscape and all four locales", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const host = await registerHost(browser, "graphic-library-captures", {
+    viewport: { width: 1280, height: 800 },
+    hasTouch: true,
+  });
+  await createGraphicDeck(host, "Library visual acceptance");
+  await importPhoto(host);
+  const firstAsset = (await readDeck(host)).slides[1]?.imageId;
+  if (!firstAsset) throw new Error("Missing first capture asset");
+  await importPhoto(host, PHOTO_B);
+  const dialog = host.locator("[data-media-picker]");
+  const trigger = host.locator("[data-import-image]");
+
+  await trigger.click();
+  await expect(dialog).toBeVisible();
+  await dialog.screenshot({ path: `${PROOFS}/image-picker-upload-desktop.png` });
+  let listed = waitForLibrary(host);
+  await host.getByRole("tab", { name: "My images", exact: true }).click();
+  await listed;
+  const card = host.locator("[data-library-image]").first();
+  await expect(card).toBeVisible();
+  await expect.poll(() => card.locator("img").evaluate((image: HTMLImageElement) =>
+    image.complete && image.naturalWidth > 0,
+  )).toBe(true);
+  await dialog.screenshot({ path: `${PROOFS}/image-picker-library-desktop.png` });
+  await host.getByRole("button", { name: "Close", exact: true }).click();
+
+  await host.setViewportSize({ width: 360, height: 800 });
+  await host.getByRole("button", { name: "Edit", exact: true }).tap();
+  await trigger.tap();
+  await expect(dialog).toBeVisible();
+  let bounds = await dialog.boundingBox();
+  expect(bounds).toBeTruthy();
+  expect(bounds?.x).toBeGreaterThanOrEqual(0);
+  expect(bounds?.y).toBeGreaterThanOrEqual(0);
+  expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(360);
+  expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeLessThanOrEqual(800);
+  await dialog.screenshot({ path: `${PROOFS}/image-picker-upload-phone-360x800.png` });
+  listed = waitForLibrary(host);
+  await host.getByRole("tab", { name: "My images", exact: true }).tap();
+  await listed;
+  await expect(host.locator("[data-library-image]").first()).toBeVisible();
+  await dialog.screenshot({ path: `${PROOFS}/image-picker-library-phone-360x800.png` });
+  const touched = waitForSave(host);
+  await host.locator(`[data-library-image='${firstAsset}'] button`).first().tap();
+  await touched;
+  await expect(dialog).toHaveCount(0);
+  expect((await readDeck(host)).slides[1]?.imageId).toBe(firstAsset);
+
+  await host.setViewportSize({ width: 1280, height: 800 });
+  const slideId = (await readDeck(host)).slides[1]?.id;
+  if (!slideId) throw new Error("Missing capture slide");
+  for (const [locale, title, upload] of [
+    ["en", "Choose an image", "Upload"],
+    ["fr", "Choisir une image", "Télécharger"],
+    ["de", "Bild auswählen", "Hochladen"],
+    ["zh-CN", "选择图片", "上传"],
+  ] as const) {
+    await host.evaluate((nextLocale) => localStorage.setItem("slide_solution_locale", nextLocale), locale);
+    await host.reload();
+    await host.locator(`[data-slide-row='${slideId}']`).click();
+    await host.locator("[data-gesture-id^='image-']").click();
+    await trigger.click();
+    if (locale === "de") await host.setViewportSize({ width: 844, height: 390 });
+    await expect(dialog).toHaveAccessibleName(title);
+    await expect(host.locator("[data-picker-tab='upload']")).toHaveText(upload);
+    if (locale === "de") {
+      bounds = await dialog.boundingBox();
+      expect(bounds).toBeTruthy();
+      expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeLessThanOrEqual(844);
+      expect((bounds?.y ?? 0) + (bounds?.height ?? 0)).toBeLessThanOrEqual(390);
+      await dialog.screenshot({ path: `${PROOFS}/image-picker-upload-de-844x390.png` });
+      await host.setViewportSize({ width: 1280, height: 800 });
+    }
+    await host.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+  }
+});
+
 test("50 same-date media paginate without loss or duplicates when a newer import arrives", async ({ browser }) => {
   test.setTimeout(120_000);
   const host = await registerHost(browser, "graphic-library-pagination");
@@ -359,7 +463,16 @@ test("50 same-date media paginate without loss or duplicates when a newer import
       });
     }
 
+    const thumbnailBodies: Promise<Buffer>[] = [];
+    host.on("response", (response) => {
+      const url = new URL(response.url());
+      if (url.pathname.startsWith("/api/media/") && url.searchParams.get("thumbnail") === "320") {
+        thumbnailBodies.push(response.body());
+      }
+    });
+    const started = performance.now();
     const first = await openLibrary(host);
+    const listElapsedMs = performance.now() - started;
     expect(first.items).toHaveLength(24);
     expect(first.items[0]?.assetId).toBe(mediaId(49));
     expect(first.items[23]?.assetId).toBe(mediaId(26));
@@ -370,6 +483,29 @@ test("50 same-date media paginate without loss or duplicates when a newer import
       expect(item).not.toHaveProperty("ownerId");
     }
     await expect(host.locator("[data-library-image]")).toHaveCount(24);
+    await host.waitForFunction(() => {
+      const images = Array.from(document.querySelectorAll<HTMLImageElement>("[data-library-image] img"));
+      return images.length === 24 && images.every((image) => image.complete && image.naturalWidth > 0);
+    });
+    const gridElapsedMs = performance.now() - started;
+    const bodies = await Promise.all(thumbnailBodies);
+    const thumbnailBytes = bodies.reduce((total, body) => total + body.byteLength, 0);
+    const originalBytes = first.items.length * size;
+    expect(thumbnailBodies).toHaveLength(24);
+    expect(thumbnailBytes).toBeLessThan(originalBytes);
+    expect(thumbnailBodies.length + 1).toBeLessThanOrEqual(120);
+    await writeFile(join(PROOFS, "library-first-page.json"), `${JSON.stringify({
+      browser: browser.browserType().name(),
+      viewport: host.viewportSize(),
+      firstPageItems: first.items.length,
+      listElapsedMs: Number(listElapsedMs.toFixed(2)),
+      gridElapsedMs: Number(gridElapsedMs.toFixed(2)),
+      thumbnailRequests: thumbnailBodies.length,
+      thumbnailBytes,
+      originalBytes,
+      readRequestsIncludingList: thumbnailBodies.length + 1,
+      readBudgetPerMinute: 120,
+    }, null, 2)}\n`);
 
     await seedMedia(prisma, {
       id: mediaId(50),

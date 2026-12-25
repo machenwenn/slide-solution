@@ -38,7 +38,7 @@ The migration is applied by the existing CI integration job on an empty PostgreS
 
 `POST /api/media` accepts authenticated multipart fields `deckId`, `operationKey`, and `file`. The server checks deck ownership, IP and per-user rate limits, the HTTP content length, and the decoded file size before image processing. The declared multipart MIME type is never trusted as proof of format.
 
-Sharp 0.35.5 (Apache-2.0) is a direct, self-hosted dependency. JPEG, PNG, and WebP static images are decoded with a 24 MP input ceiling and at most two concurrent decodes by default. Animation, SVG, truncated data, and inconsistent output are rejected. EXIF orientation is applied before measuring the result. Metadata is stripped, alpha is preserved for PNG/WebP, and the long output side is limited to 2560 px without upscaling.
+Sharp 0.35.5 (Apache-2.0) is a direct, self-hosted dependency. JPEG, PNG, static WebP, and static or animated GIF are decoded with a 24 MP cumulative input ceiling and at most two concurrent decodes by default. GIF normalization preserves distinct frames, per-frame delays, loop metadata, transparency, and frame-based dimensions; it never silently reduces an animation to its first frame. SVG, APNG, animated WebP, truncated data, and inconsistent output are rejected. EXIF orientation is applied before measuring static results. Metadata is stripped, alpha is preserved, and the long output side of every frame is limited to 2560 px without upscaling.
 
 | Variable | Default | Purpose |
 | --- | ---: | --- |
@@ -46,7 +46,8 @@ Sharp 0.35.5 (Apache-2.0) is a direct, self-hosted dependency. JPEG, PNG, and We
 | `MEDIA_STORAGE_PERSISTENT` | `false` | Must be `true` after the operations team verifies a persistent volume. |
 | `MEDIA_STORAGE_DIR` | unset | Absolute directory outside every public directory, for example `/var/lib/slide-solution/media`. |
 | `MEDIA_MAX_INPUT_BYTES` | `10485760` | Maximum input size (10 MiB). |
-| `MEDIA_MAX_INPUT_PIXELS` | `24000000` | Maximum decoded input pixels, including all frames. |
+| `MEDIA_MAX_INPUT_PIXELS` | `24000000` | Maximum decoded input pixels, cumulated across every animation frame. |
+| `MEDIA_MAX_ANIMATION_FRAMES` | `200` | Maximum decoded GIF frames per import. |
 | `MEDIA_MAX_OUTPUT_LONG_SIDE` | `2560` | Maximum normalized long side. |
 | `MEDIA_MAX_DECODE_CONCURRENCY` | `2` | Process-wide decode bound. |
 | `MEDIA_MAX_OWNER_BYTES` | `1073741824` | Per-owner storage quota (1 GiB). |
@@ -69,13 +70,19 @@ Migration `20261223050000_media_import_operations` stores the operation key scop
 
 Files are written mode `0600` under a mode `0750` root, synced, and published with an atomic hard link that refuses to overwrite an existing key. Temporary files are removed on failure. The database row and operation completion share one transaction, so a file never intentionally becomes available before its metadata commits. Interrupted writes remain visible to the file inventory for later reconciliation; automatic purging is deliberately not enabled.
 
-Stable error codes include `MEDIA_INVALID_INPUT` (400), `MEDIA_UNSUPPORTED_FORMAT`, `MEDIA_ANIMATED`, and `MEDIA_DECODE_FAILED` (415), `MEDIA_TOO_LARGE` and `MEDIA_PIXELS_EXCEEDED` (413), `MEDIA_QUOTA_EXCEEDED` (507), `MEDIA_OPERATION_CONFLICT` and `MEDIA_IMPORT_IN_PROGRESS` (409), and `MEDIA_STORAGE_UNAVAILABLE` (503). Responses contain no storage path, internal error, or binary data. Successful responses have the common shape `{ "assetId", "width", "height", "mime" }`.
+Stable error codes include `MEDIA_INVALID_INPUT` (400), `MEDIA_UNSUPPORTED_FORMAT`, `MEDIA_ANIMATED`, and `MEDIA_DECODE_FAILED` (415), `MEDIA_TOO_LARGE`, `MEDIA_PIXELS_EXCEEDED`, and `MEDIA_ANIMATION_FRAMES_EXCEEDED` (413), `MEDIA_QUOTA_EXCEEDED` (507), `MEDIA_OPERATION_CONFLICT` and `MEDIA_IMPORT_IN_PROGRESS` (409), and `MEDIA_STORAGE_UNAVAILABLE` (503). Responses contain no storage path, internal error, or binary data. Successful responses have the common shape `{ "assetId", "width", "height", "mime" }`.
 
 ## Reading and authorization
 
 `GET /api/media/{assetId}` uses the same activation locks as import. An authenticated owner reads with the session cookie alone. Historical host access requires `host=1&sessionId=...` and verifies both `GameSession.hostId` and the exact session, so two sessions sharing a PIN are never confused. Public projection requires `pin` and `slideId`, optionally accompanied by an exact `sessionId`; the SQL grant also requires a running session, phase `show`, `locked`, or `reveal`, and `currentSlideIndex = SessionSlide.position`. A media id alone grants no access, and no query selects notes or another slide's data.
 
 `authorizeMediaRead` and `PrismaMediaAccessStore` accept a Prisma transaction client for D's transactional integration. Session launch deduplicates media IDs and uses one owner-scoped grouped query inside the existing deck/slide-lock transaction; an empty ID list performs no Media query. Single and grouped reads share pure ownership and descriptor validation, and frozen rows are checked against both source-slide identity and `imageId = mediaId`. Successful immutable bytes use `Cache-Control: private, max-age=3600, immutable` and `X-Content-Type-Options: nosniff`; errors use `no-store`. The response contains only the authorized MIME type and bytes, never the storage key or a filesystem path. Reads are rate-limited to 120 requests/minute/IP.
+
+### Personal library and static derivatives
+
+`GET /api/media/library` is an authenticated, owner-scoped keyset pagination endpoint. It defaults to 24 items, caps the limit at 48, orders by `createdAt` descending then id descending, and returns only `assetId`, MIME, frame-based dimensions, and `createdAt`. It never accepts an owner id from the client and never returns bytes, titles, notes, `path`, or `storageKey`. Responses use `Cache-Control: private, no-store, max-age=0`; the existing collection `GET /api/media` contract is unchanged.
+
+`GET /api/media/{assetId}?thumbnail=320` returns a static WebP thumbnail and `?static=1` returns a static WebP first frame. Authorization succeeds before derivative creation or cache access. Animated GIF originals keep their existing GET/HEAD MIME and bytes. Derivative requests are deduplicated while pending and cached in a recreatable LRU bounded to 128 entries and 32 MiB; cache entries and derivative reads create no Media row and consume no additional owner quota. The editor uses thumbnails in the personal grid and static frames for GIF only when reduced motion is requested. Original files and database rows remain the coordinated backup sources; derivatives can be recreated after restoration.
 
 No physical deletion endpoint is provided. `MediaStorage.inventory()` and `listOrphanedSessionMediaReferences()` are read-only reconciliation inputs. Automatic purging remains disabled because frozen sessions, source slides, and Undo restorations can still reference prior bytes.
 
@@ -134,4 +141,4 @@ find "$MEDIA_STORAGE_DIR" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
 
 The smoke command requires a migrated test database, creates its own temporary storage directory, and removes its test rows and files. It never enables the HTTP routes. Use the orphan SQL report above for read-only reconciliation; no automatic purge or physical deletion command is provided.
 
-See `docs/media-storage-verification.md` for the executed empty-database, historical-fixture, migration-drift, and persistent-read results.
+See `docs/media-storage-verification.md` for the executed empty-database, historical-fixture, migration-drift, and persistent-read results. See [the image-picker acceptance report](recette/image-picker-library-acceptance.md) for animated-GIF browser proofs, personal-library measurements, repeated-import memory samples, read-only behavior, and the executed coordinated derivative-restore smoke.
