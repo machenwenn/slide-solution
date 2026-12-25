@@ -11,3 +11,7 @@ export type AddSlideInput = {
 };
 
 export type MobileView = "slides" | "preview" | "edit" | "notes";
+
+/** DOM id of the grid view layer, shared by the navigator toggle
+ *  (aria-controls) and the overlay itself. */
+export const GRID_OVERLAY_ID = "slide-grid-overlay";

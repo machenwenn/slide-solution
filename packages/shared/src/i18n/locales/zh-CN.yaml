@@ -17,6 +17,7 @@ editor.add_slide: "添加 {type} 幻灯片"
 editor.add_slide_button: 添加幻灯片
 editor.import_slides: 导入幻灯片
 editor.grid_view: 网格视图
+editor.close_grid_view: 关闭网格视图
 editor.add_answer: 添加答案
 editor.add_statement: 添加陈述
 editor.accepted_answers: 可接受的答案（1–20；不区分大小写）
@@ -73,6 +74,7 @@ editor.action_delete_slide: 删除幻灯片
 editor.undo: 撤销
 editor.redo: 重做
 editor.unknown_document_format: 此文档使用了更高版本的格式，当前版本无法读取。
+editor.graphic_thumbnail_unavailable: 图形不可用
 editor.graphic_unsupported: 此图形使用了更高版本的格式。保留读取，但禁止编辑和演示。
 editor.graphic_readonly: 图形编辑尚未启用。现有布局保持只读。
 editor.media_unavailable: 此图片不可用。仍可演示幻灯片的其余内容。

@@ -18,6 +18,7 @@ editor.add_slide: Add {type} slide
 editor.add_slide_button: Add slide
 editor.import_slides: Import slides
 editor.grid_view: Grid view
+editor.close_grid_view: Close grid view
 editor.add_answer: Add answer
 editor.add_statement: Add statement
 editor.accepted_answers: Accepted answers (1–20; matching ignores case)
@@ -74,6 +75,7 @@ editor.action_delete_slide: Delete slide
 editor.undo: Undo
 editor.redo: Redo
 editor.unknown_document_format: This document uses a newer format that this version cannot read.
+editor.graphic_thumbnail_unavailable: Graphic unavailable
 editor.graphic_unsupported: This graphic uses a newer format. Reading is preserved, but editing and presenting are disabled.
 editor.graphic_readonly: Graphic editing is not activated. The existing layout remains read-only.
 editor.media_unavailable: This image is unavailable. The rest of the slide can still be presented.

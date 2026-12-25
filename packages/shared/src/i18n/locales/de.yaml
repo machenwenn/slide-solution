@@ -17,6 +17,7 @@ editor.add_slide: "{type}-Folie hinzufügen"
 editor.add_slide_button: Folie hinzufügen
 editor.import_slides: Folien importieren
 editor.grid_view: Rasteransicht
+editor.close_grid_view: Rasteransicht schließen
 editor.add_answer: Antwort hinzufügen
 editor.add_statement: Aussage hinzufügen
 editor.accepted_answers: Akzeptierte Antworten (1–20; Groß-/Kleinschreibung egal)
@@ -73,6 +74,7 @@ editor.action_delete_slide: Folie löschen
 editor.undo: Rückgängig
 editor.redo: Wiederholen
 editor.unknown_document_format: Dieses Dokument verwendet ein neueres Format, das diese Version nicht lesen kann.
+editor.graphic_thumbnail_unavailable: Grafik nicht verfügbar
 editor.graphic_unsupported: Diese Grafik verwendet ein neueres Format. Das Lesen bleibt erhalten, Bearbeiten und Präsentieren sind deaktiviert.
 editor.graphic_readonly: Die Grafikbearbeitung ist nicht aktiviert. Das vorhandene Layout bleibt schreibgeschützt.
 editor.media_unavailable: Dieses Bild ist nicht verfügbar. Der Rest der Folie kann weiterhin präsentiert werden.

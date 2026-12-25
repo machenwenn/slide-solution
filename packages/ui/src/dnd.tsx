@@ -57,6 +57,9 @@ export interface DndKitProps {
   collisionDetection?: CollisionDetection;
   /** Rendered inside the DragOverlay while dragging (follows the finger). */
   overlay?: (activeId: UniqueIdentifier) => ReactNode;
+  /** Notified when a drag starts and when it ends (drop or cancel), so a
+   *  host layer can yield Escape to the active drag interaction. */
+  onDragActiveChange?: (active: boolean) => void;
   children: ReactNode;
 }
 
@@ -64,7 +67,7 @@ export interface DndKitProps {
  * Controlled DndContext: tracks the active drag id and renders the overlay
  * card that moves continuously under the pointer/finger.
  */
-export function DndKit({ onDragEnd, overlay, children, collisionDetection = closestCenter, sensors: sensorsOverride }: DndKitProps) {
+export function DndKit({ onDragEnd, overlay, children, collisionDetection = closestCenter, sensors: sensorsOverride, onDragActiveChange }: DndKitProps) {
   const defaultSensors = useDndSensors();
   const sensors = sensorsOverride ?? defaultSensors;
   const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
@@ -72,12 +75,19 @@ export function DndKit({ onDragEnd, overlay, children, collisionDetection = clos
     <DndContext
       sensors={sensors}
       collisionDetection={collisionDetection}
-      onDragStart={(e: DragStartEvent) => setActiveId(e.active.id)}
+      onDragStart={(e: DragStartEvent) => {
+        setActiveId(e.active.id);
+        onDragActiveChange?.(true);
+      }}
       onDragEnd={(e: DragEndEvent) => {
         setActiveId(null);
+        onDragActiveChange?.(false);
         onDragEnd(e);
       }}
-      onDragCancel={() => setActiveId(null)}
+      onDragCancel={() => {
+        setActiveId(null);
+        onDragActiveChange?.(false);
+      }}
     >
       {children}
       <DragOverlay dropAnimation={null}>
