@@ -36,6 +36,12 @@ A future numeric graphic version is preserved for reading and receives a localiz
 - History keys include object id and field, so typing in separate objects or properties does not merge. Selection changes close the group. Quote movement includes attribution, column inversion is one isolated command, and the existing global Undo/Redo queue remains the only replay path. Mobile properties open from the selected object and returning to Preview preserves that selection.
 - Text retains natural wrapping and may visibly overflow its logical rectangle without warnings, automatic resizing, sequential measurement, or a launch guard. The displayed 1600×900 plan clips only pixels outside its boundary. Empty objects remain in the document and selectable in the editor.
 
+## Edge-to-edge preview and projection
+
+- Graphic editor surfaces have no border, padding, intermediate 1280×720 transform, or nested shrinking. The renderer owns the single logical 1600×900 scale; classic slide types retain their existing preview layout.
+- Live graphic projection uses an absolute `inset: 0` visual layer with no margin, padding, or scrollbar. Connected counts, answer counts, timers, QR/PIN, reactions, and locked messages are overlays and never resize the plan. Other slide types and the lobby keep their existing layouts.
+- The renderer paints `graphic.background` across the full available viewport and centers the complete plan with `s = min(W/1600, H/900)`. Proven origins are `(0,0)` at 1920×1080, `(0,96)` with a 1024×576 plan at 1024×768, and `(320,0)` with a 1920×1080 plan at 2560×1080. The plan mask remains active in every format.
+
 ## Content duration
 
 - Classic and graphic content have no duration field, validation, history entry, countdown, automatic lock, or automatic advance. Slide-list duration badges are hidden for content even when an old row still contains a value.
@@ -71,6 +77,7 @@ A future numeric graphic version is preserved for reading and receives a localiz
 - Commit 5 (`01a155f6968e03f1988d2b2416a90c42039ca2e9`): launch media guards, frozen session binding proofs, reconnect/historical authorization, localized byte-failure fallback, and activation/rollback runbooks. Full CI run `51447137878` is green, including all 148 E2E tests.
 - Commit 6 (`38dfef76f48c47aac14c60dac2fb8ed162429943`): responsive measurement correction, real restart proof, integrated desktop/mobile captures, socket/HTTP privacy proofs, and base/D plus graphic 100/500-slide acceptance results. Full CI run `51454256008` is green, including all 151 E2E tests.
 - Free-layout lot 3 (`142b7e661ceb7376c73b1b0547586237621eacf0`): empty text/image launch, natural overflow with plan-only clipping, and atomic reversible image removal. Full CI run `51802633568` is green.
+- Free-layout lot 4 (`e164369baba956e8470e72aff5519d38b9b337de`): content duration removed from editor and live playback, legacy values normalized only on the next write, and historical snapshots preserved. Full CI run `51805871005` is green.
 
 ## E2E race found during commit 1 CI
 

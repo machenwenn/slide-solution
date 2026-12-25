@@ -8,7 +8,7 @@
 - `resolveMedia(assetId, surface)`: returns a promise of `{ assetId, width, height, mime, url }` or `null`. The resolver is the only source of media URLs and dimensions. A mismatched id, invalid dimensions, rejection, or image load error produces the local error fallback.
 - `surface`: `editor`, `projector`, `player`, or `thumbnail`; defaults to `editor`.
 - `temporaryRects`: optional logical rectangles keyed by element id. They affect rendering only and never mutate the document.
-- `viewport`: optional available `{ width, height }` in CSS pixels. Without it, the component observes its parent with `ResizeObserver`.
+- `viewport`: optional available `{ width, height }` in CSS pixels. Without it, the component observes its parent with `ResizeObserver`. The full available area uses `document.background`, while the complete 1600×900 plan is centered with aspect-ratio-preserving letterboxing.
 - `className`: optional class for the outer measured container.
 
 Every element has `data-element-id`. Images additionally expose `data-media-state` as `empty`, `loading`, `ready`, or `error`. Text keeps its natural line wrapping and may visibly overflow its logical rectangle; only pixels outside the 1600×900 plan are clipped. The component performs no overflow measurement and has no store, socket, mutation, edit handle, or business-network dependency.

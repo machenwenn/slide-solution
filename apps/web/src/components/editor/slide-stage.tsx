@@ -2,16 +2,13 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
-// Reactive preview stage (spec §5): a white 16:9 surface with a light border
-// and a discrete shadow, centered in the available space and fitted against
-// BOTH width and height (the notes area below is outside the observed box).
-// Rendering uses a common 1280×720 reference with a uniform scale transform:
-// no deformation, no scrolling inside the slide, and the projection
-// components render exactly like on a 1280×720 projector.
+// Reactive 16:9 preview fitted against both width and height, with notes
+// outside the observed box. Classic slides keep the 1280×720 reference and
+// padding; graphics fill the surface so their renderer owns the only scale.
 const REFERENCE_WIDTH = 1280;
 const REFERENCE_HEIGHT = 720;
 
-export function SlideStage({ children }: { children: ReactNode }) {
+export function SlideStage({ children, graphic = false }: { children: ReactNode; graphic?: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
 
@@ -37,20 +34,28 @@ export function SlideStage({ children }: { children: ReactNode }) {
     >
       {width > 0 && height > 0 && (
         <div
-          className="relative shrink-0 overflow-hidden rounded-card border border-line bg-white shadow-card"
+          data-slide-stage-surface
+          data-slide-stage-graphic={graphic ? "true" : undefined}
+          className={graphic
+            ? "relative shrink-0 overflow-hidden rounded bg-white shadow-card"
+            : "relative shrink-0 overflow-hidden rounded-card border border-line bg-white shadow-card"}
           style={{ width, height }}
         >
-          <div
-            style={{
-              width: REFERENCE_WIDTH,
-              height: REFERENCE_HEIGHT,
-              transform: `scale(${scale})`,
-              transformOrigin: "top left",
-            }}
-            className="flex flex-col items-center justify-center overflow-hidden bg-canvas p-8 text-ink"
-          >
-            {children}
-          </div>
+          {graphic ? (
+            <div className="absolute inset-0 text-ink">{children}</div>
+          ) : (
+            <div
+              style={{
+                width: REFERENCE_WIDTH,
+                height: REFERENCE_HEIGHT,
+                transform: `scale(${scale})`,
+                transformOrigin: "top left",
+              }}
+              className="flex flex-col items-center justify-center overflow-hidden bg-canvas p-8 text-ink"
+            >
+              {children}
+            </div>
+          )}
         </div>
       )}
     </div>

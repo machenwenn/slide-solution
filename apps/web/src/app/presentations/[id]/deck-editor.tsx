@@ -522,7 +522,7 @@ function DeckEditorInner({
                 <div
                   className={`${mobileView === "notes" ? "hidden" : "flex"} relative min-h-0 min-w-0 flex-1 flex-col min-[900px]:flex`}
                 >
-                  <SlideStage>
+                  <SlideStage graphic={selected.data.type === "content" && selected.data.graphic !== undefined}>
                     <StageProjection
                       deckId={id}
                       slide={selected}

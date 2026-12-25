@@ -45,7 +45,13 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
     <div
       ref={containerRef}
       className={className}
-      style={{ position: "relative", width: "100%", height: viewport?.height ?? "100%", overflow: "hidden" }}
+      style={{
+        position: "relative",
+        width: "100%",
+        height: viewport?.height ?? "100%",
+        overflow: "hidden",
+        background: graphic.background,
+      }}
     >
       <div
         data-graphic-viewport="true"
