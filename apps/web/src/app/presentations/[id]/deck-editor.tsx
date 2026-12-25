@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { APP_NAME, contentLaunchError, currentGraphic, normalizeSpeakerNote, parsePresentationDocumentV1, parseSlideData, slideDocumentV1Schema, slideTypeName, t, type contentGraphic, type SlideDocumentV1 } from "@slide-solution/shared";
+import { APP_NAME, contentLaunchError, currentGraphic, slideTypeName, t, type contentGraphic } from "@slide-solution/shared";
 import { GraphicEditorContext, graphicRoleName } from "@/lib/graphic-editor-context";
 import { measureGraphicOverflow } from "@/lib/graphic-overflow";
 import { SlideTypeIcon } from "@/components/slides/icons";
@@ -16,19 +16,16 @@ import { SlideDetails } from "@/components/editor/slide-details";
 import { SlideEditor, StageProjection } from "@/components/editor/slide-renderer";
 import { SlideNavList } from "@/components/editor/slide-nav-list";
 import { useMediaQuery } from "@/components/editor/use-media-query";
-import type { AddSlideInput, DeckSlide, MobileView } from "@/components/editor/editor-types";
+import { useSlideStructure } from "@/components/editor/useSlideStructure";
+import type { DeckSlide, MobileView } from "@/components/editor/editor-types";
 import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-draft-context";
-import { buildRestoreSlideInput, buildRestoreSlidesInput } from "@/lib/document-v1-adapter";
 import { EffectiveSlideMerge } from "@/lib/effective-slides";
-import { TITLE_KEY, timerTextOf } from "@/lib/deck-draft-store";
+import { TITLE_KEY } from "@/lib/deck-draft-store";
 import {
   type CommandEntry,
   type CommandLabelKey,
-  type StructuralSlideSnapshot,
 } from "@/lib/editor-commands";
 import { trpc } from "@/lib/trpc";
-import { arrayMove } from "@dnd-kit/sortable";
-import type { DragEndEvent } from "@dnd-kit/core";
 import { Button, useLocale } from "@slide-solution/ui";
 
 export default function DeckEditor({ id, userLabel }: { id: string; userLabel: string }) {
@@ -113,7 +110,6 @@ function DeckEditorInner({
   const isMedium = useMediaQuery("(min-width: 900px)");
   const [presenting, setPresenting] = useState(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
-  const [moveError, setMoveError] = useState<string | null>(null);
   const [historyNotice, setHistoryNotice] = useState<string | null>(null);
   // Screen-reader announcement of the last undo/redo (polite, one per
   // action — never per keystroke).
@@ -129,7 +125,6 @@ function DeckEditorInner({
   }, []);
   // Set when a drag ends: the click that follows a pointer drop must not
   // select the row (distinguishing click from drag).
-  const suppressSelectRef = useRef(false);
   const launchingRef = useRef(false);
   const historyActionQueueRef = useRef<Promise<void>>(Promise.resolve());
   const historyActionPendingRef = useRef(0);
@@ -167,82 +162,6 @@ function DeckEditorInner({
     [slideMerge, snapshot.order, snapshot.slides, serverById],
   );
 
-  // Structure concurrency token: re-synced from the server data and
-  // optimistically incremented after each successful structural operation so
-  // rapid consecutive operations do not conflict with themselves. A CONFLICT
-  // response resyncs from a fresh fetch (another tab changed the structure).
-  const structureVersionRef = useRef(serverDeck.structureVersion);
-  useEffect(() => {
-    structureVersionRef.current = serverDeck.structureVersion;
-  }, [serverDeck.structureVersion]);
-  const onStructuralConflict = () => {
-    void utils.decks.get.invalidate({ id });
-    setMoveError(t("editor.structure_conflict"));
-  };
-
-  const [orderedIds, setOrderedIds] = useState<string[] | null>(null);
-
-  const restoreSlideMutation = trpc.decks.restoreSlide.useMutation();
-  const deleteSlidesMutation = trpc.decks.deleteSlides.useMutation({
-    onError: (error) => {
-      if (error.data?.code === "CONFLICT") onStructuralConflict();
-    },
-  });
-  const restoreSlidesMutation = trpc.decks.restoreSlides.useMutation({
-    onError: (error) => {
-      if (error.data?.code === "CONFLICT") onStructuralConflict();
-    },
-  });
-
-  const addSlideMutation = trpc.decks.addSlide.useMutation({
-    // Close only on success: on error the dialog stays open (position kept)
-    // so the host can retry; double clicks are blocked while pending.
-    onSuccess: (created) => {
-      // The response carries the CONFIRMED structure version (spec commit 6);
-      // a replayed response may carry an older one, hence the max.
-      structureVersionRef.current = Math.max(
-        structureVersionRef.current,
-        created.structureVersion,
-      );
-      setShowAddModal(false);
-      // Select the created slide (for quiz types this is the question, not
-      // the automatic leaderboard) and let the list scroll it into view.
-      setSelectedId(created.id);
-      void utils.decks.get.invalidate({ id });
-    },
-    onError: (error) => {
-      if (error.data?.code === "CONFLICT") onStructuralConflict();
-    },
-  });
-  // The modal only knows { id, type }; the structure token is injected here.
-
-  const deleteSlideMutation = trpc.decks.deleteSlide.useMutation({
-    onSuccess: () => {
-      structureVersionRef.current += 1;
-    },
-    onError: (error) => {
-      if (error.data?.code === "CONFLICT") onStructuralConflict();
-    },
-  });
-
-  const moveSlideMutation = trpc.decks.moveSlide.useMutation({
-    onSuccess: () => {
-      structureVersionRef.current += 1;
-      setMoveError(null);
-      void utils.decks.get.invalidate({ id });
-    },
-    // Roll back the optimistic local order on failure (server order wins)
-    // and announce the error.
-    onError: (error) => {
-      setOrderedIds(null);
-      if (error.data?.code === "CONFLICT") {
-        onStructuralConflict();
-      } else {
-        setMoveError(t("editor.move_error"));
-      }
-    },
-  });
-
   const createSession = trpc.sessions.create.useMutation();
 
   // Global tracking of in-flight structural operations (add, delete, move by
@@ -269,6 +188,27 @@ function DeckEditorInner({
     }
   };
 
+  const {
+    structureVersionRef,
+    suppressSelectRef,
+    slides,
+    slidesById,
+    moveError,
+    addSlide,
+    moveSlide,
+    onSlidesDragEnd,
+    onDeleteSlide,
+  } = useSlideStructure({
+    id,
+    structureVersion: serverDeck.structureVersion,
+    serverSlides: serverDeck.slides,
+    draftSlides,
+    setSelectedId,
+    closeAddModal: () => setShowAddModal(false),
+    trackStructural,
+    onHistoryChange: forceHistoryRender,
+  });
+
   // IME composition: "Present" waits for the end of an ongoing composition
   // (e.g. Chinese input) so the validated text is the committed one.
   const composingRef = useRef(false);
@@ -280,158 +220,6 @@ function DeckEditorInner({
     });
   };
 
-  // Structural applier for undo/redo: server round-trips with a fresh
-  // structure token, then a resync. A restore returns the NEW server identity
-  // so the history can remap the logical entity.
-  // Re-base the store on the server truth after a structural mutation, so a
-  // COMPLETED replay leaves the document consistent (order, identities,
-  // slide count) before Present/Back read it (spec commit 4: re-read the
-  // document after waiting). The launch itself keeps the server-side
-  // stale-revision refusal: no forced re-read at launch time.
-  const rebaseFromServer = async (): Promise<void> => {
-    const freshDeck = await utils.decks.get.fetch({ id });
-    structureVersionRef.current = freshDeck.structureVersion;
-    store.syncFromServer({
-      title: freshDeck.title,
-      titleVersion: freshDeck.version,
-      slides: toSlideDraftInputs(freshDeck.slides),
-    });
-    await utils.decks.get.invalidate({ id });
-  };
-
-  const structuralApplyMove = async (
-    slideId: string,
-    toIndex: number,
-    operationKey: string,
-  ): Promise<void> => {
-    const fresh = await utils.decks.get.fetch({ id });
-    structureVersionRef.current = fresh.structureVersion;
-    await moveSlideMutation.mutateAsync({
-      deckId: id,
-      slideId,
-      toIndex,
-      structureVersion: fresh.structureVersion,
-      operationKey,
-    });
-    setOrderedIds(null);
-    await rebaseFromServer();
-  };
-  const structuralApplyDelete = async (slideId: string, operationKey: string): Promise<void> => {
-    const fresh = await utils.decks.get.fetch({ id });
-    structureVersionRef.current = fresh.structureVersion;
-    await deleteSlideMutation.mutateAsync({
-      deckId: id,
-      slideId,
-      structureVersion: fresh.structureVersion,
-      operationKey,
-    });
-    store.dropSlide(slideId);
-    await rebaseFromServer();
-  };
-  const structuralApplyRestore = async (
-    snapshot: StructuralSlideSnapshot,
-    logicalId: string,
-    operationKey: string,
-  ): Promise<string> => {
-    const fresh = await utils.decks.get.fetch({ id });
-    // The restoration traverses the V1 contract: the captured business
-    // content is validated as a slide document and the mutation input is
-    // constructed by the adapter — position re-inserted explicitly, stable
-    // media reference preserved. Invalid captured content refuses here
-    // (the replay fails and the command stays available) instead of being
-    // sent to the server.
-    const slideDoc = slideDocumentV1Schema.parse({
-      id: logicalId,
-      data: snapshot.data,
-      timerSeconds: snapshot.timerSeconds,
-      speakerNotes: normalizeSpeakerNote(snapshot.speakerNotes),
-      imageId: snapshot.imageId,
-    });
-    const doc = parsePresentationDocumentV1({
-      schemaVersion: 1,
-      id,
-      title: store.getSnapshot().title,
-      slideOrder: [logicalId],
-      slides: { [logicalId]: slideDoc },
-    });
-    const created = await restoreSlideMutation.mutateAsync(
-      buildRestoreSlideInput(doc, logicalId, fresh.structureVersion, snapshot.position, operationKey),
-    );
-    await rebaseFromServer();
-    return created.id;
-  };
-  /** Group delete (spec commit 6): undo of an add removes EXACTLY the objects
-   *  that action created, in one server transaction. */
-  const structuralApplyDeleteGroup = async (
-    slideIds: string[],
-    operationKey: string,
-  ): Promise<void> => {
-    const fresh = await utils.decks.get.fetch({ id });
-    structureVersionRef.current = fresh.structureVersion;
-    await deleteSlidesMutation.mutateAsync({
-      deckId: id,
-      slideIds,
-      structureVersion: fresh.structureVersion,
-      operationKey,
-    });
-    for (const slideId of slideIds) store.dropSlide(slideId);
-    await rebaseFromServer();
-  };
-  /** Group restore (spec commit 6): redo of an add re-creates the members
-   *  TOGETHER at their expected positions, through the V1 contract, with no
-   *  automatic insertion. Resolves with the new server identities in member
-   *  order; recovered invalid drafts are re-applied locally (visible and
-   *  correctable) — invalid data is never sent to the server. */
-  const structuralApplyRestoreGroup = async (
-    members: Array<{ logicalId: string; snapshot: StructuralSlideSnapshot }>,
-    operationKey: string,
-  ): Promise<string[]> => {
-    const fresh = await utils.decks.get.fetch({ id });
-    const slides: Record<string, SlideDocumentV1> = {};
-    const slideOrder: string[] = [];
-    for (const member of members) {
-      slides[member.logicalId] = slideDocumentV1Schema.parse({
-        id: member.logicalId,
-        data: member.snapshot.data,
-        timerSeconds: member.snapshot.timerSeconds,
-        speakerNotes: normalizeSpeakerNote(member.snapshot.speakerNotes),
-        imageId: member.snapshot.imageId,
-      });
-      slideOrder.push(member.logicalId);
-    }
-    const doc = parsePresentationDocumentV1({
-      schemaVersion: 1,
-      id,
-      title: store.getSnapshot().title,
-      slideOrder,
-      slides,
-    });
-    const positions = Object.fromEntries(
-      members.map((member) => [member.logicalId, member.snapshot.position]),
-    );
-    const result = await restoreSlidesMutation.mutateAsync(
-      buildRestoreSlidesInput(doc, slideOrder, fresh.structureVersion, positions, operationKey),
-    );
-    structureVersionRef.current = Math.max(
-      structureVersionRef.current,
-      result.structureVersion,
-    );
-    await rebaseFromServer();
-    for (const [i, member] of members.entries()) {
-      const newId = result.createdSlideIds[i];
-      if (newId && member.snapshot.invalidDraft) {
-        store.restoreLocalDraft(newId, member.snapshot.invalidDraft);
-      }
-    }
-    return result.createdSlideIds;
-  };
-  useEffect(() => {
-    history.extendApplier({
-      applyMove: structuralApplyMove,
-      applyDelete: structuralApplyDelete,
-      applyRestore: structuralApplyRestore,
-    });
-  });
   // A failed replay keeps its entry (retry stays possible) and announces
   // the problem instead of failing silently (spec commit 4).
   useEffect(() => {
@@ -439,246 +227,6 @@ function DeckEditorInner({
     return () => history.setReplayErrorHandler(undefined);
   }, [history]);
 
-  // Structural command entries. A completed drag or button move produces ONE
-  // entry at drop; a cancelled or unchanged gesture produces none (the
-  // mutation is never fired). Entries resolve the entity through the history's
-  // identity map, so a restored slide keeps its prior commands.
-  // Idempotency keys (spec commit 5): each execution of an entry generates
-  // its key; a retry of a FAILED send reuses the same key (a response lost
-  // after the commit replays instead of duplicating the effect), and the next
-  // execution after a success generates a fresh one (a restored slide gets a
-  // new identity, so the previous key's result is already consumed).
-  const buildMoveEntry = (slideId: string, fromIndex: number, toIndex: number): CommandEntry => {
-    let pendingUndoKey: string | null = null;
-    let pendingRedoKey: string | null = null;
-    return {
-      entityId: slideId,
-      groupKey: `move:${slideId}`,
-      labelKey: "editor.action_move_slide",
-      afterValue: toIndex,
-      undo: async () => {
-        pendingUndoKey ??= crypto.randomUUID();
-        await structuralApplyMove(history.resolveEntity(slideId), fromIndex, pendingUndoKey);
-        pendingUndoKey = null;
-      },
-      redo: async () => {
-        pendingRedoKey ??= crypto.randomUUID();
-        await structuralApplyMove(history.resolveEntity(slideId), toIndex, pendingRedoKey);
-        pendingRedoKey = null;
-      },
-      merge: () => null,
-    };
-  };
-  const buildDeleteEntry = (slideId: string, snapshot: StructuralSlideSnapshot): CommandEntry => {
-    let pendingRestoreKey: string | null = null;
-    let pendingDeleteKey: string | null = null;
-    return {
-      entityId: slideId,
-      groupKey: `delete:${slideId}`,
-      labelKey: "editor.action_delete_slide",
-      afterValue: null,
-      undo: async () => {
-        pendingRestoreKey ??= crypto.randomUUID();
-        const currentId = history.resolveEntity(slideId);
-        const newId = await structuralApplyRestore(snapshot, currentId, pendingRestoreKey);
-        pendingRestoreKey = null;
-        // The restored slide gets a new server identity: remap the CURRENT
-        // identity so the chain stays resolvable (A → B → C) for this entry's
-        // redo and all prior commands.
-        history.remapEntity(currentId, newId);
-        // A captured invalid draft comes back visible and correctable (spec
-        // commit 6): the restore only sent the last valid representation.
-        if (snapshot.invalidDraft) store.restoreLocalDraft(newId, snapshot.invalidDraft);
-        setSelectedId(newId);
-      },
-      redo: async () => {
-        pendingDeleteKey ??= crypto.randomUUID();
-        await structuralApplyDelete(history.resolveEntity(slideId), pendingDeleteKey);
-        pendingDeleteKey = null;
-      },
-      merge: () => null,
-    };
-  };
-  // One user action = ONE history entry covering everything the action
-  // created (spec commit 6): a scored quiz and its automatic leaderboard form
-  // a single group. The group link comes from the creation result — never
-  // from proximity or type alone — so a pre-existing or manually added
-  // leaderboard stays independent.
-  const buildAddEntry = (created: {
-    id: string;
-    createdSlideIds: string[];
-    createdSlides: Array<{
-      id: string;
-      type: string;
-      data: unknown;
-      timerSeconds: number | null;
-      speakerNotes: string | null;
-      imageId: string | null;
-      position: number;
-    }>;
-  }): CommandEntry => {
-    const members = created.createdSlides.map((row) => {
-      const data = parseSlideData(row.data);
-      return {
-        logicalId: row.id,
-        snapshot: {
-          type: row.type,
-          data,
-          timerSeconds: row.timerSeconds,
-          timerText: timerTextOf(data, row.timerSeconds),
-          speakerNotes: row.speakerNotes,
-          imageId: row.imageId ?? null,
-          position: row.position,
-        } satisfies StructuralSlideSnapshot,
-      };
-    });
-    let pendingDeleteKey: string | null = null;
-    let pendingRestoreKey: string | null = null;
-    return {
-      entityId: created.id,
-      entityIds: created.createdSlideIds,
-      groupKey: `add:${created.id}`,
-      labelKey: "editor.action_add_slide",
-      afterValue: created.id,
-      undo: async () => {
-        pendingDeleteKey ??= crypto.randomUUID();
-        // Undo deletes EXACTLY the objects this action created.
-        const ids = members.map((member) => history.resolveEntity(member.logicalId));
-        await structuralApplyDeleteGroup(ids, pendingDeleteKey);
-        pendingDeleteKey = null;
-      },
-      redo: async () => {
-        pendingRestoreKey ??= crypto.randomUUID();
-        // Redo restores the members TOGETHER, once, at their expected
-        // positions, and remaps EVERY identity.
-        const resolved = members.map((member) => ({
-          logicalId: history.resolveEntity(member.logicalId),
-          snapshot: member.snapshot,
-        }));
-        const newIds = await structuralApplyRestoreGroup(resolved, pendingRestoreKey);
-        pendingRestoreKey = null;
-        for (const [i, member] of resolved.entries()) {
-          const newId = newIds[i];
-          if (newId) history.remapEntity(member.logicalId, newId);
-        }
-        const mainNewId = newIds[0];
-        if (mainNewId) setSelectedId(mainNewId);
-      },
-      merge: () => null,
-    };
-  };
-
-  // Captures the full business content of a slide for structural commands
-  // (spec commit 6): the LAST VALID representation is what a restoration may
-  // send; a momentarily invalid raw draft is preserved separately so it comes
-  // back visible and correctable instead of being silently lost.
-  const captureStructuralSnapshot = (slideId: string): StructuralSlideSnapshot | null => {
-    const draft = store.getSnapshot().slides[slideId];
-    if (!draft) return null;
-    const index = slides.findIndex((s) => s.id === slideId);
-    const snapshot: StructuralSlideSnapshot = {
-      type: draft.lastValidData.type,
-      data: draft.lastValidData,
-      timerSeconds: draft.lastValidTimerSeconds,
-      timerText: draft.lastValidTimerText,
-      speakerNotes: draft.lastValidSpeakerNotes,
-      imageId: draft.imageId,
-      position: index >= 0 ? index : 0,
-    };
-    if (!draft.valid || !draft.noteValid) {
-      snapshot.invalidDraft = {
-        data: draft.data,
-        timerSeconds: draft.timerSeconds,
-        timerText: draft.timerText,
-        valid: draft.valid,
-        speakerNotes: draft.speakerNotes,
-        noteValid: draft.noteValid,
-      };
-    }
-    return snapshot;
-  };
-
-  const addSlide = {
-    ...addSlideMutation,
-    mutate: (
-      v: AddSlideInput,
-      opts?: { onSuccess?: (created: { id: string }) => void },
-    ) => {
-      // Structural mutations are locked while a replay is in flight (spec
-      // commit 4); normal typing is never blocked.
-      if (history.busy) return;
-      void trackStructural(
-        addSlideMutation.mutateAsync(
-          {
-            ...v,
-            structureVersion: structureVersionRef.current,
-            operationKey: crypto.randomUUID(),
-          },
-          opts,
-        ),
-      ).then((created) => {
-        // Record the add command only on success (a rejected op records
-        // nothing); the complete creation result carries every created row
-        // with its full default content (spec commit 6).
-        if (!created) return;
-        history.record(buildAddEntry(created));
-        forceHistoryRender();
-      });
-    },
-  };
-  const deleteSlide = {
-    ...deleteSlideMutation,
-    mutate: (v: { deckId: string; slideId: string }, opts?: Parameters<typeof deleteSlideMutation.mutate>[1]) => {
-      if (history.busy) return;
-      // Capture the full content BEFORE the deletion so undo can restore it.
-      const snapshot = captureStructuralSnapshot(v.slideId);
-      void trackStructural(
-        deleteSlideMutation.mutateAsync(
-          { ...v, structureVersion: structureVersionRef.current, operationKey: crypto.randomUUID() },
-          opts,
-        ),
-      ).then((deleted) => {
-        if (!deleted || !snapshot) return;
-        history.record(buildDeleteEntry(v.slideId, snapshot));
-        forceHistoryRender();
-      });
-    },
-  };
-  const moveSlide = {
-    ...moveSlideMutation,
-    mutate: (v: { deckId: string; slideId: string; toIndex: number }) => {
-      if (history.busy) return;
-      const fromIndex = slides.findIndex((s) => s.id === v.slideId);
-      void trackStructural(
-        moveSlideMutation.mutateAsync({
-          ...v,
-          structureVersion: structureVersionRef.current,
-          operationKey: crypto.randomUUID(),
-        }),
-      ).then((moved) => {
-        // One command per completed move; a no-change gesture records none.
-        if (!moved || fromIndex < 0 || fromIndex === v.toIndex) return;
-        history.record(buildMoveEntry(v.slideId, fromIndex, v.toIndex));
-        forceHistoryRender();
-      });
-    },
-  };
-  // Optimistic display order while a drag is in flight / awaiting the server.
-  // Reset the optimistic order whenever the server data changes (must stay
-  // above the early returns: hooks run unconditionally).
-  useEffect(() => setOrderedIds(null), [serverDeck.slides]);
-
-  // Index the effective slides by id: the optimistic order and the
-  // selection resolve through the map instead of a repeated find.
-  const slidesById = useMemo(
-    () => new Map(draftSlides.map((s) => [s.id, s] as const)),
-    [draftSlides],
-  );
-  const slides = orderedIds
-    ? orderedIds
-        .map((sid) => slidesById.get(sid))
-        .filter((s): s is DeckSlide => s !== undefined)
-    : draftSlides;
   const selected = (selectedId ? slidesById.get(selectedId) : undefined) ?? slides[0] ?? null;
   const selectedSlideId = selected?.id ?? null;
   const selectedGraphicElementId = graphicSelection && graphicSelection.slideId === selectedSlideId
@@ -767,44 +315,6 @@ function DeckEditorInner({
     setSelectedId(slideId);
     if (mobileView === "slides") setMobileView(lastWorkViewRef.current);
     setSlidesDrawerOpen(false);
-  };
-
-  // Individual slide drag&drop in the sidebar (in addition to up/down buttons).
-  const onSlidesDragEnd = (e: DragEndEvent) => {
-    suppressSelectRef.current = true;
-    setTimeout(() => {
-      suppressSelectRef.current = false;
-    }, 100);
-    const { active, over } = e;
-    // A drop without change triggers no mutation.
-    if (!over || active.id === over.id) return;
-    const from = slides.findIndex((s) => s.id === active.id);
-    const to = slides.findIndex((s) => s.id === over.id);
-    if (from < 0 || to < 0) return;
-    setOrderedIds(arrayMove(slides.map((s) => s.id), from, to));
-    moveSlide.mutate({ deckId: id, slideId: String(active.id), toIndex: to });
-    // Selection is preserved: selectedId is untouched by the reorder.
-  };
-
-  // Deleting the active slide selects the next one (or the previous). A slide
-  // with an unconfirmed draft requires an explicit confirmation; its delayed
-  // writes are cancelled via dropSlide. A failed deletion keeps the draft.
-  const onDeleteSlide = (slide: DeckSlide) => {
-    const draft = snapshot.slides[slide.id];
-    const hasUnsaved = draft ? draft.dataDirty || draft.noteDirty : false;
-    if (hasUnsaved && !window.confirm(t("editor.confirm_delete_draft"))) return;
-    deleteSlide.mutate(
-      { deckId: id, slideId: slide.id },
-      {
-        onSuccess: () => {
-          const index = slides.findIndex((s) => s.id === slide.id);
-          const remaining = slides.filter((s) => s.id !== slide.id);
-          store.dropSlide(slide.id);
-          setSelectedId(remaining[Math.min(index, remaining.length - 1)]?.id ?? null);
-          void utils.decks.get.invalidate({ id });
-        },
-      },
-    );
   };
 
   // Focus the row of a slide (used to conduct the host to the entity that
