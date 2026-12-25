@@ -24,6 +24,7 @@ function formChunks(
   file: Uint8Array,
   extraField = false,
   operationKey = "operation-1",
+  fileHeaders = "",
 ): Uint8Array[] {
   const encoder = new TextEncoder();
   const parts: Uint8Array[] = [
@@ -34,7 +35,7 @@ function formChunks(
     parts.push(encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="extra"\r\n\r\nvalue\r\n`));
   }
   parts.push(
-    encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="image.png"\r\nContent-Type: image/png\r\n\r\n`),
+    encoder.encode(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="image.png"\r\nContent-Type: image/png\r\n${fileHeaders}\r\n`),
     file,
     encoder.encode(`\r\n--${boundary}--\r\n`),
   );
@@ -98,6 +99,30 @@ describe("parseMediaMultipart", () => {
   it("rejects unexpected fields", async () => {
     await expectCode(
       parseMediaMultipart(requestFromChunks(formChunks(Buffer.from("1234"), true)), 4, 1024),
+      "MEDIA_INVALID_INPUT",
+    );
+  });
+
+  it("accepts exactly 20 part headers", async () => {
+    const fileHeaders = Array.from({ length: 18 }, (_, index) => `X-Header-${index}: value\r\n`).join("");
+    await expect(parseMediaMultipart(
+      requestFromChunks(formChunks(Buffer.from("1234"), false, "operation-1", fileHeaders)),
+      4,
+      2048,
+    )).resolves.toMatchObject({ data: Buffer.from("1234") });
+  });
+
+  it("rejects excessive part headers across fragmented chunks", async () => {
+    const fileHeaders = Array.from({ length: 32 }, (_, index) => `X-Header-${index}: value\r\n`).join("");
+    const chunks = formChunks(Buffer.from("1234"), false, "operation-1", fileHeaders).flatMap((chunk) => {
+      const fragments: Uint8Array[] = [];
+      for (let index = 0; index < chunk.length; index += 3) {
+        fragments.push(chunk.slice(index, index + 3));
+      }
+      return fragments;
+    });
+    await expectCode(
+      parseMediaMultipart(requestFromChunks(chunks), 4, 2048),
       "MEDIA_INVALID_INPUT",
     );
   });
