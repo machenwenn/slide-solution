@@ -1,11 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { APP_NAME, contentLaunchError, currentGraphic, slideTypeName, t } from "@slide-solution/shared";
-import { GraphicEditorContext, graphicRoleName } from "@/lib/graphic-editor-context";
-import { measureGraphicOverflow } from "@/lib/graphic-overflow";
+import { APP_NAME, slideTypeName, t } from "@slide-solution/shared";
+import { GraphicEditorContext } from "@/lib/graphic-editor-context";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { EditorHeader } from "@/components/editor/editor-header";
 import { SpeakerNotesEditor } from "@/components/editor/speaker-notes-editor";
@@ -20,6 +18,7 @@ import { useSlideStructure } from "@/components/editor/useSlideStructure";
 import { useGraphicSelection } from "@/components/editor/useGraphicSelection";
 import { useEditorOperations } from "@/components/editor/useEditorOperations";
 import { useEditorHistoryBindings } from "@/components/editor/useEditorHistoryBindings";
+import { usePresentationLaunch } from "@/components/editor/usePresentationLaunch";
 import type { DeckSlide, MobileView } from "@/components/editor/editor-types";
 import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-draft-context";
 import { EffectiveSlideMerge } from "@/lib/effective-slides";
@@ -84,7 +83,6 @@ function DeckEditorInner({
   };
 }) {
   useLocale();
-  const router = useRouter();
   const utils = trpc.useUtils();
   const { store, snapshot, history } = useDeckDraft();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -100,10 +98,8 @@ function DeckEditorInner({
   const isWide = useMediaQuery("(min-width: 1200px)");
   const isMedium = useMediaQuery("(min-width: 900px)");
   const [presenting, setPresenting] = useState(false);
-  const [launchError, setLaunchError] = useState<string | null>(null);
   // Set when a drag ends: the click that follows a pointer drop must not
   // select the row (distinguishing click from drag).
-  const launchingRef = useRef(false);
   const mobileViews: readonly { id: MobileView; label: string }[] = [
     { id: "slides", label: t("editor.view_slides") },
     { id: "preview", label: t("editor.view_preview") },
@@ -137,8 +133,6 @@ function DeckEditorInner({
     () => slideMerge.compute(snapshot.order, snapshot.slides, serverById),
     [slideMerge, snapshot.order, snapshot.slides, serverById],
   );
-
-  const createSession = trpc.sessions.create.useMutation();
 
   const {
     pendingOperationsRef: pendingStructuralRef,
@@ -232,139 +226,26 @@ function DeckEditorInner({
     focusSlideRow(slideId);
   }
 
-  // "Present": wait for the IME composition end, for every in-flight
-  // structural operation (add, delete, move — buttons and drag) and for all
-  // saves, validate every draft, then create exactly one session from the
-  // validated revision. The server re-verifies the expected versions under
-  // row locks in the same transaction as the snapshot, so a concurrent tab
-  // cannot launch unexpected content. On any problem no session is created
-  // and the editor conducts to the entity concerned.
-  const onPresent = async () => {
-    if (launchingRef.current) return;
-    launchingRef.current = true;
-    setPresenting(true);
-    setLaunchError(null);
-    try {
-      await waitForCompositionEnd();
-      await waitForStructuralOps();
-      // A launch never overtakes an undo/redo: wait for every queued action
-      // and in-flight replay (spec commit 4), then flush and re-read the document.
-      await waitForHistoryActions();
-      const result = await store.flushAll();
-      if (!result.ok) {
-        if (result.firstProblemSlideId) {
-          setSelectedId(result.firstProblemSlideId);
-          if (mobileView === "slides") setMobileView(lastWorkViewRef.current);
-          focusSlideRow(result.firstProblemSlideId);
-        } else {
-          document.getElementById("deck-title-input")?.focus();
-        }
-        setLaunchError(t("editor.launch_blocked"));
-        return;
-      }
-      if (slides.length === 0) {
-        setLaunchError(t("editor.launch_blocked"));
-        return;
-      }
-      // Read the FRESH snapshot after the flush: acknowledgements may have
-      // advanced the confirmed versions while waiting.
-      const fresh = store.getSnapshot();
-      // The launch data traverses the V1 contract: the validated document is
-      // the single business source for what is launched (order, slide count,
-      // content). A null document means an invalid or conflicted value is
-      // still in the draft — the launch stays blocked with an explanation.
-      const launchDocument = store.getDocument();
-      if (!launchDocument || launchDocument.slideOrder.length === 0) {
-        setLaunchError(t("editor.launch_blocked"));
-        return;
-      }
-      for (const slideId of launchDocument.slideOrder) {
-        const slide = launchDocument.slides[slideId];
-        if (!slide || slide.data.type !== "content") continue;
-        const graphicError = contentLaunchError(slide.data, slide.imageId);
-        if (graphicError) {
-          setSelectedId(slideId);
-          focusSlideRow(slideId);
-          setLaunchError(t(graphicError === "image-required" ? "editor.graphic_image_required" : "editor.graphic_launch_unsupported"));
-          return;
-        }
-      }
-      for (const [index, slideId] of launchDocument.slideOrder.entries()) {
-        const slide = launchDocument.slides[slideId];
-        if (!slide || slide.data.type !== "content") continue;
-        const graphic = currentGraphic(slide.data.graphic);
-        if (!graphic) continue;
-        const overflowIds = await measureGraphicOverflow(graphic);
-        const elementId = overflowIds[0];
-        if (!elementId) continue;
-        const element = graphic.elements[elementId];
-        showGraphicOverflow(slideId, elementId, overflowIds);
-        setSelectedId(slideId);
-        focusSlideRow(slideId);
-        if (!isMedium) openGraphicProperties();
-        setLaunchError(t("editor.graphic_overflow_launch", {
-          element: element ? graphicRoleName(element.role) : elementId,
-          position: index + 1,
-        }));
-        return;
-      }
-      const slideVersions = Object.fromEntries(
-        launchDocument.slideOrder.map((sid) => [sid, fresh.slides[sid]?.version ?? 0]),
-      );
-      try {
-        const session = await createSession.mutateAsync({
-          deckId: id,
-          deckVersion: fresh.titleVersion,
-          structureVersion: structureVersionRef.current,
-          slideVersions,
-        });
-        router.push(`/host/${session.pin}`);
-      } catch (error) {
-        if ((error as { data?: { code?: string } })?.data?.code === "CONFLICT") {
-          // Another tab wrote between the flush and the creation: resync and
-          // let the host present again from the fresh revision.
-          void utils.decks.get.invalidate({ id });
-          setLaunchError(t("editor.launch_conflict"));
-        } else if (error instanceof Error && error.message.includes("MEDIA_LAUNCH_UNAVAILABLE")) {
-          setLaunchError(t("editor.media_launch_unavailable"));
-        } else {
-          setLaunchError(error instanceof Error ? error.message : t("editor.launch_error"));
-        }
-      }
-    } finally {
-      launchingRef.current = false;
-      setPresenting(false);
-    }
-  };
-
-  // Back navigation guard: same waiting as "Present" (composition, structural
-  // operations, all saves); on failure stay in the editor with fix / retry /
-  // leave-without-saving options.
-  const onBack = async () => {
-    if (!snapshot.dirty && pendingStructuralRef.current.size === 0 && !history.busy && !hasPendingHistoryActions()) {
-      router.push("/presentations");
-      return;
-    }
-    await waitForCompositionEnd();
-    await waitForStructuralOps();
-    await waitForHistoryActions();
-    const result = await store.flushAll();
-    if (result.ok) router.push("/presentations");
-    else setShowExitDialog(true);
-  };
-
-  // Native exit protection while anything risks being lost — evaluated at
-  // event time so an in-flight replay or structural operation also protects
-  // the close (spec commit 4).
-  useEffect(() => {
-    const handler = (e: BeforeUnloadEvent) => {
-      if (store.getSnapshot().dirty || history.busy || pendingStructuralRef.current.size > 0 || hasPendingHistoryActions()) {
-        e.preventDefault();
-      }
-    };
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [store, history, pendingStructuralRef, hasPendingHistoryActions]);
+  const { onPresent, onBack, launchError, retryExit, discardExit, fixExit } = usePresentationLaunch({
+    id,
+    slides,
+    structureVersionRef,
+    mobileView,
+    setMobileView,
+    lastWorkViewRef,
+    isMedium,
+    pendingOperationsRef: pendingStructuralRef,
+    waitForOperations: waitForStructuralOps,
+    waitForCompositionEnd,
+    waitForHistoryActions,
+    hasPendingHistoryActions,
+    showGraphicOverflow,
+    openGraphicProperties,
+    setSelectedId,
+    focusSlideRow,
+    setPresenting,
+    setShowExitDialog,
+  });
 
   // Tab title follows the confirmed deck title.
   useEffect(() => {
@@ -755,21 +636,9 @@ function DeckEditorInner({
       )}
       {showExitDialog && (
         <ExitDialog
-          onFix={() => {
-            setShowExitDialog(false);
-            const result = snapshot.order.find((sid) => {
-              const status = snapshot.slides[sid]?.status;
-              return status === "error" || status === "conflict" || status === "invalid";
-            });
-            if (result) setSelectedId(result);
-          }}
-          onRetry={() => {
-            void (async () => {
-              const result = await store.flushAll();
-              if (result.ok) router.push("/presentations");
-            })();
-          }}
-          onDiscard={() => router.push("/presentations")}
+          onFix={fixExit}
+          onRetry={() => void retryExit()}
+          onDiscard={discardExit}
         />
       )}
     </div>
