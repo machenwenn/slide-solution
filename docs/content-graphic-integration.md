@@ -84,7 +84,7 @@ A future numeric graphic version is preserved for reading and receives a localiz
 
 ## Final acceptance
 
-`recette/content-graphic-acceptance/VERIFICATION.md` records the requirement matrix, eleven integrated visual captures, real process-restart proof, privacy inspection, and raw 100/500-slide results. Acceptance exposed and fixed a nested-transform measurement bug: the renderer now uses untransformed `clientWidth`/`clientHeight`, with a mobile touch regression proof. The historical PR 53 figure of about 10.5 s for 500 unique graphics included client validation and is not a SQL-only or directly comparable measurement; [media-scale-benchmark.md](media-scale-benchmark.md) records the current phase-specific comparison. Chromium-only coverage and disabled automatic purging remain explicit limits.
+The historical PR 53 report remains preserved at `recette/content-graphic-acceptance/VERIFICATION.md`, including its nested-transform correction and raw 100/500-slide results. [free-content-layout-acceptance.md](recette/free-content-layout-acceptance.md) records the final free-layout matrix: 552 unit tests, 33 Chromium graphic/collection and 27 classic scenarios, focused Firefox production and WebKit development proofs, thirteen CI-artifact captures, real process restart, privacy inspection, and the responsibility split. New captures stay in `test-results` and the CI artifact rather than production documentation directories. Chromium touch is emulated, WebKit is not claimed against the production HTTP loopback, physical devices and Safari remain untested, and automatic purging remains disabled. The historical PR 53 figure of about 10.5 s for 500 unique graphics included client validation and is not a SQL-only or directly comparable measurement; [media-scale-benchmark.md](media-scale-benchmark.md) records the current phase-specific comparison.
 
 ## Delivery status
 
@@ -101,6 +101,7 @@ A future numeric graphic version is preserved for reading and receives a localiz
 - Free-layout lot 6 (`9f7cf306a8fe06168f0fc41f46fc88fc0a18b692`): free off-plan geometry, real-rectangle gestures, stable paint/hit order, native object selection, individual numeric editing, and reversible Recenter. Full CI run `51810442468` is green.
 - Free-layout lot 7 (`3fa8dca9e22d81a21df40d062edde4b7d64e878e`): transparent image rendering, focal-editing removal with legacy crop compatibility, centered replacements, exact media/focal Undo/Redo, and editor-only read retry. Full CI run `51813723413` is green.
 - Free-layout lot 8 (`4b1dd0fd1ff98dda63247a80b2e97d8daaf11fa9`): grouped owner-scoped launch media reads, shared validation, stronger snapshot concordance, context-scoped descriptor LRU, legacy inventory, and five-repetition scale benchmarks. Full CI run `51817896167` is green.
+- Free-layout lot 9 (`70b628c13ce24f6d50668a17c2edad6af0296907`): coherent collection GET/HEAD/OPTIONS responses without media listing, shared activation checks, and real route coverage. Full CI run `51819919445` is green.
 
 ## E2E race found during commit 1 CI
 

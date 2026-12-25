@@ -315,6 +315,15 @@ jobs:
       - name: Run E2E suite
         run: pnpm e2e
 
+      - name: Upload graphic acceptance captures
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: content-graphic-acceptance
+          path: test-results/content-graphic-acceptance
+          if-no-files-found: ignore
+          retention-days: 14
+
   # Load test: boots the app against real
   # Postgres + Redis and drives PLAYERS concurrent participants through
   # join -> answer -> reveal. Success criteria: docs/PRD.md §9 (200 players).

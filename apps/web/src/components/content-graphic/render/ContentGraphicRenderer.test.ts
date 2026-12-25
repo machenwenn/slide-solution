@@ -41,23 +41,27 @@ describe("ContentGraphicRenderer", () => {
     expect(html).toContain("<br/>");
   });
 
-  it("paints images before text while preserving order within each family", () => {
-    const graphic = fixture();
-    graphic.elementOrder = ["title", "text", "image"];
-    const html = renderToStaticMarkup(
-      React.createElement(ContentGraphicRenderer, {
-        document: graphic,
-        resolveMedia,
-        viewport: { width: 1600, height: 900 },
-      }),
-    );
-    const image = html.indexOf('data-element-id="image"');
-    const title = html.indexOf('data-element-id="title"');
-    const text = html.indexOf('data-element-id="text"');
-    expect(image).toBeGreaterThanOrEqual(0);
-    expect(image).toBeLessThan(title);
-    expect(title).toBeLessThan(text);
-  });
+  it.each(["editor", "projector", "player", "thumbnail"] as const)(
+    "paints images before text on %s while preserving order within each family",
+    (surface) => {
+      const graphic = fixture();
+      graphic.elementOrder = ["title", "text", "image"];
+      const html = renderToStaticMarkup(
+        React.createElement(ContentGraphicRenderer, {
+          document: graphic,
+          resolveMedia,
+          surface,
+          viewport: { width: 1600, height: 900 },
+        }),
+      );
+      const image = html.indexOf('data-element-id="image"');
+      const title = html.indexOf('data-element-id="title"');
+      const text = html.indexOf('data-element-id="text"');
+      expect(image).toBeGreaterThanOrEqual(0);
+      expect(image).toBeLessThan(title);
+      expect(title).toBeLessThan(text);
+    },
+  );
 
   it("keeps loading media transparent while metadata is unresolved", () => {
     const graphic = fixture();

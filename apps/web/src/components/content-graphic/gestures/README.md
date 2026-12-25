@@ -37,8 +37,8 @@ const fixture = createGraphicGestureFixture();
 />;
 ```
 
-`createGraphicGestureFixture()` returns a fresh two-item grouped-quote fixture and an 800×450 viewport with a 100×50 origin offset. D must map A's `getElementConstraints` results into `GestureItem` and keep temporary gestures outside the document.
+`createGraphicGestureFixture()` returns a fresh two-item grouped-quote fixture and an 800×450 viewport with a 100×50 origin offset. The application maps `getElementConstraints` results into `GestureItem`, uses the shared technical zone rather than the former column bounds, and keeps temporary gestures outside the document.
 
 ## Verification
 
-See `VERIFICATION.md`. Real integration with A's renderer and D's store, text-editing hit testing, physical mobile devices, and comparisons on actual application screens remain D work.
+See `VERIFICATION.md` for the historical controlled-layer proof. Real renderer/store integration, text-editing hit testing, off-plan pointer/keyboard/numeric equivalence, slow-drop launch, and actual editor/projector/player screens are covered by the graphic suites and `docs/recette/free-content-layout-acceptance.md`. Physical mobile devices and Safari remain explicit limits.

@@ -209,6 +209,7 @@ test("graphic editor and projector share edge-to-edge geometry and stable overla
   expect(sideBand).toBe("rgb(17, 34, 51)");
 
   await projector.setViewportSize(viewport);
+  await projector.mouse.click(10, 10);
   await projector.evaluate(() => document.documentElement.requestFullscreen());
   await expect.poll(() => projector.evaluate(() => document.fullscreenElement !== null)).toBe(true);
   await expect.poll(async () => {
