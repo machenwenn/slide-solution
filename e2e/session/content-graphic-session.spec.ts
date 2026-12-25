@@ -61,9 +61,11 @@ async function readDeck(host: Page): Promise<DeckResponse> {
   return deck;
 }
 
-async function readSession(host: Page, pin: string): Promise<SessionResponse> {
-  const input = encodeURIComponent(JSON.stringify({ "0": { json: { pin } } }));
-  const response = await host.request.get(`/api/trpc/sessions.getByPin?batch=1&input=${input}`, {
+async function readSession(host: Page): Promise<SessionResponse> {
+  const sessionId = new URL(host.url()).searchParams.get("sessionId");
+  if (!sessionId) throw new Error("Session ID missing from host URL");
+  const input = encodeURIComponent(JSON.stringify({ "0": { json: { sessionId } } }));
+  const response = await host.request.get(`/api/trpc/sessions.getById?batch=1&input=${input}`, {
     headers: { cookie: await cookieHeader(host) },
   });
   const body = await response.json() as Array<{ result?: { data?: { json?: SessionResponse } } }>;
@@ -141,7 +143,7 @@ test("projector and player reconnect to the frozen graphic after replacement and
   if (!slideId || !originalAsset) throw new Error("Missing source graphic media");
 
   const pin = await startSession(host);
-  const launched = await readSession(host, pin);
+  const launched = await readSession(host);
   const sessionId = launched.session.id;
   expect(graphicImage(launched.deck.slides[0]).assetId).toBe(originalAsset);
   expect(launched.deck.slides[0]?.imageId).toBe(originalAsset);
@@ -172,7 +174,7 @@ test("projector and player reconnect to the frozen graphic after replacement and
   const historical = await host.request.get(historicalUrl);
   expect(historical.status()).toBe(200);
   expect(historical.headers()["x-media-width"]).toBeTruthy();
-  const frozen = await readSession(host, pin);
+  const frozen = await readSession(host);
   expect(graphicImage(frozen.deck.slides[0]).assetId).toBe(originalAsset);
   expect(JSON.stringify(frozen)).not.toContain(PRIVATE_NOTE);
 

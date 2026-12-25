@@ -128,7 +128,7 @@ test("content hides duration, opens legacy values without writes, and normalizes
     expect(writes).toEqual([]);
 
     await host.getByRole("button", { name: "Present", exact: true }).click();
-    await expect(host).toHaveURL(/\/host\/\d{6}$/);
+    await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
     await host.getByRole("button", { name: "Start", exact: true }).click();
     await expect(host.getByRole("button", { name: "Next", exact: true })).toBeVisible();
     await expect(host.getByText(/— \d+s left/)).toHaveCount(0);
@@ -263,12 +263,14 @@ interface SessionSnapshot {
   deck?: { slides?: Array<{ data?: { body?: string; type?: string } }> };
 }
 
-async function readSessionSnapshot(host: Page, pin: string): Promise<SessionSnapshot | null> {
+async function readSessionSnapshot(host: Page): Promise<SessionSnapshot | null> {
   const cookies = await host.context().cookies();
   const cookieHeader = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
-  const input = encodeURIComponent(JSON.stringify({ "0": { json: { pin } } }));
+  const sessionId = new URL(host.url()).searchParams.get("sessionId");
+  if (!sessionId) throw new Error("Session ID missing from host URL");
+  const input = encodeURIComponent(JSON.stringify({ "0": { json: { sessionId } } }));
   const res = await host.request.get(
-    `/api/trpc/sessions.getByPin?batch=1&input=${input}`,
+    `/api/trpc/sessions.getById?batch=1&input=${input}`,
     { headers: { cookie: cookieHeader } },
   );
   const body = (await res.json()) as Array<{ result?: { data?: { json?: SessionSnapshot } } }>;
@@ -286,9 +288,8 @@ test("present immediately after typing launches the validated latest text", asyn
   // the launch must integrate the latest keystroke (flush before create).
   await body.pressSequentially("Urgent update");
   await host.getByRole("button", { name: "Present", exact: true }).click();
-  await expect(host).toHaveURL(/\/host\/\d{6}$/);
-  const pin = new URL(host.url()).pathname.split("/").pop() ?? "";
-  const snapshot = await readSessionSnapshot(host, pin);
+  await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
+  const snapshot = await readSessionSnapshot(host);
   const first = snapshot?.deck?.slides?.[0];
   expect(first?.data?.body).toBe("Urgent update");
 });
@@ -320,9 +321,8 @@ test("a launch from a stale revision is refused, announced and retryable", async
 
   // After the resync, presenting again succeeds from the fresh revision.
   await other.getByRole("button", { name: "Present", exact: true }).click();
-  await expect(other).toHaveURL(/\/host\/\d{6}$/);
-  const pin = new URL(other.url()).pathname.split("/").pop() ?? "";
-  const snapshot = await readSessionSnapshot(other, pin);
+  await expect(other).toHaveURL(/\/host\/\d{6}\?sessionId=/);
+  const snapshot = await readSessionSnapshot(other);
   expect(snapshot?.deck?.slides?.[0]?.data?.body).toBe("Newer revision");
 });
 
@@ -330,7 +330,7 @@ test("double-clicking Present launches exactly one session", async ({ browser })
   const host = await registerHost(browser, "draft-dblclick");
   await createDeckWithSlide(host, "content", "Double click deck");
   await host.getByRole("button", { name: "Present", exact: true }).dblclick();
-  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
   // No launch error is shown and the host console loads.
   await expect(host.getByText("This presentation changed in another tab. Reloaded — please present again.")).toHaveCount(0);
 });
@@ -571,9 +571,8 @@ test("reference scenario: edit, move, undo both, present immediately launches th
   // 4. Present IMMEDIATELY, without waiting for the debounce: the launch
   // must flush the undo's pending save and freeze the undone state.
   await host.getByRole("button", { name: "Present", exact: true }).click();
-  await expect(host).toHaveURL(/\/host\/\d{6}$/);
-  const pin = new URL(host.url()).pathname.split("/").pop() ?? "";
-  const snapshot = await readSessionSnapshot(host, pin);
+  await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
+  const snapshot = await readSessionSnapshot(host);
   const slides = snapshot?.deck?.slides ?? [];
   expect(slides).toHaveLength(3);
   // Order restored and content undone in the frozen session snapshot.
@@ -625,12 +624,11 @@ test("a launch waits for an in-flight undo: delayed restore then Present (spec c
   await host.waitForTimeout(400);
   expect(sessionCreates).toBe(0);
   releaseRestore();
-  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
   // Exactly one session, launched from the re-read document: both slides,
   // the restored one with its content.
   expect(sessionCreates).toBe(1);
-  const pin = new URL(host.url()).pathname.split("/").pop() ?? "";
-  const snapshot = await readSessionSnapshot(host, pin);
+  const snapshot = await readSessionSnapshot(host);
   const slides = snapshot?.deck?.slides ?? [];
   expect(slides).toHaveLength(2);
   expect(slides[1]?.data?.body).toBe("precious");
@@ -850,9 +848,8 @@ test("a lost group delete response replays on retry and an immediate launch wait
   });
   await host.keyboard.press("Control+Shift+z");
   await host.getByRole("button", { name: "Present", exact: true }).click();
-  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
   expect(sessionCreates).toBe(1);
-  const pin = new URL(host.url()).pathname.split("/").pop() ?? "";
-  const snapshot = await readSessionSnapshot(host, pin);
+  const snapshot = await readSessionSnapshot(host);
   expect(snapshot?.deck?.slides).toHaveLength(3);
 });

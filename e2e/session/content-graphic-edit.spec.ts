@@ -351,7 +351,7 @@ test("present allows visible text overflow on an unselected slide", async ({ bro
   await expect(dialog).toHaveCount(0);
   await expect(host.getByText(/overflows on slide/)).toHaveCount(0);
   await host.getByRole("button", { name: "Present", exact: true }).click();
-  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
 });
 
 test("invalid numeric input stays local and recovers without an invalid save", async ({ browser }) => {
@@ -492,7 +492,7 @@ test("present after a drop waits for the slow save and freezes exactly one lates
     expect(host.url()).toContain(`/presentations/${deckId}`);
     expect(await prisma.gameSession.count({ where: { deckId } })).toBe(0);
     release();
-    await expect(host).toHaveURL(/\/host\/\d{6}$/, { timeout: 20_000 });
+    await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/, { timeout: 20_000 });
 
     const currentDeck = await prisma.deck.findUniqueOrThrow({
       where: { id: deckId },

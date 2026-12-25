@@ -258,7 +258,8 @@ async function main() {
 
   r = await trpc("sessions.create", await sessionCreateInput(cookie, deckId), cookie);
   const pin = r.data?.pin;
-  check("sessions.create returns 6-digit pin", typeof pin === "string" && /^\d{6}$/.test(pin));
+  const sessionId = r.data?.sessionId;
+  check("sessions.create returns 6-digit pin", typeof pin === "string" && !!sessionId && /^\d{6}$/.test(pin));
   console.log("  pin =", pin);
 
   const host = await connectSocket({ Cookie: cookie });
@@ -657,9 +658,9 @@ async function main() {
   p1c.disconnect();
   const pageRes = await fetch(`${BASE}/s/${pin}`);
   check("GET /s/[pin] still 200 right after end (grace window)", pageRes.status === 200, pageRes.status);
-  const hostPageRes = await fetch(`${BASE}/host/${pin}`, { redirect: "manual" });
+  const hostPageRes = await fetch(`${BASE}/host/${pin}?sessionId=${encodeURIComponent(sessionId)}`, { redirect: "manual" });
   check(
-    "GET /host/[pin] redirects anonymous to /login within grace (302)",
+    "GET exact host console URL redirects anonymous to /login within grace (302)",
     (hostPageRes.status === 307 || hostPageRes.status === 308) &&
       (hostPageRes.headers.get("location") ?? "").includes("/login"),
     { status: hostPageRes.status, location: hostPageRes.headers.get("location") },
@@ -737,11 +738,11 @@ async function main() {
   ghost.disconnect();
 
   // --- CSV export (owner only) ---
-  r = await trpcQuery("sessions.exportCsv", { pin }, cookie);
+  r = await trpcQuery("sessions.exportCsv", { sessionId }, cookie);
   const csv = r.data?.csv ?? "";
   check(
     "sessions.exportCsv returns session metadata",
-    r.status === 200 && !r.error && csv.includes(`session,pin,${pin}`),
+    r.status === 200 && !r.error && csv.includes(`session,pin,${pin}`) && csv.includes(`session,session_id,${sessionId}`),
     r.error ?? csv.slice(0, 120),
   );
   const aliceLine = csv.split("\r\n").find((l) => l.startsWith("participants,Alice,"));
@@ -761,7 +762,7 @@ async function main() {
   );
   const email2 = `smoke-${Date.now()}b@example.com`;
   const r2 = await trpc("auth.register", { email: email2, password: "password123" });
-  const r3 = await trpcQuery("sessions.exportCsv", { pin }, r2.cookie);
+  const r3 = await trpcQuery("sessions.exportCsv", { sessionId }, r2.cookie);
   check(
     "exportCsv rejected for non-owner",
     r3.status >= 400 || r3.error !== null,

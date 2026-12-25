@@ -154,7 +154,7 @@ test("graphic editor and projector share edge-to-edge geometry and stable overla
   expect(surfaceStyle).toEqual({ border: "0px", padding: "0px" });
 
   await host.getByRole("button", { name: "Present", exact: true }).click();
-  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
   const pin = new URL(host.url()).pathname.split("/").pop() ?? "";
   const projector = await (await browser.newContext({ viewport })).newPage();
   await projector.goto(`/s/${pin}`);
