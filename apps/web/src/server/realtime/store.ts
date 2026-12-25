@@ -97,6 +97,10 @@ export function roomName(sessionId: string): string {
   return `session:${sessionId}`;
 }
 
+export function connectedParticipants(room: RoomRuntime): RoomParticipant[] {
+  return [...room.participants.values()].filter((p) => p.socketIds.size > 0);
+}
+
 export function getRoom(sessionId: string): RoomRuntime | undefined {
   return rooms.get(sessionId);
 }

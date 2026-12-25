@@ -13,6 +13,7 @@ export interface SocketData {
   pin?: string;
   sessionId?: string;
   participantId?: string;
+  userId?: string;
 }
 
 export function data(socket: Socket): SocketData {

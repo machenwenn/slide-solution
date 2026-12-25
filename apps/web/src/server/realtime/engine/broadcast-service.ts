@@ -14,7 +14,7 @@ import { projectPublicSlide } from "../../../lib/document-v1-adapter";
 import { getSlideHandler } from "../slide-handlers";
 import { reloadRoomScores } from "../slide-handlers/score-attribution";
 import type { ScoreTransition } from "../slide-handlers/types";
-import { roomName, type CachedAnswer, type RoomRuntime } from "../store";
+import { connectedParticipants, roomName, type CachedAnswer, type RoomRuntime } from "../store";
 
 // Everything that turns room state into socket payloads and pushes them out:
 // state snapshots (generic + per-player), lobby updates, results,
@@ -28,8 +28,7 @@ import { roomName, type CachedAnswer, type RoomRuntime } from "../store";
  * results and the CSV export keep everyone. A rejoin re-adds them here.
  */
 function listParticipants(room: RoomRuntime) {
-  return [...room.participants.values()]
-    .filter((p) => p.socketIds.size > 0 && p.kickedAt === null)
+  return connectedParticipants(room)
     .map((p) => ({
       id: p.id,
       displayName: p.displayName,
@@ -207,8 +206,6 @@ export function refreshWheelColors(room: RoomRuntime, reshuffle: boolean): void 
   if (!slide || slide.type !== "spinner") return;
   if (!reshuffle && SPINNER_COLORS_KEY in room.slideState) return;
   room.slideState[SPINNER_COLORS_KEY] = assignWheelColors(
-    [...room.participants.values()]
-      .filter((p) => p.socketIds.size > 0 && p.kickedAt === null)
-      .map((p) => p.id),
+    connectedParticipants(room).map((p) => p.id),
   );
 }

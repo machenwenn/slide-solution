@@ -17,6 +17,7 @@ import { prisma } from "../../db";
 import { endedSessionGraceMs } from "../../ended-grace";
 import { getSlideHandler } from "../slide-handlers";
 import {
+  enqueue,
   getOrLoadOpenRoomByPin,
   getOrLoadViewableRoomByPin,
   getRoom,
@@ -61,7 +62,7 @@ export async function handleHostHello(
     return;
   }
   room.hostSocketIds.add(socket.id);
-  socket.data = { role: "host", pin: room.pin, sessionId: room.sessionId };
+  socket.data = { role: "host", pin: room.pin, sessionId: room.sessionId, userId };
   await socket.join(roomName(room.sessionId));
   cb?.({ ok: true, state: buildState(room) });
 }
@@ -100,6 +101,36 @@ export async function handleViewerHello(
   cb?.({ ok: true, state: buildState(room) });
 }
 
+type HostAccessError = "session_not_found" | "forbidden";
+type SlidePosition = {
+  phase: RoomRuntime["phase"];
+  slideIndex: number | null;
+  slideId: string | null;
+};
+
+function hostAccessError(socket: Socket, room: RoomRuntime): HostAccessError | null {
+  const d = data(socket);
+  if (getRoom(room.sessionId) !== room || d.sessionId !== room.sessionId) {
+    return "session_not_found";
+  }
+  if (d.role !== "host" || d.userId !== room.ownerId || !room.hostSocketIds.has(socket.id)) {
+    return "forbidden";
+  }
+  return null;
+}
+
+function captureSlidePosition(room: RoomRuntime): SlidePosition {
+  const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
+  return { phase: room.phase, slideIndex: room.slideIndex, slideId: slide?.id ?? null };
+}
+
+function isSameSlidePosition(room: RoomRuntime, expected: SlidePosition): boolean {
+  const current = captureSlidePosition(room);
+  return current.phase === expected.phase &&
+    current.slideIndex === expected.slideIndex &&
+    current.slideId === expected.slideId;
+}
+
 /**
  * Generic per-slide host action. The action is dispatched to the current
  * slide type's handler (slide-handlers/<type>.ts); the engine only executes
@@ -119,45 +150,55 @@ export async function handleHostAction(
     cb?.({ ok: false, reason: parsed.success ? "session_not_found" : "invalid" });
     return;
   }
-  if (d.role !== "host" || !room.hostSocketIds.has(socket.id)) {
-    cb?.({ ok: false, reason: "forbidden" });
+  const accessError = hostAccessError(socket, room);
+  if (accessError) {
+    cb?.({ ok: false, reason: accessError });
     return;
   }
-  const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
-  const handler = slide ? getSlideHandler(slide.type) : undefined;
-  const action = slide && handler?.hostActions?.[parsed.data.action];
-  if (!slide || !action) {
-    cb?.({ ok: false, reason: "wrong_slide" });
-    return;
-  }
-  const outcome = await action(parsed.data.payload, {
-    io,
-    socket,
-    room,
-    slide,
-    payload: parsed.data.payload,
+  const expected = captureSlidePosition(room);
+  const result = await enqueue(room, async (): Promise<HostActionAck> => {
+    const currentAccessError = hostAccessError(socket, room);
+    if (currentAccessError) return { ok: false, reason: currentAccessError };
+    if (!isSameSlidePosition(room, expected)) return { ok: false, reason: "wrong_slide" };
+    const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
+    const handler = slide ? getSlideHandler(slide.type) : undefined;
+    const action = slide && handler?.hostActions?.[parsed.data.action];
+    if (!slide || !action) return { ok: false, reason: "wrong_slide" };
+    try {
+      const outcome = await action(parsed.data.payload, {
+        io,
+        socket,
+        room,
+        slide,
+        payload: parsed.data.payload,
+      });
+      if (!outcome.ok) return { ok: false, reason: outcome.reason ?? "rejected" };
+      const pendingAccessError = hostAccessError(socket, room);
+      if (pendingAccessError) return { ok: false, reason: pendingAccessError };
+      if (!isSameSlidePosition(room, expected)) return { ok: false, reason: "wrong_slide" };
+      if (outcome.slideState) {
+        room.slideState = { ...room.slideState, ...outcome.slideState };
+        io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.STATE_DIFF, {
+          slideState: { ...room.slideState },
+          serverNow: Date.now(),
+        });
+      }
+      const event: SlideEventPayload | undefined = outcome.event
+        ? { slideId: slide.id, name: outcome.event.name, data: outcome.event.data }
+        : undefined;
+      if (event) {
+        io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.SLIDE_EVENT, event);
+      }
+      if (outcome.refreshResults && room.slideIndex !== null) {
+        await emitResults(io, room, room.slideIndex);
+      }
+      return { ok: true, event };
+    } catch (error) {
+      console.error("Host action failed", error);
+      return { ok: false, reason: "action_failed" };
+    }
   });
-  if (!outcome.ok) {
-    cb?.({ ok: false, reason: outcome.reason ?? "rejected" });
-    return;
-  }
-  if (outcome.slideState) {
-    room.slideState = { ...room.slideState, ...outcome.slideState };
-    io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.STATE_DIFF, {
-      slideState: { ...room.slideState },
-      serverNow: Date.now(),
-    });
-  }
-  const event: SlideEventPayload | undefined = outcome.event
-    ? { slideId: slide.id, name: outcome.event.name, data: outcome.event.data }
-    : undefined;
-  if (event) {
-    io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.SLIDE_EVENT, event);
-  }
-  if (outcome.refreshResults && room.slideIndex !== null) {
-    await emitResults(io, room, room.slideIndex);
-  }
-  cb?.({ ok: true, event });
+  cb?.(result);
 }
 
 export async function handleHostIntent(
@@ -172,23 +213,32 @@ export async function handleHostIntent(
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }
-  if (d.role !== "host" || !room.hostSocketIds.has(socket.id)) {
-    cb?.({ ok: false, reason: "forbidden" });
+  const accessError = hostAccessError(socket, room);
+  if (accessError) {
+    cb?.({ ok: false, reason: accessError });
     return;
   }
-  // Only the server timer and answer service may close a question. Check
-  // inside the room queue so a second Next cannot skip an open quiz.
-  const ok = await applyIntent(io, room, intent, () => {
-    if (intent === "lock" || intent === "tick") return false;
-    if (intent === "reveal") return room.phase === "locked";
-    if (intent === "next" && room.phase === "show" && room.slideIndex !== null) {
-      // A quiz-category question stays open until the full roster answered or
-      // the timer ran out: Next cannot skip it while voting is open.
-      return !isQuizCategory(room.slides[room.slideIndex]?.type ?? "");
-    }
-    return true;
-  });
-  cb?.(ok ? { ok: true } : { ok: false, reason: "invalid_transition" });
+  const expected = captureSlidePosition(room);
+  let ok = false;
+  try {
+    ok = await applyIntent(io, room, intent, () => {
+      if (hostAccessError(socket, room) || !isSameSlidePosition(room, expected)) return false;
+      if (intent === "lock" || intent === "tick") return false;
+      if (intent === "reveal") return room.phase === "locked";
+      if (intent === "next" && room.phase === "show" && room.slideIndex !== null) {
+        return !isQuizCategory(room.slides[room.slideIndex]?.type ?? "");
+      }
+      return true;
+    });
+  } catch (error) {
+    console.error("Host intent failed", error);
+  }
+  if (!ok) {
+    const currentAccessError = hostAccessError(socket, room);
+    cb?.({ ok: false, reason: currentAccessError ?? "invalid_transition" });
+    return;
+  }
+  cb?.({ ok: true });
 }
 
 /** Shared guard for host moderation events: only the room's host socket may act. */
@@ -203,9 +253,8 @@ function hostModerationGuard(
   if (!parsed.success || !room) {
     return { error: parsed.success ? "session_not_found" : "invalid" };
   }
-  if (d.role !== "host" || !room.hostSocketIds.has(socket.id)) {
-    return { error: "forbidden" };
-  }
+  const accessError = hostAccessError(socket, room);
+  if (accessError) return { error: accessError };
   return { room, participantId: parsed.data.participantId };
 }
 
