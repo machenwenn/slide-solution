@@ -102,6 +102,7 @@ The historical PR 53 report remains preserved at `recette/content-graphic-accept
 - Free-layout lot 7 (`3fa8dca9e22d81a21df40d062edde4b7d64e878e`): transparent image rendering, focal-editing removal with legacy crop compatibility, centered replacements, exact media/focal Undo/Redo, and editor-only read retry. Full CI run `51813723413` is green.
 - Free-layout lot 8 (`4b1dd0fd1ff98dda63247a80b2e97d8daaf11fa9`): grouped owner-scoped launch media reads, shared validation, stronger snapshot concordance, context-scoped descriptor LRU, legacy inventory, and five-repetition scale benchmarks. Full CI run `51817896167` is green.
 - Free-layout lot 9 (`70b628c13ce24f6d50668a17c2edad6af0296907`): coherent collection GET/HEAD/OPTIONS responses without media listing, shared activation checks, and real route coverage. Full CI run `51819919445` is green.
+- Free-layout lot 10 (`0c3a68bfe30bb8d0975237be7c32b32b5a69f22e`): final real-input, four-surface, timer/audio, slow-drop, browser, privacy, restart, and documentation acceptance. Full CI run `51825195911` is green, and its `content-graphic-acceptance` artifact contains thirteen captures. See [the final report](recette/free-content-layout-acceptance.md) for evidence and limits.
 
 ## E2E race found during commit 1 CI
 

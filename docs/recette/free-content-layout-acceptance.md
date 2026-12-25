@@ -6,7 +6,7 @@ Date: 2026-12-25.
 
 - Specification: ten lots for free content geometry, edge-to-edge projection, media access, and editor responsibility separation.
 - Last functional prerequisite: lot 9, `70b628c13ce24f6d50668a17c2edad6af0296907`, [CI 51819919445](https://github.com/machenwenn/slide-solution/actions/runs/51819919445), green for `changes`, `check`, `integration`, `e2e`, and `load-test`; `deploy` skipped.
-- The lot-10 functional SHA and its exact-SHA CI run are recorded in PR #54 and in `docs/content-graphic-integration.md` after that run completes.
+- Lot 10 functional acceptance: `0c3a68bfe30bb8d0975237be7c32b32b5a69f22e`, [CI 51825195911](https://github.com/machenwenn/slide-solution/actions/runs/51825195911), green for `changes`, `check`, `integration`, `e2e`, and `load-test`; `deploy` skipped. The [CI artifacts](https://github.com/machenwenn/slide-solution/actions/runs/51825195911#artifacts) include `content-graphic-acceptance` (artifact `17864905268`), verified to contain all 13 PNG captures.
 - Local proofs used Node 24.24.0, PostgreSQL, isolated absolute `/tmp` media storage, production builds for Chromium and Firefox, and loopback listeners only. No production/VPS configuration, public listener, or tunnel was used.
 
 ## Requirement matrix
