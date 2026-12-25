@@ -2,6 +2,7 @@ import { TRPCError } from "@trpc/server";
 import argon2 from "argon2";
 import { z } from "zod";
 import { prisma } from "../db";
+import { revokeHostAuthentication } from "../realtime/host-sessions";
 import { getRateLimiter, RATE_LIMITS } from "../rate-limit";
 import { clearSessionCookie, setSessionCookie } from "../session";
 import { protectedProcedure, publicProcedure, router } from "../trpc";
@@ -35,10 +36,10 @@ export const authRouter = router({
     const passwordHash = await argon2.hash(input.password);
     const user = await prisma.user.create({
       data: { email: input.email, passwordHash },
-      select: { id: true, email: true },
+      select: { id: true, email: true, authVersion: true },
     });
-    await setSessionCookie(user.id);
-    return { user };
+    await setSessionCookie(user.id, user.authVersion);
+    return { user: { id: user.id, email: user.email } };
   }),
 
   login: publicProcedure.input(credentialsSchema).mutation(async ({ ctx, input }) => {
@@ -54,7 +55,7 @@ export const authRouter = router({
     if (!valid) {
       throw new TRPCError({ code: "UNAUTHORIZED", message: "Invalid credentials" });
     }
-    await setSessionCookie(user.id);
+    await setSessionCookie(user.id, user.authVersion);
     return { user: { id: user.id, email: user.email } };
   }),
 
@@ -97,7 +98,13 @@ export const authRouter = router({
         throw new TRPCError({ code: "UNAUTHORIZED", message: "Current password is incorrect" });
       }
       const passwordHash = await argon2.hash(input.newPassword);
-      await prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
+      const updated = await prisma.user.update({
+        where: { id: user.id },
+        data: { passwordHash, authVersion: { increment: 1 } },
+        select: { authVersion: true },
+      });
+      revokeHostAuthentication(user.id);
+      await setSessionCookie(user.id, updated.authVersion);
       return { ok: true as const };
     }),
 

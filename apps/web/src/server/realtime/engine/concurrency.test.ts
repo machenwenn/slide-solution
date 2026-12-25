@@ -155,7 +155,7 @@ function playerSocket(room: RoomRuntime, id: string) {
 
 function hostSocket(room: RoomRuntime, id = "host1") {
   const { socket } = fakeSocket(id);
-  socket.data = { role: "host", pin: room.pin, sessionId: room.sessionId, userId: room.ownerId };
+  socket.data = { role: "host", pin: room.pin, sessionId: room.sessionId, userId: room.ownerId, authVersion: 0 };
   room.hostSocketIds.add(id);
   return socket;
 }

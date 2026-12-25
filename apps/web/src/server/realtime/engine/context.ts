@@ -14,6 +14,7 @@ export interface SocketData {
   sessionId?: string;
   participantId?: string;
   userId?: string;
+  authVersion?: number;
 }
 
 export function data(socket: Socket): SocketData {
@@ -30,10 +31,15 @@ function parseCookies(header: string | undefined): Record<string, string> {
   return out;
 }
 
-export async function hostUserIdFromSocket(socket: Socket): Promise<string | null> {
+export interface HostSocketIdentity {
+  userId: string;
+  authVersion: number;
+}
+
+export async function hostIdentityFromSocket(socket: Socket): Promise<HostSocketIdentity | null> {
   const token = parseCookies(socket.handshake.headers.cookie)[SESSION_COOKIE];
   if (!token) return null;
-  let session: { userId: string } | null = null;
+  let session: { userId: string; authVersion: number } | null = null;
   try {
     session = verifySessionToken(token, getSessionSecret());
   } catch {
@@ -42,9 +48,10 @@ export async function hostUserIdFromSocket(socket: Socket): Promise<string | nul
   if (!session) return null;
   const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    select: { id: true },
+    select: { id: true, authVersion: true },
   });
-  return user?.id ?? null;
+  if (!user || user.authVersion !== session.authVersion) return null;
+  return { userId: user.id, authVersion: user.authVersion };
 }
 
 export function socketIp(socket: Socket): string {

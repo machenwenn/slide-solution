@@ -134,6 +134,21 @@ restore the pre-migration backup instead of dropping objects ad hoc. Never run
 the new scoring writer against a restored old snapshot without repeating the
 empty/existing-data and concurrency checks.
 
+### Host authentication revocation migration (2026-12-26)
+
+Migration `20261226000000_host_auth_revocation` adds `User.authVersion` as an
+integer with default `0`. It is additive and does not rewrite existing rows.
+Take a backup and validate the migration on both an empty database and a copy
+with existing users. Existing signed cookies without a version are treated as
+version `0`; changing a password increments the version, invalidates older
+cookies and disconnects that host's connected sockets. Anonymous participant
+reconnect tokens are unaffected.
+
+To roll back, restart the previous application and leave the additive column
+and migration history in place; the previous code ignores the column. Do not
+drop it during the transition. A roll-forward reuses the stored versions, so
+cookies issued before the most recent password change remain revoked.
+
 ## 5. Nightly backups
 
 ```bash

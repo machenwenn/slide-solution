@@ -15,6 +15,7 @@ import {
 } from "@slide-solution/shared";
 import { prisma } from "../../db";
 import { endedSessionGraceMs } from "../../ended-grace";
+import { registerHostSocket } from "../host-sessions";
 import { getSlideHandler } from "../slide-handlers";
 import {
   enqueue,
@@ -24,7 +25,7 @@ import {
   roomName,
   type RoomRuntime,
 } from "../store";
-import { allow, data, hostUserIdFromSocket, socketIp, type Ack } from "./context";
+import { allow, data, hostIdentityFromSocket, socketIp, type Ack } from "./context";
 import { buildState, emitResults } from "./broadcast-service";
 import { applyIntent } from "./session-engine";
 import { kickParticipant } from "./player-controller";
@@ -48,12 +49,12 @@ export async function handleHostHello(
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }
-  const userId = await hostUserIdFromSocket(socket);
-  if (!userId) {
+  const identity = await hostIdentityFromSocket(socket);
+  if (!identity) {
     cb?.({ ok: false, reason: "unauthorized" });
     return;
   }
-  if (room.ownerId !== userId) {
+  if (room.ownerId !== identity.userId) {
     cb?.({ ok: false, reason: "not_owner" });
     return;
   }
@@ -61,8 +62,14 @@ export async function handleHostHello(
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }
-  room.hostSocketIds.add(socket.id);
-  socket.data = { role: "host", pin: room.pin, sessionId: room.sessionId, userId };
+  socket.data = {
+    role: "host",
+    pin: room.pin,
+    sessionId: room.sessionId,
+    userId: identity.userId,
+    authVersion: identity.authVersion,
+  };
+  registerHostSocket(socket, room, identity);
   await socket.join(roomName(room.sessionId));
   cb?.({ ok: true, state: buildState(room) });
 }
@@ -113,7 +120,12 @@ function hostAccessError(socket: Socket, room: RoomRuntime): HostAccessError | n
   if (getRoom(room.sessionId) !== room || d.sessionId !== room.sessionId) {
     return "session_not_found";
   }
-  if (d.role !== "host" || d.userId !== room.ownerId || !room.hostSocketIds.has(socket.id)) {
+  if (
+    d.role !== "host" ||
+    d.userId !== room.ownerId ||
+    typeof d.authVersion !== "number" ||
+    !room.hostSocketIds.has(socket.id)
+  ) {
     return "forbidden";
   }
   return null;

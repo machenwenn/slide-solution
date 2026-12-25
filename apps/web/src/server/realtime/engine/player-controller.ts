@@ -10,6 +10,7 @@ import {
 } from "@slide-solution/shared";
 import { prisma } from "../../db";
 import { endedSessionGraceMs } from "../../ended-grace";
+import { unregisterHostSocket } from "../host-sessions";
 import { admitParticipant } from "../participant-admission";
 import { restoreSpinnerEligibility } from "../slide-handlers/spinner";
 import {
@@ -207,7 +208,10 @@ export async function handlePlayerRejoin(
             broadcastMembership(io, previousRoom);
           }
         }
-        if (previous.role === "host") previousRoom.hostSocketIds.delete(socket.id);
+        if (previous.role === "host") {
+          unregisterHostSocket(socket.id);
+          previousRoom.hostSocketIds.delete(socket.id);
+        }
         return Promise.resolve();
       });
     }
@@ -273,6 +277,7 @@ export function kickParticipant(
 
 export function handleDisconnect(io: Server, socket: Socket): void {
   const d = data(socket);
+  unregisterHostSocket(socket.id);
   if (!d.sessionId) return;
   const room = getRoom(d.sessionId);
   if (!room) return;

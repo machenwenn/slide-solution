@@ -28,7 +28,7 @@ scripts/                         deploy, backup, load-test, smoke, external-call
 
 ## 3. Data model (Prisma, simplified)
 
-- `User` — host accounts (email, passwordHash, createdAt)
+- `User` — host accounts (email, passwordHash, authVersion, createdAt)
 - `Deck` — belongs to User (title, createdAt)
 - `Slide` — belongs to Deck, ordered (`position`), polymorphic: `type` + `data Json` validated per slide type; per-slide settings (timerSeconds, imageId)
 - `Media` — uploaded assets (path, mime, size, ownerDeckId)
@@ -129,7 +129,7 @@ No change to `engine.ts`, `socket.ts`, `session-machine.ts`, or any page. Types:
 
 ## 8. Security (MVP level)
 
-- argon2 password hashing; httpOnly SameSite cookies; CSRF-safe mutations.
+- argon2 password hashing; httpOnly SameSite cookies; CSRF-safe mutations. Signed host cookies carry the User's `authVersion`. Changing the password verifies the current password with Argon2, increments that version in the same update, revokes every older HTTP cookie and disconnects the account's registered host sockets; the current HTTP cookie is reissued at the new version. Host actions revalidate socket identity and membership inside the session queue. Anonymous participant reconnect tokens are separate credentials and are not revoked by a host password change.
 - Rate limits (Redis fixed-window counters, memory fallback single-process): `join` **per PIN** (300/min — not per IP: at live events the venue Wi-Fi NAT shares one IP across hundreds of players) plus a **global** join budget (2000/min, anti PIN-enumeration); `rejoin` per IP 60/min; `answer` per participant+session 30/min; `react` per participant+session 20/10s + 0.5s anti-flood; `hostHello` per IP 30/min; `viewerHello` per IP 60/min — a rate-limited `viewerHello` gets the same `session_not_found` ack as an unknown PIN so the endpoint stays an enumeration dead end; `auth` per IP 10/min. Hard cap: 1000 participants per session (`session_full`). PIN enumeration is additionally impractical because the PIN space is only reusable-after-end but join codes are per-open-session and rate limited per PIN + globally.
 - Stale-session reaper: sessions are only `ended` by an explicit `host:end`, so anything left open (host closed the tab, crash, deploy) is reaped automatically — lobby > 2 h, running > 12 h (`LOBBY_STALE_MS` / `RUNNING_STALE_MS` in `packages/shared`). The in-process janitor (`apps/web/src/server/realtime/janitor.ts`, every 5 min + once at boot) marks the rows `ended` **and** drops the in-memory room; `scripts/cleanup-stale-sessions.sh` (cron, see `docs/deployment.md` §5b) is the DB-level fallback with the same budgets. Without this, open rows pile up forever, each blocking its PIN (partial unique index) and being reloaded into memory by `recoverRooms()` on every restart. `phaseEndsAt` is persisted at every transition so a restart re-arms slide timers (`resumeRoomTimers`) instead of leaving a timed slide stuck in `show`.
 - Moderation: `host:kick` marks a participant as kicked — purely cosmetic from the data point of view: they stay in the roster, keep their score and answers, appear in the CSV export (with `kicked_at`), and may rejoin (rejoin clears the mark). No participant row is ever deleted during a session. No ban: players join anonymously via PIN and there is no player-account identity to ban on (displayName is trivially changeable; IP is unreliable behind CGNAT). No IP-based restrictions anywhere: event attendees join from mixed venue-Wi-Fi/mobile networks, so IP allowlists would block legitimate users.
