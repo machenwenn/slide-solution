@@ -41,9 +41,9 @@ Timer per slide optional (5–300 s), set by host; host can always advance manua
 
 ## 5. Scoring (question slides: pickanswer, true/false, short answer, correct order, match pairs)
 
-- Correct answer: base 500 points + speed bonus up to 500, linear on remaining time.
+- Correct answer without a timer: 500 points. With a timer: 500 + round(500 × remaining fraction), with the fraction clamped to 0–1.
 - Wrong or no answer: 0.
-- Computed by the server at answer-reveal time; identical formula lives in `packages/shared` as a pure function with unit tests.
+- Computed by the server at answer-reveal time from the frozen question origin and the server receipt timestamp; identical formula lives in `packages/shared` as a pure function with unit tests. Each participant/slide attribution is durable and unique, including zero points, so retries never award points twice.
 - Leaderboard shown after each question slide (top 10, with the current player's own rank always visible on the player device) and a final podium.
 
 ## 6. Accounts and access (MVP)

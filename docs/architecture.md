@@ -32,11 +32,12 @@ scripts/                         deploy, backup, load-test, smoke, external-call
 - `Deck` — belongs to User (title, createdAt)
 - `Slide` — belongs to Deck, ordered (`position`), polymorphic: `type` + `data Json` validated per slide type; per-slide settings (timerSeconds, imageId)
 - `Media` — uploaded assets (path, mime, size, ownerDeckId)
-- `GameSession` — a live run of a Deck (deckId, pin (6-digit, unique **among open sessions only** — enforced by the partial unique index `GameSession_pin_active_unique (pin) WHERE status <> 'ended'`, so an ended session's PIN is reusable and the space is not limited to 10^6 total sessions), status: lobby|running|ended, startedAt, endedAt)
+- `GameSession` — a live run of a Deck (deckId, pin (6-digit, unique **among open sessions only** — enforced by the partial unique index `GameSession_pin_active_unique (pin) WHERE status <> 'ended'`, so an ended session's PIN is reusable and the space is not limited to 10^6 total sessions), status: lobby|running|ended, startedAt, endedAt, slideShownAt, phaseEndsAt)
 - `Participant` — (sessionId, displayName, joinedAt, lastSeenAt, score, reconnectToken)
 - `Answer` — (participantId, slideId, payload Json, receivedAt, points) ; unique (participantId, slideId)
+- `ScoreAttribution` — durable unique marker (sessionId, slideId, participantId) with points and resulting total, including zero-point and absent-answer attributions
 
-Design notes: keep `Slide.data` schema-validated with Zod per slide type in `packages/shared`; keep scoring results denormalized on `Answer.points` for cheap leaderboard reads; `GameSession` live state (current slide index, phase, timers) lives in Redis, persisted to Postgres at slide transitions so a crash loses at most one transition.
+Design notes: keep `Slide.data` schema-validated with Zod per slide type in `packages/shared`; keep scoring results denormalized on `Answer.points` for cheap leaderboard reads; `GameSession` live state (current slide index, phase, timers) lives in Redis, persisted to Postgres at slide transitions so a crash loses at most one transition. Entering `show` persists `slideShownAt` with the phase, slide index and `phaseEndsAt` in one update. Recovery reuses that origin, or reconstructs it only when a frozen duration and deadline make the deduction certain; an uncertain timed reveal is refused. Score attribution locks the session, verifies the expected phase and slide, reads persisted answers, writes unique attribution markers and participant totals, and commits the transition before results or leaderboard publication. Retries read the acquired markers instead of incrementing again, and a publication failure reloads memory from Postgres.
 
 ## 4. Realtime protocol (Socket.IO)
 

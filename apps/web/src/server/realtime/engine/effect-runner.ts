@@ -15,6 +15,7 @@ export async function executeEffect(io: Server, room: RoomRuntime, effect: Effec
           phase: room.phase,
           currentSlideIndex: room.slideIndex,
           phaseEndsAt: room.phaseEndsAt ? new Date(room.phaseEndsAt) : null,
+          slideShownAt: room.slideShownAt ? new Date(room.slideShownAt) : null,
           ...(room.startedAt ? { startedAt: new Date(room.startedAt) } : {}),
           ...(room.status === "ended" ? { endedAt: new Date() } : {}),
         },
@@ -24,7 +25,10 @@ export async function executeEffect(io: Server, room: RoomRuntime, effect: Effec
       broadcastState(io, room);
       break;
     case "results":
-      await emitResults(io, room, effect.slideIndex, effect.shownAt);
+      await emitResults(io, room, effect.slideIndex, effect.shownAt, {
+        fromPhase: effect.fromPhase,
+        fromSlideId: effect.fromSlideId,
+      });
       break;
     case "leaderboard":
       emitLeaderboard(io, room);
