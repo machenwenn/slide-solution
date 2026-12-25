@@ -37,7 +37,7 @@ export async function executeEffect(io: Server, room: RoomRuntime, effect: Effec
       room.timerHandle = null;
       break;
     case "session_ended":
-      removeRoom(room.pin);
+      removeRoom(room.sessionId, room);
       break;
   }
 }

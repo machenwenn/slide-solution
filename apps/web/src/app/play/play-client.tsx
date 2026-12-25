@@ -80,7 +80,7 @@ function PlayPage() {
     const onConnect = () => {
       const token = pin ? localStorage.getItem(rejoinTokenKey(pin)) : null;
       if (!token) return;
-      socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { reconnectToken: token }, (ack: JoinAck) => {
+      socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { pin, reconnectToken: token }, (ack: JoinAck) => {
         if (ack.ok) {
           // The server rotates the token on every rejoin: persist the new one
           // so the next reconnect uses it (the old token is revoked).
@@ -145,17 +145,13 @@ function PlayPage() {
     // answers) instead of creating a duplicate participant.
     const token = localStorage.getItem(rejoinTokenKey(p));
     if (token) {
-      socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { reconnectToken: token }, (ack: JoinAck) => {
+      socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { pin: p, reconnectToken: token }, (ack: JoinAck) => {
         if (ack.ok) {
           localStorage.setItem(rejoinTokenKey(ack.state.pin), ack.reconnectToken);
           setState(ack.state);
         } else {
           localStorage.removeItem(rejoinTokenKey(p));
-          socket.emit(
-            SOCKET_EVENTS.PLAYER_JOIN,
-            { pin: p, displayName: displayName.trim() },
-            handleJoinAck,
-          );
+          handleJoinAck(ack);
         }
       });
     } else {

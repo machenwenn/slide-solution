@@ -11,6 +11,7 @@ import { SESSION_COOKIE, verifySessionToken } from "../../session-token";
 export interface SocketData {
   role?: "host" | "player" | "viewer";
   pin?: string;
+  sessionId?: string;
   participantId?: string;
 }
 

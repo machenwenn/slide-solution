@@ -14,6 +14,8 @@ vi.mock("../../db", () => ({
       findUnique: vi.fn(),
       create: vi.fn(),
       update: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      delete: vi.fn().mockResolvedValue({}),
     },
     answer: {
       create: vi.fn().mockResolvedValue({}),
@@ -35,6 +37,7 @@ const pm = prisma as unknown as {
   participant: {
     findUnique: ReturnType<typeof vi.fn>;
     update: ReturnType<typeof vi.fn>;
+    updateMany: ReturnType<typeof vi.fn>;
   };
   answer: { create: ReturnType<typeof vi.fn>; update: ReturnType<typeof vi.fn> };
   reaction: { create: ReturnType<typeof vi.fn> };
@@ -64,16 +67,21 @@ function fakeIo(): Server {
   } as unknown as Server;
 }
 
-function fakeSocket(id: string): { socket: Socket; join: ReturnType<typeof vi.fn> } {
+function fakeSocket(id: string): {
+  socket: Socket;
+  join: ReturnType<typeof vi.fn>;
+  leave: ReturnType<typeof vi.fn>;
+} {
   const join = vi.fn().mockResolvedValue(undefined);
+  const leave = vi.fn().mockResolvedValue(undefined);
   const socket = {
     id,
     data: {},
     handshake: { headers: {}, address: "127.0.0.1" },
     join,
-    leave: vi.fn(),
+    leave,
   } as unknown as Socket;
-  return { socket, join };
+  return { socket, join, leave };
 }
 
 type Ack = { ok: boolean; reason?: string; reconnectToken?: string };
@@ -121,13 +129,13 @@ function addParticipant(room: RoomRuntime, socketId: string, token = "tok-curren
 
 function playerSocket(room: RoomRuntime, id: string) {
   const { socket } = fakeSocket(id);
-  socket.data = { role: "player", pin: room.pin, participantId: "p1" };
+  socket.data = { role: "player", pin: room.pin, sessionId: room.sessionId, participantId: "p1" };
   return socket;
 }
 
 function hostSocket(room: RoomRuntime, id = "host1") {
   const { socket } = fakeSocket(id);
-  socket.data = { role: "host", pin: room.pin };
+  socket.data = { role: "host", pin: room.pin, sessionId: room.sessionId };
   room.hostSocketIds.add(id);
   return socket;
 }
@@ -135,9 +143,10 @@ function hostSocket(room: RoomRuntime, id = "host1") {
 const answerPayload = { slideId: "slide1", payload: { optionIndex: 1 } };
 
 beforeEach(() => {
-  removeRoom(PIN);
+  removeRoom("sess1");
   vi.clearAllMocks();
   pm.participant.update.mockResolvedValue({});
+  pm.participant.updateMany.mockResolvedValue({ count: 1 });
 });
 
 describe("serialized authorization (per-session queue)", () => {
@@ -241,7 +250,7 @@ describe("rejoin validates the token BEFORE joining the room", () => {
       score: 0,
       reconnectToken: token,
       kickedAt: null,
-      session: { pin: PIN, status: "live", endedAt: null },
+      session: { id: "sess1", pin: PIN, status: "live", endedAt: null },
     });
   }
 
@@ -253,7 +262,7 @@ describe("rejoin validates the token BEFORE joining the room", () => {
     const { socket: s2, join } = fakeSocket("s2");
 
     const cb = vi.fn();
-    await handlePlayerRejoin(io, s2, { reconnectToken: "tok-stale" }, cb);
+    await handlePlayerRejoin(io, s2, { pin: PIN, reconnectToken: "tok-stale" }, cb);
 
     expect(ackOf(cb)).toEqual({ ok: false, reason: "session_not_found" });
     expect(join).not.toHaveBeenCalled();
@@ -269,16 +278,53 @@ describe("rejoin validates the token BEFORE joining the room", () => {
     const { socket: s2, join } = fakeSocket("s2");
 
     const cb = vi.fn();
-    await handlePlayerRejoin(io, s2, { reconnectToken: "tok-current" }, cb);
+    await handlePlayerRejoin(io, s2, { pin: PIN, reconnectToken: "tok-current" }, cb);
 
     const ack = ackOf(cb);
     expect(ack?.ok).toBe(true);
     expect(ack?.reconnectToken).toBeDefined();
     expect(ack?.reconnectToken).not.toBe("tok-current"); // rotated
-    expect(join).toHaveBeenCalledWith(`session:${PIN}`);
+    expect(join).toHaveBeenCalledWith("session:sess1");
     expect((s2.data as { role?: string }).role).toBe("player");
     expect(room.participants.get("p1")?.socketIds.has("s2")).toBe(true);
     expect(room.participants.get("p1")?.reconnectToken).toBe(ack?.reconnectToken);
+  });
+
+  it("rejects a PIN mismatch without changing the current membership", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    const participant = addParticipant(room, "s1", "tok-current");
+    participant.socketIds.add("s2");
+    mockRejoinLookup("tok-current");
+    const { socket: s2, join, leave } = fakeSocket("s2");
+    s2.data = { role: "player", pin: PIN, sessionId: room.sessionId, participantId: "p1" };
+
+    const cb = vi.fn();
+    await handlePlayerRejoin(io, s2, { pin: "654321", reconnectToken: "tok-current" }, cb);
+
+    expect(ackOf(cb)).toEqual({ ok: false, reason: "session_not_found" });
+    expect(pm.participant.updateMany).not.toHaveBeenCalled();
+    expect(join).not.toHaveBeenCalled();
+    expect(leave).not.toHaveBeenCalled();
+    expect(participant.socketIds.has("s2")).toBe(true);
+    expect(participant.reconnectToken).toBe("tok-current");
+  });
+
+  it("rejects an atomic rotation loser without attaching the socket", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    const participant = addParticipant(room, "s1", "tok-current");
+    mockRejoinLookup("tok-current");
+    pm.participant.updateMany.mockResolvedValueOnce({ count: 0 });
+    const { socket: s2, join } = fakeSocket("s2");
+
+    const cb = vi.fn();
+    await handlePlayerRejoin(io, s2, { pin: PIN, reconnectToken: "tok-current" }, cb);
+
+    expect(ackOf(cb)).toEqual({ ok: false, reason: "session_not_found" });
+    expect(join).not.toHaveBeenCalled();
+    expect(participant.socketIds.has("s2")).toBe(false);
+    expect(participant.reconnectToken).toBe("tok-current");
   });
 });
 

@@ -15,7 +15,7 @@ export async function reapStaleSessions(): Promise<number> {
   const now = Date.now();
   const open = await prisma.gameSession.findMany({
     where: { status: { not: "ended" } },
-    select: { id: true, pin: true, status: true, createdAt: true, startedAt: true },
+    select: { id: true, status: true, createdAt: true, startedAt: true },
   });
   const stale = open.filter((s) =>
     isSessionStale(
@@ -32,7 +32,7 @@ export async function reapStaleSessions(): Promise<number> {
       where: { id: s.id },
       data: { status: "ended", phase: "ended", endedAt: new Date(now) },
     });
-    removeRoom(s.pin);
+    removeRoom(s.id);
   }
   if (stale.length > 0) {
     console.log(`[janitor] reaped ${stale.length} stale session(s)`);

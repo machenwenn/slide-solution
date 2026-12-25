@@ -83,8 +83,14 @@ const fake = vi.hoisted(() => {
         }
         return Promise.resolve({ ...s });
       },
-      findFirst: (args: { where: { pin: string } }) => {
-        const matches = state.sessions.filter((x) => x.pin === args.where.pin);
+      findFirst: (args: {
+        where: { pin: string; status?: { not?: string } | string };
+      }) => {
+        const status = args.where.status;
+        const matches = state.sessions.filter((x) =>
+          x.pin === args.where.pin &&
+          (typeof status === "string" ? x.status === status : !status?.not || x.status !== status.not),
+        );
         matches.sort((a, b) => (a.id < b.id ? 1 : -1));
         return Promise.resolve(matches[0] ? { id: matches[0].id } : null);
       },
@@ -113,7 +119,7 @@ const fake = vi.hoisted(() => {
           const s = state.sessions.find((x) => x.id === p.sessionId);
           return Promise.resolve({
             ...p,
-            session: s ? { pin: s.pin, status: s.status, endedAt: s.endedAt } : null,
+            session: s ? { id: s.id, pin: s.pin, status: s.status, endedAt: s.endedAt } : null,
           });
         }
         return Promise.resolve({ ...p });
@@ -136,6 +142,26 @@ const fake = vi.hoisted(() => {
       update: (args: { where: { id: string }; data: Record<string, unknown> }) => {
         const p = state.participants.find((x) => x.id === args.where.id);
         if (p) applyData(p as unknown as Record<string, unknown>, args.data);
+        return Promise.resolve({});
+      },
+      updateMany: (args: {
+        where: { id: string; sessionId: string; reconnectToken: string };
+        data: Record<string, unknown>;
+      }) => {
+        const p = state.participants.find((x) =>
+          x.id === args.where.id &&
+          x.sessionId === args.where.sessionId &&
+          x.reconnectToken === args.where.reconnectToken,
+        );
+        if (p) applyData(p as unknown as Record<string, unknown>, args.data);
+        return Promise.resolve({ count: p ? 1 : 0 });
+      },
+      count: (args: { where: { sessionId: string } }) => Promise.resolve(
+        state.participants.filter((p) => p.sessionId === args.where.sessionId).length,
+      ),
+      delete: (args: { where: { id: string } }) => {
+        const index = state.participants.findIndex((p) => p.id === args.where.id);
+        if (index >= 0) state.participants.splice(index, 1);
         return Promise.resolve({});
       },
     },
@@ -166,7 +192,17 @@ const fake = vi.hoisted(() => {
     },
     reaction: { create: () => Promise.resolve({}) },
     user: { findUnique: () => Promise.resolve(null) },
-    $transaction: (ops: unknown) => Promise.resolve(Array.isArray(ops) ? Promise.all(ops) : ops),
+    $queryRaw: (...args: unknown[]) => {
+      const sessionId = args[1];
+      const session = state.sessions.find((s) => s.id === sessionId);
+      return Promise.resolve(session ? [{ id: session.id, status: session.status }] : []);
+    },
+    $transaction: (ops: unknown) => {
+      if (typeof ops === "function") {
+        return Promise.resolve().then(() => (ops as (tx: unknown) => unknown)(prisma));
+      }
+      return Promise.resolve(Array.isArray(ops) ? Promise.all(ops) : ops);
+    },
   };
 
   return { state, prisma };
@@ -176,7 +212,7 @@ vi.mock("../../db", () => ({ prisma: fake.prisma }));
 
 import { SOCKET_EVENTS } from "@slide-solution/shared";
 import {
-  getOrLoadRoom,
+  getOrLoadOpenRoomByPin,
   getRoom,
   listRooms,
   recoverRooms,
@@ -260,17 +296,17 @@ function seedSession() {
 
 /** The production boot sequence: rebuild rooms from Postgres, re-arm timers. */
 async function simulateRestart(): Promise<RoomRuntime> {
-  removeRoom(PIN); // process death: in-memory room (and its timer) is gone
+  removeRoom("sess1"); // process death: in-memory room (and its timer) is gone
   const recovered = await recoverRooms();
   expect(recovered).toBe(1);
-  const room = getRoom(PIN);
+  const room = getRoom("sess1");
   if (!room) throw new Error("room not recovered");
   resumeRoomTimers(fakeIo());
   return room;
 }
 
 async function loadRoom(): Promise<RoomRuntime> {
-  const room = await getOrLoadRoom(PIN);
+  const room = await getOrLoadOpenRoomByPin(PIN);
   if (!room) throw new Error("room not loaded");
   return room;
 }
@@ -314,7 +350,7 @@ async function rejoinPlayer(io: Server, room: RoomRuntime, socketId: string, par
   await handlePlayerRejoin(
     io,
     socket,
-    { reconnectToken: roomParticipant(room, participantId).reconnectToken },
+    { pin: PIN, reconnectToken: roomParticipant(room, participantId).reconnectToken },
     cb,
   );
   const ack = ackOf(cb);
@@ -334,7 +370,7 @@ function scoreIncrementCalls(spy: { mock: { calls: unknown[][] } }) {
 }
 
 beforeEach(() => {
-  for (const room of listRooms()) removeRoom(room.pin);
+  for (const room of listRooms()) removeRoom(room.sessionId);
   fake.state.sessions.length = 0;
   fake.state.participants.length = 0;
   fake.state.answers.length = 0;
@@ -390,8 +426,8 @@ describe("restart during the vote (phase show)", () => {
     // unchanged. The explicit vitest timeout must stay ABOVE the poll budget:
     // the default 5s killed this test on loaded runners before the poll could
     // finish (observed on the dev post-merge run of PR #45).
-    await waitFor(() => getRoom(PIN)?.phase === "locked", 10_000);
-    expect(getRoom(PIN)?.phase).toBe("locked");
+    await waitFor(() => getRoom("sess1")?.phase === "locked", 10_000);
+    expect(getRoom("sess1")?.phase).toBe("locked");
     expect(sessionRow().phase).toBe("locked"); // persisted by the tick effect
     expect(sessionRow().phaseEndsAt).toBeNull();
   }, 15_000);

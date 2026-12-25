@@ -4,7 +4,7 @@ import { SOCKET_EVENTS } from "@slide-solution/shared";
 import * as engine from "./engine";
 
 // Attaches Socket.IO to the Next.js HTTP server. Single namespace; roles are
-// established by hello/join events and room membership is `session:{pin}`.
+// established by hello/join events and room membership is `session:{sessionId}`.
 export function attachRealtime(httpServer: HttpServer): Server {
   const io = new Server(httpServer, {
     // Same-origin only: the player/host apps are served by this app itself.
