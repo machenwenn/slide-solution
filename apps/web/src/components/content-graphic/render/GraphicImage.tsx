@@ -4,6 +4,7 @@ import React from "react";
 import { useEffect, useRef, useState } from "react";
 import type { contentGraphic } from "@slide-solution/shared";
 import { computeGraphicImageLayout } from "./image-layout";
+import { graphicPlaybackUrl } from "./playback";
 import type {
   GraphicMediaResolver,
   GraphicMediaSource,
@@ -40,14 +41,23 @@ export function GraphicImage({
 }: GraphicImageProps) {
   const imageRef = useRef<HTMLImageElement>(null);
   const [source, setSource] = useState<GraphicMediaSource | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
   const assetId = element.assetId;
+
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(query.matches);
+    update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
     setSource(null);
-    setLoaded(false);
+    setLoadedKey(null);
     setFailed(false);
     if (!assetId) return () => { cancelled = true; };
     Promise.resolve(resolveMedia(assetId, surface))
@@ -69,17 +79,23 @@ export function GraphicImage({
     return () => { cancelled = true; };
   }, [assetId, onMediaAvailabilityChange, resolveMedia, surface]);
 
+  const sourceUrl = source
+    ? graphicPlaybackUrl(source.url, source.mime, reducedMotion)
+    : null;
+  const loaded = sourceUrl !== null && loadedKey === sourceUrl;
+
   useEffect(() => {
     const image = imageRef.current;
-    if (!image?.complete || !assetId) return;
+    if (!image?.complete || !assetId || !sourceUrl) return;
     if (image.naturalWidth > 0) {
-      setLoaded(true);
+      setLoadedKey(sourceUrl);
       onMediaAvailabilityChange?.(assetId, true);
     } else {
+      setLoadedKey(null);
       setFailed(true);
       onMediaAvailabilityChange?.(assetId, false);
     }
-  }, [assetId, onMediaAvailabilityChange, source]);
+  }, [assetId, onMediaAvailabilityChange, sourceUrl]);
 
   const state = !assetId ? "empty" : failed ? "error" : loaded ? "ready" : "loading";
   const layout = source ? computeGraphicImageLayout(element, rect, source) : null;
@@ -92,18 +108,21 @@ export function GraphicImage({
       className="absolute overflow-hidden"
       style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
     >
-      {source && layout
+      {source && layout && sourceUrl
         ? React.createElement("img", {
+            key: sourceUrl,
             ref: imageRef,
-            src: source.url,
+            src: sourceUrl,
             alt: element.alt,
             draggable: false,
+            "data-media-mime": source.mime,
+            "data-static-frame": source.mime === "image/gif" && reducedMotion ? "true" : undefined,
             onLoad: () => {
-              setLoaded(true);
+              setLoadedKey(sourceUrl);
               onMediaAvailabilityChange?.(source.assetId, true);
             },
             onError: () => {
-              setLoaded(false);
+              setLoadedKey(null);
               setFailed(true);
               onMediaAvailabilityChange?.(source.assetId, false);
             },

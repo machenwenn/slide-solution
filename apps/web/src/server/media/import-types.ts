@@ -27,6 +27,7 @@ export interface ClaimMediaImport {
 
 export interface CompleteMediaImport extends ClaimMediaImport {
   readonly image: ProcessedImage;
+  readonly maxOwnerBytes: number;
 }
 
 export type ClaimMediaImportResult = "claimed" | "exists" | "conflict";

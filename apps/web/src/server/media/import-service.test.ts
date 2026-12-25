@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import sharp from "sharp";
 import { afterEach, describe, expect, it } from "vitest";
 import { MediaImportService, type MediaImportServiceConfig } from "./import-service";
 import type {
@@ -11,13 +12,15 @@ import type {
   MediaImportOperation,
   MediaImportStore,
 } from "./import-types";
-import type { ProcessedImage } from "./image-pipeline";
+import { DecodeLimiter, processImage, type ProcessedImage } from "./image-pipeline";
 import { MediaServiceError, type MediaDescriptor } from "./lifecycle";
 import { MediaStorage } from "./storage";
+import { animatedGif } from "./testing/gif-fixtures";
 
 const config: MediaImportServiceConfig = {
   maxInputBytes: 1024,
   maxInputPixels: 1000,
+  maxAnimationFrames: 200,
   maxOutputLongSide: 256,
   maxDecodeConcurrency: 2,
   maxOwnerBytes: 10_000,
@@ -103,6 +106,10 @@ class MemoryImportStore implements MediaImportStore {
     if (!existing || existing.state !== "processing" || existing.assetId !== input.assetId) {
       return "superseded";
     }
+    if (this.usage + input.image.size > input.maxOwnerBytes) {
+      throw new MediaServiceError("MEDIA_QUOTA_EXCEEDED", "Media storage quota exceeded");
+    }
+    this.usage += input.image.size;
     this.media.set(input.assetId, {
       assetId: input.assetId,
       width: input.image.width,
@@ -252,5 +259,44 @@ describe("MediaImportService", () => {
     store.usage = config.maxOwnerBytes;
     await expect(service.importMedia(input)).rejects.toMatchObject({ code: "MEDIA_QUOTA_EXCEEDED" });
     expect(decodes).toBe(0);
+  });
+
+  it("rechecks the quota with the normalized bytes before storing them", async () => {
+    const data = Buffer.alloc(config.maxOwnerBytes + 1);
+    const { service, store, storage } = await fixture(() => Promise.resolve({
+      ...image,
+      data,
+      size: data.byteLength,
+    }));
+    await expect(service.importMedia(input)).rejects.toMatchObject({
+      code: "MEDIA_QUOTA_EXCEEDED",
+    });
+    expect(store.operations.get("owner:operation-1")?.state).toBe("failed");
+    expect(store.media.size).toBe(0);
+    expect(await storage.inventory()).toEqual([]);
+  });
+
+  it("stores animated GIF bytes with frame-based metadata", async () => {
+    const { service, store, storage } = await fixture((data) => processImage(
+      data,
+      { ...config, maxInputPixels: 24_000_000 },
+      new DecodeLimiter(1),
+    ));
+    const descriptor = await service.importMedia({ ...input, data: await animatedGif() });
+    expect(descriptor).toMatchObject({ width: 64, height: 32, mime: "image/gif" });
+    const operation = store.operations.get("owner:operation-1");
+    if (!operation?.storageKey) throw new Error("Missing stored GIF key");
+    const stored = await storage.read(operation.storageKey);
+    const metadata = await sharp(stored, { animated: true, pages: -1 }).metadata();
+    expect(metadata).toMatchObject({
+      format: "gif",
+      width: 64,
+      height: 96,
+      pageHeight: 32,
+      pages: 3,
+      delay: [40, 80, 120],
+      loop: 0,
+    });
+    expect(store.media.get(descriptor.assetId)).toEqual(descriptor);
   });
 });

@@ -14,7 +14,11 @@ type GraphicImageElement = contentGraphic.GraphicImageElement;
 type GraphicCommitState = ReturnType<typeof useGraphicCommit>;
 
 function errorMessage(code: string): string {
-  if (code === "MEDIA_TOO_LARGE" || code === "MEDIA_PIXELS_EXCEEDED") return t("editor.graphic_import_too_large");
+  if (
+    code === "MEDIA_TOO_LARGE" ||
+    code === "MEDIA_PIXELS_EXCEEDED" ||
+    code === "MEDIA_ANIMATION_FRAMES_EXCEEDED"
+  ) return t("editor.graphic_import_too_large");
   if (code === "MEDIA_UNSUPPORTED_FORMAT" || code === "MEDIA_ANIMATED" || code === "MEDIA_DECODE_FAILED") {
     return t("editor.graphic_import_unsupported");
   }

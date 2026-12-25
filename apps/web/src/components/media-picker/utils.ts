@@ -74,7 +74,11 @@ export function filesFromDrop(data: MediaPickerDropData): readonly File[] | null
 export function mediaPickerErrorMessage(code: string, texts: MediaPickerTexts): string {
   if (code === "MEDIA_MULTIPLE_FILES") return texts.multipleFiles;
   if (code === "MEDIA_INVALID_INPUT") return texts.invalidFile;
-  if (code === "MEDIA_TOO_LARGE" || code === "MEDIA_PIXELS_EXCEEDED") return texts.tooLarge;
+  if (
+    code === "MEDIA_TOO_LARGE" ||
+    code === "MEDIA_PIXELS_EXCEEDED" ||
+    code === "MEDIA_ANIMATION_FRAMES_EXCEEDED"
+  ) return texts.tooLarge;
   if (
     code === "MEDIA_UNSUPPORTED_FORMAT" ||
     code === "MEDIA_ANIMATED" ||

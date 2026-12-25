@@ -25,7 +25,7 @@ describe("PrismaMediaLibraryStore", () => {
       width: { gt: 0 },
       height: { gt: 0 },
       size: { gt: 0 },
-      mime: { in: ["image/jpeg", "image/png", "image/webp"] },
+      mime: { in: ["image/jpeg", "image/png", "image/webp", "image/gif"] },
     });
     expect(query()?.where).not.toHaveProperty("ownerDeckId");
     expect(query()?.orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
