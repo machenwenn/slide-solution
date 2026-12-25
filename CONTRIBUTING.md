@@ -1,0 +1,82 @@
+# Contributing to slide-solution
+
+Follow [ADR 0007](docs/decisions/0007-branch-and-deployment-strategy.md)
+for branch policy. Write documentation, code comments and commits in English.
+
+## Start a change
+
+Use a short lowercase English description with hyphens. Choose `feature/`
+for functionality, `fix/` for a routine bug or `docs/` for documentation.
+Start from the latest remote `dev` with a clean working tree.
+
+```sh
+git fetch origin
+git switch -c feature/deck-search origin/dev
+# Make and stage your changes, then run the relevant checks.
+git commit -m "feat: add deck search"
+git push -u origin HEAD
+```
+
+Keep commits small and use Conventional Commits such as `fix: restore player score`
+or `docs: explain deployments`. Open a pull request **against dev**. Describe
+the change, how to test it and any migration or protocol impact. Request a
+review, resolve discussions and obtain one approval on the latest revision.
+
+## CI requirements
+
+Open a PR to trigger [CI](.github/workflows/ci.yml). Pushing a short-lived
+branch alone does not run CI. Check the latest commit before merging.
+
+| Job | Required outcome |
+| --- | --- |
+| `changes` | Succeeds and determines whether the app filter matches. |
+| `check` | Prisma validation and formatting, locale freshness, types, lint, dependency audit, unit tests, external-call audit and build pass. |
+| `integration` | Migrations, schema drift check, build, server health and smoke tests pass. |
+| `e2e` | Playwright passes when the app filter matches. |
+| `load-test` | Single-session and multi-session load tests pass when the same filter matches. |
+
+Only the last two test jobs may be skipped by the path filter, for example
+on a docs-only PR. Investigate failures and rerun cancelled checks.
+PRs never deploy. After merging into `dev`, check the automatic deployment
+in Actions, even for documentation changes. See the [VM runbook](docs/deployment.md)
+for manual redeployment of `dev`.
+
+## Release to production
+
+1. Confirm the latest `dev` SHA deployed successfully to the test VM. Run
+   `SMOKE_URL=https://YOUR_TEST_DOMAIN node scripts/smoke-session.mjs`.
+   Review the full release diff, pending migrations and recovery plan.
+2. Open a PR from `dev` to `main`. Include the tested SHA and results.
+   If `dev` advances, validate the new tip again. After approval and CI,
+   use **Create a merge commit**. Keep both branches.
+3. Wait for push CI on `main` to pass. Copy its full commit SHA.
+   Production deployment is manual. On the prepared production VM, confirm
+   a recent backup and use the dedicated checkout only. The script resets
+   tracked files and applies migrations.
+
+   ```sh
+   cd /srv/slide-solution
+   sudo -u slide APP_DIR=/srv/slide-solution BRANCH=main \
+     DEPLOY_SHA=REPLACE_WITH_TESTED_MAIN_SHA ./scripts/deploy.sh
+   ```
+
+4. If the SHA is stale, stop and verify the new release before retrying.
+   Confirm the health check and run the [post-deployment checks](docs/deployment.md#6-checks-after-every-deploy).
+   Record the deployed SHA and results in the release PR.
+
+## Handle a production incident
+
+Confirm `main` matches the deployed SHA before starting. If it has advanced,
+review the pending changes with the release owner before deploying anything.
+
+```sh
+git fetch origin
+git switch -c hotfix/session-reconnect origin/main
+```
+
+Add a focused fix and regression test. Push the branch and open a PR
+**against main**. After review and CI, merge and follow release steps 3–4.
+Immediately open a second PR from `main` to `dev`. If conflicts arise,
+merge `origin/main` into a temporary branch based on `origin/dev`, resolve
+them there and target `dev`. Preserve the merge history, run CI and verify
+the fix on the test VM before the next promotion.
