@@ -43,9 +43,9 @@ function ContentEditor({ deckId, slide }: SlideEditorProps) {
             store.setSlideData(
               slide.id,
               nextData,
-              current?.timerSeconds ?? slide.timerSeconds,
+              null,
               current?.valid ?? true,
-              current?.timerText,
+              "",
               imageId,
             );
             history.closeGroup();

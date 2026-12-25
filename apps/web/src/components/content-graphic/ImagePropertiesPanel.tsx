@@ -1,26 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { currentGraphic, t, type contentGraphic } from "@slide-solution/shared";
 import { Button, Input } from "@slide-solution/ui";
 import { useDeckDraft } from "@/lib/deck-draft-context";
 import { useGraphicEditor } from "@/lib/graphic-editor-context";
-import { importResponseIsCurrent, patchGraphicImageElement } from "@/lib/graphic-import";
+import { patchGraphicImageElement } from "@/lib/graphic-import";
 import type { EditorSlide } from "@/components/slides/types";
-import { rememberGraphicMediaDescriptor } from "./media-resolver";
+import { useGraphicImport } from "./useGraphicImport";
 import type { useGraphicCommit } from "./useGraphicCommit";
 
 type GraphicContentV1 = contentGraphic.GraphicContentV1;
 type GraphicImageElement = contentGraphic.GraphicImageElement;
-type GraphicPoint = contentGraphic.GraphicPoint;
 type GraphicCommitState = ReturnType<typeof useGraphicCommit>;
-
-interface ImportDescriptor {
-  readonly assetId: string;
-  readonly width: number;
-  readonly height: number;
-  readonly mime: string;
-}
 
 function errorMessage(code: string): string {
   if (code === "MEDIA_TOO_LARGE" || code === "MEDIA_PIXELS_EXCEEDED") return t("editor.graphic_import_too_large");
@@ -32,114 +23,6 @@ function errorMessage(code: string): string {
   if (code === "MEDIA_IMPORT_IN_PROGRESS") return t("editor.graphic_import_in_progress");
   if (code === "MEDIA_UNAUTHORIZED" || code === "MEDIA_NOT_FOUND") return t("editor.graphic_import_unauthorized");
   return t("editor.graphic_import_error");
-}
-
-function clampPoint(point: GraphicPoint): GraphicPoint {
-  return {
-    x: Math.min(1, Math.max(0, point.x)),
-    y: Math.min(1, Math.max(0, point.y)),
-  };
-}
-
-function FocalPointEditor({
-  element,
-  disabled,
-  commitPatch,
-}: {
-  element: GraphicImageElement;
-  disabled: boolean;
-  commitPatch: (
-    field: string,
-    isolated: boolean,
-    update: (current: GraphicContentV1, image: GraphicImageElement) => GraphicContentV1,
-  ) => void;
-}) {
-  const editor = useGraphicEditor();
-  const pointerId = useRef<number | null>(null);
-  const displayedFocal = editor.focalPreview?.elementId === element.id
-    ? editor.focalPreview.point
-    : element.focal;
-  const pointFromEvent = (event: ReactPointerEvent<HTMLDivElement>): GraphicPoint => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    return clampPoint({
-      x: (event.clientX - rect.left) / rect.width,
-      y: (event.clientY - rect.top) / rect.height,
-    });
-  };
-  const update = (point: GraphicPoint, commit: boolean) => {
-    const next = clampPoint(point);
-    if (!commit) {
-      editor.previewFocal(element.id, next);
-      return;
-    }
-    editor.previewFocal(element.id, null);
-    commitPatch("focal", true, (current, image) => patchGraphicImageElement(current, image.id, { focal: next }));
-  };
-  const previewFocal = editor.previewFocal;
-  useEffect(() => () => previewFocal(element.id, null), [previewFocal, element.id]);
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="text-sm font-medium text-ink">{t("editor.graphic_focal_point")}</legend>
-      <div
-        role="group"
-        tabIndex={disabled ? -1 : 0}
-        aria-label={t("editor.graphic_focal_point")}
-        aria-description={t("editor.graphic_focal_hint")}
-        data-focal-point
-        data-focal-value={`${displayedFocal.x},${displayedFocal.y}`}
-        className="relative h-36 touch-none overflow-hidden rounded-control border border-line-strong bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-        onPointerDown={(event) => {
-          if (disabled || event.button !== 0) return;
-          pointerId.current = event.pointerId;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          update(pointFromEvent(event), false);
-        }}
-        onPointerMove={(event) => {
-          if (pointerId.current === event.pointerId) update(pointFromEvent(event), false);
-        }}
-        onPointerUp={(event) => {
-          if (pointerId.current !== event.pointerId) return;
-          pointerId.current = null;
-          update(pointFromEvent(event), true);
-          if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-            event.currentTarget.releasePointerCapture(event.pointerId);
-          }
-        }}
-        onPointerCancel={() => {
-          pointerId.current = null;
-          editor.previewFocal(element.id, null);
-        }}
-        onKeyDown={(event) => {
-          if (disabled) return;
-          const step = event.shiftKey ? 0.01 : 0.05;
-          const point = { ...element.focal };
-          if (event.key === "ArrowLeft") point.x -= step;
-          else if (event.key === "ArrowRight") point.x += step;
-          else if (event.key === "ArrowUp") point.y -= step;
-          else if (event.key === "ArrowDown") point.y += step;
-          else return;
-          event.preventDefault();
-          update(point, true);
-        }}
-      >
-        <span
-          data-focal-marker
-          className="pointer-events-none absolute h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-primary bg-surface shadow-card"
-          style={{ left: `${displayedFocal.x * 100}%`, top: `${displayedFocal.y * 100}%` }}
-        />
-      </div>
-      <p className="text-xs text-ink-muted">{t("editor.graphic_focal_hint")}</p>
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        disabled={disabled}
-        onClick={() => update({ x: 0.5, y: 0.5 }, true)}
-      >
-        {t("editor.graphic_focal_reset")}
-      </Button>
-    </fieldset>
-  );
 }
 
 export function ImagePropertiesPanel({
@@ -157,25 +40,7 @@ export function ImagePropertiesPanel({
 }) {
   const editor = useGraphicEditor();
   const { store, history } = useDeckDraft();
-  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle");
-  const [errorCode, setErrorCode] = useState<string | null>(null);
-  const generation = useRef(0);
-  const mounted = useRef(true);
-  const target = useRef("");
-  const abort = useRef<AbortController | null>(null);
-  const file = useRef<File | null>(null);
-  const operationKey = useRef("");
   const targetKey = `${slide.id}:${element.id}`;
-
-  useEffect(() => {
-    mounted.current = true;
-    target.current = targetKey;
-    return () => {
-      mounted.current = false;
-      generation.current += 1;
-      abort.current?.abort();
-    };
-  }, [targetKey]);
 
   const latestImage = () => {
     const data = store.getSnapshot().slides[slide.id]?.data;
@@ -199,65 +64,27 @@ export function ImagePropertiesPanel({
       imageId,
     );
   };
-
-  const startImport = async (selected?: File) => {
-    if (selected) {
-      file.current = selected;
-      operationKey.current = crypto.randomUUID();
-    }
-    const currentFile = file.current;
-    if (!currentFile || disabled) return;
-    abort.current?.abort();
-    const controller = new AbortController();
-    abort.current = controller;
-    const currentGeneration = ++generation.current;
-    const currentTarget = target.current;
-    const currentOperationKey = operationKey.current;
-    setStatus("loading");
-    setErrorCode(null);
-    const form = new FormData();
-    form.set("deckId", deckId);
-    form.set("operationKey", currentOperationKey);
-    form.set("file", currentFile);
-    const operation = (async () => {
-      try {
-        const response = await fetch("/api/media", {
-          method: "POST",
-          credentials: "same-origin",
-          body: form,
-          signal: controller.signal,
-        });
-        const body = await response.json() as ImportDescriptor & {
-          readonly error?: { readonly code?: string };
-        };
-        if (!response.ok) throw new Error(body.error?.code ?? "MEDIA_IMPORT_FAILED");
-        if (!importResponseIsCurrent({
-          mounted: mounted.current,
-          generation: generation.current,
-          currentGeneration,
-          target: target.current,
-          currentTarget,
-        })) return;
-        if (!rememberGraphicMediaDescriptor(body)) throw new Error("MEDIA_IMPORT_FAILED");
-        const latest = latestImage();
-        if (!latest) return;
-        commitPatch(
-          "assetId",
-          true,
-          (current, image) => patchGraphicImageElement(current, image.id, { assetId: body.assetId }),
-          body.assetId,
-        );
-        if (mounted.current && generation.current === currentGeneration) setStatus("success");
-      } catch (error) {
-        if (controller.signal.aborted) return;
-        if (mounted.current && generation.current === currentGeneration) {
-          setStatus("error");
-          setErrorCode(error instanceof Error ? error.message : "MEDIA_IMPORT_FAILED");
-        }
-      }
-    })();
-    await editor.trackOperation(operation);
-  };
+  const { status, errorCode, startImport, cancelImport } = useGraphicImport({
+    deckId,
+    targetKey,
+    cacheRequest: { surface: "editor", slideId: slide.id },
+    disabled,
+    trackOperation: editor.trackOperation,
+    associate: (descriptor) => {
+      const latest = latestImage();
+      if (!latest) return false;
+      commitPatch(
+        "assetId",
+        true,
+        (current, image) => patchGraphicImageElement(current, image.id, {
+          assetId: descriptor.assetId,
+          focal: { x: 0.5, y: 0.5 },
+        }),
+        descriptor.assetId,
+      );
+      return true;
+    },
+  });
 
   return (
     <div className="flex flex-col gap-3">
@@ -275,6 +102,26 @@ export function ImagePropertiesPanel({
           }}
         />
       </label>
+      {(element.assetId || slide.imageId) && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          disabled={disabled}
+          data-remove-image
+          onClick={() => {
+            cancelImport();
+            commitPatch(
+              "assetId",
+              true,
+              (current, image) => patchGraphicImageElement(current, image.id, { assetId: null }),
+              null,
+            );
+          }}
+        >
+          {t("editor.graphic_remove_image")}
+        </Button>
+      )}
       {status === "loading" && (
         <div role="status" className="flex items-center gap-2 text-sm text-ink-muted">
           <span>{t("editor.graphic_import_loading")}</span>
@@ -282,11 +129,7 @@ export function ImagePropertiesPanel({
             type="button"
             variant="outline"
             size="sm"
-            onClick={() => {
-              generation.current += 1;
-              abort.current?.abort();
-              setStatus("idle");
-            }}
+            onClick={cancelImport}
           >
             {t("editor.graphic_import_cancel")}
           </Button>
@@ -331,7 +174,6 @@ export function ImagePropertiesPanel({
           <option value="cover">{t("editor.graphic_fit_cover")}</option>
         </select>
       </label>
-      <FocalPointEditor element={element} disabled={disabled} commitPatch={commitPatch} />
     </div>
   );
 }

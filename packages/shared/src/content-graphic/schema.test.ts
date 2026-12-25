@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  GRAPHIC_COORDINATE_LIMIT,
+  GRAPHIC_DIMENSION_LIMIT,
+  GRAPHIC_TECHNICAL_ZONE,
   GraphicValidationError,
   extractPlainText,
   getElementConstraints,
@@ -79,6 +82,13 @@ describe("GraphicContentV1", () => {
     expect(graphic).toEqual(before);
   });
 
+  it("allows negative, off-plan, and larger-than-plan rectangles", () => {
+    const graphic = validGraphic();
+    textElement(graphic, "title").rect = { x: -120, y: -60, width: 1800, height: 1000 };
+    imageElement(graphic, "picture").rect = { x: 1700, y: 950, width: 400, height: 300 };
+    expect(validateGraphic(graphic)).toEqual(graphic);
+  });
+
   it("reports future versions explicitly", () => {
     const future = { ...validGraphic(), schemaVersion: 2 };
     try {
@@ -103,7 +113,8 @@ describe("GraphicContentV1", () => {
     ["record and id mismatch", (graphic: GraphicContentV1) => { textElement(graphic, "title").id = "other"; }],
     ["non-finite coordinates", (graphic: GraphicContentV1) => { textElement(graphic, "title").rect.x = Number.NaN; }],
     ["zero dimensions", (graphic: GraphicContentV1) => { textElement(graphic, "title").rect.width = 0; }],
-    ["out-of-surface rectangles", (graphic: GraphicContentV1) => { textElement(graphic, "title").rect.x = 1599; }],
+    ["excessive coordinates", (graphic: GraphicContentV1) => { textElement(graphic, "title").rect.x = GRAPHIC_COORDINATE_LIMIT + 1; }],
+    ["excessive dimensions", (graphic: GraphicContentV1) => { textElement(graphic, "title").rect.width = GRAPHIC_DIMENSION_LIMIT + 1; }],
     ["URL asset references", (graphic: GraphicContentV1) => { imageElement(graphic, "picture").assetId = "https://example.com/a.png"; }],
     ["non-normalized focal points", (graphic: GraphicContentV1) => { imageElement(graphic, "picture").focal.x = 1.1; }],
   ])("rejects %s", (_label, mutate) => {
@@ -129,14 +140,14 @@ describe("GraphicContentV1", () => {
     expectInvalid(body);
   });
 
-  it("derives column and group constraints without mutation", () => {
+  it("derives technical and group constraints without mutation", () => {
     const graphic = validGraphic();
     const before = structuredClone(graphic);
     const image = getElementConstraints(graphic, "picture");
     const text = getElementConstraints(graphic, "title");
-    expect(image.zone.x).toBe(824);
+    expect(image.zone).toEqual(GRAPHIC_TECHNICAL_ZONE);
     expect(image.operations.ratioLockable).toBe(true);
-    expect(text.zone).toEqual({ x: 64, y: 64, width: 1472, height: 772 });
+    expect(text.zone).toEqual(GRAPHIC_TECHNICAL_ZONE);
     expect(graphic).toEqual(before);
 
     const quote = validGraphic();
@@ -148,7 +159,7 @@ describe("GraphicContentV1", () => {
     quote.elementOrder = ["title"];
     expect(getElementConstraints(quote, "title")).toMatchObject({
       groupId: "quote-group",
-      operations: { move: true, resize: false },
+      operations: { move: true, resize: true },
     });
   });
 });

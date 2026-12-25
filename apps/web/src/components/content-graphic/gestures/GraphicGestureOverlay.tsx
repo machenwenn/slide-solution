@@ -384,7 +384,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
         const rect = logicalRectToClient(viewport, preview?.[item.id] ?? item.rect);
         const selected = item.id === selectedId;
         const editing = item.id === editingId;
-        const interactive = !disabled && !editing;
+        const interactive = !disabled && !editing && item.hitTest !== false;
         return (
           <div
             key={item.id}

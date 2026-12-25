@@ -215,6 +215,25 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   // QR + domain + /play + PIN, bottom-right reactions with their totals. Join
   // stays possible in any live phase (rejected once ended).
   const joinText = joinUrl.replace(/^https?:\/\//, "").replace(/\?.*$/, "");
+  const graphicLive = slide &&
+    (state.phase === "show" || state.phase === "locked" || state.phase === "reveal") &&
+    slide.type === "content" &&
+    typeof slide.data === "object" && slide.data !== null &&
+    "graphic" in slide.data && slide.data.graphic !== undefined;
+  const liveSlide = slide
+    ? slideComponents
+      ? (
+          <slideComponents.projector
+            slide={slide}
+            state={state}
+            phase={state.phase}
+            results={results}
+            leaderboard={leaderboard}
+            slideEvent={slideEvent}
+          />
+        )
+      : <UnknownSlide slide={slide} />
+    : null;
   return (
     <main
       data-testid="projector-main"
@@ -302,58 +321,64 @@ export default function ProjectorClient({ pin }: { pin: string }) {
           </div>
         </>
       )}
-      <AnimatedContent
-        key={`${state.phase}:${slide?.id ?? "none"}`}
-        className="flex flex-1 flex-col items-center justify-center overflow-y-auto p-4 pb-28 pt-20 text-center sm:p-8 sm:pb-28 sm:pt-20"
-        distance={28}
-        duration={0.45}
-      >
-      {(state.phase === "show" || state.phase === "locked" || state.phase === "reveal") &&
-        slide && (
-          <>
-            {slideComponents ? (
-              <slideComponents.projector
-                slide={slide}
-                state={state}
-                phase={state.phase}
-                results={results}
-                leaderboard={leaderboard}
-                slideEvent={slideEvent}
-              />
-            ) : (
-              <UnknownSlide slide={slide} />
-            )}
-            {state.phase === "locked" && (
-              <p className="mt-8 text-xl text-ink-muted">{t("s.answers_closed")}</p>
-            )}
-          </>
-        )}
-
-      {state.phase === "leaderboard" && leaderboard && (
+      {graphicLive ? (
         <>
-          <h1 className="text-4xl font-bold text-ink">{t("s.leaderboard")}</h1>
-          <AnimatedList
-            className="mt-6 flex w-full max-w-xl flex-col gap-2"
-            items={leaderboard.entries}
-            getKey={(e) => e.participantId}
-            animation="slide"
-            stagger={0.06}
-            renderItem={(e) => (
-              <div className="flex justify-between rounded-card border border-line bg-surface px-4 py-3 text-2xl text-ink">
-                <span>
-                  {e.rank}. {e.displayName}
-                </span>
-                <span data-testid="leaderboard-score" className="font-mono">
-                  <CountUp to={e.score} duration={1} />
-                </span>
-              </div>
-            )}
-          />
+          <div
+            key={`${state.phase}:${slide?.id ?? "none"}`}
+            data-projector-graphic-layer
+            className="absolute inset-0 overflow-hidden"
+          >
+            {liveSlide}
+          </div>
+          {state.phase === "locked" && (
+            <p className="absolute bottom-24 left-1/2 z-10 -translate-x-1/2 rounded bg-surface/80 px-3 py-1 text-xl text-ink-muted">
+              {t("s.answers_closed")}
+            </p>
+          )}
         </>
-      )}
+      ) : (
+        <AnimatedContent
+          key={`${state.phase}:${slide?.id ?? "none"}`}
+          className="flex flex-1 flex-col items-center justify-center overflow-y-auto p-4 pb-28 pt-20 text-center sm:p-8 sm:pb-28 sm:pt-20"
+          distance={28}
+          duration={0.45}
+        >
+          {(state.phase === "show" || state.phase === "locked" || state.phase === "reveal") &&
+            slide && (
+              <>
+                {liveSlide}
+                {state.phase === "locked" && (
+                  <p className="mt-8 text-xl text-ink-muted">{t("s.answers_closed")}</p>
+                )}
+              </>
+            )}
 
-      {state.phase === "ended" && <p className="text-4xl font-bold text-ink">{t("s.thanks")}</p>}
-      </AnimatedContent>
+          {state.phase === "leaderboard" && leaderboard && (
+            <>
+              <h1 className="text-4xl font-bold text-ink">{t("s.leaderboard")}</h1>
+              <AnimatedList
+                className="mt-6 flex w-full max-w-xl flex-col gap-2"
+                items={leaderboard.entries}
+                getKey={(e) => e.participantId}
+                animation="slide"
+                stagger={0.06}
+                renderItem={(e) => (
+                  <div className="flex justify-between rounded-card border border-line bg-surface px-4 py-3 text-2xl text-ink">
+                    <span>
+                      {e.rank}. {e.displayName}
+                    </span>
+                    <span data-testid="leaderboard-score" className="font-mono">
+                      <CountUp to={e.score} duration={1} />
+                    </span>
+                  </div>
+                )}
+              />
+            </>
+          )}
+
+          {state.phase === "ended" && <p className="text-4xl font-bold text-ink">{t("s.thanks")}</p>}
+        </AnimatedContent>
+      )}
     </main>
   );
 }

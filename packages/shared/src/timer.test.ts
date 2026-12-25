@@ -4,6 +4,7 @@ import {
   SLIDE_TIMER_MAX_SECONDS,
   SLIDE_TIMER_MIN_SECONDS,
   effectiveSlideTimer,
+  hasSlideTimer,
   slideTimerSchema,
 } from "./timer";
 
@@ -35,14 +36,24 @@ describe("slideTimerSchema", () => {
 });
 
 describe("effectiveSlideTimer", () => {
-  it.each(["quiz", "poll", "wordcloud", "opentext", "content"])("normalizes %s", (type) => {
+  it.each(["pickanswer", "poll", "wordcloud", "opentext"])("normalizes %s", (type) => {
     expect(effectiveSlideTimer(type, null)).toBe(10);
     expect(effectiveSlideTimer(type, 4)).toBe(10);
     expect(effectiveSlideTimer(type, 5)).toBe(5);
     expect(effectiveSlideTimer(type, 300)).toBe(300);
   });
 
-  it.each(["spinner", "leaderboard"])("keeps %s untimed", (type) => {
+  it.each(["content", "spinner", "leaderboard"])("keeps %s untimed", (type) => {
     expect(effectiveSlideTimer(type, 10)).toBeNull();
+    expect(effectiveSlideTimer(type, null)).toBeNull();
+  });
+
+  it("keeps quiz and other interactive timers unchanged", () => {
+    for (const type of ["pickanswer", "truefalse", "shortanswer", "correctorder", "matchpairs", "poll", "wordcloud", "opentext"]) {
+      expect(hasSlideTimer(type)).toBe(true);
+    }
+    for (const type of ["content", "spinner", "leaderboard"]) {
+      expect(hasSlideTimer(type)).toBe(false);
+    }
   });
 });

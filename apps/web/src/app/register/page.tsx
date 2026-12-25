@@ -8,6 +8,7 @@ import { useState, type ChangeEvent, type SyntheticEvent } from "react";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { PasswordInput } from "@/components/auth/password-input";
 import { trpc } from "@/lib/trpc";
+import { clearGraphicMediaDescriptorCache } from "@/components/content-graphic/media-resolver";
 
 import { t } from "@slide-solution/shared";
 import { Button, Field, Input, useLocale } from "@slide-solution/ui";
@@ -26,6 +27,7 @@ export default function RegisterPage() {
 
   const mutation = trpc.auth.register.useMutation({
     onSuccess: () => {
+      clearGraphicMediaDescriptorCache();
       router.push("/profile");
       router.refresh();
     },

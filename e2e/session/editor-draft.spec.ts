@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { PrismaClient } from "@prisma/client";
 
 import { createDeckWithSlide, registerHost } from "../support/test-utils";
 
@@ -77,9 +78,11 @@ test("an emptied duration stays invalid, recoverable and is never saved as zero"
   const host = await registerHost(browser, "draft-timer");
   await createDeckWithSlide(host, "content", "Timer deck");
   await addSlideOfType(host, "truefalse");
+  await addSlideOfType(host, "pickanswer");
 
   const writes = watchWrites(host);
   await host.reload();
+  await slideRows(host).nth(3).click();
   const timer = host.getByRole("spinbutton", { name: /Duration/ });
   await expect(timer).toBeVisible();
   await expect(timer).toHaveValue("10");
@@ -95,7 +98,7 @@ test("an emptied duration stays invalid, recoverable and is never saved as zero"
   // The empty text survives slide navigation (the draft keeps it).
   const rows = slideRows(host);
   await rows.nth(1).click();
-  await rows.nth(0).click();
+  await rows.nth(3).click();
   await expect(timer).toHaveValue("");
 
   // Retyping the confirmed value cleans the entity without any write (A→B→A).
@@ -103,6 +106,45 @@ test("an emptied duration stays invalid, recoverable and is never saved as zero"
   await expect(host.getByText("All changes saved")).toBeVisible();
   await host.waitForTimeout(1200);
   expect(writes).toEqual([]);
+});
+
+test("content hides duration, opens legacy values without writes, and normalizes the next edit", async ({ browser }) => {
+  const host = await registerHost(browser, "draft-content-no-timer");
+  await createDeckWithSlide(host, "content", "Content without timer");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  const slideId = await host.locator("[data-slide-row]").first().getAttribute("data-slide-row");
+  if (!slideId) throw new Error("Missing content slide");
+  const deckId = new URL(host.url()).pathname.split("/").pop();
+  const prisma = new PrismaClient();
+  try {
+    await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
+    await prisma.slide.update({ where: { id: slideId }, data: { timerSeconds: 45 } });
+    const writes = watchWrites(host);
+    await host.reload();
+    await expect(host.getByRole("textbox", { name: "Body" })).toBeVisible();
+    await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
+    await expect(host.locator("[data-slide-row]").first().getByText("45s", { exact: true })).toHaveCount(0);
+    await host.waitForTimeout(1200);
+    expect(writes).toEqual([]);
+
+    await host.getByRole("button", { name: "Present", exact: true }).click();
+    await expect(host).toHaveURL(/\/host\/\d{6}$/);
+    await host.getByRole("button", { name: "Start", exact: true }).click();
+    await expect(host.getByRole("button", { name: "Next", exact: true })).toBeVisible();
+    await expect(host.getByText(/— \d+s left/)).toHaveCount(0);
+    expect((await prisma.slide.findUniqueOrThrow({ where: { id: slideId } })).timerSeconds).toBe(45);
+
+    await host.goto(`/presentations/${deckId}`);
+    await expect(host.getByRole("textbox", { name: "Body" })).toBeVisible();
+    const saved = host.waitForResponse((response) =>
+      response.url().includes("decks.updateSlide") && response.ok(),
+    );
+    await host.getByRole("textbox", { name: "Body" }).fill("Normalized content");
+    await saved;
+    expect((await prisma.slide.findUniqueOrThrow({ where: { id: slideId } })).timerSeconds).toBeNull();
+  } finally {
+    await prisma.$disconnect();
+  }
 });
 
 test("a save never remounts the fields: focus and cursor survive", async ({ browser }) => {
@@ -751,10 +793,11 @@ test("a deleted slide with an invalid draft is restored from its last valid repr
   await saved;
   await expect(host.getByText("All changes saved")).toBeVisible();
 
-  // Empty the duration: a momentarily invalid draft, kept locally.
-  const timer = host.getByRole("spinbutton", { name: /Duration/ });
-  await timer.fill("");
+  // An over-limit body is a momentarily invalid draft, kept locally.
+  const invalidBody = "x".repeat(5001);
+  await body.fill(invalidBody);
   await expect(host.getByText("Some fields need attention")).toBeVisible();
+  await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
 
   // Delete the slide while the draft is invalid (the unconfirmed draft
   // requires an explicit confirmation, accepted here).
@@ -769,8 +812,8 @@ test("a deleted slide with an invalid draft is restored from its last valid repr
   await pressAndSettle(host, "Control+z", "decks.restoreSlide");
   await expect(rows).toHaveCount(1);
   await rows.nth(0).click();
-  await expect(host.getByRole("textbox", { name: "Body" })).toHaveValue("precious");
-  await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveValue("");
+  await expect(host.getByRole("textbox", { name: "Body" })).toHaveValue(invalidBody);
+  await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
   await expect(host.getByText("Some fields need attention")).toBeVisible();
 });
 

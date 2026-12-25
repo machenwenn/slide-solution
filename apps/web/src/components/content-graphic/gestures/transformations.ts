@@ -56,12 +56,10 @@ function viewportScale(viewport: GestureViewport): GesturePoint {
   assertPositive(logicalSize.width, "Logical width");
   assertPositive(logicalSize.height, "Logical height");
   assertRect(content, "Displayed content");
-  const scaleX = content.width / logicalSize.width;
-  const scaleY = content.height / logicalSize.height;
-  if (Math.abs(scaleX - scaleY) > 1e-9) {
-    throw new RangeError("Displayed content must preserve the logical aspect ratio");
-  }
-  return { x: scaleX, y: scaleY };
+  return {
+    x: content.width / logicalSize.width,
+    y: content.height / logicalSize.height,
+  };
 }
 
 export function clientToLogicalPoint(viewport: GestureViewport, point: GesturePoint): GesturePoint {

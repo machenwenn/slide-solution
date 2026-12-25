@@ -74,7 +74,7 @@ try {
         position: index,
         type: "content",
         data: slideData(index),
-        timerSeconds: 300,
+        timerSeconds: null,
         speakerNotes: null,
         version: 0,
       })),

@@ -17,6 +17,10 @@ function contentData(body: string): SlideData {
   return { type: "content", title: "T", body };
 }
 
+function timedData(body: string): SlideData {
+  return { type: "poll", title: "T", question: body, options: ["A", "B"] };
+}
+
 function slide(id: string, body: string, version = 0): SlideDraftInput {
   return {
     id,
@@ -702,20 +706,21 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
 
   it("indeterminate loss after commit resends the wanted duration (timer channel)", async () => {
     const m = new FakeMutations();
+    const initial = { ...slide("a", "one"), data: timedData("one") };
     const refetch = vi.fn(() =>
       Promise.resolve({
         title: "Deck",
         titleVersion: 0,
-        slides: [{ ...slide("a", "one", 1), timerSeconds: 30 }],
+        slides: [{ ...initial, timerSeconds: 30, version: 1 }],
       }),
     );
-    const store = makeStore(m, undefined, { refetch });
+    const store = makeStore(m, [initial], { refetch });
     const flight = deferred<UpdateSlideResult>();
     m.nextUpdateSlide = flight;
-    store.setSlideData("a", contentData("one"), 30, true);
+    store.setSlideData("a", timedData("one"), 30, true);
     await vi.advanceTimersByTimeAsync(600);
     // Back to the original duration during the send.
-    store.setSlideData("a", contentData("one"), null, true);
+    store.setSlideData("a", timedData("one"), null, true);
     flight.reject(new Error("response lost"));
     await flushMicrotasks(10);
     await flushMicrotasks(10);
@@ -920,10 +925,10 @@ describe("DeckDraftStore React lifecycle and forms (spec commit 2)", () => {
   it("keeps an emptied duration invalid, recoverable and never transforms it to zero", async () => {
     const m = new FakeMutations();
     const store = makeStore(m, [
-      { id: "a", data: contentData("one"), timerSeconds: 30, speakerNotes: null, version: 0 },
+      { id: "a", data: timedData("one"), timerSeconds: 30, speakerNotes: null, version: 0 },
     ]);
     // The user clears the duration field: raw text stays empty.
-    store.setSlideData("a", contentData("one"), null, false, "");
+    store.setSlideData("a", timedData("one"), null, false, "");
     const draft = store.getSnapshot().slides.a;
     expect(draft?.timerText).toBe("");
     expect(draft?.timerSeconds).toBeNull();
@@ -934,17 +939,17 @@ describe("DeckDraftStore React lifecycle and forms (spec commit 2)", () => {
     // The empty text survives (slide navigation re-reads the draft).
     expect(store.getSnapshot().slides.a?.timerText).toBe("");
     // Retyping the confirmed value cleans the entity without any write (A→B→A).
-    store.setSlideData("a", contentData("one"), 30, true, "30");
+    store.setSlideData("a", timedData("one"), 30, true, "30");
     expect(store.getSnapshot().slides.a?.dataDirty).toBe(false);
     expect(store.getSnapshot().slides.a?.status).toBe("saved");
     await vi.advanceTimersByTimeAsync(2000);
     expect(m.updateSlideCalls).toHaveLength(0);
   });
 
-  it("derives the displayed duration for legacy slides saved without one", async () => {
+  it("derives timed defaults while legacy content durations stay hidden and unchanged on open", async () => {
     const m = new FakeMutations();
     const store = makeStore(m, [
-      { id: "a", data: contentData("one"), timerSeconds: null, speakerNotes: null, version: 0 },
+      { id: "a", data: timedData("one"), timerSeconds: null, speakerNotes: null, version: 0 },
       {
         id: "b",
         data: { type: "spinner", title: "Wheel" },
@@ -952,16 +957,32 @@ describe("DeckDraftStore React lifecycle and forms (spec commit 2)", () => {
         speakerNotes: null,
         version: 0,
       },
+      { id: "c", data: contentData("legacy"), timerSeconds: 45, speakerNotes: null, version: 0 },
     ]);
-    // Timed type: the effective default is displayed; no-timer type: empty.
     expect(store.getSnapshot().slides.a?.timerText).toBe("10");
     expect(store.getSnapshot().slides.b?.timerText).toBe("");
-    // First valid edit of another field persists the effective duration
-    // (the server rejects a null duration for timed slides).
-    store.setSlideData("a", { type: "content", title: "Renamed", body: "one" }, 10, true, "10");
+    expect(store.getSnapshot().slides.c?.timerText).toBe("");
+    await vi.advanceTimersByTimeAsync(600);
+    expect(m.updateSlideCalls).toHaveLength(0);
+    store.setSlideData("a", timedData("renamed"), 10, true, "10");
     await vi.advanceTimersByTimeAsync(600);
     expect(m.updateSlideCalls).toHaveLength(1);
     expect(m.updateSlideCalls[0]?.timerSeconds).toBe(10);
+  });
+
+  it("normalizes a legacy content duration on the next business edit", async () => {
+    const m = new FakeMutations();
+    const store = makeStore(m, [
+      { id: "a", data: contentData("one"), timerSeconds: 45, speakerNotes: null, version: 0 },
+    ]);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(m.updateSlideCalls).toHaveLength(0);
+    store.setSlideData("a", contentData("edited"), 45, true, "45");
+    expect(store.getSnapshot().slides.a?.timerSeconds).toBeNull();
+    expect(store.getSnapshot().slides.a?.timerText).toBe("");
+    await vi.advanceTimersByTimeAsync(600);
+    expect(m.updateSlideCalls).toHaveLength(1);
+    expect(m.updateSlideCalls[0]?.timerSeconds).toBeNull();
   });
 
   it("produces zero writes when re-emitting unchanged values in any key order", async () => {
@@ -983,7 +1004,7 @@ describe("DeckDraftStore React lifecycle and forms (spec commit 2)", () => {
     expect(store.getSnapshot().globalStatus).toBe("saved");
   });
 
-  it("applies an explicit conflict reload to data, note and duration immediately", () => {
+  it("applies an explicit conflict reload to data, note and legacy duration immediately", () => {
     const m = new FakeMutations();
     const store = makeStore(m, [
       {
@@ -1014,7 +1035,7 @@ describe("DeckDraftStore React lifecycle and forms (spec commit 2)", () => {
     const draft = store.getSnapshot().slides.a;
     expect(draft?.data).toEqual(contentData("server"));
     expect(draft?.timerSeconds).toBe(45);
-    expect(draft?.timerText).toBe("45");
+    expect(draft?.timerText).toBe("");
     expect(draft?.speakerNotes).toBe("server note");
     expect(draft?.version).toBe(9);
     expect(draft?.dataDirty).toBe(false);
@@ -1203,14 +1224,14 @@ describe("getDocument (V1 contract projection, spec commit 2)", () => {
 
   it("returns null while a value is invalid (raw input stays in the draft)", () => {
     const m = new FakeMutations();
-    const store = makeStore(m);
+    const store = makeStore(m, [{ ...slide("a", "one"), data: timedData("one") }]);
     // An emptied duration is invalid raw input: the draft keeps it, the
     // validated document is unavailable and the launch stays blocked.
-    store.setSlideData("a", contentData("one"), null, false, "");
+    store.setSlideData("a", timedData("one"), null, false, "");
     expect(store.getSnapshot().slides.a?.valid).toBe(false);
     expect(store.getDocument()).toBeNull();
     // Correcting the value makes the document available again.
-    store.setSlideData("a", contentData("one"), 30, true, "30");
+    store.setSlideData("a", timedData("one"), 30, true, "30");
     expect(store.getDocument()).not.toBeNull();
   });
 
@@ -1223,17 +1244,17 @@ describe("getDocument (V1 contract projection, spec commit 2)", () => {
 
   it("tracks the last valid representation while a draft is invalid (spec commit 6)", () => {
     const m = new FakeMutations();
-    const store = makeStore(m);
+    const store = makeStore(m, [{ ...slide("a", "one"), data: timedData("one") }]);
     // A valid edit becomes the last valid representation.
-    store.setSlideData("a", contentData("valid edit"), 30, true, "30");
+    store.setSlideData("a", timedData("valid edit"), 30, true, "30");
     let draft = store.getSnapshot().slides.a;
-    expect(draft?.lastValidData).toEqual(contentData("valid edit"));
+    expect(draft?.lastValidData).toEqual(timedData("valid edit"));
     expect(draft?.lastValidTimerSeconds).toBe(30);
     // A momentarily invalid draft does NOT replace it.
-    store.setSlideData("a", contentData("valid edit"), null, false, "");
+    store.setSlideData("a", timedData("valid edit"), null, false, "");
     draft = store.getSnapshot().slides.a;
     expect(draft?.valid).toBe(false);
-    expect(draft?.lastValidData).toEqual(contentData("valid edit"));
+    expect(draft?.lastValidData).toEqual(timedData("valid edit"));
     expect(draft?.lastValidTimerSeconds).toBe(30);
     expect(draft?.lastValidTimerText).toBe("30");
     // A valid note is tracked independently of an invalid data channel.

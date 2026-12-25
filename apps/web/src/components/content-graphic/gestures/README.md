@@ -4,10 +4,10 @@
 
 `GraphicGestureOverlay` is a controlled React layer. It has no store, slide-model, image-geometry, socket, or persistence dependency.
 
-- `items`: ordered from bottom to top. Each item contains `id`, logical `rect`, logical `zone`, minimum dimensions, optional `groupId`, and `operations`. Later items win overlap.
+- `items`: ordered from bottom to top. Each item contains `id`, logical `rect`, technical `zone`, minimum dimensions, optional `groupId`, and `operations`. Later items win overlap. `hitTest: false` keeps an item visible without intercepting pointers or focus.
 - `selectedId`, `disabled`, and `editingId`: controlled selection and interaction state. Editing and disabled zones do not intercept pointers or focus.
-- `viewport`: `logicalSize` plus the actual displayed `content` rectangle in CSS pixels, excluding letterbox bands. Uniform aspect ratio is required.
-- `scopeId`: slide identity. Changing it cancels an active gesture without a commit.
+- `viewport`: `logicalSize` plus the actual displayed `content` rectangle in CSS pixels, excluding letterbox bands. Horizontal and vertical scales are converted independently to tolerate real rectangle rounding.
+- `scopeId`: slide identity. Changing it or the viewport cancels an active gesture without a commit.
 - `lockRatio`: optional frame-ratio lock for pointer resizing. Keyboard resizing remains in D's properties panel.
 - `labels`: accessible background, element, edit, and resize-handle labels supplied by the caller.
 - `onSelect(id | null)`: selection changed.
@@ -37,8 +37,8 @@ const fixture = createGraphicGestureFixture();
 />;
 ```
 
-`createGraphicGestureFixture()` returns a fresh two-item grouped-quote fixture and an 800×450 viewport with a 100×50 origin offset. D must map A's `getElementConstraints` results into `GestureItem` and keep temporary gestures outside the document.
+`createGraphicGestureFixture()` returns a fresh two-item grouped-quote fixture and an 800×450 viewport with a 100×50 origin offset. The application maps `getElementConstraints` results into `GestureItem`, uses the shared technical zone rather than the former column bounds, and keeps temporary gestures outside the document.
 
 ## Verification
 
-See `VERIFICATION.md`. Real integration with A's renderer and D's store, text-editing hit testing, physical mobile devices, and comparisons on actual application screens remain D work.
+See `VERIFICATION.md` for the historical controlled-layer proof. Real renderer/store integration, text-editing hit testing, off-plan pointer/keyboard/numeric equivalence, slow-drop launch, and actual editor/projector/player screens are covered by the graphic suites and `docs/recette/free-content-layout-acceptance.md`. Physical mobile devices and Safari remain explicit limits.

@@ -39,6 +39,18 @@ describe("applyHostIntent", () => {
     expect(r.effects).toContainEqual({ type: "timer", endsAt: NOW + 30_000 });
   });
 
+  it("start ignores a legacy content duration and never auto-locks it", () => {
+    const content = room({
+      slides: [{ id: "content", position: 0, type: "content", timerSeconds: 30 }],
+    });
+    const started = applyHostIntent(content, "start", NOW);
+    expect(started.ok).toBe(true);
+    if (!started.ok) return;
+    expect(started.state.phaseEndsAt).toBeNull();
+    expect(started.effects).toContainEqual({ type: "timer_clear" });
+    expect(applyHostIntent(started.state, "tick", NOW + 30_000).ok).toBe(false);
+  });
+
   it("start is rejected when already running or deck empty", () => {
     expect(applyHostIntent(room({ status: "running", phase: "show" }), "start", NOW).ok).toBe(false);
     expect(applyHostIntent(room({ slides: [] }), "start", NOW).ok).toBe(false);
