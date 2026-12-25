@@ -67,6 +67,7 @@ export function ImagePropertiesPanel({
   const { status, errorCode, startImport, cancelImport } = useGraphicImport({
     deckId,
     targetKey,
+    cacheRequest: { surface: "editor", slideId: slide.id },
     disabled,
     trackOperation: editor.trackOperation,
     associate: (descriptor) => {

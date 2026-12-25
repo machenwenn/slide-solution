@@ -24,6 +24,8 @@ ORDER BY ss."sessionId", ss.position, ss.id;
 
 The same report is available to server callers as `listOrphanedSessionMediaReferences`. Recovery requires a verified backup containing the exact original bytes and metadata. Restore the media with its original id in a transaction, verify its ownership and checksum, then set the matching `SessionSlide.mediaId`. If the bytes cannot be recovered, retain the historical reference and render an explicit unavailable-media fallback. Never erase the session or invent a substitute image.
 
+For legacy metadata completeness, `listMediaMetadataInventory` and `pnpm exec tsx scripts/inspect-media-inventory.mjs` report state, dimensions, MIME, size, storage-key presence, and source/session reference counts. This inventory is read-only, reads no image bytes, and never prints storage keys. Incomplete legacy rows remain unchanged and are refused at launch with `MEDIA_LAUNCH_UNAVAILABLE`; no dimensions are invented and no mass migration or mass file read is performed.
+
 ## Rollback
 
 A rolling application rollback is safe: the previous writer can still use `path` and `ownerDeckId`, while the new columns are nullable or have defaults. Do not roll back the database by restoring the deck cascade, because that can delete media still referenced by frozen sessions. Keep the additive schema and roll back only the application. A full database rollback requires restoring a coordinated backup into a separate environment, not reinstating the destructive foreign key in place.
@@ -69,7 +71,7 @@ Stable error codes include `MEDIA_INVALID_INPUT` (400), `MEDIA_UNSUPPORTED_FORMA
 
 `GET /api/media/{assetId}` uses the same activation locks as import. An authenticated owner reads with the session cookie alone. Historical host access requires `host=1&sessionId=...` and verifies both `GameSession.hostId` and the exact session, so two sessions sharing a PIN are never confused. Public projection requires `pin` and `slideId`, optionally accompanied by an exact `sessionId`; the SQL grant also requires a running session, phase `show`, `locked`, or `reveal`, and `currentSlideIndex = SessionSlide.position`. A media id alone grants no access, and no query selects notes or another slide's data.
 
-`authorizeMediaRead` and `PrismaMediaAccessStore` accept a Prisma transaction client for D's transactional integration. Successful immutable bytes use `Cache-Control: private, max-age=3600, immutable` and `X-Content-Type-Options: nosniff`; errors use `no-store`. The response contains only the authorized MIME type and bytes, never the storage key or a filesystem path. Reads are rate-limited to 120 requests/minute/IP.
+`authorizeMediaRead` and `PrismaMediaAccessStore` accept a Prisma transaction client for D's transactional integration. Session launch deduplicates media IDs and uses one owner-scoped grouped query inside the existing deck/slide-lock transaction; an empty ID list performs no Media query. Single and grouped reads share pure ownership and descriptor validation, and frozen rows are checked against both source-slide identity and `imageId = mediaId`. Successful immutable bytes use `Cache-Control: private, max-age=3600, immutable` and `X-Content-Type-Options: nosniff`; errors use `no-store`. The response contains only the authorized MIME type and bytes, never the storage key or a filesystem path. Reads are rate-limited to 120 requests/minute/IP.
 
 No physical deletion endpoint is provided. `MediaStorage.inventory()` and `listOrphanedSessionMediaReferences()` are read-only reconciliation inputs. Automatic purging remains disabled because frozen sessions, source slides, and Undo restorations can still reference prior bytes.
 
@@ -122,6 +124,7 @@ Run controls against the intended isolated environment and explicit `DATABASE_UR
 pnpm exec prisma migrate status
 pnpm exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
 pnpm exec tsx scripts/smoke-media.mjs
+pnpm exec tsx scripts/inspect-media-inventory.mjs
 find "$MEDIA_STORAGE_DIR" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
 ```
 

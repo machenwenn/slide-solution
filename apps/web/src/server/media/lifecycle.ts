@@ -79,6 +79,17 @@ const mediaRecordSelect = {
   state: true,
 } satisfies Prisma.MediaSelect;
 
+export function validateOwnedMediaRecord(
+  media: MediaRecord | null | undefined,
+  ownerId: string,
+  assetId: string,
+): MediaRecord {
+  if (!media || media.id !== assetId || media.ownerId !== ownerId) {
+    throw new MediaServiceError("MEDIA_NOT_FOUND", "Media not found");
+  }
+  return media;
+}
+
 export async function getOwnedMedia(
   tx: Prisma.TransactionClient,
   ownerId: string,
@@ -88,10 +99,7 @@ export async function getOwnedMedia(
     where: { id: assetId, ownerId },
     select: mediaRecordSelect,
   });
-  if (!media) {
-    throw new MediaServiceError("MEDIA_NOT_FOUND", "Media not found");
-  }
-  return media;
+  return validateOwnedMediaRecord(media, ownerId, assetId);
 }
 
 export async function getOwnedMediaDescriptor(
@@ -100,6 +108,32 @@ export async function getOwnedMediaDescriptor(
   assetId: string,
 ): Promise<MediaDescriptor> {
   return toMediaDescriptor(await getOwnedMedia(tx, ownerId, assetId));
+}
+
+export function toOwnedMediaDescriptors(
+  records: readonly MediaRecord[],
+  ownerId: string,
+  assetIds: readonly string[],
+): Map<string, MediaDescriptor> {
+  const byId = new Map(records.map((record) => [record.id, record]));
+  return new Map([...new Set(assetIds)].map((assetId) => {
+    const media = validateOwnedMediaRecord(byId.get(assetId), ownerId, assetId);
+    return [assetId, toMediaDescriptor(media)] as const;
+  }));
+}
+
+export async function getOwnedMediaDescriptors(
+  tx: Prisma.TransactionClient,
+  ownerId: string,
+  assetIds: readonly string[],
+): Promise<Map<string, MediaDescriptor>> {
+  const uniqueIds = [...new Set(assetIds)];
+  if (uniqueIds.length === 0) return new Map();
+  const records = await tx.media.findMany({
+    where: { id: { in: uniqueIds }, ownerId },
+    select: mediaRecordSelect,
+  });
+  return toOwnedMediaDescriptors(records, ownerId, uniqueIds);
 }
 
 export interface OrphanedSessionMediaReference {
@@ -117,5 +151,38 @@ export async function listOrphanedSessionMediaReferences(
     LEFT JOIN "Media" m ON m.id = ss."mediaId"
     WHERE ss."imageId" IS NOT NULL AND m.id IS NULL
     ORDER BY ss."sessionId", ss.position, ss.id
+  `;
+}
+
+export interface MediaMetadataInventoryRow {
+  readonly id: string;
+  readonly ownerId: string | null;
+  readonly width: number | null;
+  readonly height: number | null;
+  readonly mime: string;
+  readonly size: number;
+  readonly state: string;
+  readonly hasStorageKey: boolean;
+  readonly slideReferences: number;
+  readonly sessionReferences: number;
+}
+
+export async function listMediaMetadataInventory(
+  tx: Prisma.TransactionClient,
+): Promise<MediaMetadataInventoryRow[]> {
+  return tx.$queryRaw<MediaMetadataInventoryRow[]>`
+    SELECT
+      m.id,
+      m."ownerId",
+      m.width,
+      m.height,
+      m.mime,
+      m.size,
+      m.state,
+      (m."storageKey" IS NOT NULL AND btrim(m."storageKey") <> '') AS "hasStorageKey",
+      (SELECT COUNT(*)::int FROM "Slide" s WHERE s."imageId" = m.id) AS "slideReferences",
+      (SELECT COUNT(*)::int FROM "SessionSlide" ss WHERE ss."mediaId" = m.id) AS "sessionReferences"
+    FROM "Media" m
+    ORDER BY m.id
   `;
 }

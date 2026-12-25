@@ -7,6 +7,7 @@ import {
   contentGraphic,
   convertLegacyContentToGraphic,
 } from "../packages/shared/src/index.ts";
+import { listMediaMetadataInventory } from "../apps/web/src/server/media/lifecycle.ts";
 
 const BASE = process.env.SMOKE_URL ?? "http://localhost:3001";
 const prisma = new PrismaClient();
@@ -533,6 +534,45 @@ async function main() {
       JSON.stringify(pendingLaunch.error).includes("MEDIA_LAUNCH_UNAVAILABLE") &&
         (await prisma.gameSession.count({ where: { deckId: pendingDeckId } })) === pendingSessionsBefore,
       pendingLaunch.error,
+    );
+
+    const incompleteMedia = await prisma.media.create({
+      data: {
+        path: "legacy-incomplete-smoke",
+        storageKey: "legacy-incomplete-smoke",
+        mime: "image/png",
+        size: 1,
+        width: null,
+        height: null,
+        state: "ready",
+        ownerId: ownerRecord.id,
+      },
+    });
+    await prisma.slide.update({
+      where: { id: pendingSlide.id },
+      data: {
+        data: graphicWithImage(presetData("text-image"), incompleteMedia.id),
+        imageId: incompleteMedia.id,
+      },
+    });
+    const inventory = await listMediaMetadataInventory(prisma);
+    const incompleteRow = inventory.find((row) => row.id === incompleteMedia.id);
+    check(
+      "read-only inventory reports incomplete legacy metadata without invented dimensions",
+      incompleteRow?.width === null &&
+        incompleteRow.height === null &&
+        incompleteRow.hasStorageKey &&
+        incompleteRow.slideReferences === 1 &&
+        incompleteRow.sessionReferences === 0,
+      incompleteRow,
+    );
+    deck = (await trpcQuery("decks.get", { id: pendingDeckId }, cookie)).data;
+    const incompleteLaunch = await trpc("sessions.create", launchInput(deck), cookie);
+    check(
+      "launch refuses incomplete legacy media and creates no partial session",
+      JSON.stringify(incompleteLaunch.error).includes("MEDIA_LAUNCH_UNAVAILABLE") &&
+        (await prisma.gameSession.count({ where: { deckId: pendingDeckId } })) === pendingSessionsBefore,
+      incompleteLaunch.error,
     );
 
     await restarted.gameSession.update({

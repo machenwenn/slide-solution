@@ -1,9 +1,13 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { currentGraphic, t, type ContentSlideData } from "@slide-solution/shared";
 import { Button } from "@slide-solution/ui";
-import { createGraphicMediaResolver, type GraphicMediaRequest } from "./media-resolver";
+import {
+  clearGraphicMediaDescriptorCache,
+  createGraphicMediaResolver,
+  type GraphicMediaRequest,
+} from "./media-resolver";
 import { ContentGraphicRenderer } from "./render";
 import type { GraphicMediaResolver, GraphicRect } from "./render/types";
 
@@ -33,10 +37,12 @@ export function GraphicContentView({
       return current === assetId ? null : current;
     });
   }, []);
-  const defaultResolver = useMemo(
-    () => createGraphicMediaResolver({ surface, pin, slideId, sessionId }),
+  const request = useMemo<GraphicMediaRequest>(
+    () => ({ surface, pin, slideId, sessionId }),
     [surface, pin, slideId, sessionId],
   );
+  const defaultResolver = useMemo(() => createGraphicMediaResolver(request), [request]);
+  useEffect(() => () => clearGraphicMediaDescriptorCache(request), [request]);
   const resolving = useMemo<GraphicMediaResolver>(
     () => async (assetId, requestedSurface) => {
       try {

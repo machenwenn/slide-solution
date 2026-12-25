@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { importResponseIsCurrent } from "@/lib/graphic-import";
-import { rememberGraphicMediaDescriptor } from "./media-resolver";
+import { rememberGraphicMediaDescriptor, type GraphicMediaRequest } from "./media-resolver";
 
 export interface GraphicImportDescriptor {
   readonly assetId: string;
@@ -16,12 +16,14 @@ export type GraphicImportStatus = "idle" | "loading" | "success" | "error";
 export function useGraphicImport({
   deckId,
   targetKey,
+  cacheRequest,
   disabled,
   trackOperation,
   associate,
 }: {
   deckId: string;
   targetKey: string;
+  cacheRequest: GraphicMediaRequest;
   disabled: boolean;
   trackOperation: <T>(promise: Promise<T>) => Promise<T | null>;
   associate: (descriptor: GraphicImportDescriptor) => boolean;
@@ -86,7 +88,7 @@ export function useGraphicImport({
           target: target.current,
           currentTarget,
         })) return;
-        if (!rememberGraphicMediaDescriptor(body)) throw new Error("MEDIA_IMPORT_FAILED");
+        if (!rememberGraphicMediaDescriptor(body, cacheRequest)) throw new Error("MEDIA_IMPORT_FAILED");
         if (!associate(body)) return;
         if (mounted.current && generation.current === currentGeneration) setStatus("success");
       } catch (error) {

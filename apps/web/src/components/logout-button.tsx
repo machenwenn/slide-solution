@@ -4,6 +4,7 @@ import { t } from "@slide-solution/shared";
 
 import { useRouter } from "next/navigation";
 import { trpc } from "@/lib/trpc";
+import { clearGraphicMediaDescriptorCache } from "@/components/content-graphic/media-resolver";
 import { useLocale } from "@slide-solution/ui";
 
 export function LogoutButton() {
@@ -11,6 +12,7 @@ export function LogoutButton() {
   const router = useRouter();
   const logout = trpc.auth.logout.useMutation({
     onSuccess: () => {
+      clearGraphicMediaDescriptorCache();
       router.push("/login");
       router.refresh();
     },
