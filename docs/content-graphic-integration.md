@@ -46,7 +46,7 @@ A future numeric graphic version is preserved for reading and receives a localiz
 
 ## Edge-to-edge preview and projection
 
-- Graphic editor surfaces have no border, padding, intermediate 1280×720 transform, or nested shrinking. The renderer owns the single logical 1600×900 scale; classic slide types retain their existing preview layout.
+- Graphic editor surfaces share the classic outer frame (`rounded-card`, 1px `border-line`, white background and card shadow), with no padding or intermediate 1280×720 transform inside the graphic content box. The renderer owns the single logical 1600×900 scale; classic slide types retain their existing 1280×720 reference composition inside the same frame.
 - Live graphic projection uses an absolute `inset: 0` visual layer with no margin, padding, or scrollbar. Connected counts, answer counts, timers, QR/PIN, reactions, and locked messages are overlays and never resize the plan. Other slide types and the lobby keep their existing layouts.
 - The renderer paints `graphic.background` across the full available viewport and centers the complete plan with `s = min(W/1600, H/900)`. Proven origins are `(0,0)` at 1920×1080, `(0,96)` with a 1024×576 plan at 1024×768, and `(320,0)` with a 1920×1080 plan at 2560×1080. The plan mask remains active in every format.
 

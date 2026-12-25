@@ -72,6 +72,7 @@ export function GraphicContentView({
         surface={surface}
         temporaryRects={temporaryRects}
         viewportRef={viewportRef}
+        diagnostics={surface !== "thumbnail"}
         onMediaAvailabilityChange={onMediaAvailabilityChange}
         className="h-full w-full"
       />

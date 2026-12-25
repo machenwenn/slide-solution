@@ -34,6 +34,8 @@ export interface ContentGraphicRendererProps {
    *  measure the exact element that projects hit targets instead of
    *  querying the document. */
   readonly viewportRef?: Ref<HTMLDivElement>;
+  /** Decorative thumbnails must not expose active-editor diagnostic hooks. */
+  readonly diagnostics?: boolean;
   readonly className?: string;
   readonly onMediaAvailabilityChange?: (assetId: string, available: boolean) => void;
 }
