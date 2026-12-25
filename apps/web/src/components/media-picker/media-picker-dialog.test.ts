@@ -5,6 +5,7 @@ import { MediaPickerDialog } from "./media-picker-dialog";
 import {
   mediaPickerCallbacksFixture,
   mediaPickerCapabilitiesFixture,
+  mediaPickerFormattersFixture,
   mediaPickerTextsFixture,
 } from "./testing/fixtures";
 import type { MediaPickerCapabilities } from "./types";
@@ -119,12 +120,15 @@ describe("MediaPickerDialog", () => {
     const onClose = vi.fn(mediaPickerCallbacksFixture.onClose);
     const onUpload = vi.fn(mediaPickerCallbacksFixture.onUpload);
     const onAssociate = vi.fn(mediaPickerCallbacksFixture.onAssociate);
+    const onLoadLibrary = vi.fn(mediaPickerCallbacksFixture.onLoadLibrary);
     const markup = renderToStaticMarkup(createElement(MediaPickerDialog, {
       texts: mediaPickerTextsFixture,
       capabilities: mediaPickerCapabilitiesFixture,
       onClose,
       onUpload,
       onAssociate,
+      onLoadLibrary,
+      ...mediaPickerFormattersFixture,
     }));
     expect(markup).toContain("role=\"dialog\"");
     expect(markup).toContain("aria-modal=\"true\"");
@@ -139,5 +143,6 @@ describe("MediaPickerDialog", () => {
     expect(onClose).not.toHaveBeenCalled();
     expect(onUpload).not.toHaveBeenCalled();
     expect(onAssociate).not.toHaveBeenCalled();
+    expect(onLoadLibrary).not.toHaveBeenCalled();
   });
 });

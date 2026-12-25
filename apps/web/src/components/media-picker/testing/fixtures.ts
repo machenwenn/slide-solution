@@ -1,6 +1,7 @@
 import type {
   MediaPickerCallbacks,
   MediaPickerCapabilities,
+  MediaPickerFormatters,
   MediaPickerImage,
   MediaPickerTexts,
 } from "../types";
@@ -23,6 +24,14 @@ export const mediaPickerTextsFixture: MediaPickerTexts = {
   tooLarge: "This image exceeds the size limit",
   emptyLibrary: "You have not imported an image yet",
   emptyLibraryAction: "Upload an image",
+  loadingLibrary: "Loading images…",
+  libraryError: "Your images could not be loaded",
+  showMore: "Show more",
+  endOfLibrary: "No more images",
+  currentImage: "Current image",
+  gifBadge: "GIF",
+  imageUnavailable: "Thumbnail unavailable",
+  retryImage: "Retry thumbnail",
 };
 
 export const mediaPickerCapabilitiesFixture: MediaPickerCapabilities = {
@@ -48,10 +57,27 @@ export const mediaPickerImagesFixture: MediaPickerImage[] = [
     height: 1200,
     createdAt: "2026-12-24T13:15:00.000Z",
   },
+  {
+    assetId: "image-3",
+    mime: "image/gif",
+    width: 640,
+    height: 480,
+    createdAt: "2026-12-23T13:15:00.000Z",
+  },
 ];
+
+export const mediaPickerFormattersFixture: MediaPickerFormatters = {
+  getImageLabel: (image) =>
+    `Image from ${image.createdAt}, ${image.width} × ${image.height}, ${image.mime}`,
+  getThumbnailUrl: (image, attempt) =>
+    `/api/media/${encodeURIComponent(image.assetId)}?thumbnail=320&retry=${attempt}`,
+};
 
 export const mediaPickerCallbacksFixture: MediaPickerCallbacks = {
   onClose: () => undefined,
   onUpload: () => Promise.resolve(mediaPickerImageFixture),
   onAssociate: () => Promise.resolve(),
+  onLoadLibrary: (cursor) => Promise.resolve(cursor === null
+    ? { items: mediaPickerImagesFixture.slice(0, 2), nextCursor: "page-2" }
+    : { items: mediaPickerImagesFixture.slice(2), nextCursor: null }),
 };
