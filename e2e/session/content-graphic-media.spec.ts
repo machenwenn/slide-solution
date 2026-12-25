@@ -30,8 +30,7 @@ interface DeckResponse {
   slides: DeckSlide[];
 }
 
-async function readDeck(host: Page): Promise<DeckResponse> {
-  const deckId = new URL(host.url()).pathname.split("/").pop();
+async function readDeck(host: Page, deckId = new URL(host.url()).pathname.split("/").pop()): Promise<DeckResponse> {
   const cookies = await host.context().cookies();
   const cookie = cookies.map((entry) => `${entry.name}=${entry.value}`).join("; ");
   const input = encodeURIComponent(JSON.stringify({ "0": { json: { id: deckId } } }));
@@ -369,4 +368,63 @@ test("present waits for an in-flight import and launches the associated image", 
   await expect(host).toHaveURL(/\/presentations\/[^/]+$/);
   release();
   await expect(host).toHaveURL(/\/host\/\d{6}$/, { timeout: 20_000 });
+});
+
+test("deleting the target slide unmounts the import without a late association", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-media-delete");
+  await createDeckWithSlide(host, "content", "Graphic media delete");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addTextImage(host);
+  const deckId = (await readDeck(host)).id;
+  let release = () => undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let fetched = () => undefined;
+  const fetchedGate = new Promise<void>((resolve) => { fetched = resolve; });
+  await host.route("**/api/media", async (route) => {
+    if (await continueUnlessPost(route)) return;
+    fetched();
+    await gate;
+    await route.continue().catch(() => undefined);
+  });
+  const writes: string[] = [];
+  host.on("request", (request) => {
+    if (request.url().includes("decks.updateSlide")) writes.push(request.url());
+  });
+  await host.locator("[data-import-image]").setInputFiles(PHOTO_A);
+  await fetchedGate;
+  const deleted = host.waitForResponse((response) => response.url().includes("decks.deleteSlide") && response.ok());
+  await host.getByRole("button", { name: "Delete", exact: true }).nth(1).click();
+  await deleted;
+  release();
+  await host.waitForTimeout(500);
+  const deck = await readDeck(host, deckId);
+  expect(deck.slides).toHaveLength(1);
+  expect(deck.slides[0]?.data.graphic).toBeUndefined();
+  expect(writes).toEqual([]);
+});
+
+test("back waits for an in-flight import and preserves its association", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-media-back");
+  await createDeckWithSlide(host, "content", "Graphic media back");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addTextImage(host);
+  const deckId = (await readDeck(host)).id;
+  let release = () => undefined;
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  let fetched = () => undefined;
+  const fetchedGate = new Promise<void>((resolve) => { fetched = resolve; });
+  await host.route("**/api/media", async (route) => {
+    if (await continueUnlessPost(route)) return;
+    fetched();
+    await gate;
+    await route.continue().catch(() => undefined);
+  });
+  await host.locator("[data-import-image]").setInputFiles(PHOTO_A);
+  await fetchedGate;
+  await host.getByRole("button", { name: "Back to my decks", exact: true }).click();
+  await host.waitForTimeout(300);
+  expect(host.url()).toContain(`/presentations/${deckId}`);
+  release();
+  await expect(host).toHaveURL(/\/presentations$/, { timeout: 20_000 });
+  expect((await readDeck(host, deckId)).slides[1]?.imageId).toBeTruthy();
 });
