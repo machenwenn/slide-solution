@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { opaqueIdSchema } from "../input-limits";
 import type { SlideTypeDefinition } from "./types";
 
 const titleField = z.string().trim().max(200).default("");
@@ -51,7 +52,7 @@ export interface SpinResultPayload {
 
 /** Payload of the host action "spin_remove" (exclude a participant from future spins). */
 export const spinRemoveActionSchema = z.object({
-  participantId: z.string().min(1),
+  participantId: opaqueIdSchema,
 });
 export type SpinRemoveActionPayload = z.infer<typeof spinRemoveActionSchema>;
 

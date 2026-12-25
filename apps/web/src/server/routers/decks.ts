@@ -8,6 +8,9 @@ import {
   effectiveSlideTimer,
   hasSlideTimer,
   normalizeSpeakerNote,
+  opaqueIdSchema,
+  operationKeySchema,
+  PRESENTATION_SLIDES_MAX,
   SLIDE_TYPES,
   deckTitleSchema,
   getSlideDefinition,
@@ -31,7 +34,8 @@ import { getMediaLibraryCapabilities } from "../media/library/capabilities";
 import { getOwnedMediaDescriptor, MediaServiceError } from "../media/lifecycle";
 import { protectedProcedure, router } from "../trpc";
 
-const idSchema = z.object({ id: z.string().min(1) });
+const idSchema = z.object({ id: opaqueIdSchema });
+const positionSchema = z.number().int().min(0).max(PRESENTATION_SLIDES_MAX - 1);
 // Title bounds come from packages/shared (deckTitleSchema) so the editor UI
 // and this API enforce the same rule.
 const titleSchema = deckTitleSchema;
@@ -217,7 +221,7 @@ function assertMediaConcordance(data: SlideData, imageId: string | null): void {
 export const decksRouter = router({
   // Ownership is checked in the delete statement. Session snapshots survive.
   delete: protectedProcedure
-    .input(z.object({ id: z.string().min(1) }))
+    .input(idSchema)
     .mutation(async ({ ctx, input }) => {
       const result = await prisma.deck.deleteMany({
         where: { id: input.id, ownerId: ctx.user.id },
@@ -283,7 +287,7 @@ export const decksRouter = router({
         structureVersion: versionSchema,
         // Idempotency key (spec commit 5): reused when the same send is
         // retried after a lost response.
-        operationKey: z.string().min(1),
+        operationKey: operationKeySchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -378,8 +382,8 @@ export const decksRouter = router({
   updateSlide: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
-        slideId: z.string().min(1),
+        deckId: opaqueIdSchema,
+        slideId: opaqueIdSchema,
         data: slideDataSchema,
         timerSeconds: slideTimerSchema.nullish(),
         imageId: assetIdSchema.nullish(),
@@ -437,8 +441,8 @@ export const decksRouter = router({
   updateSpeakerNote: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
-        slideId: z.string().min(1),
+        deckId: opaqueIdSchema,
+        slideId: opaqueIdSchema,
         note: speakerNoteSchema.nullable(),
         version: versionSchema,
       }),
@@ -475,9 +479,9 @@ export const decksRouter = router({
   restoreSlide: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
+        deckId: opaqueIdSchema,
         structureVersion: versionSchema,
-        position: z.number().int().min(0),
+        position: positionSchema,
         type: z.enum(SLIDE_TYPES),
         data: slideDataSchema,
         timerSeconds: slideTimerSchema.nullish(),
@@ -485,7 +489,7 @@ export const decksRouter = router({
         // Stable media reference (V1 contract), preserved through
         // restorations. Never a URL, path or inline bytes.
         imageId: assetIdSchema.nullish(),
-        operationKey: z.string().min(1),
+        operationKey: operationKeySchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -571,10 +575,10 @@ export const decksRouter = router({
   deleteSlides: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
-        slideIds: z.array(z.string().min(1)).min(1),
+        deckId: opaqueIdSchema,
+        slideIds: z.array(opaqueIdSchema).min(1).max(PRESENTATION_SLIDES_MAX),
         structureVersion: versionSchema,
-        operationKey: z.string().min(1),
+        operationKey: operationKeySchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -626,13 +630,13 @@ export const decksRouter = router({
   restoreSlides: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
+        deckId: opaqueIdSchema,
         structureVersion: versionSchema,
-        operationKey: z.string().min(1),
+        operationKey: operationKeySchema,
         slides: z
           .array(
             z.object({
-              position: z.number().int().min(0),
+              position: positionSchema,
               type: z.enum(SLIDE_TYPES),
               data: slideDataSchema,
               timerSeconds: slideTimerSchema.nullish(),
@@ -640,7 +644,8 @@ export const decksRouter = router({
               imageId: assetIdSchema.nullish(),
             }),
           )
-          .min(1),
+          .min(1)
+          .max(PRESENTATION_SLIDES_MAX),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -751,10 +756,10 @@ export const decksRouter = router({
   deleteSlide: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
-        slideId: z.string().min(1),
+        deckId: opaqueIdSchema,
+        slideId: opaqueIdSchema,
         structureVersion: versionSchema,
-        operationKey: z.string().min(1),
+        operationKey: operationKeySchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -797,11 +802,11 @@ export const decksRouter = router({
   moveSlide: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
-        slideId: z.string().min(1),
-        toIndex: z.number().int().min(0),
+        deckId: opaqueIdSchema,
+        slideId: opaqueIdSchema,
+        toIndex: positionSchema,
         structureVersion: versionSchema,
-        operationKey: z.string().min(1),
+        operationKey: operationKeySchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {

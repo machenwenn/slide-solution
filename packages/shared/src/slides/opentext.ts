@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { opaqueIdSchema } from "../input-limits";
 import type { SlideTypeDefinition } from "./types";
 
 const titleField = z.string().trim().max(200).default("");
@@ -38,7 +39,7 @@ export interface OpenTextAnswerView {
 
 /** Payload of the host action "highlight" (host picks an answer to spotlight). */
 export const highlightActionSchema = z.object({
-  answerId: z.string().min(1),
+  answerId: opaqueIdSchema,
 });
 export type HighlightActionPayload = z.infer<typeof highlightActionSchema>;
 

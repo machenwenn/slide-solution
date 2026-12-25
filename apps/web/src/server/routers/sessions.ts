@@ -1,7 +1,13 @@
 import { randomInt } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { buildSessionCsv, parseSlideData, pinPayloadSchema } from "@slide-solution/shared";
+import {
+  buildSessionCsv,
+  opaqueIdSchema,
+  parseSlideData,
+  pinPayloadSchema,
+  PRESENTATION_SLIDES_MAX,
+} from "@slide-solution/shared";
 import { parseHistoricalSlideRow } from "../../lib/document-v1-adapter";
 import { prisma } from "../db";
 import { assertGraphicLaunchReady } from "../graphic-writes";
@@ -31,11 +37,14 @@ export const sessionsRouter = router({
   create: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
+        deckId: opaqueIdSchema,
         deckVersion: z.number().int().min(0),
         structureVersion: z.number().int().min(0),
-        slideVersions: z.record(z.string(), z.number().int().min(0)),
-      }),
+        slideVersions: z.record(opaqueIdSchema, z.number().int().min(0)),
+      }).refine(
+        (input) => Object.keys(input.slideVersions).length <= PRESENTATION_SLIDES_MAX,
+        { message: `Presentation exceeds ${PRESENTATION_SLIDES_MAX} slides` },
+      ),
     )
     .mutation(async ({ ctx, input }) => {
       const transactionStarted = process.env.MEDIA_BENCH_TRANSACTION_LOG === "1" ? performance.now() : null;

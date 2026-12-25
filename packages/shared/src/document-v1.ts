@@ -3,6 +3,11 @@ import { z } from "zod";
 import { assetIdSchema, type AssetId } from "./asset-id";
 import { deckTitleSchema } from "./deck";
 import {
+  opaqueIdSchema,
+  PRESENTATION_SLIDES_MAX,
+  presentationSlideIdsSchema,
+} from "./input-limits";
+import {
   contentMediaConcordanceError,
   slideDataSchema,
   type SlideData,
@@ -64,7 +69,7 @@ export interface DocumentState {
   readonly revision: number;
 }
 
-const slideIdSchema = z.string().min(1);
+const slideIdSchema = opaqueIdSchema;
 
 /** One slide of the document. The timer follows the existing rules: timed
  *  types accept null (legacy decks saved without a duration) or an integer
@@ -111,12 +116,19 @@ export const slideDocumentV1Schema = z
 export const presentationDocumentV1Schema = z
   .object({
     schemaVersion: z.literal(1),
-    id: z.string().min(1),
+    id: opaqueIdSchema,
     title: deckTitleSchema,
-    slideOrder: z.array(slideIdSchema),
+    slideOrder: presentationSlideIdsSchema,
     slides: z.record(slideIdSchema, slideDocumentV1Schema),
   })
   .superRefine((doc, ctx) => {
+    if (Object.keys(doc.slides).length > PRESENTATION_SLIDES_MAX) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["slides"],
+        message: `Presentation exceeds ${PRESENTATION_SLIDES_MAX} slides`,
+      });
+    }
     const seen = new Set<string>();
     for (const [index, id] of doc.slideOrder.entries()) {
       if (seen.has(id)) {

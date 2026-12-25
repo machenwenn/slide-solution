@@ -38,7 +38,7 @@ export type MatchPairsSlideData = z.infer<typeof matchPairsSlideDataObject>;
  * the served answer i was dropped on. i indexes the MASKED answer list.
  */
 export const matchPairsPlayerPayloadSchema = z.object({
-  matches: z.array(z.number().int().min(0)).min(1),
+  matches: z.array(z.number().int().min(0)).min(1).max(MATCH_PAIRS_MAX_PAIRS),
 });
 
 export type MatchPairsPlayerPayload = z.infer<typeof matchPairsPlayerPayloadSchema>;

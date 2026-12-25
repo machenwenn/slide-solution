@@ -5,6 +5,7 @@ import type {
   SessionState,
   StateDiff,
 } from "./session";
+import { opaqueIdSchema } from "./input-limits";
 import { REACTION_TYPES, type ReactionCounts, type ReactionType } from "./reactions";
 import type { SlideAggregate } from "./slides";
 
@@ -61,12 +62,12 @@ export const joinPayloadSchema = z.object({
 export type JoinPayload = z.infer<typeof joinPayloadSchema>;
 
 export const reconnectPayloadSchema = z.object({
-  reconnectToken: z.string().min(1),
+  reconnectToken: z.string().min(1).max(200),
 });
 export type ReconnectPayload = z.infer<typeof reconnectPayloadSchema>;
 
 export const answerPayloadSchema = z.object({
-  slideId: z.string().min(1),
+  slideId: opaqueIdSchema,
   // Validated per slide type against the definition's playerPayloadSchema.
   payload: z.unknown(),
 });
@@ -95,7 +96,7 @@ export type ReactPayload = z.infer<typeof reactPayloadSchema>;
 
 /** Host -> server: remove one participant from the current session. */
 export const hostKickPayloadSchema = z.object({
-  participantId: z.string().min(1),
+  participantId: opaqueIdSchema,
 });
 
 export type HostKickPayload = z.infer<typeof hostKickPayloadSchema>;

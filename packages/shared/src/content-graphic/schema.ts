@@ -92,6 +92,13 @@ export const graphicContentV1Schema = z
   })
   .strict()
   .superRefine((graphic, ctx) => {
+    if (Object.keys(graphic.elements).length > 32) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["elements"],
+        message: "GraphicContentV1 supports at most 32 elements",
+      });
+    }
     const orderedIds = new Set<string>();
     graphic.elementOrder.forEach((id, index) => {
       if (orderedIds.has(id)) {
