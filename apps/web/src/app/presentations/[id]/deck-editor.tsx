@@ -20,6 +20,7 @@ import { useEditorOperations } from "@/components/editor/useEditorOperations";
 import { useEditorHistoryBindings } from "@/components/editor/useEditorHistoryBindings";
 import { usePresentationLaunch } from "@/components/editor/usePresentationLaunch";
 import type { DeckSlide, MobileView } from "@/components/editor/editor-types";
+import type { MediaPickerCapabilities } from "@/components/media-picker/types";
 import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-draft-context";
 import { EffectiveSlideMerge } from "@/lib/effective-slides";
 import { TITLE_KEY } from "@/lib/deck-draft-store";
@@ -79,6 +80,7 @@ function DeckEditorInner({
     version: number;
     structureVersion: number;
     graphicWritesEnabled: boolean;
+    mediaCapabilities: MediaPickerCapabilities;
     slides: unknown[];
   };
 }) {
@@ -195,6 +197,7 @@ function DeckEditorInner({
     writesEnabled: serverDeck.graphicWritesEnabled,
     trackOperation: trackStructural,
     onOpenProperties: openGraphicProperties,
+    mediaCapabilities: serverDeck.mediaCapabilities,
   });
 
   // Changing the selection flushes the valid pending changes of the previous

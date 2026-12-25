@@ -126,18 +126,42 @@ editor.graphic_resize_corner: "Größe ändern: {corner}"
 editor.graphic_invalid: Einige Grafikfelder sind ungültig. Die Werte bleiben lokal erhalten und werden nicht gespeichert.
 editor.graphic_import_image: Bild importieren
 editor.graphic_replace_image: Bild ersetzen
-editor.graphic_remove_image: Bild entfernen
+editor.graphic_remove_image: Bild von der Folie entfernen
 editor.graphic_import_loading: Bild wird importiert…
 editor.graphic_import_cancel: Abbrechen
 editor.graphic_import_retry: Erneut versuchen
 editor.graphic_import_success: Bild zugeordnet.
 editor.graphic_import_error: Import fehlgeschlagen. Das vorherige Bild bleibt erhalten. Bitte erneut versuchen.
 editor.graphic_import_too_large: Die Datei ist zu groß oder ihre Abmessungen überschreiten das Limit.
-editor.graphic_import_unsupported: Verwenden Sie ein statisches PNG-, JPEG- oder WebP-Bild.
+editor.graphic_import_unsupported: Verwenden Sie ein PNG-, JPEG-, WebP- oder GIF-Bild. SVG, APNG und animierte WebP-Dateien werden nicht unterstützt.
 editor.graphic_import_quota: Das Medien-Speicherkontingent ist erreicht.
 editor.graphic_import_rate_limited: Zu viele Importe. Bitte warten Sie vor dem nächsten Versuch.
 editor.graphic_import_in_progress: Dieser Import läuft bereits. Bitte versuchen Sie es gleich erneut.
 editor.graphic_import_unauthorized: Sie haben keinen Zugriff auf dieses Bild.
+editor.media_picker_title: "Bild auswählen"
+editor.media_picker_upload_tab: "Hochladen"
+editor.media_picker_library_tab: "Meine Bilder"
+editor.media_picker_close: "Schließen"
+editor.media_picker_drop_title: "Bild hochladen oder Bilder ablegen"
+editor.media_picker_drop_description: "{formats} · maximal {size} pro Bild"
+editor.media_picker_formats: "PNG, JPEG, WebP oder GIF"
+editor.media_picker_size_unit: "MB"
+editor.media_picker_associating: "Bild wird hinzugefügt…"
+editor.media_picker_multiple_files: "Legen Sie jeweils nur ein Bild ab"
+editor.media_picker_invalid_file: "Wählen Sie eine lokale Bilddatei"
+editor.media_picker_too_many_frames: "Dieses GIF überschreigt das Limit von {frames} Frames."
+editor.media_picker_empty_library: "Sie haben noch kein Bild importiert"
+editor.media_picker_empty_library_action: "Bild hochladen"
+editor.media_picker_loading_library: "Bilder werden geladen…"
+editor.media_picker_library_error: "Ihre Bilder konnten nicht geladen werden. Bitte versuchen Sie es erneut."
+editor.media_picker_show_more: "Mehr anzeigen"
+editor.media_picker_end_of_library: "Keine weiteren Bilder"
+editor.media_picker_current_image: "Aktuelles Bild"
+editor.media_picker_gif_badge: "GIF"
+editor.media_picker_image_unavailable: "Vorschau nicht verfügbar"
+editor.media_picker_retry_image: "Vorschau erneut laden"
+editor.media_picker_read_only: "Sie können Bilder ansehen, aber die Bearbeitung ist deaktiviert."
+editor.media_picker_image_label: "Bild vom {date}, {width} × {height}, {mime}"
 editor.graphic_alt_text: Alternativer Text
 editor.graphic_fit: Bildanpassung
 editor.graphic_fit_contain: Vollständig anzeigen

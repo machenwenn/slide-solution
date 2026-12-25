@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useDeckDraft } from "@/lib/deck-draft-context";
 import type { GraphicEditorContextValue } from "@/lib/graphic-editor-context";
+import type { MediaPickerCapabilities } from "@/components/media-picker/types";
 
 type GraphicTarget = { slideId: string; elementId: string };
 
@@ -11,15 +12,19 @@ export function useGraphicSelection({
   writesEnabled,
   trackOperation,
   onOpenProperties,
+  mediaCapabilities,
 }: {
   selectedSlideId: string | null;
   writesEnabled: boolean;
   trackOperation: <T>(promise: Promise<T>) => Promise<T | null>;
   onOpenProperties: () => void;
+  mediaCapabilities: MediaPickerCapabilities;
 }) {
   const { history } = useDeckDraft();
   const [graphicSelection, setGraphicSelection] = useState<GraphicTarget | null>(null);
   const [graphicEditing, setGraphicEditing] = useState<GraphicTarget | null>(null);
+  const imagePicker = useRef<{ readonly elementId: string; readonly open: () => void } | null>(null);
+  const pendingImagePicker = useRef<string | null>(null);
 
   const selectedGraphicElementId = graphicSelection && graphicSelection.slideId === selectedSlideId
     ? graphicSelection.elementId
@@ -30,6 +35,7 @@ export function useGraphicSelection({
 
   const selectGraphicElement = useCallback((elementId: string | null) => {
     if (elementId && !writesEnabled) return;
+    pendingImagePicker.current = null;
     setGraphicSelection(elementId && selectedSlideId ? { slideId: selectedSlideId, elementId } : null);
     setGraphicEditing(null);
     history.closeGroup();
@@ -37,6 +43,7 @@ export function useGraphicSelection({
 
   const editGraphicElement = useCallback((elementId: string | null) => {
     if (elementId && !writesEnabled) return;
+    pendingImagePicker.current = null;
     setGraphicEditing(elementId && selectedSlideId ? { slideId: selectedSlideId, elementId } : null);
     if (elementId && selectedSlideId) {
       setGraphicSelection({ slideId: selectedSlideId, elementId });
@@ -44,6 +51,28 @@ export function useGraphicSelection({
     }
     history.closeGroup();
   }, [history, onOpenProperties, selectedSlideId, writesEnabled]);
+
+  const registerImagePicker = useCallback((elementId: string, open: () => void) => {
+    imagePicker.current = { elementId, open };
+    if (pendingImagePicker.current === elementId) {
+      pendingImagePicker.current = null;
+      open();
+    }
+    return () => {
+      if (imagePicker.current?.elementId === elementId) imagePicker.current = null;
+    };
+  }, []);
+
+  const openImagePicker = useCallback((elementId: string) => {
+    const current = imagePicker.current;
+    if (current?.elementId === elementId) {
+      pendingImagePicker.current = null;
+      current.open();
+      return;
+    }
+    editGraphicElement(elementId);
+    pendingImagePicker.current = elementId;
+  }, [editGraphicElement]);
 
   const context = useMemo<GraphicEditorContextValue>(() => ({
     slideId: selectedSlideId,
@@ -54,9 +83,15 @@ export function useGraphicSelection({
     editElement: editGraphicElement,
     trackOperation,
     openProperties: onOpenProperties,
+    mediaCapabilities,
+    openImagePicker,
+    registerImagePicker,
   }), [
     editGraphicElement,
+    mediaCapabilities,
     onOpenProperties,
+    openImagePicker,
+    registerImagePicker,
     selectedGraphicEditingId,
     selectedGraphicElementId,
     selectedSlideId,

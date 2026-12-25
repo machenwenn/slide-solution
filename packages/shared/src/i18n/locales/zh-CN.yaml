@@ -126,18 +126,42 @@ editor.graphic_resize_corner: 调整大小：{corner}
 editor.graphic_invalid: 部分图形字段无效。无效值仅保留在本地，不会保存。
 editor.graphic_import_image: 导入图片
 editor.graphic_replace_image: 替换图片
-editor.graphic_remove_image: 移除图片
+editor.graphic_remove_image: 从幻灯片移除图片
 editor.graphic_import_loading: 正在导入图片…
 editor.graphic_import_cancel: 取消
 editor.graphic_import_retry: 重试
 editor.graphic_import_success: 图片已关联。
 editor.graphic_import_error: 导入失败。已保留之前的图片，请重试。
 editor.graphic_import_too_large: 文件过大或尺寸超出限制。
-editor.graphic_import_unsupported: 请使用静态 PNG、JPEG 或 WebP 图片。
+editor.graphic_import_unsupported: 请使用 PNG、JPEG、WebP 或 GIF 图片。不支持 SVG、APNG 和动画 WebP。
 editor.graphic_import_quota: 媒体存储配额已用完。
 editor.graphic_import_rate_limited: 导入次数过多，请稍候重试。
 editor.graphic_import_in_progress: 此导入已在进行中，请稍后重试。
 editor.graphic_import_unauthorized: 您无权访问此图片。
+editor.media_picker_title: "选择图片"
+editor.media_picker_upload_tab: "上传"
+editor.media_picker_library_tab: "我的图片"
+editor.media_picker_close: "关闭"
+editor.media_picker_drop_title: "上传图片或拖放图片"
+editor.media_picker_drop_description: "{formats} · 每张图片最大 {size}"
+editor.media_picker_formats: "PNG、JPEG、WebP 或 GIF"
+editor.media_picker_size_unit: "MB"
+editor.media_picker_associating: "正在添加图片…"
+editor.media_picker_multiple_files: "每次只能拖放一张图片"
+editor.media_picker_invalid_file: "请选择一个本地图片文件"
+editor.media_picker_too_many_frames: "此 GIF 超出 {frames} 帧的限制"
+editor.media_picker_empty_library: "您尚未导入图片"
+editor.media_picker_empty_library_action: "上传图片"
+editor.media_picker_loading_library: "正在加载图片…"
+editor.media_picker_library_error: "无法加载您的图片，请重试。"
+editor.media_picker_show_more: "显示更多"
+editor.media_picker_end_of_library: "没有更多图片"
+editor.media_picker_current_image: "当前图片"
+editor.media_picker_gif_badge: "GIF"
+editor.media_picker_image_unavailable: "缩略图不可用"
+editor.media_picker_retry_image: "重试缩略图"
+editor.media_picker_read_only: "您可以浏览图片，但编辑已停用。"
+editor.media_picker_image_label: "{date}的图片，{width} × {height}，{mime}"
 editor.graphic_alt_text: 替代文本
 editor.graphic_fit: 图片适应方式
 editor.graphic_fit_contain: 完整显示

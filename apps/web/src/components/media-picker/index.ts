@@ -12,6 +12,7 @@ export type {
   MediaPickerCallbacks,
   MediaPickerCapabilities,
   MediaPickerDialogProps,
+  MediaPickerDescriptor,
   MediaPickerFormatters,
   MediaPickerImage,
   MediaPickerTab,

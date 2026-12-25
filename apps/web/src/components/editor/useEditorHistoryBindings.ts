@@ -117,6 +117,7 @@ export function useEditorHistoryBindings({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || composingRef.current) return;
+      if (event.target instanceof Element && event.target.closest("dialog[open]")) return;
       if (showAddModal || showExitDialog || presenting) return;
       if (!(event.ctrlKey || event.metaKey)) return;
       const key = event.key.toLowerCase();

@@ -127,18 +127,42 @@ editor.graphic_resize_corner: Resize {corner}
 editor.graphic_invalid: Some graphic fields need attention. Invalid values are kept locally and are not saved.
 editor.graphic_import_image: Import image
 editor.graphic_replace_image: Replace image
-editor.graphic_remove_image: Remove image
+editor.graphic_remove_image: Remove image from slide
 editor.graphic_import_loading: Importing image…
 editor.graphic_import_cancel: Cancel
 editor.graphic_import_retry: Retry
 editor.graphic_import_success: Image associated.
 editor.graphic_import_error: Import failed. The previous image is preserved; please retry.
 editor.graphic_import_too_large: The file is too large or its dimensions exceed the limit.
-editor.graphic_import_unsupported: Use a static PNG, JPEG, or WebP image.
+editor.graphic_import_unsupported: Use a PNG, JPEG, WebP, or GIF image. SVG, APNG, and animated WebP are not supported.
 editor.graphic_import_quota: The media storage quota has been reached.
 editor.graphic_import_rate_limited: Too many imports. Please wait before retrying.
 editor.graphic_import_in_progress: This import is already running. Please retry shortly.
 editor.graphic_import_unauthorized: You do not have access to this image.
+editor.media_picker_title: "Choose an image"
+editor.media_picker_upload_tab: "Upload"
+editor.media_picker_library_tab: "My images"
+editor.media_picker_close: "Close"
+editor.media_picker_drop_title: "Upload an image or drop images"
+editor.media_picker_drop_description: "{formats} · {size} maximum per image"
+editor.media_picker_formats: "PNG, JPEG, WebP or GIF"
+editor.media_picker_size_unit: "MB"
+editor.media_picker_associating: "Adding image…"
+editor.media_picker_multiple_files: "Drop one image at a time"
+editor.media_picker_invalid_file: "Choose one local image file"
+editor.media_picker_too_many_frames: "This GIF exceeds the {frames}-frame limit."
+editor.media_picker_empty_library: "You have not imported an image yet"
+editor.media_picker_empty_library_action: "Upload an image"
+editor.media_picker_loading_library: "Loading images…"
+editor.media_picker_library_error: "Your images could not be loaded. Please retry."
+editor.media_picker_show_more: "Show more"
+editor.media_picker_end_of_library: "No more images"
+editor.media_picker_current_image: "Current image"
+editor.media_picker_gif_badge: "GIF"
+editor.media_picker_image_unavailable: "Thumbnail unavailable"
+editor.media_picker_retry_image: "Retry thumbnail"
+editor.media_picker_read_only: "You can browse images, but editing is disabled."
+editor.media_picker_image_label: "Image from {date}, {width} × {height}, {mime}"
 editor.graphic_alt_text: Alt text
 editor.graphic_fit: Image fit
 editor.graphic_fit_contain: Show entire

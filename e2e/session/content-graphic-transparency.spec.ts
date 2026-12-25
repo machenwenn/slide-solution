@@ -97,10 +97,11 @@ async function importPhoto(host: Page, path: string): Promise<void> {
     new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST",
   );
   const saved = waitForSave(host);
-  await host.locator("[data-import-image]").setInputFiles(path);
+  await host.locator("[data-import-image]").click();
+  await host.locator("[data-image-file-input]").setInputFiles(path);
   expect((await imported).status()).toBe(201);
   await saved;
-  await expect(host.getByText("Image associated.")).toBeVisible();
+  await expect(host.locator("[data-media-picker]")).toHaveCount(0);
 }
 
 function image(slide: DeckSlide | undefined): GraphicElement {

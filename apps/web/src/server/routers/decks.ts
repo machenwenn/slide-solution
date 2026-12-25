@@ -26,6 +26,8 @@ import {
   assertGraphicTransitionWritable,
   graphicWritesEnabled,
 } from "../graphic-writes";
+import { getMediaConfig } from "../media/config";
+import { getMediaLibraryCapabilities } from "../media/library/capabilities";
 import { getOwnedMediaDescriptor, MediaServiceError } from "../media/lifecycle";
 import { protectedProcedure, router } from "../trpc";
 
@@ -250,6 +252,7 @@ export const decksRouter = router({
     return {
       ...deck,
       graphicWritesEnabled: graphicWritesEnabled(),
+      mediaCapabilities: getMediaLibraryCapabilities(getMediaConfig()),
       slides: deck.slides.map((s) => ({ ...s, data: parseSlideData(s.data) })),
     };
   }),

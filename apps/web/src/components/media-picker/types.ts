@@ -1,10 +1,13 @@
 export type MediaPickerTab = "upload" | "library";
 
-export interface MediaPickerImage {
+export interface MediaPickerDescriptor {
   readonly assetId: string;
   readonly mime: string;
   readonly width: number;
   readonly height: number;
+}
+
+export interface MediaPickerImage extends MediaPickerDescriptor {
   readonly createdAt: string;
 }
 
@@ -17,6 +20,7 @@ export interface MediaPickerCapabilities {
   readonly acceptedMimeTypes: readonly string[];
   readonly acceptedExtensions: readonly string[];
   readonly maxInputBytes: number;
+  readonly maxAnimationFrames: number;
 }
 
 export interface MediaPickerTexts {
@@ -31,10 +35,15 @@ export interface MediaPickerTexts {
   readonly cancel: string;
   readonly retry: string;
   readonly uploadError: string;
+  readonly quota: string;
+  readonly rateLimited: string;
+  readonly importInProgress: string;
+  readonly unauthorized: string;
   readonly multipleFiles: string;
   readonly invalidFile: string;
   readonly unsupportedFormat: string;
   readonly tooLarge: string;
+  readonly tooManyFrames: string;
   readonly emptyLibrary: string;
   readonly emptyLibraryAction: string;
   readonly loadingLibrary: string;
@@ -45,6 +54,7 @@ export interface MediaPickerTexts {
   readonly gifBadge: string;
   readonly imageUnavailable: string;
   readonly retryImage: string;
+  readonly readOnlyNote: string;
 }
 
 export interface MediaPickerUpload {
@@ -55,9 +65,10 @@ export interface MediaPickerUpload {
 
 export interface MediaPickerCallbacks {
   readonly onClose: () => void;
-  readonly onUpload: (request: MediaPickerUpload) => Promise<MediaPickerImage>;
-  readonly onAssociate: (image: MediaPickerImage) => Promise<void>;
+  readonly onUpload: (request: MediaPickerUpload) => Promise<MediaPickerDescriptor>;
+  readonly onAssociate: (image: MediaPickerDescriptor) => Promise<void>;
   readonly onLoadLibrary: (cursor: string | null, signal: AbortSignal) => Promise<MediaLibraryPage>;
+  readonly trackOperation?: <T>(promise: Promise<T>) => Promise<T | null>;
 }
 
 export interface MediaPickerFormatters {
@@ -69,4 +80,5 @@ export interface MediaPickerDialogProps extends MediaPickerCallbacks, MediaPicke
   readonly texts: MediaPickerTexts;
   readonly capabilities: MediaPickerCapabilities;
   readonly currentAssetId?: string | null;
+  readonly readOnly?: boolean;
 }

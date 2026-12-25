@@ -76,9 +76,11 @@ async function importPhoto(host: Page): Promise<void> {
     new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST",
   );
   const saved = waitForSave(host);
-  await host.locator("[data-import-image]").setInputFiles(PHOTO);
+  await host.locator("[data-import-image]").click();
+  await host.locator("[data-image-file-input]").setInputFiles(PHOTO);
   expect((await imported).status()).toBe(201);
   await saved;
+  await expect(host.locator("[data-media-picker]")).toHaveCount(0);
 }
 
 async function createImportedGraphic(host: Page, title: string): Promise<void> {

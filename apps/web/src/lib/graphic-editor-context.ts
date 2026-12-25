@@ -1,5 +1,6 @@
 import { createContext, useContext } from "react";
 import { t, type contentGraphic } from "@slide-solution/shared";
+import type { MediaPickerCapabilities } from "@/components/media-picker/types";
 
 export interface GraphicEditorContextValue {
   readonly slideId: string | null;
@@ -10,6 +11,9 @@ export interface GraphicEditorContextValue {
   readonly editElement: (id: string | null) => void;
   readonly trackOperation: <T>(promise: Promise<T>) => Promise<T | null>;
   readonly openProperties: () => void;
+  readonly mediaCapabilities: MediaPickerCapabilities;
+  readonly openImagePicker: (elementId: string) => void;
+  readonly registerImagePicker: (elementId: string, open: () => void) => () => void;
 }
 
 export const GraphicEditorContext = createContext<GraphicEditorContextValue | null>(null);

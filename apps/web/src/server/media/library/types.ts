@@ -1,6 +1,7 @@
 export const MEDIA_LIBRARY_DEFAULT_LIMIT = 24;
 export const MEDIA_LIBRARY_MAX_LIMIT = 48;
 export const MEDIA_LIBRARY_MIME_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
+export const MEDIA_LIBRARY_EXTENSIONS = [".png", ".jpg", ".jpeg", ".webp", ".gif"] as const;
 
 export interface MediaLibraryCursor {
   readonly createdAt: Date;

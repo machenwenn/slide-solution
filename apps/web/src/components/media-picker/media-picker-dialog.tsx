@@ -13,6 +13,7 @@ import { Button, IconButton } from "@slide-solution/ui";
 import { mergeLibraryPages } from "./library-api";
 import { MediaLibraryGrid } from "./media-library-grid";
 import type {
+  MediaPickerDescriptor,
   MediaPickerDialogProps,
   MediaPickerImage,
   MediaPickerTab,
@@ -42,6 +43,8 @@ export function MediaPickerDialog({
   onLoadLibrary,
   getImageLabel,
   getThumbnailUrl,
+  readOnly = false,
+  trackOperation,
 }: MediaPickerDialogProps) {
   const baseId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -54,7 +57,7 @@ export function MediaPickerDialog({
   const abort = useRef<AbortController | null>(null);
   const phaseRef = useRef<PickerPhase>("idle");
   const fileRef = useRef<{ readonly file: File; readonly operationKey: string } | null>(null);
-  const pendingImage = useRef<MediaPickerImage | null>(null);
+  const pendingImage = useRef<MediaPickerDescriptor | null>(null);
   const pendingSource = useRef<MediaPickerTab>("upload");
   const dragDepth = useRef(0);
   const libraryGeneration = useRef(0);
@@ -69,6 +72,9 @@ export function MediaPickerDialog({
   const [libraryStatus, setLibraryStatus] = useState<LibraryStatus>("idle");
   const [libraryItems, setLibraryItems] = useState<MediaPickerImage[]>([]);
   const [libraryCursor, setLibraryCursor] = useState<string | null>(null);
+
+  const track = <T,>(operation: Promise<T>): Promise<T | null> =>
+    trackOperation ? trackOperation(operation) : operation;
 
   const updatePhase = (next: PickerPhase) => {
     phaseRef.current = next;
@@ -126,10 +132,11 @@ export function MediaPickerDialog({
   };
 
   const associate = async (
-    image: MediaPickerImage,
+    image: MediaPickerDescriptor,
     currentGeneration: number,
     source: MediaPickerTab,
   ) => {
+    if (readOnly) return;
     pendingImage.current = image;
     pendingSource.current = source;
     setCanRetry(true);
@@ -148,7 +155,7 @@ export function MediaPickerDialog({
   };
 
   const startUpload = async (file: File, operationKey: string) => {
-    if (phaseRef.current === "uploading" || phaseRef.current === "associating") return;
+    if (readOnly || phaseRef.current === "uploading" || phaseRef.current === "associating") return;
     const currentGeneration = ++generation.current;
     abort.current?.abort();
     const controller = new AbortController();
@@ -160,17 +167,20 @@ export function MediaPickerDialog({
     setError(null);
     setErrorSource("upload");
     updatePhase("uploading");
-    try {
-      const image = await onUpload({ file, operationKey, signal: controller.signal });
-      if (generation.current !== currentGeneration || controller.signal.aborted) return;
-      invalidateLibrary();
-      await associate(image, currentGeneration, "upload");
-    } catch (cause) {
-      if (generation.current !== currentGeneration || controller.signal.aborted) return;
-      setError(errorCode(cause));
-      setErrorSource("upload");
-      updatePhase("error");
-    }
+    const operation = (async () => {
+      try {
+        const image = await onUpload({ file, operationKey, signal: controller.signal });
+        if (generation.current !== currentGeneration || controller.signal.aborted) return;
+        invalidateLibrary();
+        await associate(image, currentGeneration, "upload");
+      } catch (cause) {
+        if (generation.current !== currentGeneration || controller.signal.aborted) return;
+        setError(errorCode(cause));
+        setErrorSource("upload");
+        updatePhase("error");
+      }
+    })();
+    await track(operation);
   };
 
   const loadFirstLibrary = async () => {
@@ -215,7 +225,7 @@ export function MediaPickerDialog({
   };
 
   const selectFiles = (files: readonly File[]) => {
-    if (phaseRef.current === "uploading" || phaseRef.current === "associating") return;
+    if (readOnly || phaseRef.current === "uploading" || phaseRef.current === "associating") return;
     const validation = validateFileSelection(files, capabilities);
     if (!validation.ok) {
       fileRef.current = null;
@@ -230,10 +240,11 @@ export function MediaPickerDialog({
   };
 
   const retry = () => {
+    if (readOnly) return;
     const image = pendingImage.current;
     if (image) {
       const currentGeneration = ++generation.current;
-      void associate(image, currentGeneration, pendingSource.current);
+      void track(associate(image, currentGeneration, pendingSource.current));
       return;
     }
     const current = fileRef.current;
@@ -241,13 +252,13 @@ export function MediaPickerDialog({
   };
 
   const selectLibraryImage = (image: MediaPickerImage) => {
-    if (phaseRef.current === "uploading" || phaseRef.current === "associating") return;
+    if (readOnly || phaseRef.current === "uploading" || phaseRef.current === "associating") return;
     if (image.assetId === currentAssetId) {
       closeDialog();
       return;
     }
     const currentGeneration = ++generation.current;
-    void associate(image, currentGeneration, "library");
+    void track(associate(image, currentGeneration, "library"));
   };
 
   const changeTab = (next: MediaPickerTab) => {
@@ -292,6 +303,26 @@ export function MediaPickerDialog({
     if (event.target === event.currentTarget) closeDialog();
   };
 
+  const trapFocus = (event: ReactKeyboardEvent<HTMLDialogElement>) => {
+    if (event.key !== "Tab" || event.defaultPrevented) return;
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(
+      "button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])",
+    )).filter((element) => element.tabIndex >= 0 && element.getClientRects().length > 0);
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (!first || !last) return;
+    const active = document.activeElement;
+    if (event.shiftKey && (active === first || !dialog.contains(active))) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
   const busy = phase === "uploading" || phase === "associating";
   const titleId = `${baseId}-title`;
   const uploadTabId = `${baseId}-upload-tab`;
@@ -313,6 +344,7 @@ export function MediaPickerDialog({
         closeDialog();
       }}
       onClick={backdropClick}
+      onKeyDown={trapFocus}
       onDragOver={(event) => {
         if (dragHasFiles(event)) event.preventDefault();
       }}
@@ -361,9 +393,11 @@ export function MediaPickerDialog({
           hidden={activeTab !== "upload"}
           className={activeTab === "upload" ? "flex h-full min-h-0 flex-col gap-4 overflow-y-auto" : "hidden"}
         >
+          {readOnly && <p role="note" className="text-sm text-ink-muted">{texts.readOnlyNote}</p>}
           <input
             ref={inputRef}
             type="file"
+            data-image-file-input
             accept={capabilities.acceptedMimeTypes.join(",")}
             className="hidden"
             tabIndex={-1}
@@ -377,7 +411,7 @@ export function MediaPickerDialog({
           <button
             type="button"
             data-upload-image
-            disabled={busy}
+            disabled={busy || readOnly}
             aria-describedby={descriptionId}
             className={`flex min-h-64 flex-1 flex-col items-center justify-center gap-4 rounded-card border-2 border-dashed p-6 text-center transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 ${dragActive ? "border-primary bg-primary-soft" : "border-line-strong bg-surface-muted/40 hover:bg-primary-soft/50"}`}
             onClick={() => inputRef.current?.click()}
@@ -468,10 +502,10 @@ export function MediaPickerDialog({
                 images={libraryItems}
                 texts={texts}
                 currentAssetId={currentAssetId}
-                disabled={busy}
                 getImageLabel={getImageLabel}
                 getThumbnailUrl={getThumbnailUrl}
                 onSelect={selectLibraryImage}
+                disabled={busy || readOnly}
               />
               {libraryStatus === "error" && (
                 <div role="alert" className="flex flex-wrap items-center justify-between gap-3 text-sm text-danger">

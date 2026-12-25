@@ -18,6 +18,25 @@ export function patchGraphicImageElement(
   };
 }
 
+export function associateGraphicImage(
+  graphic: GraphicContentV1,
+  elementId: string,
+  assetId: string,
+): GraphicContentV1 {
+  return patchGraphicImageElement(graphic, elementId, {
+    assetId,
+    focal: { x: 0.5, y: 0.5 },
+    alt: "",
+  });
+}
+
+export function removeGraphicImage(
+  graphic: GraphicContentV1,
+  elementId: string,
+): GraphicContentV1 {
+  return patchGraphicImageElement(graphic, elementId, { assetId: null });
+}
+
 export function importResponseIsCurrent(input: {
   readonly mounted: boolean;
   readonly generation: number;

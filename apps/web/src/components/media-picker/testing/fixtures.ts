@@ -18,10 +18,15 @@ export const mediaPickerTextsFixture: MediaPickerTexts = {
   cancel: "Cancel",
   retry: "Retry",
   uploadError: "The image could not be imported",
+  quota: "The media storage quota has been reached",
+  rateLimited: "Too many requests. Please wait before retrying",
+  importInProgress: "This import is already running",
+  unauthorized: "You do not have access to this image",
   multipleFiles: "Drop one image at a time",
   invalidFile: "Choose one local image file",
   unsupportedFormat: "This image format is not supported",
   tooLarge: "This image exceeds the size limit",
+  tooManyFrames: "This GIF exceeds the 200-frame limit",
   emptyLibrary: "You have not imported an image yet",
   emptyLibraryAction: "Upload an image",
   loadingLibrary: "Loading images…",
@@ -32,12 +37,14 @@ export const mediaPickerTextsFixture: MediaPickerTexts = {
   gifBadge: "GIF",
   imageUnavailable: "Thumbnail unavailable",
   retryImage: "Retry thumbnail",
+  readOnlyNote: "Reading is available, but editing is disabled",
 };
 
 export const mediaPickerCapabilitiesFixture: MediaPickerCapabilities = {
   acceptedMimeTypes: ["image/png", "image/jpeg", "image/webp", "image/gif"],
   acceptedExtensions: [".png", ".jpg", ".jpeg", ".webp", ".gif"],
   maxInputBytes: 10 * 1024 * 1024,
+  maxAnimationFrames: 200,
 };
 
 export const mediaPickerImageFixture: MediaPickerImage = {
@@ -80,4 +87,5 @@ export const mediaPickerCallbacksFixture: MediaPickerCallbacks = {
   onLoadLibrary: (cursor) => Promise.resolve(cursor === null
     ? { items: mediaPickerImagesFixture.slice(0, 2), nextCursor: "page-2" }
     : { items: mediaPickerImagesFixture.slice(2), nextCursor: null }),
+  trackOperation: <T,>(promise: Promise<T>) => promise,
 };
