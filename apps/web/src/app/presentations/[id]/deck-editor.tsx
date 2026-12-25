@@ -18,6 +18,7 @@ import { SlideNavList } from "@/components/editor/slide-nav-list";
 import { useMediaQuery } from "@/components/editor/use-media-query";
 import { useSlideStructure } from "@/components/editor/useSlideStructure";
 import { useGraphicSelection } from "@/components/editor/useGraphicSelection";
+import { useEditorOperations } from "@/components/editor/useEditorOperations";
 import type { DeckSlide, MobileView } from "@/components/editor/editor-types";
 import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-draft-context";
 import { EffectiveSlideMerge } from "@/lib/effective-slides";
@@ -157,29 +158,11 @@ function DeckEditorInner({
 
   const createSession = trpc.sessions.create.useMutation();
 
-  // Global tracking of in-flight structural operations (add, delete, move by
-  // buttons and drag): "Present" and the back navigation wait for all of
-  // them — including created identifiers — before flushing and launching.
-  // Resolves with the operation's value on success, null on failure.
-  const pendingStructuralRef = useRef<Set<Promise<unknown>>>(new Set());
-  const trackStructural = useCallback(<T,>(p: Promise<T>): Promise<T | null> => {
-    // A structural command closes the typing group.
-    history.closeGroup();
-    const tracked = p.then(
-      (value) => value,
-      () => null,
-    );
-    pendingStructuralRef.current.add(tracked);
-    void tracked.finally(() => {
-      pendingStructuralRef.current.delete(tracked);
-    });
-    return tracked;
-  }, [history]);
-  const waitForStructuralOps = async () => {
-    while (pendingStructuralRef.current.size > 0) {
-      await Promise.all([...pendingStructuralRef.current]);
-    }
-  };
+  const {
+    pendingOperationsRef: pendingStructuralRef,
+    trackOperation: trackStructural,
+    waitForOperations: waitForStructuralOps,
+  } = useEditorOperations();
 
   const {
     structureVersionRef,
@@ -469,7 +452,7 @@ function DeckEditorInner({
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [store, history]);
+  }, [store, history, pendingStructuralRef]);
 
   // Tab title follows the confirmed deck title.
   useEffect(() => {
