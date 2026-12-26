@@ -13,7 +13,7 @@ import { clearGraphicMediaDescriptorCache } from "@/components/content-graphic/m
 import { t } from "@slide-solution/shared";
 import { Button, Field, Input, useLocale } from "@slide-solution/ui";
 
-// Dedicated registration page (spec §5): creates the account in the DB and,
+// Dedicated registration page: creates the account in the DB and,
 // on success, is automatically logged in (the register mutation sets the
 // session cookie) and sent to the profile page. Same form conventions as
 // /login: permanent labels, show/hide password, min-8 hint, inline error,

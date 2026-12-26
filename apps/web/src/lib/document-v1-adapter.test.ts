@@ -22,7 +22,7 @@ import {
   type HistoricalSlideRow,
 } from "./document-v1-adapter";
 
-// Tests of the V1 adapters (spec commit 2): historical row reading with
+// Tests of the V1 adapters: historical row reading with
 // format recognition, envelope parsing with localized refusal of unknown
 // versions, mutation construction, explicit role/phase public projection,
 // and fixture round-trips without business loss (answer order included).

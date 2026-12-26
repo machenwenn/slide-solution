@@ -174,7 +174,7 @@ async function setSlideTimer(host: Page, seconds: number): Promise<void> {
   const timer = host.getByRole("spinbutton", { name: /Duration/ });
   // A no-op set (the slide already has this duration, e.g. the server default
   // of 10s on a freshly created slide) must produce NO write: the draft
-  // compares equal to the confirmed value (reliability spec). Only a real
+  // compares equal to the confirmed value. Only a real
   // change waits for the autosave response.
   if ((await timer.inputValue()) === String(seconds)) {
     await expect(timer).toHaveValue(String(seconds));

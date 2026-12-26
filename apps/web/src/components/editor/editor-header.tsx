@@ -6,7 +6,7 @@ import { useDeckDraft } from "@/lib/deck-draft-context";
 import { Button } from "@slide-solution/ui";
 import { SaveStatusIndicator } from "./save-status-indicator";
 
-// Dedicated header for the editor route only (spec §3): back arrow, disabled
+// Dedicated header for the editor route only: back arrow, disabled
 // menu (no action yet — no fake entries), editable deck title with the save
 // indicator adjacent, flexible space, host identity, and the single primary
 // "Present" action. The generic UserHeader stays on all other pages.
@@ -92,10 +92,9 @@ export function EditorHeader({
         />
         <span aria-hidden="true" className="mx-1 h-6 w-px shrink-0 bg-line" />
         <SaveStatusIndicator />
-        {/* Undo/redo: curved arrows right after the save status (spec
-            commit 7). Disabled when the stack is empty or an incompatible
-            operation is in flight; tooltips carry the shortcut and the
-            action concerned. */}
+        {/* Undo/redo: curved arrows right after the save status. Disabled when
+            the stack is empty or an incompatible operation is in flight;
+            tooltips carry the shortcut and the action concerned. */}
         <button
           type="button"
           onClick={onUndo}

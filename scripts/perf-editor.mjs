@@ -1,4 +1,4 @@
-// Performance measurement for the deck editor (reliability spec commit 8).
+// Performance measurement for the deck editor.
 // Runs against a real migrated PostgreSQL and a production build:
 // Usage: start the app, then `SMOKE_URL=http://localhost:3001 node scripts/perf-editor.mjs`
 //

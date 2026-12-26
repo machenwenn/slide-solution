@@ -11,7 +11,7 @@ import {
 // palette (yellow/blue/green/red) on all four surfaces (deck preview, host,
 // projector, player), and the countdown bar on the projector. Colors are
 // asserted as COMPUTED styles (semantic opt-* theme variables). The projector
-// uses the light product theme like every other surface since lot 10 follow-up
+// uses the light product theme consistently with every other surface
 // (no more dark stage theme), so all surfaces expect the light tints:
 // 50 bg / 900 text / 600 border (see globals.css :root).
 // The 2..4 quiz option bound is enforced server-side and in the editor

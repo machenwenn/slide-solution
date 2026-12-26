@@ -91,7 +91,7 @@ function DeckEditorInner({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [showExitDialog, setShowExitDialog] = useState(false);
-  // Responsive workspace (spec §9): one active view below 900px, slides
+  // Responsive workspace: one active view below 900px, slides
   // drawer between 900 and 1199px, three columns from 1200px up.
   const [mobileView, setMobileView] = useState<MobileView>("preview");
   const lastWorkViewRef = useRef<Exclude<MobileView, "slides">>("preview");
@@ -130,8 +130,8 @@ function DeckEditorInner({
 
   const serverSlides = serverDeck.slides as DeckSlide[];
   // Server slides indexed by id: the merge is O(n) instead of a repeated
-  // find per slide and per keystroke (spec commit 8 — decks of 100 and 500
-  // slides stay responsive).
+  // find per slide and per keystroke, keeping decks of 100 and 500 slides
+  // responsive.
   const serverById = useMemo(
     () => new Map(serverSlides.map((s) => [s.id, s] as const)),
     [serverSlides],

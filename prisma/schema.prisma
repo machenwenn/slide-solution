@@ -214,7 +214,7 @@ model Reaction {
   @@index([sessionId, type])
 }
 
-// Idempotency registry for structural operations (spec commit 5). One row
+// Idempotency registry for structural operations. One row
 // per operation key, claimed INSIDE the same transaction as the writes:
 // an identical authenticated retry finds the initial result (including the
 // created ids) before the now-obsolete version check, so a response lost

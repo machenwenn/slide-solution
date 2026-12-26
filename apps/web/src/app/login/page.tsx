@@ -38,7 +38,7 @@ export default function LoginPage() {
   );
 }
 
-// Login form (spec §5): permanent labels above the fields, show/hide password
+// Login form: permanent labels above the fields, show/hide password
 // toggle, min-8 hint, inline error, loading state on submit, explicit links
 // to register, home and the participant-only path. Placeholders are unchanged
 // ("Email", "Password (min 8 chars)") so existing tests keep matching.

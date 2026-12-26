@@ -12,8 +12,8 @@ import {
   type SlideDocumentV1,
 } from "@slide-solution/shared";
 
-// Adapters between the canonical V1 document contract and the outside world
-// (spec "Contrat du document V1", commit 2). Pure TypeScript: no React, no
+// Adapters between the canonical V1 document contract and the outside world.
+// Pure TypeScript: no React, no
 // Prisma client, no browser — the store, the editor, the realtime broadcast
 // and the server routers all call these functions.
 //
@@ -178,7 +178,7 @@ export function buildRestoreSlideInput(
 }
 
 /** Mutation construction: the restoreSlides (group) input for several slides
- *  of the document (spec commit 6). Each member keeps its expected position;
+ *  of the document. Each member keeps its expected position;
  *  the group link comes from the creation history, never from proximity or
  *  type. Invalid captured content refuses here instead of reaching the
  *  server. */

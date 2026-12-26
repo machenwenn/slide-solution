@@ -9,7 +9,7 @@ import {
   uniqueEmail,
 } from "../support/test-utils";
 
-// Documentation page + site footer (spec lot 9): public /documentation lists
+// Documentation page + site footer: public /documentation lists
 // every slide type, the footer links to it on public/account pages only —
 // never in the editor, host console, projector or player.
 

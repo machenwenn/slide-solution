@@ -52,9 +52,9 @@ export default async function HostPage({
   );
 }
 
-// Header back link to the presentations list (spec lot 9): a plain link, it
+// Header back link to the presentations list: a plain link, it
 // never ends the session — the room keeps running server-side. The header's
-// ProfileLink (added in lot 9b) covers the profile shortcut.
+// ProfileLink covers the profile shortcut.
 function BackToPresentationsButton() {
   return (
     <Link

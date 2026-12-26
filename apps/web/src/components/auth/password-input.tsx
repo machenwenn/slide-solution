@@ -5,7 +5,7 @@ import { useState, type ChangeEvent } from "react";
 import { t } from "@slide-solution/shared";
 import { Field, Input, useLocale } from "@slide-solution/ui";
 
-// Password field with a show/hide toggle (spec §5). The placeholder stays the
+// Password field with a show/hide toggle. The placeholder stays the
 // localized "Password (min 8 chars)" so existing tests keep matching it; the
 // visible label and the min-8 hint sit above/below the control.
 

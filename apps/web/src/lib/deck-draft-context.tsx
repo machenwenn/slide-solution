@@ -90,7 +90,7 @@ export function DeckDraftProvider({
     history.setGuard((entry, direction) => {
       const snap = store.getSnapshot();
       if (entry.entityId === TITLE_KEY) return !snap.titleConflict;
-      // Group entries (spec commit 6) list every member identity: the guard
+      // Group entries list every member identity: the guard
       // evaluates ALL of them — a group delete needs every member present and
       // conflict-free, a group restore needs every member absent.
       const ids = entry.entityIds ?? [entry.entityId];

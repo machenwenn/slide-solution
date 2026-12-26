@@ -374,7 +374,7 @@ settings.wrong_current: Das aktuelle Passwort ist falsch.
 settings.mismatch: Die neuen Passwörter stimmen nicht überein.
 settings.too_many: Zu viele Versuche, später erneut versuchen.
 
-# Dokumentationsseite + Footer (Lot 9)
+# Documentation page and site footer
 docs.title: Dokumentation
 docs.intro: Jeder Slidetyp für Ihre Präsentationen — Zweck, Beispiel, Teilnehmer-Interaktionen sowie Timer- und Wertungsregeln.
 docs.nav_label: Slidetypen
@@ -429,12 +429,12 @@ docs.leaderboard.interactions: Keine — nur Anzeige.
 docs.leaderboard.rules: Zeigt die kumulierten, serverseitig berechneten Punkte.
 footer.documentation: Dokumentation
 
-# Startseite-Begrüßung für angemeldete Nutzer (Lot 9b)
+# Home greeting for signed-in users
 home.greeting: "Willkommen zurück!"
 home.greeting_named: "Hallo {name}!"
 reactions.party: Party
 
-# Pick Answer mit mehreren richtigen Antworten (Lot 12)
+# Pick Answer with multiple correct answers
 editor.correct_option: "Option {n} als richtig markieren"
 play.multi_hint: "Mehrere Antworten können richtig sein."
 

@@ -210,7 +210,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
 
   // After the lobby, the projection fills the screen (100dvh/100dvw, no
   // scrollbar — the center content scrolls internally when it overflows) and
-  // the session chrome lives in fixed corner zones (spec lot 10):
+  // the session chrome lives in fixed corner zones:
   // top-left answers + connected count, top-right compact timer, bottom-left
   // QR + domain + /play + PIN, bottom-right reactions with their totals. Join
   // stays possible in any live phase (rejected once ended).

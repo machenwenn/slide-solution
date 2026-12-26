@@ -8,7 +8,7 @@ import { useLocale } from "@slide-solution/ui";
 // Site footer with the documentation link. Rendered only on the public /
 // account pages (home, login, register, profile, settings, presentations
 // list, documentation) — never in the deck editor, the host console, the
-// projector or the player (spec lot 9).
+// projector or the player.
 export function SiteFooter() {
   useLocale(); // subscribe: re-render the translated label on locale change
   return (

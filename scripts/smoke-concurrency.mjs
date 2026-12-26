@@ -1,4 +1,4 @@
-// Smoke test: cross-tab concurrency (reliability spec commit 3).
+// Smoke test: cross-tab concurrency.
 // Runs against a real migrated PostgreSQL (CI integration job):
 // Usage: start the app, then `SMOKE_URL=http://localhost:3001 node scripts/smoke-concurrency.mjs`
 //
@@ -313,7 +313,7 @@ async function main() {
     sessionSlidesAfter.map((s) => s.id),
   );
 
-  // 11. Idempotent replays (spec commit 5): an operation key makes a retried
+  // 11. Idempotent replays: an operation key makes a retried
   //     send replay its original result instead of duplicating the effect,
   //     BEFORE any version check; a key reused for a different request is
   //     refused; the registry never stores note contents.
@@ -464,7 +464,7 @@ async function main() {
     registryRows.map((r) => r.payloadHash),
   );
 
-  // 12. Group atomicity (spec commit 6): one user action = one business
+  // 12. Group atomicity: one user action = one business
   //     transaction. addSlide returns the COMPLETE creation result; undo
   //     deletes exactly the created objects; redo restores them together
   //     once; a missing second element refuses the WHOLE operation.

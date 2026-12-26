@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { createDeckWithQuiz, joinPlayer, registerHost, setSlideTimerMax, startSession } from "../support/test-utils";
 
-// Projector full-screen composition (spec lot 10): after the lobby the two top
+// Projector full-screen composition: after the lobby the two top
 // header bars (QR + link, connected count) are gone; chrome lives in corners —
 // TL answers + connected, TR compact timer, BL QR + domain + /play + PIN (plain
 // text, no https://), BR reactions with totals. The page fills 100dvh without a

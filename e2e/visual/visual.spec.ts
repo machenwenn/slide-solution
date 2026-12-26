@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-// Visual regression snapshots (spec §22.3): the public screens at the 8
+// Visual regression snapshots: the public screens at the 8
 // reference resolutions. Deterministic by construction:
 // - fixed default locale (en, no cookie),
 // - `reducedMotion: "reduce"` so every motion/CSS entrance renders its final

@@ -9,7 +9,7 @@ import {
   startSession,
 } from "../support/test-utils";
 
-// Pick Answer multi-correct (spec lot 12): editor checkboxes (>= 1 required),
+// Pick Answer multi-correct: editor checkboxes (>= 1 required),
 // player multi-select + Submit with a non-revealing hint, strict scoring
 // (full match scores, partial scores 0), correct answers masked until reveal.
 // The single-correct mode keeps its one-tap behavior (regression check).

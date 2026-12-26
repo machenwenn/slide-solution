@@ -12,7 +12,7 @@ async function addSlideOfType(host: Page, type: string): Promise<void> {
   await expect(host.getByRole("dialog")).toHaveCount(0);
 }
 
-// Recette responsive (spec commit 8, §9-10): the editor header with the
+// Responsive editor acceptance: the header with the
 // undo/redo buttons at 1366×768, 1024×768 and 390×844 (portrait and
 // landscape). The deck is created at the default desktop viewport, then the
 // page is resized: the title shrinks first on small screens, the identity is

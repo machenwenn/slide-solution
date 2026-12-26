@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { createDeckWithQuiz, registerHost, startSession } from "../support/test-utils";
 
-// Host console navigation (spec lot 9c): back links to the presentations list
+// Host console navigation: back links to the presentations list
 // and to the profile, also in error states. The links are plain navigation —
 // they must never end the running session.
 

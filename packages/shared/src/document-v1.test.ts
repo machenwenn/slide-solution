@@ -18,7 +18,7 @@ import { getSlideDefinition, SLIDE_TYPES, type SlideData, type SlideTypeName } f
 import { SPEAKER_NOTE_MAX_LENGTH } from "./speaker-notes";
 import { SLIDE_TIMER_MAX_SECONDS, SLIDE_TIMER_MIN_SECONDS } from "./timer";
 
-// Recette of the V1 contract (spec commit 1), without any browser: the
+// V1 contract verification without a browser: the
 // invariants, every current slide type, Chinese characters, empty notes,
 // media references, invalid orders and key-permuted equivalent objects.
 
