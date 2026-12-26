@@ -1,7 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Server, Socket } from "socket.io";
 import {
-  SOCKET_EVENTS,
   canJoinSession,
   isEndedSessionViewable,
   joinPayloadSchema,
@@ -10,7 +9,9 @@ import {
 } from "@slide-solution/shared";
 import { prisma } from "../../db";
 import { endedSessionGraceMs } from "../../ended-grace";
+import { unregisterHostSocket } from "../host-sessions";
 import { admitParticipant } from "../participant-admission";
+import { restoreSpinnerEligibility } from "../slide-handlers/spinner";
 import {
   enqueue,
   getOrLoadOpenRoomByPin,
@@ -18,7 +19,6 @@ import {
   getRoom,
   roomName,
   type RoomParticipant,
-  type RoomRuntime,
 } from "../store";
 import { allow, data, socketIp, type Ack } from "./context";
 import {
@@ -27,8 +27,8 @@ import {
   refreshWheelColors,
 } from "./broadcast-service";
 
-// Player membership lifecycle: join, rejoin via reconnect token, disconnect
-// bookkeeping, and the kick operation used by the host controller.
+// Player membership lifecycle: join, rejoin via reconnect token and
+// disconnect bookkeeping.
 
 export async function handlePlayerJoin(
   io: Server,
@@ -139,44 +139,48 @@ export async function handlePlayerRejoin(
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }
-  const rotated = await enqueue(room, async (): Promise<string | null> => {
-    const existing = room.participants.get(participant.id);
-    const currentToken = existing?.reconnectToken ?? participant.reconnectToken;
-    if (currentToken !== parsed.data.reconnectToken) return null;
-    const newToken = randomUUID();
-    const updated = await prisma.participant.updateMany({
-      where: {
-        id: participant.id,
-        sessionId: session.id,
-        reconnectToken: parsed.data.reconnectToken,
-        session: { pin: parsed.data.pin },
-      },
-      data: {
-        reconnectToken: newToken,
-        rejoinCount: { increment: 1 },
-        lastRejoinAt: new Date(),
-        lastSeenAt: new Date(),
-        kickedAt: null,
-      },
-    });
-    if (updated.count !== 1) return null;
-    if (existing) {
-      existing.socketIds.add(socket.id);
-      existing.reconnectToken = newToken;
-      existing.kickedAt = null;
-    } else {
-      room.participants.set(participant.id, {
-        id: participant.id,
-        displayName: participant.displayName,
-        score: participant.score,
-        reconnectToken: newToken,
-        socketIds: new Set([socket.id]),
-        lastReactAt: 0,
-        kickedAt: null,
+  let rotated: string | null;
+  try {
+    rotated = await enqueue(room, async (): Promise<string | null> => {
+      const existing = room.participants.get(participant.id);
+      const newToken = randomUUID();
+      const updated = await prisma.participant.updateMany({
+        where: {
+          id: participant.id,
+          sessionId: session.id,
+          reconnectToken: parsed.data.reconnectToken,
+          session: { pin: parsed.data.pin },
+        },
+        data: {
+          reconnectToken: newToken,
+          rejoinCount: { increment: 1 },
+          lastRejoinAt: new Date(),
+          lastSeenAt: new Date(),
+        },
       });
-    }
-    return newToken;
-  });
+      if (updated.count !== 1) return null;
+      restoreSpinnerEligibility(room, participant.id);
+      if (existing) {
+        existing.socketIds.add(socket.id);
+        existing.reconnectToken = newToken;
+      } else {
+        room.participants.set(participant.id, {
+          id: participant.id,
+          displayName: participant.displayName,
+          score: participant.score,
+          reconnectToken: newToken,
+          socketIds: new Set([socket.id]),
+          lastReactAt: 0,
+          kickedAt: participant.kickedAt?.getTime() ?? null,
+        });
+      }
+      return newToken;
+    });
+  } catch {
+    console.error("Participant rejoin persistence failed");
+    cb?.({ ok: false, reason: "session_not_found" });
+    return;
+  }
   if (rotated === null) {
     cb?.({ ok: false, reason: "session_not_found" });
     return;
@@ -200,7 +204,10 @@ export async function handlePlayerRejoin(
             broadcastMembership(io, previousRoom);
           }
         }
-        if (previous.role === "host") previousRoom.hostSocketIds.delete(socket.id);
+        if (previous.role === "host") {
+          unregisterHostSocket(socket.id);
+          previousRoom.hostSocketIds.delete(socket.id);
+        }
         return Promise.resolve();
       });
     }
@@ -224,48 +231,9 @@ export async function handlePlayerRejoin(
   });
 }
 
-/**
- * Host kick: marks the participant as kicked (`kickedAt` = latest kick time,
- * a re-kick overwrites it) and detaches their socket (`kicked` event + leave
- * room), but the participant STAYS in the room and in Postgres — score and
- * answers are preserved, so the roster never shrinks and the CSV export
- * keeps every player. A kicked player may rejoin (rejoin clears `kickedAt`).
- * Returns the kicked participant (undefined when the id is unknown).
- */
-export function kickParticipant(
-  io: Server,
-  room: RoomRuntime,
-  participantId: string,
-): Promise<RoomParticipant | undefined> {
-  // Serialized with answers/reactions/rejoins on the session queue: a kick
-  // enqueued while an answer is being validated must win — the answer's
-  // authorization checks re-run inside the queue, after the kick.
-  return enqueue(room, async () => {
-    const participant = room.participants.get(participantId);
-    if (!participant) return undefined;
-    const kickedAt = Date.now();
-    participant.kickedAt = kickedAt;
-    // Detach EVERY connected window/device of the participant (same session ID
-    // may be online from several sockets): each receives `kicked`.
-    for (const sid of participant.socketIds) {
-      io.to(sid).emit(SOCKET_EVENTS.KICKED);
-      void io.sockets.sockets.get(sid)?.leave(roomName(room.sessionId));
-    }
-    participant.socketIds.clear();
-    await prisma.participant
-      .update({
-        where: { id: participant.id },
-        data: { kickedAt: new Date(kickedAt), lastSeenAt: new Date() },
-      })
-      .catch(() => {});
-    refreshWheelColors(room, true);
-    broadcastMembership(io, room);
-    return participant;
-  });
-}
-
 export function handleDisconnect(io: Server, socket: Socket): void {
   const d = data(socket);
+  unregisterHostSocket(socket.id);
   if (!d.sessionId) return;
   const room = getRoom(d.sessionId);
   if (!room) return;

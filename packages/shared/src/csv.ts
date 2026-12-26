@@ -13,7 +13,7 @@ export interface CsvParticipantRow {
   displayName: string;
   score: number;
   joinedAt: string;
-  /** ISO timestamp of the last host kick, null when never/again active. */
+  /** Historical ISO kick timestamp retained as export metadata only. */
   kickedAt: string | null;
 }
 

@@ -36,11 +36,7 @@ export interface RoomParticipant {
   socketIds: Set<string>;
   /** Last accepted reaction timestamp (ms) — anti-flood throttle (0.5s min). */
   lastReactAt: number;
-  /**
-   * Last host:kick time (ms epoch), null when not currently kicked. Kick never
-   * removes the participant from the room: the roster never shrinks and the
-   * score/answers are preserved. Rejoin clears it.
-   */
+  /** Legacy moderation timestamp retained for historical exports only. */
   kickedAt: number | null;
 }
 
@@ -95,6 +91,10 @@ globalForRooms.__rooms = rooms;
 
 export function roomName(sessionId: string): string {
   return `session:${sessionId}`;
+}
+
+export function connectedParticipants(room: RoomRuntime): RoomParticipant[] {
+  return [...room.participants.values()].filter((p) => p.socketIds.size > 0);
 }
 
 export function getRoom(sessionId: string): RoomRuntime | undefined {

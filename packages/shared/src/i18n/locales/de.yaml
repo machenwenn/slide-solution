@@ -225,7 +225,6 @@ host.export_csv: CSV exportieren
 host.highlight: Hervorheben
 host.highlighted: hervorgehoben
 host.join_url: "Beitritts-URL:"
-host.kick: Entfernen
 host.participants_one: "Teilnehmer ({count})"
 host.participants_other: "Teilnehmer ({count})"
 host.search_participants: Teilnehmer suchen…
@@ -282,7 +281,6 @@ play.answers: Antworten
 play.change_vote: Du kannst deine Stimme ändern, bis die Antworten geschlossen sind.
 play.join: Beitreten
 play.join_title: Einer Session beitreten
-play.kicked: Du wurdest vom Moderator aus der Session entfernt.
 play.session_full: Diese Session ist voll.
 play.session_not_found: "Session nicht gefunden — bitte PIN prüfen."
 play.leaderboard: Bestenliste

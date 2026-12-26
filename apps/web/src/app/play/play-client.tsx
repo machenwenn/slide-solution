@@ -22,6 +22,7 @@ import {
 } from "@slide-solution/shared";
 import { getSlideComponents, UnknownSlide } from "@/components/slides";
 import { disconnectSocket, getSocket, rejoinTokenKey } from "@/lib/socket";
+import { clearRejoinTokenIfCurrent, storeRotatedRejoinToken } from "@/lib/rejoin-token";
 import { useServerCountdown } from "@/lib/use-server-countdown";
 import { Button, Input, useLocale } from "@slide-solution/ui";
 
@@ -41,7 +42,6 @@ function PlayPage() {
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
   const [answered, setAnswered] = useState(false);
   const [slideEvent, setSlideEvent] = useState<SlideEventPayload | null>(null);
-  const [kicked, setKicked] = useState(false);
 
   useEffect(() => {
     const socket = getSocket();
@@ -63,48 +63,44 @@ function PlayPage() {
     socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
     socket.on(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
     socket.on(SOCKET_EVENTS.STATE_DIFF, onDiff);
-    // Kicked by the host: show the kicked message and drop the socket, but
-    // KEEP the session ID (reconnectToken) — the kick is intentional and shown
-    // to the player, yet a later visit via the same session ID rejoins the
-    // game with the same pseudo and score (the server clears kickedAt).
-    const onKicked = () => {
-      setKicked(true);
-      setState(null);
-      disconnectSocket();
-    };
-    socket.on(SOCKET_EVENTS.KICKED, onKicked);
     // Reconnect recovery via the session ID: whenever this device holds a
     // reconnectToken for this PIN (socket drop, browser closed, page refresh),
     // rejoin automatically — the user never re-enters their pseudo; the server
     // restores the same participant (pseudo, score, answers) into the session.
-    const onConnect = () => {
-      const token = pin ? localStorage.getItem(rejoinTokenKey(pin)) : null;
-      if (!token) return;
-      socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { pin, reconnectToken: token }, (ack: JoinAck) => {
+    let disposed = false;
+    const rejoin = (targetPin: string, token: string, retry = 0): void => {
+      socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { pin: targetPin, reconnectToken: token }, (ack: JoinAck) => {
+        if (disposed) return;
+        const key = rejoinTokenKey(targetPin);
         if (ack.ok) {
-          // The server rotates the token on every rejoin: persist the new one
-          // so the next reconnect uses it (the old token is revoked).
-          localStorage.setItem(rejoinTokenKey(ack.state.pin), ack.reconnectToken);
-          setKicked(false);
+          storeRotatedRejoinToken(localStorage, key, token, ack.reconnectToken);
           setState(ack.state);
-        } else {
-          // Unknown or ended-past-grace session: drop the stale session ID and
-          // fall back to the PIN/pseudo join form.
-          localStorage.removeItem(rejoinTokenKey(pin));
-          setState(null);
+          return;
         }
+        const current = localStorage.getItem(key);
+        if (current && current !== token && retry < 3) {
+          rejoin(targetPin, current, retry + 1);
+          return;
+        }
+        clearRejoinTokenIfCurrent(localStorage, key, token);
+        setState(null);
       });
+    };
+    const onConnect = () => {
+      if (!pin) return;
+      const token = localStorage.getItem(rejoinTokenKey(pin));
+      if (token) rejoin(pin, token);
     };
     socket.on("connect", onConnect);
     if (socket.connected) onConnect();
     return () => {
+      disposed = true;
       socket.off(SOCKET_EVENTS.STATE, onState);
       socket.off(SOCKET_EVENTS.RESULTS, onResults);
       socket.off(SOCKET_EVENTS.LEADERBOARD, onLeaderboard);
       socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
       socket.off(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
       socket.off(SOCKET_EVENTS.STATE_DIFF, onDiff);
-      socket.off(SOCKET_EVENTS.KICKED, onKicked);
       socket.off("connect", onConnect);
       disconnectSocket();
     };
@@ -146,11 +142,12 @@ function PlayPage() {
     const token = localStorage.getItem(rejoinTokenKey(p));
     if (token) {
       socket.emit(SOCKET_EVENTS.PLAYER_REJOIN, { pin: p, reconnectToken: token }, (ack: JoinAck) => {
+        const key = rejoinTokenKey(p);
         if (ack.ok) {
-          localStorage.setItem(rejoinTokenKey(ack.state.pin), ack.reconnectToken);
+          storeRotatedRejoinToken(localStorage, key, token, ack.reconnectToken);
           setState(ack.state);
         } else {
-          localStorage.removeItem(rejoinTokenKey(p));
+          clearRejoinTokenIfCurrent(localStorage, key, token);
           handleJoinAck(ack);
         }
       });
@@ -186,14 +183,6 @@ function PlayPage() {
   };
 
   if (!state) {
-    if (kicked) {
-      return (
-        <main className="mx-auto min-h-screen max-w-sm bg-canvas p-4 text-ink sm:p-8">
-          <h1 className="text-2xl font-bold text-ink">{t("play.join_title")}</h1>
-          <p className="mt-4 text-lg text-ink">{t("play.kicked")}</p>
-        </main>
-      );
-    }
     return (
       <main className="mx-auto min-h-screen max-w-sm bg-canvas p-4 text-ink sm:p-8">
         <h1 className="text-2xl font-bold text-ink">{t("play.join_title")}</h1>
