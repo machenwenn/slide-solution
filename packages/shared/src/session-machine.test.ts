@@ -83,7 +83,7 @@ describe("applyHostIntent", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.state.phase).toBe("reveal");
-    expect(r.effects).toContainEqual({ type: "results", slideIndex: 0 });
+    expect(r.effects).toContainEqual(expect.objectContaining({ type: "results", slideIndex: 0 }));
   });
 
   it("reveal is rejected from lobby and on slides without revealsAnswer", () => {
@@ -106,7 +106,7 @@ describe("applyHostIntent", () => {
       expect(r.ok).toBe(true);
       if (r.ok) {
         expect(r.state.phase).toBe("reveal");
-        expect(r.effects).toContainEqual({ type: "results", slideIndex: 0 });
+        expect(r.effects).toContainEqual(expect.objectContaining({ type: "results", slideIndex: 0 }));
       }
     }
   });
@@ -125,7 +125,7 @@ describe("applyHostIntent", () => {
       });
       const r = applyHostIntent(onSlide, "next", NOW + 1000);
       expect(r.ok).toBe(true);
-      if (r.ok) expect(r.effects).toContainEqual({ type: "results", slideIndex: 0 });
+      if (r.ok) expect(r.effects).toContainEqual(expect.objectContaining({ type: "results", slideIndex: 0 }));
     }
   });
 
@@ -162,7 +162,9 @@ describe("applyHostIntent", () => {
     expect(r.effects).toContainEqual({ type: "leaderboard" });
     // leaving the quiz still emits its results exactly once (scoring)
     const resultsEffects = r.effects.filter((e) => e.type === "results");
-    expect(resultsEffects).toEqual([{ type: "results", slideIndex: 0 }]);
+    expect(resultsEffects).toEqual([
+      expect.objectContaining({ type: "results", slideIndex: 0, fromSlideId: "s0" }),
+    ]);
   });
 
   it("leaving a leaderboard slide emits nothing", () => {
@@ -199,7 +201,7 @@ describe("applyHostIntent", () => {
     const r = applyHostIntent(started.state, "next", NOW + 1000);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.effects).toContainEqual({ type: "results", slideIndex: 0 });
+    expect(r.effects).toContainEqual(expect.objectContaining({ type: "results", slideIndex: 0 }));
     expect(r.state.slideIndex).toBe(1);
   });
 

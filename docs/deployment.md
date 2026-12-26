@@ -113,6 +113,27 @@ sudo -u slide APP_DIR=/srv/slide-solution BRANCH=main scripts/deploy.sh
 → `pnpm build` → `systemctl restart` → health check on
 `http://127.0.0.1:3001/login`.
 
+### Recoverable scoring migration (2026-12-25)
+
+Migration `20261225220000_recoverable_scoring` adds nullable
+`GameSession.slideShownAt` and the `ScoreAttribution` table. It does not alter
+or drop existing columns. Apply it during a window with no active game, after a
+`pg_dump` backup. Validate both an empty database and a copy containing existing
+sessions, answers and participants. Exercise concurrent reveal, timer/next and
+rejoin attempts with at least two PostgreSQL connections; exactly one
+attribution per participant and slide must commit, including zero-point rows.
+Old timed rows can be recovered only when `phaseEndsAt` and the frozen slide
+duration determine `slideShownAt`; other uncertain recalculations remain
+blocked and must be reported rather than guessed.
+
+To return to the previous application, stop the new artifact and restart the
+previous build. The previous code ignores the additive column and table, so
+leave them in place with their data and migration history; this also makes a
+later roll-forward safe. If the attribution data itself must be discarded,
+restore the pre-migration backup instead of dropping objects ad hoc. Never run
+the new scoring writer against a restored old snapshot without repeating the
+empty/existing-data and concurrency checks.
+
 ## 5. Nightly backups
 
 ```bash

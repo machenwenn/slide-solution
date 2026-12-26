@@ -12,6 +12,8 @@ import {
 } from "@slide-solution/shared";
 import { projectPublicSlide } from "../../../lib/document-v1-adapter";
 import { getSlideHandler } from "../slide-handlers";
+import { reloadRoomScores } from "../slide-handlers/score-attribution";
+import type { ScoreTransition } from "../slide-handlers/types";
 import { roomName, type CachedAnswer, type RoomRuntime } from "../store";
 
 // Everything that turns room state into socket payloads and pushes them out:
@@ -143,6 +145,7 @@ export async function emitResults(
   room: RoomRuntime,
   slideIndex: number,
   shownAt?: number,
+  transition?: Pick<ScoreTransition, "fromPhase" | "fromSlideId">,
 ): Promise<void> {
   const slide = room.slides[slideIndex];
   if (!slide) return;
@@ -154,8 +157,28 @@ export async function emitResults(
     payload: a.payload,
     receivedAt: a.receivedAt,
   }));
-  const payload = await handler.buildResults({ room, slide, slideIndex, answers, shownAt });
-  io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.RESULTS, payload);
+  const payload = await handler.buildResults({
+    room,
+    slide,
+    slideIndex,
+    answers,
+    shownAt,
+    scoreTransition: transition ? {
+      ...transition,
+      status: room.status,
+      phase: room.phase,
+      slideIndex: room.slideIndex,
+      phaseEndsAt: room.phaseEndsAt,
+      slideShownAt: room.slideShownAt,
+      startedAt: room.startedAt,
+    } : undefined,
+  });
+  try {
+    io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.RESULTS, payload);
+  } catch (error) {
+    await reloadRoomScores(room);
+    console.error("Results publication failed; scores reloaded from Postgres", error);
+  }
 }
 
 export function emitLeaderboard(io: Server, room: RoomRuntime): void {

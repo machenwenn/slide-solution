@@ -90,20 +90,21 @@ model Media {
 
 // The original slide ID is stable on the wire and scoped to a single run.
 model SessionSlide {
-  sessionId    String
-  session      GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  id           String
-  position     Int
-  type         String
-  data         Json
-  timerSeconds Int?
-  imageId      String?
-  mediaId      String?
-  media        Media?      @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  sessionId         String
+  session           GameSession        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  id                String
+  position          Int
+  type              String
+  data              Json
+  timerSeconds      Int?
+  imageId           String?
+  mediaId           String?
+  media             Media?             @relation(fields: [mediaId], references: [id], onDelete: Restrict)
   // Frozen copy of the slide's speaker note at launch time. Readable only by
   // the authenticated host through sessions.getSpeakerNote; never broadcast.
-  speakerNotes String?
-  answers      Answer[]
+  speakerNotes      String?
+  answers           Answer[]
+  scoreAttributions ScoreAttribution[]
 
   @@id([sessionId, id])
   @@unique([sessionId, position])
@@ -111,59 +112,62 @@ model SessionSlide {
 }
 
 model GameSession {
-  id                String         @id @default(cuid())
+  id                String             @id @default(cuid())
   deckId            String?
-  deck              Deck?          @relation(fields: [deckId], references: [id], onDelete: SetNull)
+  deck              Deck?              @relation(fields: [deckId], references: [id], onDelete: SetNull)
   // Filled by the snapshot triggers in the session insert transaction.
-  deckTitle         String         @default("")
+  deckTitle         String             @default("")
   slides            SessionSlide[]
   // The account that launched the session: the only one allowed on /host/[pin]
   // and the owner of the session list on /profile. Set at creation from the
   // authenticated caller (the deck owner).
   hostId            String
-  host              User           @relation(fields: [hostId], references: [id])
+  host              User               @relation(fields: [hostId], references: [id])
   // Join code, unique only among OPEN sessions: enforced by the partial unique
   // index "GameSession_pin_active_unique" (pin) WHERE status <> 'ended' — see
   // migrations. Prisma cannot express partial indexes, so there is no @unique
   // here; all pin lookups must use findFirst and scope status explicitly.
   pin               String
-  status            SessionStatus  @default(lobby)
-  createdAt         DateTime       @default(now())
-  updatedAt         DateTime       @default(now()) @updatedAt
+  status            SessionStatus      @default(lobby)
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @default(now()) @updatedAt
   // Live state mirror, persisted at every transition so a process restart
   // can rebuild the room from Postgres (full live state is in memory/Redis).
-  phase             String         @default("lobby")
+  phase             String             @default("lobby")
   currentSlideIndex Int?
   // Persisted so a restart can re-arm the slide timer instead of leaving a
   // timed slide stuck in "show" forever (see recoverRooms / resumeRoomTimers).
   phaseEndsAt       DateTime?
+  slideShownAt      DateTime?
   startedAt         DateTime?
   endedAt           DateTime?
   participants      Participant[]
   reactions         Reaction[]
+  scoreAttributions ScoreAttribution[]
 
   @@index([hostId])
 }
 
 model Participant {
-  id             String      @id @default(cuid())
-  sessionId      String
-  session        GameSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  displayName    String
-  joinedAt       DateTime    @default(now())
-  lastSeenAt     DateTime    @default(now())
-  score          Int         @default(0)
-  reconnectToken String      @unique
+  id                String             @id @default(cuid())
+  sessionId         String
+  session           GameSession        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  displayName       String
+  joinedAt          DateTime           @default(now())
+  lastSeenAt        DateTime           @default(now())
+  score             Int                @default(0)
+  reconnectToken    String             @unique
   // Reconnect-token audit trail: each successful player:rejoin rotates the
   // token (old one revoked by no longer matching) and bumps these counters.
-  rejoinCount    Int         @default(0)
-  lastRejoinAt   DateTime?
+  rejoinCount       Int                @default(0)
+  lastRejoinAt      DateTime?
   // Last host:kick time (a re-kick overwrites it). Kick is a mark, never a
   // deletion: the row (score, answers) is kept for the whole session so the
   // roster never shrinks and the CSV export keeps every player. Rejoin clears it.
-  kickedAt       DateTime?
-  answers        Answer[]
-  reactions      Reaction[]
+  kickedAt          DateTime?
+  answers           Answer[]
+  reactions         Reaction[]
+  scoreAttributions ScoreAttribution[]
 }
 
 model Answer {
@@ -179,6 +183,21 @@ model Answer {
   points        Int          @default(0)
 
   @@unique([participantId, slideId])
+}
+
+model ScoreAttribution {
+  sessionId     String
+  slideId       String
+  participantId String
+  points        Int
+  total         Int
+  createdAt     DateTime     @default(now())
+  session       GameSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  slide         SessionSlide @relation(fields: [sessionId, slideId], references: [sessionId, id], onDelete: Cascade)
+  participant   Participant  @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, slideId, participantId])
+  @@index([participantId])
 }
 
 // One row per accepted live reaction, persisted so past sessions can show
