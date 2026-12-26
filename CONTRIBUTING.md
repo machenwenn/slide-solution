@@ -1,7 +1,9 @@
 # Contributing to slide-solution
 
 Follow [ADR 0007](docs/decisions/0007-branch-and-deployment-strategy.md)
-for branch policy. Write documentation, code comments and commits in English.
+for branch policy and the [documentation map](docs/README.md) for canonical
+guides and acceptance evidence. Write documentation, code comments and commits
+in English.
 
 ## Start a change
 
@@ -61,10 +63,11 @@ gates, and [player-bundle measurement](docs/player-bundle.md) for the
 non-blocking bundle policy.
 
 Investigate failures and rerun cancelled checks. PRs never deploy. After
-merging into `dev`, check the automatic deployment in Actions, even for
-documentation changes. A manual `dev` deployment can also be requested through
-the CI workflow's deploy input. See the [VM runbook](docs/deployment.md) for
-deployment details.
+merging into `dev`, check the CI result in Actions. Deployment runs only when
+all required application jobs pass; documentation-only changes skip it
+legitimately through the cumulative path filter. A manual `dev` deployment can
+also be requested through the CI workflow's deploy input. See the
+[VM runbook](docs/deployment.md) for deployment details.
 
 ## Release to production
 

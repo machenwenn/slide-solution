@@ -1,6 +1,6 @@
 # Image geometry
 
-Pure TypeScript calculations for a future HTML image editor. This module has no browser, network, storage, binary-processing, or slide-model dependency. It is not exported from the package-level shared index yet.
+Pure TypeScript calculations used by the graphic editor and renderer. This module has no browser, network, storage, binary-processing, or slide-model dependency. The package-level shared index exports it as `imageGeometry`.
 
 ## Coordinates and validation
 

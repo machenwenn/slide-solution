@@ -26,7 +26,7 @@ All slides share: optional image (self-hosted upload), position in deck, per-sli
 
 | Type | Participant interaction | Live aggregate on projector | Notes |
 |---|---|---|---|
-| **Pick answer (MCQ)**| | pick one of 2–4 answers, timed | answer distribution, correct answer reveal, leaderboard | score = correctness + speed bonus; server-computed |
+| **Pick answer (MCQ)** | pick one or more of 2–4 answers, timed | answer distribution, correct answer reveal, leaderboard | single or multiple correct answers; strict answer-set scoring plus speed bonus, computed by the server |
 | **Poll (single choice)** | pick one option | bar chart, vote count | no scoring, no timer required |
 | **Word cloud** | submit 1–3 words | word cloud, live growing | client-side render; profanity-agnostic for MVP, length limit only |
 | **Open text** | free text answer | wall of answers (newest first, capped display) | host can highlight an answer |
@@ -34,31 +34,32 @@ All slides share: optional image (self-hosted upload), position in deck, per-sli
 | **Short answer** | type a word, timed | accepted answers + correct count at reveal | scored like quiz; 1–20 accepted answers per slide (matched case-insensitively), editable in the deck |
 | **Correct order** | drag & drop 2–10 statements into the correct order, timed | correct order + correct count at reveal | scored like quiz; statements are authored in the correct order in the deck, served shuffled to players (per-participant display order) |
 | **Match pairs** | drag each answer onto the matching prompt (2–10 pairs), timed | correct pairs + per-pair match count at reveal | scored like quiz (only a fully correct matching scores); pairs authored in the deck, answers served shuffled per participant |
-| **Content** | none | static text + image | used for titles, instructions, section breaks |
+| **Content** | none | static text, image or structured graphic | used for titles, instructions, section breaks |
 | **Spinner wheel** | none (spectators) | wheel of participant names; host presses "spin", an animation ends on one randomly chosen participant | names appear live as participants join; the winner is selected server-side (random draw) and only the animation runs client-side; host can remove the winner from future spins on this slide (e.g. to draw several distinct people) |
+| **Leaderboard** | none | top 10 after quiz-category slides and final podium | inserted automatically after each quiz-category slide |
 
-Timer per slide optional (5–300 s), set by host; host can always advance manually.
+Timer per slide optional (5–300 s), set by host; host can always advance manually. Content slides do not have a timer.
 
 ## 5. Scoring (question slides: pickanswer, true/false, short answer, correct order, match pairs)
 
-- Correct answer without a timer: 500 points. With a timer: 500 + round(500 × remaining fraction), with the fraction clamped to 0–1.
-- Wrong or no answer: 0.
+- Correct answer without a timer: 500 points. With a timer: 500 + round(500 × remaining fraction), with the fraction clamped to 0–1. Multi-correct Pick answer requires the selected set to equal the correct set exactly.
+- Wrong, incomplete or no answer: 0.
 - Computed by the server at answer-reveal time from the frozen question origin and the server receipt timestamp; identical formula lives in `packages/shared` as a pure function with unit tests. Each participant/slide attribution is durable and unique, including zero points, so retries never award points twice.
 - Leaderboard shown after each question slide (top 10, with the current player's own rank always visible on the player device) and a final podium.
 
 ## 6. Accounts and access (MVP)
 
 - Host account: email + password (argon2), session cookies. Password reset by email later; magic link acceptable.
-- Participants: no account. Display name only. A session PIN is 6 digits, expires when the session ends.
-- One session = one room; sessions are not persisted as playable after the fact in MVP (results exports are).
+- Participants: no account. Display name only. A session PIN is 6 digits, unique among open sessions and reusable after the session ends.
+- One live session = one room keyed by `GameSession.id`. Ending a session stops live play; frozen session data and exports remain available for authorized historical reads, and the public thank-you view is limited to the ended-session grace window.
 
 ## 7. Session state machine (server-authoritative)
 
 `lobby → question(show) → question(locked/reveal) → results → [next slide | podium]`
 
-- Host emits intents (`next_slide`, `reveal`, `end`, `lock`); server validates, transitions, broadcasts state diffs.
-- Participants emit `answer` / `vote` / `submit`; server validates against current state (late answers rejected, one answer per slide per player, duplicates replaced only before reveal for poll/text types).
-- Reconnect: a rejoining player receives full current state (slide, their score, their submitted answer) via a `snapshot` event.
+- Host and participants emit intents; the server validates every transition and broadcasts state or state diffs. The canonical event names and payloads live in `packages/shared/src/socket-events.ts` and `docs/architecture.md` §4.
+- Late answers are rejected. Answer uniqueness and replacement follow each slide type's declarative `answerPolicy`.
+- Reconnect uses `player:rejoin` with the PIN and rotating reconnect token; the player receives a full current `state` snapshot with the slide, score and submitted answer.
 
 ## 8. Out of scope for MVP (phase 2+)
 
@@ -75,4 +76,4 @@ Timer per slide optional (5–300 s), set by host; host can always advance manua
 - Player join-to-interaction under 10 s on a Chinese 4G connection.
 - 200 concurrent participants on one VM without errors (load test).
 - Zero runtime requests to any domain outside our origin (audited via network log).
-- Session survives: host refresh mid-session, player airplane-mode toggles, server process restart (in-memory state recovered from Redis/Postgres).
+- Session survives: host refresh mid-session, player airplane-mode toggles and server process restart (in-memory rooms rebuilt from PostgreSQL; Redis remains optional for rate limiting and future scale-out).

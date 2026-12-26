@@ -2,12 +2,31 @@
 
 Date: 2026-12-25.
 
+> Historical acceptance evidence for the exact SHAs below, not current CI
+> status or policy. Current totals are maintained in [CI reliability](../ci.md).
+
 ## Scope and delivery evidence
 
-- Specification: ten lots for free content geometry, edge-to-edge projection, media access, and editor responsibility separation.
-- Last functional prerequisite: lot 9, `70b628c13ce24f6d50668a17c2edad6af0296907`, [CI 51819919445](https://github.com/machenwenn/slide-solution/actions/runs/51819919445), green for `changes`, `check`, `integration`, `e2e`, and `load-test`; `deploy` skipped.
-- Lot 10 functional acceptance: `0c3a68bfe30bb8d0975237be7c32b32b5a69f22e`, [CI 51825195911](https://github.com/machenwenn/slide-solution/actions/runs/51825195911), green for `changes`, `check`, `integration`, `e2e`, and `load-test`; `deploy` skipped. The [CI artifacts](https://github.com/machenwenn/slide-solution/actions/runs/51825195911#artifacts) include `content-graphic-acceptance` (artifact `17864905268`), verified to contain all 13 PNG captures.
+- Scope: free content geometry, edge-to-edge projection, media access, and editor responsibility separation. External specification lot identifiers are not used as implementation names.
+- Collection-method prerequisite: `70b628c13ce24f6d50668a17c2edad6af0296907`, [CI 51819919445](https://github.com/machenwenn/slide-solution/actions/runs/51819919445), green for `changes`, `check`, `integration`, `e2e`, and `load-test`; `deploy` skipped.
+- Final acceptance SHA: `0c3a68bfe30bb8d0975237be7c32b32b5a69f22e`, [CI 51825195911](https://github.com/machenwenn/slide-solution/actions/runs/51825195911), green for `changes`, `check`, `integration`, `e2e`, and `load-test`; `deploy` skipped. The [CI artifacts](https://github.com/machenwenn/slide-solution/actions/runs/51825195911#artifacts) include `content-graphic-acceptance` (artifact `17864905268`), verified to contain all 13 PNG captures.
 - Local proofs used Node 24.24.0, PostgreSQL, isolated absolute `/tmp` media storage, production builds for Chromium and Firefox, and loopback listeners only. No production/VPS configuration, public listener, or tunnel was used.
+
+## Delivery history
+
+| Semantic change | SHA | Recorded CI |
+| --- | --- | --- |
+| Empty graphics, natural overflow, and atomic image removal | `142b7e661ceb7376c73b1b0547586237621eacf0` | [51802633568](https://github.com/machenwenn/slide-solution/actions/runs/51802633568) |
+| Content-duration removal with write-time normalization | `e164369baba956e8470e72aff5519d38b9b337de` | [51805871005](https://github.com/machenwenn/slide-solution/actions/runs/51805871005) |
+| Edge-to-edge editor and projection | `5343c0069dfccec8795f96880c334702dcc7c804` | [51807972720](https://github.com/machenwenn/slide-solution/actions/runs/51807972720) |
+| Free geometry, stable layers, and native object selection | `9f7cf306a8fe06168f0fc41f46fc88fc0a18b692` | [51810442468](https://github.com/machenwenn/slide-solution/actions/runs/51810442468) |
+| Transparency and legacy cover-crop compatibility | `3fa8dca9e22d81a21df40d062edde4b7d64e878e` | [51813723413](https://github.com/machenwenn/slide-solution/actions/runs/51813723413) |
+| Grouped launch reads and context-scoped descriptor cache | `4b1dd0fd1ff98dda63247a80b2e97d8daaf11fa9` | [51817896167](https://github.com/machenwenn/slide-solution/actions/runs/51817896167) |
+| Coherent collection-method responses and activation checks | `70b628c13ce24f6d50668a17c2edad6af0296907` | [51819919445](https://github.com/machenwenn/slide-solution/actions/runs/51819919445) |
+| Final real-input, browser, privacy, restart, and documentation acceptance | `0c3a68bfe30bb8d0975237be7c32b32b5a69f22e` | [51825195911](https://github.com/machenwenn/slide-solution/actions/runs/51825195911) |
+
+All listed runs were green at their exact SHAs. Their historical test counts are
+not current totals; see [CI reliability](../ci.md) for the current baseline.
 
 ## Requirement matrix
 
@@ -30,9 +49,11 @@ Date: 2026-12-25.
 | Firefox 162 | Production build | Five focused scenarios pass: integrated desktop captures, legacy content timers/audio, off-plan input equivalence, slow-drop Present, and viewport/overlay/fullscreen behavior. Fullscreen uses a real click before the request. |
 | WebKit 27.2 | Development server only | The same five focused scenarios pass in small groups. Production HTTP loopback correctly sets a `Secure` session cookie that WebKit refuses, so no production-mode WebKit claim is made. Sequential keyboard input and value assertions are used in shared auth/join helpers to avoid controlled-input loss. Safari and iOS remain untested. |
 
-New captures are written to `test-results/content-graphic-acceptance` and uploaded as the CI artifact `content-graphic-acceptance`; no new PNG series is committed to production documentation directories. Historical before-captures remain unchanged in `docs/recette/content-graphic-acceptance`.
+New captures are written to `test-results/content-graphic-acceptance` and uploaded as the CI artifact `content-graphic-acceptance`; no new PNG series is committed to production documentation directories. Historical before-captures remain unchanged in `docs/acceptance/content-graphic-acceptance`.
 
-## Regression and scale evidence
+## Regression and scale evidence — historical snapshot
+
+At this acceptance SHA:
 
 - 552 Vitest tests: 299 shared and 253 web.
 - 33 Chromium graphic/collection scenarios, 27 classic scenarios, five focused Firefox scenarios, and five focused WebKit scenarios.
@@ -44,7 +65,7 @@ New captures are written to `test-results/content-graphic-acceptance` and upload
 
 | Owner | Responsibility |
 | --- | --- |
-| `apps/web/src/app/presentations/[id]/deck-editor.tsx` (641 lines) | Deck loading, provider composition, and workspace assembly; it no longer owns rendering, import, structure, history, or launch implementations. |
+| `apps/web/src/app/presentations/[id]/deck-editor.tsx` | Deck loading, provider composition, and workspace assembly; it no longer owns rendering, import, structure, history, or launch implementations. |
 | `apps/web/src/components/editor/` | Views, modals, navigation, slide stage, notes, and the structure/operation/history/selection/launch controllers. |
 | `apps/web/src/lib/deck-draft-store.ts` | The existing document, save coordination, command history, and idempotent mutation owner; no parallel graphic save path was introduced. |
 | `apps/web/src/components/content-graphic/` | Structured rendering, media resolution/import, properties, free geometry, temporary gestures, and editor-only overlays. |
@@ -60,4 +81,4 @@ New captures are written to `test-results/content-graphic-acceptance` and upload
 
 ## Repeat browser selection
 
-The default CI configuration is unchanged. For a focused local run against an already configured loopback server, set `E2E_BROWSER=firefox` or `E2E_BROWSER=webkit` and pass the desired spec files to `pnpm exec playwright test`. Use the production server for Chromium/Firefox. WebKit requires an HTTPS production origin or the development-server limitation documented above.
+Current CI configuration and test totals are maintained in [CI reliability](../ci.md). For a focused local run against an already configured loopback server, set `E2E_BROWSER=firefox` or `E2E_BROWSER=webkit` and pass the desired spec files to `pnpm exec playwright test`. Use the production server for Chromium/Firefox. WebKit requires an HTTPS production origin or the development-server limitation documented above.

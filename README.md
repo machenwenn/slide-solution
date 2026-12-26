@@ -17,9 +17,9 @@ pnpm workspaces monorepo (rationale in `docs/architecture.md` §2):
 ```
 apps/web/                        @slide-solution/web — the single deployable (Next.js 15, App Router)
   server.mts                     custom server: Next.js HTTP + Socket.IO on the same port (3001)
-  src/app/                       pages: /login, /decks, /decks/[id], /host/[pin], /play, /s/[pin] (projector), /api/trpc
+  src/app/                       pages: /login, /presentations, /presentations/[id], /host/[pin], /play, /s/[pin] (projector), /api/trpc
   src/server/                    tRPC routers (auth, decks, sessions), Prisma client, signed session cookie, rate limiting
-  src/server/realtime/           Socket.IO server: generic engine + rooms by PIN + per-slide-type handlers
+  src/server/realtime/           Socket.IO server: generic engine + rooms by GameSession.id + per-slide-type handlers
                                  (slide-handlers/<type>.ts), crash recovery from Postgres
   src/components/slides/         per-slide-type UI (editor, projector, player, host) + registry
   src/lib/                       client socket + tRPC setup
@@ -38,17 +38,18 @@ Root config: `package.json` (workspace scripts: `dev`, `build`, `test`, `typeche
 
 ## Documentation map
 
+The [complete documentation map](docs/README.md) separates canonical guides,
+operations runbooks, settled decisions and historical acceptance evidence.
+
 | File | Role |
 |---|---|
 | `AGENTS.md` | Context, non-negotiable constraints and conventions for AI agents — read this first |
-| `CLAUDE.md` | Pointer to `AGENTS.md` for Claude Code |
-| `DESIGN.md` | Visual design system: theme tokens (`globals.css`), light workspace vs dark stage surfaces, option palette, typography |
-| `docs/PRD.md` | Product requirements: scope, slide types, scoring, roles — source of truth for scope |
-| `docs/architecture.md` | Stack, monorepo layout, data model, Socket.IO protocol, slide-type plugin system (§5), deployment |
-| `docs/roadmap.md` | What is done and what is next — kept short on purpose |
-| `docs/deployment.md` | Plain-VM production deploy (systemd, nginx, TLS, backups, post-deploy checks) |
-| `docs/projector-audio.md` | Funk V2 projector soundtrack, server timing, verification evidence, and listening limits |
-| `docs/decisions/` | Architecture Decision Records (ADRs) — settled decisions, do not relitigate |
+| `DESIGN.md` | Visual design system and accessibility rules |
+| `docs/PRD.md` | Product scope and success criteria |
+| `docs/architecture.md` | Stack, data model, realtime protocol and plugin architecture |
+| `docs/ci.md` | CI isolation, merged-report gates and verification evidence |
+| `docs/deployment.md` | Plain-VM deployment, migrations, backups and post-deploy checks |
+| `docs/acceptance/` | Dated acceptance evidence and raw measurement artifacts; not current policy |
 
 ## Stack (summary)
 
@@ -72,7 +73,7 @@ pnpm db:studio                # web UI to inspect the database
 ```
 
 - The app listens on port **3001** (`PORT` env, default 3001); make sure nothing else uses it.
-- Sign in at http://localhost:3001/login or register at `/register` (a seeded QA account is available after `pnpm db:seed`: `qa-tester@admin.com` / `adminadmin`), then manage decks at `/decks`; your account page is `/profile`.
+- Sign in at http://localhost:3001/login or register at `/register` (a seeded QA account is available after `pnpm db:seed`: `qa-tester@admin.com` / `adminadmin`), then manage decks at `/presentations`; your account page is `/profile`.
 - E2E: `pnpm e2e` against a running server (specs in `e2e/`, shared flows in `e2e/support/test-utils.ts`); install browsers once with `pnpm e2e:install` (in mainland China: `PLAYWRIGHT_DOWNLOAD_HOST=https://cdn.npmmirror.com/binaries/playwright pnpm e2e:install`). Playwright boots the dev server itself (with a relaxed auth rate budget via `AUTH_RATE_LIMIT_MAX`) unless one already answers on `E2E_BASE_URL`; set `E2E_NO_WEBSERVER=1` to use an external server.
 - Realtime smoke tests against a running server: `SMOKE_URL=http://localhost:3001 node scripts/smoke-roster.mjs` (also `smoke-pin-reuse.mjs`, `smoke-session.mjs`, `PLAYERS=200 node scripts/load-test.mjs`). Run `smoke-session.mjs` LAST: it deliberately exhausts the per-IP auth rate limit (10/min). The other smokes retry register on 429.
 - **Postgres is required locally** (no fallback — Prisma needs it). Redis is NOT: without `REDIS_URL` the rate limiter falls back to a per-process in-memory store, which is enough for smokes. No Docker anywhere (ADR 0001): on Windows use the native PostgreSQL installer or WSL2, create the db with `sudo -u postgres psql -c "CREATE DATABASE slide_solution;"`, and point `DATABASE_URL` at it.
@@ -81,4 +82,4 @@ pnpm db:studio                # web UI to inspect the database
 
 ## Status
 
-**MVP phase.** Core platform is done and CI-green (supply-chain-checked install, i18n parity, typecheck, unit tests, e2e across all slide types including touch drag&drop on mobile profiles, 200-player load test, external-call audit). Next: first production deploy on a China VM (`docs/deployment.md`), then new slide types via the plugin path.
+**MVP phase.** Core platform is done and CI-green: supply-chain-checked install, i18n parity, typecheck, unit tests, integration smokes, three isolated E2E shards with a verified merged report, load tests, external-call audit and exact-base player-bundle reports. Next: first production release on a China VM (`docs/deployment.md`), the ten-run CI timing evaluation (`docs/ci.md`), then new slide types via the plugin path.

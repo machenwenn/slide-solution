@@ -1,7 +1,7 @@
 # ADR 0007 — Git branches and deployment strategy
 
 ## Status
-Proposed
+Accepted (2026-12-26)
 
 ## Context
 The web app, API and Socket.IO server ship together on a Linux VM

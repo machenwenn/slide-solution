@@ -4,11 +4,13 @@ Status: **MVP**. Scope: `docs/PRD.md` · design: `DESIGN.md` · architecture: `d
 
 ## Done on `dev`
 
-- Live platform: host auth, deck editor, all 11 slide types, Socket.IO engine (rooms by session ID, host control loop, server-authoritative scoring, reconnect recovery, live reactions, CSV export), 4-language i18n, fully self-hosted (zero external runtime calls, audited).
-- CI gates: supply-chain-checked install, i18n parity, typecheck, unit tests, e2e (auth, session lifecycle, every question type incl. real touch drag&drop on Android/iOS profiles), 200-player load test, external-call audit.
-- Post-MVP audit fixes: reveal/lock correctness for every player view, responsive add-slide dialog, reactive language switching, translated slide-type catalogue, adaptive option palette (light workspace / dark stage).
+- Live platform: host auth, deck editor, all 11 slide types including the automatic leaderboard, Socket.IO engine (rooms by session ID, host control loop, server-authoritative scoring, reconnect recovery, live reactions, CSV export), 4-language i18n, fully self-hosted (zero external runtime calls, audited).
+- Reliability and hardening: durable scoring and timing recovery, authenticated rejoin, private media with owner quotas, exact-session historical exports, atomic deck ordering, bounded inputs and recoverable draft history.
+- CI gates: supply-chain-checked install, i18n parity, typecheck, lint, unit tests, integration smokes, three isolated E2E shards with a merged-report gate, single- and multi-session load tests, external-call audit, and exact-base player-bundle reports.
+- Current verification: `dev` at `265cdae` passed [CI run 51948868053](https://github.com/machenwenn/slide-solution/actions/runs/51948868053), including 172 E2E tests distributed 58/57/57.
 
 ## Next
 
-- First production deploy on a China VM (`docs/deployment.md`).
+- First production release on a China VM (`docs/deployment.md`).
+- Compare ten similar CI runs before claiming a parallel-E2E speedup: median wall time, slowest shard, billed minutes, flake rate and total test count (`docs/ci.md`).
 - New slide types via the plugin path (ADR 0005) as product asks; Redis-backed room store for multi-instance scale-out.

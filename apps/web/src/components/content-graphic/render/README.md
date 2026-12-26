@@ -49,4 +49,4 @@ An image element with `assetId: null` is an explicit transparent empty zone and 
 
 `createRendererFixtures()` returns fresh typed title, quote, landscape, portrait, and 5000-character long-text fixtures. `resolveFixtureMedia(fixture)` supplies a local data URL; no document contains a URL or binary value.
 
-See `proofs/VERIFICATION.md` for the historical isolated-renderer results. Real editor/projector/player/thumbnail ordering, write integration, overflow, viewport, privacy, and restart proofs are covered by the graphic Vitest/Playwright suites and `docs/recette/free-content-layout-acceptance.md`. Chromium touch is emulated; physical phones and Safari remain explicit limits.
+See `proofs/VERIFICATION.md` for the historical isolated-renderer results. Real editor/projector/player/thumbnail ordering, write integration, overflow, viewport, privacy, and restart proofs are covered by the graphic Vitest/Playwright suites and `docs/acceptance/free-content-layout-acceptance.md`. Chromium touch is emulated; physical phones and Safari remain explicit limits.
