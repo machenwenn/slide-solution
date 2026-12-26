@@ -29,8 +29,15 @@ export function selectBlobEntry(entries) {
   return reports[0];
 }
 
-function ghJson(args) {
-  return JSON.parse(execFileSync("gh", ["api", ...args], {
+export function parseJsonLines(output) {
+  return output
+    .split(/\r?\n/)
+    .filter((line) => line.trim().length > 0)
+    .map((line) => JSON.parse(line));
+}
+
+function ghJsonLines(args) {
+  return parseJsonLines(execFileSync("gh", ["api", ...args], {
     encoding: "utf8",
     maxBuffer: 16 * 1024 * 1024,
   }));
@@ -72,12 +79,11 @@ function main(argv) {
   if (!options.repo || !options.runId || !options.output || !Number.isInteger(options.shards) || options.shards < 2) {
     throw new Error("Usage: node scripts/download-e2e-blobs.mjs --repo owner/repo --run-id RUN_ID --shards 3 --output DIRECTORY");
   }
-  const artifacts = ghJson([
+  const artifacts = ghJsonLines([
     "--paginate",
     `repos/${options.repo}/actions/runs/${options.runId}/artifacts?per_page=100`,
     "--jq",
-    ".artifacts[]",
-    "--slurp",
+    ".artifacts[] | @json",
   ]);
   const selected = selectBlobArtifacts(artifacts, options.shards);
   const output = resolve(options.output);

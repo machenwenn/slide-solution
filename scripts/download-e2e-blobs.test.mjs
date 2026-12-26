@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { expectedBlobNames, selectBlobArtifacts, selectBlobEntry } from "./download-e2e-blobs.mjs";
+import { expectedBlobNames, parseJsonLines, selectBlobArtifacts, selectBlobEntry } from "./download-e2e-blobs.mjs";
+
+test("parses one JSON artifact per line across paginated output", () => {
+  assert.deepEqual(parseJsonLines('{"id":1}\n\n{"id":2}\r\n'), [{ id: 1 }, { id: 2 }]);
+  assert.throws(() => parseJsonLines('{"id":1}\nnot-json'), /JSON/);
+});
 
 test("selects exactly one active artifact per shard in shard order", () => {
   const artifacts = [
