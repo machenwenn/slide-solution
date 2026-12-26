@@ -25,20 +25,20 @@ describe("shared input bounds", () => {
   it("rejects excessive graphic depth and node counts before recursive parsing", () => {
     let nested: unknown = "value";
     for (let index = 0; index < 20; index += 1) nested = { nested };
-    expect(futureGraphicContentSchema.safeParse({ schemaVersion: 2, nested }).success).toBe(false);
+    expect(futureGraphicContentSchema.safeParse({ schemaVersion: 3, nested }).success).toBe(false);
     expect(futureGraphicContentSchema.safeParse({
-      schemaVersion: 2,
+      schemaVersion: 3,
       values: Array.from({ length: 1001 }, () => null),
     }).success).toBe(false);
   });
 
   it("preserves Chinese text at the code-point bound", () => {
     expect(futureGraphicContentSchema.safeParse({
-      schemaVersion: 2,
+      schemaVersion: 3,
       text: "汉".repeat(5000),
     }).success).toBe(true);
     expect(futureGraphicContentSchema.safeParse({
-      schemaVersion: 2,
+      schemaVersion: 3,
       text: "汉".repeat(5001),
     }).success).toBe(false);
   });

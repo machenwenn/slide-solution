@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import graphicV2CompositionFixture from "../../../../packages/shared/src/content-graphic/fixtures/graphic-v2-composition.json";
 import {
   contentDataFromGraphic,
   contentGraphic,
@@ -9,6 +10,7 @@ import {
   parseHistoricalSlideRow,
   projectPublicSlide,
   readHistoricalDocument,
+  UnrecognizedHistoricalFormatError,
 } from "./document-v1-adapter";
 
 const initial = contentGraphic.createGraphicPreset("text-image", {
@@ -70,6 +72,35 @@ describe("graphic document adapter", () => {
     expect(projected).not.toHaveProperty("speakerNotes");
     expect(projected).not.toHaveProperty("imageId");
     expect(JSON.stringify(projected)).not.toContain("Private note");
+  });
+
+  it("reads V2 without mutation and rejects a malformed V2 as V2", () => {
+    const version2 = contentDataFromGraphic(graphicV2CompositionFixture as contentGraphic.GraphicContentV2);
+    const before = structuredClone(version2);
+    const slide = parseHistoricalSlideRow({
+      id: "version-2",
+      position: 0,
+      type: "content",
+      data: version2,
+      timerSeconds: 30,
+      speakerNotes: "Private note",
+      imageId: null,
+    });
+    expect(slide.data).toEqual(version2);
+    expect(slide.timerSeconds).toBe(30);
+    expect(slide.speakerNotes).toBe("Private note");
+    expect(version2).toEqual(before);
+    expect(() => parseHistoricalSlideRow({
+      id: "malformed-version-2",
+      position: 0,
+      type: "content",
+      data: {
+        ...version2,
+        graphic: { ...version2.graphic, elementOrder: ["missing"] },
+      },
+      timerSeconds: null,
+      imageId: null,
+    })).toThrowError(UnrecognizedHistoricalFormatError);
   });
 
   it("reads a future graphic without converting it to version 1", () => {

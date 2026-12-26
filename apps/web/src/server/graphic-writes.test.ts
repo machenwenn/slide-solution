@@ -11,6 +11,7 @@ import {
   assertGraphicLaunchReadable,
   assertGraphicLaunchReady,
   assertGraphicTransitionWritable,
+  contentGraphicV2WritesEnabled,
   graphicWritesEnabled,
 } from "./graphic-writes";
 
@@ -27,7 +28,16 @@ const emptyTextImage = contentDataFromGraphic(contentGraphic.createGraphicPreset
 const textImageWithMedia = convertLegacyContentToGraphic(legacy, "media-1", "text-image", {
   createId: (role) => role,
 }).data;
-const future = { ...current, graphic: { schemaVersion: 2, future: true } } as SlideData;
+const future = { ...current, graphic: { schemaVersion: 3, future: true } } as SlideData;
+const version2 = contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(graphic)) as SlideData;
+const version2Environment = {
+  NODE_ENV: "test" as const,
+  GRAPHIC_WRITES_ENABLED: "true",
+  MEDIA_API_ENABLED: "true",
+  MEDIA_STORAGE_PERSISTENT: "true",
+  MEDIA_STORAGE_DIR: "/tmp/media",
+  CONTENT_GRAPHIC_V2_WRITES_ENABLED: "true",
+};
 
 function errorCode(operation: () => void): unknown {
   try {
@@ -96,5 +106,26 @@ describe("graphic write activation", () => {
     expect(errorCode(() => assertGraphicLaunchReady(textImageWithMedia, "media-2"))).toBe("BAD_REQUEST");
     expect(() => assertGraphicLaunchReady(textImageWithMedia, "media-1")).not.toThrow();
     expect(errorCode(() => assertGraphicLaunchReady(future, null))).toBe("BAD_REQUEST");
+  });
+
+  it("keeps V2 writes closed unless every prerequisite is explicitly enabled", () => {
+    expect(contentGraphicV2WritesEnabled(version2Environment)).toBe(true);
+    expect(contentGraphicV2WritesEnabled({
+      ...version2Environment,
+      CONTENT_GRAPHIC_V2_WRITES_ENABLED: "false",
+    })).toBe(false);
+    expect(contentGraphicV2WritesEnabled({
+      ...version2Environment,
+      MEDIA_STORAGE_PERSISTENT: "false",
+    })).toBe(false);
+    expect(errorCode(() => assertGraphicDataWritable(version2, true, false))).toBe("FORBIDDEN");
+    expect(() => assertGraphicDataWritable(version2, true, true)).not.toThrow();
+  });
+
+  it("does not rewrite or present V2 before compatible readers are activated", () => {
+    expect(errorCode(() => assertGraphicTransitionWritable(version2, version2, true, false, false))).toBe("FORBIDDEN");
+    expect(errorCode(() => assertGraphicTransitionWritable(version2, current, true, true, true))).toBe("BAD_REQUEST");
+    expect(errorCode(() => assertGraphicLaunchReadable(version2))).toBe("BAD_REQUEST");
+    expect(errorCode(() => assertGraphicLaunchReady(version2, null))).toBe("BAD_REQUEST");
   });
 });

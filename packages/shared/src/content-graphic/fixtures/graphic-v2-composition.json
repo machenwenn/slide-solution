@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 2,
+  "background": "#FFFFFF",
+  "originPreset": "text-image",
+  "elements": {
+    "title": {
+      "id": "title",
+      "kind": "text",
+      "role": "title",
+      "rect": { "x": 80, "y": 60, "width": 900, "height": 120 },
+      "paragraphs": [
+        { "segments": [{ "text": "Fixture title", "bold": true, "italic": false }] }
+      ],
+      "fontSize": 64,
+      "color": "#282E3E",
+      "align": "left",
+      "fontFamily": "dm-sans",
+      "lineHeight": 1.2,
+      "rotation": 0
+    },
+    "body": {
+      "id": "body",
+      "kind": "text",
+      "role": "text",
+      "rect": { "x": 80, "y": 220, "width": 600, "height": 120 },
+      "paragraphs": [
+        { "segments": [{ "text": "First", "bold": false, "italic": false }] }
+      ],
+      "fontSize": 32,
+      "color": "#282E3E",
+      "align": "left",
+      "fontFamily": "dm-sans",
+      "lineHeight": 1.2,
+      "rotation": 15
+    },
+    "second": {
+      "id": "second",
+      "kind": "text",
+      "role": "text",
+      "rect": { "x": 80, "y": 380, "width": 600, "height": 120 },
+      "paragraphs": [
+        { "segments": [{ "text": "Second", "bold": false, "italic": true }] }
+      ],
+      "fontSize": 32,
+      "color": "#282E3E",
+      "align": "left",
+      "fontFamily": "dm-sans",
+      "lineHeight": 1.2,
+      "rotation": 0
+    },
+    "image-a": {
+      "id": "image-a",
+      "kind": "image",
+      "role": "image",
+      "rect": { "x": 800, "y": 220, "width": 640, "height": 360 },
+      "assetId": "media-x",
+      "alt": "First crop",
+      "fit": "cover",
+      "focal": { "x": 0.5, "y": 0.5 },
+      "rotation": 30
+    },
+    "image-b": {
+      "id": "image-b",
+      "kind": "image",
+      "role": "image",
+      "rect": { "x": 800, "y": 620, "width": 640, "height": 360 },
+      "assetId": "media-x",
+      "alt": "Second crop",
+      "fit": "contain",
+      "focal": { "x": 0.5, "y": 0.5 },
+      "rotation": 0
+    }
+  },
+  "elementOrder": ["image-a", "title", "body", "image-b", "second"],
+  "readingOrder": ["title", "body", "second", "image-a", "image-b"]
+}

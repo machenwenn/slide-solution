@@ -9,6 +9,12 @@ import {
 } from "../content-graphic/schema";
 import { createGraphicPreset } from "../content-graphic/presets";
 import {
+  graphicDocumentSchema,
+  validateGraphicDocument,
+  type GraphicContentDocument,
+} from "../content-graphic/document";
+import { graphicContentV2Schema } from "../content-graphic/document-v2";
+import {
   GRAPHIC_JSON_DEPTH_MAX,
   GRAPHIC_JSON_NODES_MAX,
 } from "../input-limits";
@@ -63,6 +69,8 @@ function graphicJsonBoundsError(input: unknown): string | null {
   return null;
 }
 
+export const GRAPHIC_FUTURE_SCHEMA_VERSION_MAX = 1000;
+
 export const futureGraphicContentSchema = z
   .unknown()
   .superRefine((input, ctx) => {
@@ -73,12 +81,15 @@ export const futureGraphicContentSchema = z
   })
   .pipe(
     z
-      .object({ schemaVersion: z.number().int().min(2) })
+      .object({
+        schemaVersion: z.number().int().min(3).max(GRAPHIC_FUTURE_SCHEMA_VERSION_MAX),
+      })
       .catchall(graphicJsonValueSchema),
   );
 
 export const contentGraphicFieldSchema = z.union([
   graphicContentV1Schema,
+  graphicContentV2Schema,
   futureGraphicContentSchema,
 ]);
 
@@ -105,14 +116,20 @@ export function currentGraphic(input: unknown): GraphicContentV1 | null {
   return parsed.success ? parsed.data : null;
 }
 
+export function currentGraphicDocument(input: unknown): GraphicContentDocument | null {
+  const parsed = graphicDocumentSchema.safeParse(input);
+  return parsed.success ? parsed.data : null;
+}
+
 function elementText(element: GraphicTextElement): string {
   return element.paragraphs
     .map((paragraph) => paragraph.segments.map((segment) => segment.text).join(""))
     .join("\n");
 }
 
-function roleText(graphic: GraphicContentV1, role: GraphicTextElement["role"]): string {
-  const id = graphic.elementOrder.find((elementId) => {
+function roleText(graphic: GraphicContentDocument, role: GraphicTextElement["role"]): string {
+  const order = graphic.schemaVersion === 2 ? graphic.readingOrder : graphic.elementOrder;
+  const id = order.find((elementId) => {
     const element = graphic.elements[elementId];
     return element?.kind === "text" && element.role === role;
   });
@@ -120,13 +137,38 @@ function roleText(graphic: GraphicContentV1, role: GraphicTextElement["role"]): 
   return element?.kind === "text" ? elementText(element) : "";
 }
 
-export function deriveContentLegacyFields(graphic: GraphicContentV1): { title: string; body: string } {
-  const current = graphicContentV1Schema.parse(graphic);
-  const derived = current.preset === "quote"
-    ? { title: roleText(current, "attribution").trim(), body: roleText(current, "quote") }
-    : current.preset === "title"
-      ? { title: roleText(current, "title").trim(), body: roleText(current, "subtitle") }
-      : { title: roleText(current, "title").trim(), body: roleText(current, "text") };
+export function deriveContentLegacyFields(
+  graphic: GraphicContentDocument,
+): { title: string; body: string } {
+  const current = validateGraphicDocument(graphic);
+  let derived: { title: string; body: string };
+  if (current.schemaVersion === 1) {
+    derived = current.preset === "quote"
+      ? { title: roleText(current, "attribution").trim(), body: roleText(current, "quote") }
+      : current.preset === "title"
+        ? { title: roleText(current, "title").trim(), body: roleText(current, "subtitle") }
+        : { title: roleText(current, "title").trim(), body: roleText(current, "text") };
+  } else if (current.originPreset === "quote") {
+    derived = {
+      title: roleText(current, "attribution").trim(),
+      body: roleText(current, "quote"),
+    };
+  } else {
+    const titleId = current.readingOrder.find((id) => {
+      const element = current.elements[id];
+      return element?.kind === "text" && element.role === "title";
+    });
+    const titleElement = titleId ? current.elements[titleId] : undefined;
+    const body = current.readingOrder.flatMap((id) => {
+      if (id === titleId) return [];
+      const element = current.elements[id];
+      return element?.kind === "text" ? [elementText(element)] : [];
+    }).join("\n");
+    derived = {
+      title: titleElement?.kind === "text" ? elementText(titleElement).trim() : "",
+      body,
+    };
+  }
   if (derived.title.length > GRAPHIC_TITLE_MAX_LENGTH) {
     throw new RangeError(`Derived content title exceeds ${GRAPHIC_TITLE_MAX_LENGTH} characters`);
   }
@@ -136,8 +178,8 @@ export function deriveContentLegacyFields(graphic: GraphicContentV1): { title: s
   return derived;
 }
 
-export function contentDataFromGraphic(graphic: GraphicContentV1): ContentSlideData {
-  const current = graphicContentV1Schema.parse(graphic);
+export function contentDataFromGraphic(graphic: GraphicContentDocument): ContentSlideData {
+  const current = validateGraphicDocument(graphic);
   return {
     type: "content",
     ...deriveContentLegacyFields(current),
@@ -184,9 +226,10 @@ export function convertLegacyContentToGraphic(
 export function contentLaunchError(
   data: ContentSlideData,
   imageId: string | null,
-): "media-mismatch" | null {
-  const graphic = currentGraphic(data.graphic);
-  if (!graphic) return null;
+): "media-mismatch" | "unsupported" | null {
+  if (data.graphic === undefined) return null;
+  const graphic = currentGraphicDocument(data.graphic);
+  if (!graphic || graphic.schemaVersion === 2) return "unsupported";
   const assetId = graphicAssetId(graphic);
   return assetId === imageId ? null : "media-mismatch";
 }
@@ -204,8 +247,14 @@ export function contentMediaConcordanceError(
   data: ContentSlideData,
   imageId: string | null,
 ): string | null {
-  const graphic = currentGraphic(data.graphic);
+  if (data.graphic === undefined) return null;
+  const graphic = currentGraphicDocument(data.graphic);
   if (!graphic) return null;
+  if (graphic.schemaVersion === 2) {
+    return imageId === null
+      ? null
+      : "GraphicContentV2 requires Slide.imageId to be null while media relations are used";
+  }
   const expected = graphicAssetId(graphic);
   return expected === imageId
     ? null

@@ -11,11 +11,13 @@ export const GRAPHIC_COORDINATE_LIMIT = 1_000_000;
 export const GRAPHIC_DIMENSION_LIMIT = 100_000;
 
 const finiteNumber = z.number();
-const elementIdSchema = z
+export const graphicElementIdSchema = z
   .string()
   .min(1)
   .max(128)
   .regex(/^[A-Za-z0-9][A-Za-z0-9_-]*$/, "Element id must be a stable opaque identifier");
+
+const elementIdSchema = graphicElementIdSchema;
 
 export const graphicRectSchema = z
   .object({
