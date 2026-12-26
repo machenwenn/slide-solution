@@ -31,6 +31,25 @@ env:
   NEXT_TELEMETRY_DISABLED: 1
 
 jobs:
+  naming:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: Check semantic naming
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
+        run: |
+          if [ -n "$BASE_SHA" ]; then
+            git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA"
+          fi
+          node scripts/check-semantic-naming.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$HEAD_REF" --base-ref "$BASE_REF"
+
   # Path-based job gating: the expensive jobs (e2e, load-test) boot the full
   # stack with Postgres/Redis services, so they only run when app code or the
   # test suite itself changes. Docs-only or workflow-only changes skip them.
@@ -547,11 +566,12 @@ jobs:
         run: SMOKE_URL=http://localhost:3001 node scripts/load-test-multisession.mjs
 
   deploy:
-    needs: [changes, check, integration, e2e, e2e_merge, load-test]
+    needs: [naming, changes, check, integration, e2e, e2e_merge, load-test]
     # Required jobs must succeed. E2E, its merge and load-test may be skipped
     # only when the cumulative path filter proves that no app file changed.
     if: >-
       always() &&
+      needs.naming.result == 'success' &&
       needs.changes.result == 'success' &&
       needs.check.result == 'success' &&
       needs.integration.result == 'success' &&

@@ -27,6 +27,15 @@ the release and hotfix workflows below. Describe the change, how to test it and
 any migration or protocol impact. Request a review, resolve discussions and
 obtain one approval on the latest revision.
 
+## Naming
+
+Follow the [semantic naming convention](docs/naming.md) for files, branches,
+commit subjects, comments, test titles, documentation and artifacts. Use
+semantic English and keep external specification identifiers in designated
+traceability metadata only. The CI guard checks new lines, paths, branch names
+and non-merge commit subjects against the exact base. Unchanged legacy lines
+remain visible to the separate cleanup instead of blocking unrelated work.
+
 ## CI requirements
 
 Open a PR to trigger [CI](.github/workflows/ci.yml). Pushing a short-lived
@@ -36,6 +45,7 @@ revalidation; do not rely on an earlier green run.
 
 | Job | Required outcome |
 | --- | --- |
+| `naming` | Approves the branch and target, and finds no opaque naming in new lines, paths or non-merge commit subjects. |
 | `changes` | Succeeds and verifies the cumulative PR files against the path filter. |
 | `check` | Prisma validation and formatting, locale freshness, types, lint, dependency audit, unit tests, external-call audit and build pass. Player-bundle measurement, exact-base comparison when compatible, and artifact upload also pass. |
 | `integration` | Migrations, schema drift check, build, server health and smoke tests pass. |
@@ -43,9 +53,9 @@ revalidation; do not rely on an earlier green run.
 | `e2e_merge` | Every shard blob is present, the full test-ID union matches, and the merged report passes when the app filter matches. |
 | `load-test` | Single-session and multi-session load tests pass when the app filter matches. |
 
-`changes`, `check` and `integration` are always required. `e2e`, `e2e_merge`
-and `load-test` may be skipped only when the cumulative path filter proves that
-no app file changed. A failure, cancellation or missing required report blocks
+`naming`, `changes`, `check` and `integration` are always required. `e2e`,
+`e2e_merge` and `load-test` may be skipped only when the cumulative path filter
+proves that no app file changed. A failure, cancellation or missing required report blocks
 deployment. See [CI reliability](docs/ci.md) for shard isolation and report
 gates, and [player-bundle measurement](docs/player-bundle.md) for the
 non-blocking bundle policy.
