@@ -1,5 +1,21 @@
 # CI reliability and parallel E2E
 
+## Current verified status
+
+The current `dev` baseline `265cdaea65c021bc6e0ba0259776e082693eb634` passed
+[GitHub Actions run 51948868053](https://github.com/machenwenn/slide-solution/actions/runs/51948868053).
+The run completed `changes`, `check`, `integration`, all three `e2e` shards,
+`e2e_merge`, `load-test`, and the deployment job successfully.
+
+- Shared package: 311 tests passed.
+- Web application: 424 tests passed.
+- Playwright: 172 tests passed, distributed 58/57/57 across the three shards.
+- The merged report was verified independently: 172 tests.
+
+These are results for that exact SHA, not a permanent guarantee for later
+changes. Current counts and reproduction commands are maintained here rather
+than copied into feature-specific acceptance reports.
+
 ## Cumulative path filter
 
 The `changes` job keeps the pinned `dorny/paths-filter` action. On a pull request
@@ -12,8 +28,12 @@ E2E and load tests.
 Synthetic tests cover a documentation-only PR, an application PR followed by a
 documentation commit, workflow-only changes, `playwright.config.ts`, E2E files,
 packages, Prisma and dependency files. Documentation-only and workflow-only
-changes remain excluded from the heavy jobs. The bundle report has its own
-artifact and does not substitute for any E2E or load check.
+changes remain excluded from the heavy jobs. The documentation-only behavior
+was also observed on the merged CI-convention change in run
+[51947222072](https://github.com/machenwenn/slide-solution/actions/runs/51947222072),
+where `e2e`, `e2e_merge`, `load-test`, and `deploy` skipped legitimately. The
+bundle report has its own artifact and does not substitute for any E2E or load
+check.
 
 ## Shard isolation
 
@@ -35,8 +55,9 @@ production per-IP limit of 10; production configuration is unchanged.
 
 `scripts/verify-e2e-shards.mjs` lists the full suite and every shard using
 `spec.id + projectId`. It fails on an omission, unexpected test or duplicate.
-The current suite contains 171 test/project cases, distributed 57/57/57 in the
-three shards. This is a list-only check and does not claim that browsers ran.
+The suite at the verified baseline contains 172 test/project cases, distributed
+58/57/57. This is a list-only check and does not by itself claim that browsers
+ran; the linked GitHub run provides the execution evidence.
 
 ## Reports and failure gate
 
@@ -71,7 +92,7 @@ and the explicit gate only, not GitHub matrix, artifact or cancellation behavior
 
 ## Deployment condition
 
-`deploy` now names `changes`, `check`, `integration`, `e2e`, `e2e_merge` and
+`deploy` names `changes`, `check`, `integration`, `e2e`, `e2e_merge` and
 `load-test` explicitly. `changes`, `check` and `integration` must succeed. E2E,
 its merge and load-test must succeed, or be skipped **only** when the cumulative
 filter reports no app change. Failure, cancellation or a missing required
@@ -80,20 +101,23 @@ report blocks deployment. No deployment secret or deploy trigger was changed.
 ## Timing and rollout evaluation
 
 Three clean builds are intentional: their repeated install/build cost must be
-measured rather than hidden. The previous single-job duration and ten comparable
-runs were not available in the local sandbox, so no speedup is claimed. Before
-retaining three shards, compare ten similar runs on the previous and new
-workflows: median wall time, slowest shard, billed minutes, flake rate and total
-test count. Return to two shards or one if the additional cost is not justified.
+measured rather than hidden. No E2E speedup is claimed. Before retaining three
+shards, compare ten similar runs on the previous and new workflows: median wall
+time, slowest shard, billed minutes, flake rate and total test count. Return to
+two shards or one if the additional cost is not justified.
 
-GitHub-hosted verification still required:
+## Remaining verification
 
-- a documentation-only PR, an application PR followed by a docs commit, and a
-  test-config-only PR;
-- a controlled failure in one shard, plus a missing-artifact and cancellation
-  recipe, proving the merged report and global status fail closed;
-- confirmation that the bundle artifact remains independent;
-- the ten-run timing comparison above.
+Real GitHub execution is now established by the runs linked above. The following
+controlled or comparative evidence remains outstanding:
 
-Local verification uses synthetic workflow/tests and Playwright's `--list`; it
-does not claim real PostgreSQL, Redis, browser E2E or GitHub Actions execution.
+- a controlled failure in one GitHub-hosted shard, plus missing-artifact and
+  cancellation recipes, proving the merged report and global status fail closed;
+- confirmation on a future bundle-changing run that the bundle artifact remains
+  independent of the E2E and load checks;
+- the ten-run timing comparison above;
+- cold-browser and mobile measurements described in `player-bundle.md`.
+
+Local synthetic tests and Playwright's `--list` remain useful for fast feedback,
+but they do not replace real PostgreSQL, Redis, browser E2E or GitHub Actions
+execution.

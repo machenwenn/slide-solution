@@ -13,8 +13,8 @@ A temporary Next.js bench was bound to `127.0.0.1:3100` and driven by Playwright
 - Browser viewport changes at 1280×720, 1920×1080, and 1024×768 produced no writes.
 - No browser page errors were recorded.
 
-The bench used a fixed 800×450 logical display rectangle. These results prove event handling, not final responsive application layout. Listener-leak inspection on a real editor, unmount during every gesture type, second-pointer hardware tests, IME composition, and physical touch devices remain D integration checks.
+The bench used a fixed 800×450 logical display rectangle. These results prove event handling, not final responsive application layout. Integrated editor evidence now covers renderer/store behavior, listener cleanup, IME composition, and responsive layout in `docs/acceptance/free-content-layout-acceptance.md`. Second-pointer hardware and physical touch devices remain outside the recorded evidence.
 
 ## Automated checks
 
-The branch includes pure conversion, group-bound, minimum-size, ratio, static overlay, typecheck, strict ESLint, complete Vitest, and production-build checks. The PR description records the head SHA and CI result.
+The recorded change included pure conversion, group-bound, minimum-size, ratio, static overlay, typecheck, strict ESLint, Vitest, and production-build checks. The PR description records the head SHA and historical CI result; current status is maintained in `docs/ci.md`.

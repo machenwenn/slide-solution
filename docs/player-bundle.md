@@ -43,9 +43,9 @@ The summary shows absolute and relative raw/gzip/Brotli deltas. An experimental
 warning appears only when gzip grows by more than 10 KiB **and** more than 5%.
 It is informational and does not block merging.
 
-`.github/workflows/player-bundle-weekly.yml` runs weekly on `dev` only when the
-SHA changed since the last successful report, and always on manual dispatch. It
-uses a clean runner and the full application, including Motion. With
+`.github/workflows/player-bundle-weekly.yml` defines a weekly schedule on `dev`
+only when the SHA changed since the last successful report, plus manual dispatch.
+It uses a clean runner and the full application, including Motion. With
 `BUNDLE_SOURCE_MAPS=1`, it analyzes every build chunk and records source paths
 plus uncompressed source-content bytes. These values identify modules; they do
 not attribute an exact share of chunk gzip to each module. Source maps and
@@ -53,6 +53,11 @@ not attribute an exact share of chunk gzip to each module. Source maps and
 third-party service receives them. Weekly source-map builds are for module
 analysis only: their route totals are not compared with normal production
 builds because `sourceMappingURL` comments can change the bytes.
+
+At the time of this documentation review, the workflow was present on `dev` but
+absent from the default `main` branch, and no scheduled run was recorded. Its
+schedule must therefore not be cited as executed verification until a real run
+is available.
 
 ## Local reproduction
 
@@ -77,7 +82,10 @@ pnpm test:scripts
 ```
 
 The first reference and route comparisons are versioned under
-`docs/recette/player-bundle/`.
+[`docs/acceptance/player-bundle/`](acceptance/player-bundle/report.md). These
+files are dated historical snapshots tied to exact SHAs; they are not the
+current CI baseline. Use the artifact associated with the exact target base SHA
+for new comparisons.
 
 ## Cold-browser verification
 

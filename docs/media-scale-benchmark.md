@@ -1,8 +1,11 @@
 # Media scale benchmark comparison
 
-Baseline: `3fa8dca9e22d81a21df40d062edde4b7d64e878e` (lot 7). Current: `4b1dd0fd1ff98dda63247a80b2e97d8daaf11fa9` (lot 8). Five repetitions per cell on isolated PostgreSQL `d_bench_1`, Chromium, loopback production servers. Values are milliseconds; each cell is median / maximum.
+> Historical local measurements for the two exact SHAs below, not a production
+> capacity guarantee or a current CI result.
 
-| Mode | Slides | Phase | Baseline median / max | Current median / max |
+Baseline: `3fa8dca9e22d81a21df40d062edde4b7d64e878e` (`feat(content): preserve transparency and remove focal editing`). Comparison: `4b1dd0fd1ff98dda63247a80b2e97d8daaf11fa9` (`feat(media): group launch reads and bound descriptor cache`). Five repetitions per cell on isolated PostgreSQL `media_bench`, Chromium, and loopback production servers. Values are milliseconds; each cell is median / maximum.
+
+| Mode | Slides | Phase | Baseline median / max | Grouped-read comparison median / max |
 |---|---:|---|---:|---:|
 | none | 10 | clientPreparation | 67.9 / 89.4 | 61.2 / 66.2 |
 | none | 10 | sessionCreate | 20.1 / 21.0 | 16.4 / 22.8 |
@@ -54,7 +57,7 @@ Editing checks: every deck recorded exactly one typing save and one pointer-move
 
 ## Method and limits
 
-- Baseline and current runs were sequential on the same local machine, with Node `v24.24.0`, PostgreSQL 17, Chromium, and production builds on loopback-only servers. The isolated `d_bench_1` database was migrated and empty before the comparison and clean afterward. No production or VPS configuration was changed.
+- Baseline and current runs were sequential on the same local machine, with Node `v24.24.0`, PostgreSQL 17, Chromium, and production builds on loopback-only servers. The isolated `media_bench` database was migrated and empty before the comparison and clean afterward. No production or VPS configuration was changed.
 - `clientPreparation` measures Present click to the `sessions.create` request, including any pending flush. `sessionCreate` measures that request through the complete response. `transaction` is the explicitly logged `prisma.$transaction` duration. `hostNavigation` measures the complete response to observable Host realtime readiness (the Start control), not merely a URL change.
 - Fixtures contain real structured text-image graphics and real PNG bytes. `none` has null media IDs, `repeated` shares one medium, and `distinct` assigns one medium per slide. Every cell has five repetitions; the table reports median and maximum without imposing a machine-dependent budget.
 - Typing median/max was 335.3/514.8 ms at baseline and 323.7/518.9 ms currently. Pointer movement median/max was 775.9/838.4 ms at baseline and 777.5/823.2 ms currently. Every deck produced exactly one save for each operation.
@@ -67,11 +70,11 @@ Start a production server with the isolated database, an absolute temporary `MED
 
 ```bash
 BASE_URL='http://127.0.0.1:3001' \
-DATABASE_URL='postgresql://appuser@localhost/d_bench_1?host=/var/run/postgresql' \
-MEDIA_STORAGE_DIR='/tmp/d-bench-media-current' \
-BENCH_TRANSACTION_LOG='/tmp/bench-current-server.log' \
-BENCH_LABEL='current' BENCH_COUNTS='10,100,500' BENCH_REPETITIONS='5' \
-BENCH_MODES='none,repeated,distinct' BENCH_OUTPUT='/tmp/bench-current.json' \
+DATABASE_URL='postgresql://appuser@localhost/media_bench?host=/var/run/postgresql' \
+MEDIA_STORAGE_DIR='/tmp/media-bench-current' \
+BENCH_TRANSACTION_LOG='/tmp/media-bench-current-server.log' \
+BENCH_LABEL='grouped-media-reads' BENCH_COUNTS='10,100,500' BENCH_REPETITIONS='5' \
+BENCH_MODES='none,repeated,distinct' BENCH_OUTPUT='/tmp/media-bench-current.json' \
 node --import tsx scripts/bench-media-scale.mjs
 ```
 
