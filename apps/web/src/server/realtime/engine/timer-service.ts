@@ -29,7 +29,7 @@ export function armRoomTimer(io: Server, room: RoomRuntime, endsAt: number): voi
       // Re-arm for the remaining delay instead; the delay shrinks to 0 and
       // the next firing applies. Dead rooms (removed from the store) and
       // rooms that left "show" meanwhile are never re-armed.
-      if (!applied && room.phase === "show" && room.phaseEndsAt !== null && getRoom(room.pin) === room) {
+      if (!applied && room.phase === "show" && room.phaseEndsAt !== null && getRoom(room.sessionId) === room) {
         armRoomTimer(io, room, room.phaseEndsAt);
       }
     });

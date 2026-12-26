@@ -417,7 +417,7 @@ async function main() {
   p1s.disconnect();
   await new Promise((res) => setTimeout(res, 300));
   const p1b = await connectSocket();
-  const rejoin = await emitAck(p1b, "player:rejoin", { reconnectToken: token });
+  const rejoin = await emitAck(p1b, "player:rejoin", { pin, reconnectToken: token });
   check(
     "rejoin recovers score and lands on the current leaderboard slide",
     rejoin?.ok === true &&
@@ -648,7 +648,7 @@ async function main() {
   // with Alice's token (an ack on a disconnected socket would never arrive).
   const p1c = await connectSocket();
   // the mid-game rejoin rotated the token: use the latest one from its ack
-  const p1rejoinEnd = await emitAck(p1c, "player:rejoin", { reconnectToken: rejoin.reconnectToken });
+  const p1rejoinEnd = await emitAck(p1c, "player:rejoin", { pin, reconnectToken: rejoin.reconnectToken });
   check(
     "rejoin ok on ended session within grace (phase ended)",
     p1rejoinEnd?.ok === true && p1rejoinEnd?.state?.phase === "ended",

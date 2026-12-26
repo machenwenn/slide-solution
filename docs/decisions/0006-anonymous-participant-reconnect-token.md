@@ -9,7 +9,7 @@ The participant app (`/play`) must stay frictionless: in a live event nobody wan
 ## Decision
 Participants never authenticate. On `player:join` the server creates a `Participant` row and returns a random unique `reconnectToken` (UUID), which the client stores in `localStorage` keyed by PIN. That token IS the participant's credential:
 
-- `player:rejoin { reconnectToken }` is the only way back into a session; the server rotates the token on every successful rejoin (the old one stops matching, i.e. it is revoked) and records an audit trail (`rejoinCount`, `lastRejoinAt`).
+- `player:rejoin { pin, reconnectToken }` is the only way back into a session; the server validates token, participant, session and PIN together, rotates the token on every successful rejoin (the old one stops matching, i.e. it is revoked) and records an audit trail (`rejoinCount`, `lastRejoinAt`).
 - Identity rule: the token, not the display name. Rejoining with a stored token restores the same participant even under a different typed pseudo; joining without a token always creates a new participant.
 - Kick is a mark (`kickedAt`), never a deletion, and rejoin clears it — the roster and CSV export keep every player for the whole session.
 - The token is a bearer secret: knowing it means playing as that participant. It is only ever transported over the Socket.IO connection (WSS in production behind nginx) and never appears in URLs, logs or exports.

@@ -61,7 +61,8 @@ export const joinPayloadSchema = z.object({
 export type JoinPayload = z.infer<typeof joinPayloadSchema>;
 
 export const reconnectPayloadSchema = z.object({
-  reconnectToken: z.string().min(1),
+  pin: z.string().regex(/^\d{6}$/, "PIN must be exactly 6 digits"),
+  reconnectToken: z.string().min(1).max(200),
 });
 export type ReconnectPayload = z.infer<typeof reconnectPayloadSchema>;
 

@@ -35,13 +35,13 @@ export async function handleAnswer(
     return;
   }
   const d = data(socket);
-  const room = d.pin ? getRoom(d.pin) : undefined;
+  const room = d.sessionId ? getRoom(d.sessionId) : undefined;
   if (!room || d.role !== "player" || !d.participantId) {
     cb?.({ ok: false, reason: "not_joined" });
     return;
   }
   const participantId = d.participantId;
-  if (!(await allow("answer", `${d.pin}:${participantId}`))) {
+  if (!(await allow("answer", `${room.sessionId}:${participantId}`))) {
     cb?.({ ok: false, reason: "rate_limited" });
     return;
   }
@@ -58,6 +58,9 @@ export async function handleAnswer(
     | { status: "duplicate" };
   // Reserve the write synchronously. Only published answers are visible to scoring.
   const decide = (): AnswerResult => {
+    if (getRoom(room.sessionId) !== room || data(socket).sessionId !== room.sessionId) {
+      return { status: "rejected", reason: "not_joined" };
+    }
     const participant = room.participants.get(participantId);
     if (!participant) {
       return { status: "rejected", reason: "not_joined" };
@@ -134,7 +137,8 @@ export async function handleAnswer(
     data: { lastSeenAt: new Date() },
   }).catch((error: unknown) => console.error("Participant heartbeat failed", error));
 
-  const current = () => room.phase === "show" && room.slideIndex !== null &&
+  const current = () => getRoom(room.sessionId) === room && data(socket).sessionId === room.sessionId &&
+    room.phase === "show" && room.slideIndex !== null &&
     room.slides[room.slideIndex]?.id === write.slideId;
   // A disconnect does not withdraw a participant. Answers are keyed by participant ID.
   const complete = () => current() && allParticipantsAnswered(
@@ -143,7 +147,7 @@ export async function handleAnswer(
   if (current()) {
     const answeredCount = room.answers.get(write.slideId)?.size ?? 0;
     room.slideState = { ...room.slideState, answeredCount };
-    io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
+    io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.STATE_DIFF, {
       slideState: { ...room.slideState },
       serverNow: Date.now(),
     });
@@ -175,13 +179,13 @@ export async function handleReact(
     return;
   }
   const d = data(socket);
-  const room = d.pin ? getRoom(d.pin) : undefined;
+  const room = d.sessionId ? getRoom(d.sessionId) : undefined;
   if (!room || d.role !== "player" || !d.participantId) {
     cb?.({ ok: false, reason: "not_joined" });
     return;
   }
   const participantId = d.participantId;
-  if (!(await allow("react", `${d.pin}:${participantId}`))) {
+  if (!(await allow("react", `${room.sessionId}:${participantId}`))) {
     cb?.({ ok: false, reason: "rate_limited" });
     return;
   }
@@ -191,6 +195,9 @@ export async function handleReact(
     | { status: "ok" }
     | { status: "rejected"; reason: "not_joined" | "session_ended" | "lobby" | "kicked" | "rate_limited" };
   const check = (): ReactResult => {
+    if (getRoom(room.sessionId) !== room || data(socket).sessionId !== room.sessionId) {
+      return { status: "rejected", reason: "not_joined" };
+    }
     if (room.status === "ended") {
       return { status: "rejected", reason: "session_ended" };
     }
@@ -241,6 +248,6 @@ export async function handleReact(
     type: parsed.data.type,
     counts: { ...room.reactions },
   };
-  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.REACTION, payload);
+  io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.REACTION, payload);
   cb?.({ ok: true });
 }

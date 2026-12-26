@@ -16,7 +16,13 @@ import {
 import { prisma } from "../../db";
 import { endedSessionGraceMs } from "../../ended-grace";
 import { getSlideHandler } from "../slide-handlers";
-import { getOrLoadRoom, getRoom, roomName, type RoomRuntime } from "../store";
+import {
+  getOrLoadOpenRoomByPin,
+  getOrLoadViewableRoomByPin,
+  getRoom,
+  roomName,
+  type RoomRuntime,
+} from "../store";
 import { allow, data, hostUserIdFromSocket, socketIp, type Ack } from "./context";
 import { buildState, emitResults } from "./broadcast-service";
 import { applyIntent } from "./session-engine";
@@ -36,7 +42,7 @@ export async function handleHostHello(
     cb?.({ ok: false, reason: "rate_limited" });
     return;
   }
-  const room = parsed.success ? await getOrLoadRoom(parsed.data.pin) : undefined;
+  const room = parsed.success ? await getOrLoadOpenRoomByPin(parsed.data.pin) : undefined;
   if (!parsed.success || !room) {
     cb?.({ ok: false, reason: "session_not_found" });
     return;
@@ -50,9 +56,13 @@ export async function handleHostHello(
     cb?.({ ok: false, reason: "not_owner" });
     return;
   }
+  if (getRoom(room.sessionId) !== room || room.status === "ended") {
+    cb?.({ ok: false, reason: "session_not_found" });
+    return;
+  }
   room.hostSocketIds.add(socket.id);
-  socket.data = { role: "host", pin: room.pin };
-  await socket.join(roomName(room.pin));
+  socket.data = { role: "host", pin: room.pin, sessionId: room.sessionId };
+  await socket.join(roomName(room.sessionId));
   cb?.({ ok: true, state: buildState(room) });
 }
 
@@ -70,13 +80,11 @@ export async function handleViewerHello(
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }
-  const room = parsed.success ? await getOrLoadRoom(parsed.data.pin) : undefined;
-  if (!parsed.success || !room) {
+  const room = parsed.success ? await getOrLoadViewableRoomByPin(parsed.data.pin) : undefined;
+  if (!parsed.success || !room || getRoom(room.sessionId) !== room) {
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }
-  // An ended session stays viewable (thank-you screen) only within the grace
-  // window; afterwards the page itself 404s, so reject here too.
   if (room.status === "ended") {
     const row = await prisma.gameSession.findUnique({
       where: { id: room.sessionId },
@@ -87,8 +95,8 @@ export async function handleViewerHello(
       return;
     }
   }
-  socket.data = { role: "viewer", pin: room.pin };
-  await socket.join(roomName(room.pin));
+  socket.data = { role: "viewer", pin: room.pin, sessionId: room.sessionId };
+  await socket.join(roomName(room.sessionId));
   cb?.({ ok: true, state: buildState(room) });
 }
 
@@ -106,7 +114,7 @@ export async function handleHostAction(
 ): Promise<void> {
   const parsed = hostActionPayloadSchema.safeParse(raw);
   const d = data(socket);
-  const room = d.pin ? getRoom(d.pin) : undefined;
+  const room = d.sessionId ? getRoom(d.sessionId) : undefined;
   if (!parsed.success || !room) {
     cb?.({ ok: false, reason: parsed.success ? "session_not_found" : "invalid" });
     return;
@@ -135,7 +143,7 @@ export async function handleHostAction(
   }
   if (outcome.slideState) {
     room.slideState = { ...room.slideState, ...outcome.slideState };
-    io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
+    io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.STATE_DIFF, {
       slideState: { ...room.slideState },
       serverNow: Date.now(),
     });
@@ -144,7 +152,7 @@ export async function handleHostAction(
     ? { slideId: slide.id, name: outcome.event.name, data: outcome.event.data }
     : undefined;
   if (event) {
-    io.to(roomName(room.pin)).emit(SOCKET_EVENTS.SLIDE_EVENT, event);
+    io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.SLIDE_EVENT, event);
   }
   if (outcome.refreshResults && room.slideIndex !== null) {
     await emitResults(io, room, room.slideIndex);
@@ -159,7 +167,7 @@ export async function handleHostIntent(
   cb?: Ack<{ ok: boolean; reason?: string }>,
 ): Promise<void> {
   const d = data(socket);
-  const room = d.pin ? getRoom(d.pin) : undefined;
+  const room = d.sessionId ? getRoom(d.sessionId) : undefined;
   if (!room) {
     cb?.({ ok: false, reason: "session_not_found" });
     return;
@@ -191,7 +199,7 @@ function hostModerationGuard(
 ): { room?: RoomRuntime; participantId?: string; error?: "invalid" | "session_not_found" | "forbidden" } {
   const parsed = schema.safeParse(raw);
   const d = data(socket);
-  const room = d.pin ? getRoom(d.pin) : undefined;
+  const room = d.sessionId ? getRoom(d.sessionId) : undefined;
   if (!parsed.success || !room) {
     return { error: parsed.success ? "session_not_found" : "invalid" };
   }

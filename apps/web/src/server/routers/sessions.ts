@@ -8,12 +8,15 @@ import { assertGraphicLaunchReady } from "../graphic-writes";
 import { getOwnedMediaDescriptors, MediaServiceError } from "../media/lifecycle";
 import { protectedProcedure, router } from "../trpc";
 
-/** Resolves the session a host console is attached to: the most recent row
- *  for the PIN (several ended sessions may share one), host-only. */
+/** Resolves the open session for a PIN before any ended-session fallback. */
 async function ownedSessionByPin(userId: string, pin: string) {
-  const session = await prisma.gameSession.findFirst({
-    where: { pin },
-    orderBy: { id: "desc" },
+  const openSession = await prisma.gameSession.findFirst({
+    where: { pin, status: { not: "ended" } },
+    orderBy: { createdAt: "desc" },
+  });
+  const session = openSession ?? await prisma.gameSession.findFirst({
+    where: { pin, status: "ended" },
+    orderBy: { endedAt: "desc" },
   });
   if (!session || session.hostId !== userId) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Session not found" });

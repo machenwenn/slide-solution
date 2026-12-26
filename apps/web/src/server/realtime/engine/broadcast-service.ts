@@ -43,7 +43,7 @@ function listParticipants(room: RoomRuntime) {
 export function broadcastState(io: Server, room: RoomRuntime): void {
   const base = buildState(room);
   const playerSocketIds = [...room.participants.values()].flatMap((p) => [...p.socketIds]);
-  io.to(roomName(room.pin)).except(playerSocketIds).emit(SOCKET_EVENTS.STATE, base);
+  io.to(roomName(room.sessionId)).except(playerSocketIds).emit(SOCKET_EVENTS.STATE, base);
   for (const p of room.participants.values()) {
     // Every connected window/device of the participant gets its own snapshot.
     for (const sid of p.socketIds) {
@@ -54,7 +54,7 @@ export function broadcastState(io: Server, room: RoomRuntime): void {
 
 /** Membership change: lobby_update + full state so every screen stays live. */
 export function broadcastMembership(io: Server, room: RoomRuntime): void {
-  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.LOBBY_UPDATE, {
+  io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.LOBBY_UPDATE, {
     participants: listParticipants(room),
   });
   broadcastState(io, room);
@@ -155,7 +155,7 @@ export async function emitResults(
     receivedAt: a.receivedAt,
   }));
   const payload = await handler.buildResults({ room, slide, slideIndex, answers, shownAt });
-  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.RESULTS, payload);
+  io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.RESULTS, payload);
 }
 
 export function emitLeaderboard(io: Server, room: RoomRuntime): void {
@@ -168,7 +168,7 @@ export function emitLeaderboard(io: Server, room: RoomRuntime): void {
       displayName: p.displayName,
       score: p.score,
     }));
-  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.LEADERBOARD, { entries });
+  io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.LEADERBOARD, { entries });
 }
 
 /**
