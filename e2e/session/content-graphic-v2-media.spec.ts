@@ -11,7 +11,6 @@ import { createDeckWithSlide, registerHost, startSession } from "../support/test
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-projector-hd-chromium-linux.png";
 const PHOTO_B = "e2e/visual/visual.spec.ts-snapshots/register-projector-hd-chromium-linux.png";
-const V2_READONLY = "This graphic uses version 2. Reading and presenting are preserved; editing tools are not yet available.";
 
 function deckId(page: Page): string {
   const id = new URL(page.url()).pathname.split("/").pop();
@@ -84,8 +83,9 @@ test("V2 conversion history and frozen multi-media work in the browser", async (
     const converted = waitForSave(host);
     await host.locator("[data-convert-graphic-v2]").click();
     await converted;
-    await expect(host.getByText(V2_READONLY, { exact: true })).toBeVisible();
-    await expect(host.locator("[data-gesture-id]")).toHaveCount(0);
+    await expect(host.locator("[data-gesture-id]").first()).toBeVisible();
+    await expect(host.getByRole("combobox", { name: "Object to edit" })).toBeVisible();
+    await expect(host.locator("[data-graphic-object-actions]:visible")).toHaveCount(1);
     const v2Row = await prisma.slide.findUniqueOrThrow({ where: { id: slideId } });
     const v2Graphic = graphicFromSlide(v2Row).graphic;
     expect(v2Row.imageId).toBeNull();
@@ -172,7 +172,7 @@ test("V2 conversion history and frozen multi-media work in the browser", async (
     expect(new Set(expectedReferences.map((reference) => reference.assetId)).size).toBe(2);
 
     await host.reload();
-    await expect(host.getByText(V2_READONLY, { exact: true })).toBeVisible();
+    await expect(host.locator("[data-graphic-object-actions]:visible")).toHaveCount(1);
     const pin = await startSession(host);
     const sessionId = new URL(host.url()).searchParams.get("sessionId");
     if (!sessionId) throw new Error("Session id missing");

@@ -1,0 +1,21 @@
+Visual review — candidate def12664fd2f2bd61cfae808825116519c0f42d0
+
+Captures inspected at 1600×900:
+- test-results/content-graphic-acceptance/free-objects/editor.png
+- test-results/content-graphic-acceptance/free-objects/composition.png
+
+Editor: PASS
+- Three independent text zones are visible on the left: Hello 和 😀, Second text, Third text.
+- Three photo zones are visible on the right without unintended overlap.
+- The selected empty image zone shows its localized editor-only invitation and eight handles.
+- Add/duplicate/delete actions are in the contextual toolbar, not the global header.
+- Object selector, image properties, logical geometry, and speaker notes are visible and usable.
+- No obvious clipping, control collision, error page, or unintended placeholder text was found.
+
+Projector: PASS
+- The same three texts and three ready photos are visible.
+- The empty image zone is transparent and creates no visible error placeholder.
+- No object toolbar, gesture overlay, or properties panel is mounted.
+- No obvious unintended overlap or clipping was found.
+
+The PNG files remain in test-results and are intended for CI artifact retention, not copied into documentation.

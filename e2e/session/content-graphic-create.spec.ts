@@ -75,7 +75,7 @@ function watchWrites(host: Page): { writes: string[]; stop: () => void } {
   return { writes, stop: () => host.off("request", listener) };
 }
 
-test("graphic picker cancel writes nothing and all three presets survive reload", async ({ browser }) => {
+test("graphic picker cancel writes nothing and all three V1 presets survive reload", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-create");
   await createDeckWithSlide(host, "content", "Graphic creation");
   await expect(host.getByRole("dialog")).toHaveCount(0);
@@ -85,7 +85,8 @@ test("graphic picker cancel writes nothing and all three presets survive reload"
   await host.getByRole("button", { name: "Add slide", exact: true }).click();
   const dialog = host.getByRole("dialog");
   await dialog.locator("[data-graphic-models]").click();
-  await expect(dialog.locator("[data-graphic-preset]")).toHaveCount(3);
+  await expect(dialog.locator("[data-graphic-preset]:not([data-graphic-preset='blank'])")).toHaveCount(3);
+  await expect(dialog.locator("[data-graphic-preset='blank']")).toBeVisible();
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await expect(dialog.locator("[data-slide-type='content']")).toBeVisible();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();

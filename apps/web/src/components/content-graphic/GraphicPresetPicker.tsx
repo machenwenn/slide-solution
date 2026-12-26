@@ -5,10 +5,11 @@ import { t, type ContentSlideData } from "@slide-solution/shared";
 import { Button } from "@slide-solution/ui";
 import {
   convertLocalizedLegacyContent,
+  createLocalizedBlankGraphicData,
   createLocalizedGraphicData,
   GRAPHIC_PRESETS,
   graphicPresetName,
-  type LocalGraphicPreset,
+  type GraphicPresetChoice,
 } from "@/lib/graphic-presets";
 import { GraphicContentView } from "./GraphicContentView";
 
@@ -18,8 +19,9 @@ interface GraphicPresetPickerProps {
   readonly legacyImageId?: string | null;
   readonly disabled?: boolean;
   readonly pending?: boolean;
+  readonly version2WritesEnabled?: boolean;
   readonly onBack: () => void;
-  readonly onSelect: (preset: LocalGraphicPreset, data: ContentSlideData, imageId: string | null) => void;
+  readonly onSelect: (preset: GraphicPresetChoice, data: ContentSlideData, imageId: string | null) => void;
 }
 
 export function GraphicPresetPicker({
@@ -28,6 +30,7 @@ export function GraphicPresetPicker({
   legacyImageId = null,
   disabled = false,
   pending = false,
+  version2WritesEnabled = false,
   onBack,
   onSelect,
 }: GraphicPresetPickerProps) {
@@ -94,6 +97,26 @@ export function GraphicPresetPicker({
           </div>
         ))}
       </div>
+      {mode === "create" && (
+        <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
+          <div>
+            <h4 className="font-medium text-ink">{t("editor.graphic_blank_composition")}</h4>
+            <p className="mt-1 text-sm text-ink-muted">{t("editor.graphic_blank_composition_note")}</p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            data-graphic-preset="blank"
+            disabled={disabled || pending || !version2WritesEnabled}
+            onClick={() => onSelect("blank", createLocalizedBlankGraphicData(), null)}
+          >
+            {t("editor.graphic_blank_composition")}
+          </Button>
+          {!version2WritesEnabled && (
+            <p role="note" className="text-xs text-ink-muted">{t("editor.graphic_v2_activation_required")}</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

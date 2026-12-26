@@ -1,0 +1,27 @@
+Graphic free-object verification summary
+
+Base: 802d133b4dd58c601f0b21feaa99b2ec95c7c500
+Candidate: def12664fd2f2bd61cfae808825116519c0f42d0
+Environment: Node v22.24.0; pnpm 12.23.0; Next.js 15.5.29; Playwright 1.66.0; Chromium; native PostgreSQL on loopback.
+
+PASS pnpm test — 37 script, 333 shared, 458 web tests.
+PASS pnpm typecheck
+PASS pnpm lint
+PASS pnpm i18n:check — de, en, fr, zh-CN generated catalog is current.
+PASS pnpm audit:external — 511 files, zero external runtime references.
+PASS semantic naming — exact base, candidate, and branch.
+PASS pnpm build
+PASS Chromium/PostgreSQL combined targeted run — 22/22 scenarios in 1.8 minutes.
+PASS Chromium/PostgreSQL free-object run — 4/4 scenarios in 45.1 seconds, including delayed-import target deletion and editor capture.
+PASS Playwright list/shard union — 182 cases, 61/61/60; list-only, not full local execution.
+PASS visual review — editor.png and composition.png inspected at 1600×900.
+PASS exact-base bundle comparison — no experimental warning threshold crossed.
+
+/play gzip: 300599 B base -> 302201 B candidate; +1602 B / +0.53%.
+/play raw: +6893 B / +0.68%; Brotli: +1422 B / +0.55%.
+/presentations/[id] gzip: +8186 B / +2.62%.
+Module attribution is unavailable because source maps are missing for every analyzed chunk; no per-module cause is claimed.
+
+No migration, dependency, production activation, VPS change, automatic merge, physical-device, Safari/WebKit, GitHub Actions, or deployment success is claimed for this candidate. Full GitHub CI remains pending.
+
+Rollback: disable CONTENT_GRAPHIC_V2_WRITES_ENABLED and retain compatible V2 readers, additive relations, frozen sessions, media records/bytes, and V1 editing prerequisites.

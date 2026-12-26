@@ -88,4 +88,42 @@ describe("graphic image association", () => {
     expect(importResponseIsCurrent({ ...current, generation: 1 })).toBe(false);
     expect(importResponseIsCurrent({ ...current, currentTarget: "deck:other:image" })).toBe(false);
   });
+
+  it("preserves version 2 rotation, fit, and orders when replacing media", () => {
+    const preset = contentGraphic.createGraphicPreset("text-image", {
+      labels: { title: "Title", text: "Body", imageAlt: "Alt" },
+      createId: (role) => role,
+    });
+    const graphic = contentGraphic.convertGraphicV1ToV2(preset);
+    const image = graphic.elements.image;
+    if (image?.kind !== "image") throw new Error("Missing image");
+    const rotated = {
+      ...graphic,
+      elements: {
+        ...graphic.elements,
+        image: { ...image, rotation: 30, fit: "cover" as const, assetId: "media-old" },
+      },
+    };
+    const next = associateGraphicImage(rotated, "image", "media-new");
+    expect(next.elements.image).toMatchObject({
+      assetId: "media-new",
+      rotation: 30,
+      fit: "cover",
+      focal: { x: 0.5, y: 0.5 },
+      alt: "",
+    });
+    expect(next.elementOrder).toEqual(rotated.elementOrder);
+    expect(next.readingOrder).toEqual(rotated.readingOrder);
+    const removed = removeGraphicImage(next, "image");
+    expect(removed.elements.image).toMatchObject({
+      id: "image",
+      assetId: null,
+      rotation: 30,
+      fit: "cover",
+    });
+    expect(removed.elementOrder).toEqual(rotated.elementOrder);
+    expect(removed.readingOrder).toEqual(rotated.readingOrder);
+    expect(() => contentGraphic.validateGraphicDocument(next)).not.toThrow();
+    expect(() => contentGraphic.validateGraphicDocument(removed)).not.toThrow();
+  });
 });

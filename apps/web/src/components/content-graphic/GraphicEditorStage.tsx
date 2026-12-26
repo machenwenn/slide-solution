@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
-import { contentGraphic, currentGraphic, t } from "@slide-solution/shared";
+import { contentGraphic, currentGraphicDocument, t } from "@slide-solution/shared";
 import { graphicRoleName, useGraphicEditor } from "@/lib/graphic-editor-context";
 import { graphicElementText, patchGraphicRects } from "@/lib/graphic-editing";
 import type { EditorSlide } from "@/components/slides/types";
@@ -11,7 +11,7 @@ import { GraphicGestureOverlay } from "./gestures/GraphicGestureOverlay";
 import type { GestureHandle, GestureRectangles, GestureViewport } from "./gestures/types";
 import { useGraphicCommit } from "./useGraphicCommit";
 
-type GraphicContentV1 = contentGraphic.GraphicContentV1;
+type GraphicContentDocument = contentGraphic.GraphicContentDocument;
 
 interface OverlayGeometry {
   readonly slideId: string;
@@ -20,7 +20,7 @@ interface OverlayGeometry {
   readonly clipPath: string;
 }
 
-function rectField(graphic: GraphicContentV1, elementId: string | null): string {
+function rectField(graphic: GraphicContentDocument, elementId: string | null): string {
   if (!elementId) return "graphic:rects";
   const constraints = contentGraphic.getElementConstraints(graphic, elementId);
   return `graphic:${constraints.groupId ?? elementId}:rect`;
@@ -50,7 +50,7 @@ export function GraphicEditorStage({
 }) {
   const { stageData, commit } = useGraphicCommit(deckId, slide);
   const editor = useGraphicEditor();
-  const graphic = currentGraphic(stageData.graphic);
+  const graphic = currentGraphicDocument(stageData.graphic);
   const containerRef = useRef<HTMLDivElement>(null);
   // Scoped ref to the renderer's real fitted viewport: the overlay measures
   // the exact node that projects hit targets, never a document-wide query
@@ -233,6 +233,36 @@ export function GraphicEditorStage({
     sw: t("editor.graphic_handle_southwest"),
     w: t("editor.graphic_handle_west"),
   };
+  const selectedElement = editor.selectedElementId ? graphic.elements[editor.selectedElementId] : undefined;
+  const emptyPlaceholder = geometry && selectedElement && (
+    selectedElement.kind === "text"
+      ? graphicElementText(selectedElement).trim().length === 0
+      : selectedElement.assetId === null
+  ) ? (() => {
+    const scale = geometry.viewport.content.width / contentGraphic.GRAPHIC_SURFACE_WIDTH;
+    const rect = selectedElement.rect;
+    const rotation = graphic.schemaVersion === 2
+      ? graphic.elements[selectedElement.id]?.rotation ?? 0
+      : 0;
+    return (
+      <div
+        data-graphic-empty-placeholder={selectedElement.id}
+        className="pointer-events-none fixed z-0 flex items-center justify-center overflow-hidden border border-primary bg-surface/90 p-2 text-center text-xs text-ink-muted"
+        style={{
+          left: geometry.viewport.content.x + rect.x * scale,
+          top: geometry.viewport.content.y + rect.y * scale,
+          width: rect.width * scale,
+          height: rect.height * scale,
+          transform: rotation ? `rotate(${rotation}deg)` : undefined,
+          transformOrigin: "center",
+        }}
+      >
+        {selectedElement.kind === "text"
+          ? t("editor.graphic_empty_text_hint")
+          : t("editor.graphic_empty_image_hint")}
+      </div>
+    );
+  })() : null;
   // The geometry is only valid for the slide and viewport node it was
   // measured on; anything else keeps the portal closed.
   const overlay = geometry && geometry.slideId === scopeId && !suspended && typeof document !== "undefined" ? createPortal(
@@ -246,6 +276,7 @@ export function GraphicEditorStage({
         pointerEvents: "none",
       }}
     >
+      {emptyPlaceholder}
       <GraphicGestureOverlay
         items={items}
         selectedId={editor.selectedElementId}

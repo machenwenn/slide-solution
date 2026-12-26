@@ -36,6 +36,7 @@ export function AddSlideModal({
   addSlide,
   id,
   graphicWritesEnabled,
+  graphicV2WritesEnabled,
 }: {
   open: boolean;
   onClose: () => void;
@@ -48,6 +49,7 @@ export function AddSlideModal({
   };
   id: string;
   graphicWritesEnabled: boolean;
+  graphicV2WritesEnabled: boolean;
 }) {
   useLocale();
   const [graphicPickerOpen, setGraphicPickerOpen] = useState(false);
@@ -102,6 +104,7 @@ export function AddSlideModal({
               mode="create"
               disabled={!graphicWritesEnabled}
               pending={addSlide.isPending}
+              version2WritesEnabled={graphicV2WritesEnabled}
               onBack={() => setGraphicPickerOpen(false)}
               onSelect={(_preset, data, imageId) => {
                 addSlide.mutate({ id, type: "content", data, imageId });

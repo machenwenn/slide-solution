@@ -8,6 +8,7 @@ import {
 
 export const GRAPHIC_PRESETS = ["title", "text-image", "quote"] as const;
 export type LocalGraphicPreset = (typeof GRAPHIC_PRESETS)[number];
+export type GraphicPresetChoice = LocalGraphicPreset | "blank";
 
 function localizedLabels() {
   return {
@@ -31,6 +32,10 @@ export function createLocalizedGraphicData(
   return contentDataFromGraphic(graphic);
 }
 
+export function createLocalizedBlankGraphicData(): ContentSlideData {
+  return contentDataFromGraphic(contentGraphic.createEmptyGraphicV2());
+}
+
 export function convertLocalizedLegacyContent(
   data: ContentSlideData,
   imageId: string | null,
@@ -42,7 +47,8 @@ export function convertLocalizedLegacyContent(
   });
 }
 
-export function graphicPresetName(preset: LocalGraphicPreset): string {
+export function graphicPresetName(preset: GraphicPresetChoice): string {
+  if (preset === "blank") return t("editor.graphic_blank_composition");
   if (preset === "title") return t("editor.graphic_preset_title");
   if (preset === "text-image") return t("editor.graphic_preset_text_image");
   return t("editor.graphic_preset_quote");
