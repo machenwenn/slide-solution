@@ -7,9 +7,9 @@ import { useLocale } from "@slide-solution/ui";
 
 import { trpc } from "@/lib/trpc";
 
-// Per-session CSV export from the profile history (spec §16: "Accès à
-// l'export CSV"). Reuses the same sessions.exportCsv query as the host
-// console — the procedure is host-only, so it only renders for the owner.
+// Per-session CSV export from profile history. Reuses the same
+// sessions.exportCsv query as the host console — the procedure is host-only,
+// so it only renders for the owner.
 export function ProfileExportButton({ sessionId }: { sessionId: string }) {
   useLocale();
   const utils = trpc.useUtils();

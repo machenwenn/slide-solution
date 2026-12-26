@@ -3,7 +3,7 @@
 import { t, tPlural } from "@slide-solution/shared";
 import { Badge, Card, useLocale } from "@slide-solution/ui";
 
-// Pure HTML/CSS preview of a live quiz question on the home page (spec §4):
+// Pure HTML/CSS preview of a live quiz question on the home page:
 // a question, four colored options, a participant counter and a small results
 // animation. Light pastel tiles (workspace theme) — the classes stay literal
 // so Tailwind generates them. Bars animate once via the .demo-bar keyframe

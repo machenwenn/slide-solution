@@ -3,7 +3,7 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 
 // Base button of the design system (see DESIGN.md §5). Presentational only:
-// no Socket.IO, no business logic. Variants and sizes follow the spec;
+// no Socket.IO, no business logic. Variants and sizes follow the design system;
 // the loading state keeps the button's size to avoid layout shifts.
 
 export type ButtonVariant =

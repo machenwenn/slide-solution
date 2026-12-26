@@ -7,7 +7,7 @@ import { useState, type SyntheticEvent } from "react";
 import { isValidPin, t } from "@slide-solution/shared";
 import { Button, Card, Field, Input, useLocale } from "@slide-solution/ui";
 
-// Quick-join card on the home page (spec §4): type the 6-digit PIN shown on
+// Quick-join card on the home page: type the 6-digit PIN shown on
 // the big screen and go straight to /play with it. No account needed. The
 // placeholder and Join label reuse the play.* keys so existing flows and
 // tests keep working.

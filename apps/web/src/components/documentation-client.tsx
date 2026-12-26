@@ -21,7 +21,7 @@ import { SlideTypeIcon } from "@/components/slides/icons";
 import { slidePreviewProps } from "@/components/slides/preview";
 import type { EditorSlide } from "@/components/slides/types";
 
-// Documentation page body (spec lot 9 §1): client component subscribed to the
+// Documentation page body: client component subscribed to the
 // active locale so every label, name and description re-renders live when the
 // language changes. Anchor navigation is plain links, so it is fully keyboard
 // and mobile usable; on small screens the sections stack vertically.

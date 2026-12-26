@@ -3,7 +3,7 @@ import { PrismaClient } from "@prisma/client";
 
 import { createDeckWithSlide, registerHost } from "../support/test-utils";
 
-// Reliability spec (commit 2): the draft is the single source of business
+// Editor draft reliability: the draft is the single source of business
 // data for every form. Opening the editor and navigating between slide types
 // without input must produce zero write mutations; an emptied duration stays
 // invalid, recoverable and is never transformed to zero; saves never remount
@@ -101,7 +101,7 @@ test("an emptied duration stays invalid, recoverable and is never saved as zero"
   await rows.nth(3).click();
   await expect(timer).toHaveValue("");
 
-  // Retyping the confirmed value cleans the entity without any write (A→B→A).
+  // Retyping the confirmed value cleans the entity without any write.
   await timer.fill("10");
   await expect(host.getByText("All changes saved")).toBeVisible();
   await host.waitForTimeout(1200);
@@ -335,7 +335,7 @@ test("double-clicking Present launches exactly one session", async ({ browser })
   await expect(host.getByText("This presentation changed in another tab. Reloaded — please present again.")).toHaveCount(0);
 });
 
-// Commit 7: undo/redo header buttons, global keyboard shortcuts, typing
+// Editor history: undo/redo header buttons, global keyboard shortcuts, typing
 // groups, selection follow, structural undo and screen-reader announcements.
 
 test("undo/redo buttons round-trip an edit and disable on empty stacks", async ({
@@ -580,7 +580,7 @@ test("reference scenario: edit, move, undo both, present immediately launches th
   expect(slides[0]?.data?.body).toBe("Original question");
 });
 
-test("a launch waits for an in-flight undo: delayed restore then Present (spec commit 4)", async ({
+test("a launch waits for an in-flight undo: delayed restore then Present", async ({
   browser,
 }) => {
   const host = await registerHost(browser, "coord-launch");
@@ -635,7 +635,7 @@ test("a launch waits for an in-flight undo: delayed restore then Present (spec c
   await host.unroute("**/api/trpc/decks.restoreSlide**");
 });
 
-test("a refused restore is announced and never becomes a silent success (spec commit 4)", async ({
+test("a refused restore is announced and never becomes a silent success", async ({
   browser,
 }) => {
   const host = await registerHost(browser, "coord-refused");
@@ -662,7 +662,7 @@ test("a refused restore is announced and never becomes a silent success (spec co
   await host.unroute("**/api/trpc/decks.restoreSlide**");
 });
 
-test("a restore whose response is lost replays on retry without duplicating the slide (spec commit 5)", async ({
+test("a restore whose response is lost replays on retry without duplicating the slide", async ({
   browser,
 }) => {
   const host = await registerHost(browser, "idem-restore");
@@ -707,7 +707,7 @@ test("a restore whose response is lost replays on retry without duplicating the 
   await expect(host.getByRole("textbox", { name: "Body" })).toHaveValue("precious");
 });
 
-test("a quiz and its automatic leaderboard undo and redo together (spec commit 6)", async ({
+test("a quiz and its automatic leaderboard undo and redo together", async ({
   browser,
 }) => {
   const host = await registerHost(browser, "group-recipe");
@@ -744,7 +744,7 @@ test("a quiz and its automatic leaderboard undo and redo together (spec commit 6
   expect(strip(await rows.allTextContents())).toEqual(strip(orderAfterAdds));
 });
 
-test("a manually deleted automatic leaderboard stays independent of the group (spec commit 6)", async ({
+test("a manually deleted automatic leaderboard stays independent of the group", async ({
   browser,
 }) => {
   const host = await registerHost(browser, "group-independent");
@@ -775,7 +775,7 @@ test("a manually deleted automatic leaderboard stays independent of the group (s
   await expect(rows).toHaveCount(2);
 });
 
-test("a deleted slide with an invalid draft is restored from its last valid representation and keeps the raw text (spec commit 6)", async ({
+test("a deleted slide with an invalid draft is restored from its last valid representation and keeps the raw text", async ({
   browser,
 }) => {
   const host = await registerHost(browser, "group-invalid");
@@ -815,7 +815,7 @@ test("a deleted slide with an invalid draft is restored from its last valid repr
   await expect(host.getByText("Some fields need attention")).toBeVisible();
 });
 
-test("a lost group delete response replays on retry and an immediate launch waits for the redo (spec commit 6)", async ({
+test("a lost group delete response replays on retry and an immediate launch waits for the redo", async ({
   browser,
 }) => {
   const host = await registerHost(browser, "group-lost");

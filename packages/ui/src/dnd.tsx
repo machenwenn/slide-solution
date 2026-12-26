@@ -35,7 +35,7 @@ export function useDndSensors() {
   );
 }
 
-// Sensor policy for the editor slide list (spec §4): mouse drag starts after
+// Sensor policy for the editor slide list: mouse drag starts after
 // 6px so plain clicks still select; touch requires a ~220ms press-and-hold
 // with 8px tolerance so a quick swipe keeps scrolling the list; keyboard uses
 // the sortable coordinate getter (pick up, move, drop, cancel with focus

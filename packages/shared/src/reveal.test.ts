@@ -54,7 +54,7 @@ describe("computePickAnswerReveal", () => {
   });
 });
 
-describe("computePickAnswerReveal — multi-correct strict scoring (lot 12)", () => {
+describe("computePickAnswerReveal — multi-correct strict scoring", () => {
   const multi: PickAnswerSlideData = {
     type: "pickanswer",
     title: "Q",

@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { login, register, uniqueEmail } from "../support/test-utils";
 
-// Settings page (lot 8): optional display name (nullable, 40 max, clearable)
+// Settings page: optional display name (nullable, 40 max, clearable)
 // and password change with current/new/confirm + localized errors.
 
 test("anonymous /settings redirects to /login", async ({ page }) => {

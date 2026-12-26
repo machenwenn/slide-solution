@@ -374,7 +374,7 @@ settings.wrong_current: 当前密码不正确。
 settings.mismatch: 两次输入的新密码不一致。
 settings.too_many: 尝试次数过多，请稍后再试。
 
-# 文档页 + 页脚（lot 9）
+# Documentation page and site footer
 docs.title: 文档
 docs.intro: 演示文稿中可用的每种幻灯片类型——用途、示例、参与者交互方式以及计时和计分规则。
 docs.nav_label: 幻灯片类型
@@ -429,12 +429,12 @@ docs.leaderboard.interactions: 无——只读。
 docs.leaderboard.rules: 显示服务器计算的累计得分。
 footer.documentation: 文档
 
-# 首页登录用户问候语（lot 9b）
+# Home greeting for signed-in users
 home.greeting: 欢迎回来！
 home.greeting_named: 你好，{name}！
 reactions.party: 庆祝
 
-# 多选题多正确答案（lot 12）
+# Pick Answer with multiple correct answers
 editor.correct_option: 将选项 {n} 标记为正确
 play.multi_hint: 可能有多个正确答案。
 

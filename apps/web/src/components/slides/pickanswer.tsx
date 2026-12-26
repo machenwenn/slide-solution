@@ -18,7 +18,7 @@ function QuizEditor({ deckId, slide }: SlideEditorProps) {
   const data = editor.data as PickAnswerSlideData;
   const question = data.question;
   const options = data.options;
-  // Multi-correct (lot 12): checkboxes mark every correct option; at least one
+  // Multi-correct: checkboxes mark every correct option; at least one
   // is required to save. The legacy correctIndex is written alongside (first
   // entry) so old readers keep working. The raw correctIndexes array wins when
   // present — even empty (the invalid "no correct option" intermediate state
@@ -109,7 +109,7 @@ function QuizProjector({ slide, phase, results }: SlideViewProps) {
 function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProps) {
   const quiz = slide.data as PickAnswerSlideData;
   const agg = results?.aggregate?.type === "pickanswer" ? results.aggregate : null;
-  // Multi-correct (lot 12): the masked slide carries the non-revealing
+  // Multi-correct: the masked slide carries the non-revealing
   // `multiCorrect` flag, so the player can offer multi-select + Submit without
   // knowing which options are correct. Single-correct keeps one-tap submit.
   // Hooks first: the reveal branch below returns early.

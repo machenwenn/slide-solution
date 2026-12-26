@@ -4,7 +4,7 @@ import { t } from "@slide-solution/shared";
 import { useDeckDraft } from "@/lib/deck-draft-context";
 import type { SaveStatus } from "@/lib/deck-draft-store";
 
-// Single save-state indicator for the whole presentation (spec §7): one icon
+// Single save-state indicator for the whole presentation: one icon
 // in the header represents every entity. Priority: conflicts and errors,
 // then invalid values, then writes in progress, then saved. The space is
 // reserved (fixed width) so the header never jumps. Detailed messages are

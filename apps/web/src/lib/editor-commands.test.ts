@@ -14,7 +14,7 @@ import {
   type SlideDraftInput,
 } from "./deck-draft-store";
 
-// Unit tests for the local undo/redo command layer (spec commit 5): pure
+// Unit tests for the local undo/redo command layer: pure
 // TypeScript, fake applier, injectable clock. The DeckDraftStore integration
 // tests at the bottom verify that replays restore business values through
 // the store's normal input path without restoring technical versions.
@@ -205,7 +205,7 @@ describe("CommandHistory", () => {
     expect((await history.undo())?.entityId).toBe("a");
   });
 
-  it("invalidates a remap chain (A → B → C) on both stacks", async () => {
+  it("invalidates a remap chain on both stacks", async () => {
     const { history, advance } = makeHistory();
     // An unrelated command that must survive the invalidation.
     history.handle(noteChange("z", null, "keep"));
@@ -217,19 +217,19 @@ describe("CommandHistory", () => {
     await history.undo();
     expect(history.undoDepth).toBe(2);
     expect(history.redoDepth).toBe(1);
-    // Two restorations in a row build the identity chain A → B → C.
+    // Two restorations in a row build a three-identity remap chain.
     history.remapEntity("a", "b");
     history.remapEntity("b", "c");
     expect(history.resolveEntity("a")).toBe("c");
-    // A conflict on C invalidates the commands originally targeting A, on
-    // BOTH stacks (spec commit 5); the unrelated command survives.
+    // A conflict on the latest identity invalidates commands originally
+    // targeting every earlier identity on BOTH stacks; the unrelated command survives.
     history.invalidateEntity("c");
     expect(history.undoDepth).toBe(1);
     expect(history.redoDepth).toBe(0);
     expect((await history.undo())?.entityId).toBe("z");
   });
 
-  it("invalidates a group entry when ANY member conflicts, on both stacks (spec commit 6)", async () => {
+  it("invalidates a group entry when ANY member conflicts, on both stacks", async () => {
     const { history, advance } = makeHistory();
     // A group entry touches two identities (quiz + automatic leaderboard).
     history.handle(slideChange("quiz", "", "q"));
@@ -317,7 +317,7 @@ describe("CommandHistory", () => {
     expect((await history.redo())?.entityId).toBe("a");
   });
 
-  it("does not resurrect an old action in Redo when typing happens during an async replay (spec commit 4)", async () => {
+  it("does not resurrect an old action in Redo when typing happens during an async replay", async () => {
     const { history } = makeHistory();
     let release = () => {};
     const gate = new Promise<void>((resolve) => {
@@ -367,7 +367,7 @@ describe("CommandHistory", () => {
     expect(history.busy).toBe(false);
   });
 
-  it("a failed replay re-pushes the entry and announces the problem (spec commit 4)", async () => {
+  it("a failed replay re-pushes the entry and announces the problem", async () => {
     const errors: CommandEntry[] = [];
     const history = new CommandHistory(new FakeApplier(), {
       onReplayError: (e) => errors.push(e),
@@ -388,7 +388,7 @@ describe("CommandHistory", () => {
     expect(history.redoDepth).toBe(0);
   });
 
-  it("waitForIdle resolves only after in-flight replays finish (spec commit 4)", async () => {
+  it("waitForIdle resolves only after in-flight replays finish", async () => {
     const { history } = makeHistory();
     let release = () => {};
     const gate = new Promise<void>((resolve) => {
@@ -417,7 +417,7 @@ describe("CommandHistory", () => {
     expect(idle).toBe(true);
   });
 
-  it("groups per logical field: two options of a quiz are two entries (spec commit 4)", () => {
+  it("groups per logical field: two options of a quiz are two entries", () => {
     const { history } = makeHistory();
     history.handle(slideChange("a", "", "h", ["options[0]"]));
     history.handle(slideChange("a", "h", "h2", ["options[1]"]));
@@ -508,7 +508,7 @@ describe("CommandHistory × DeckDraftStore integration", () => {
     expect(calls.at(-1)?.body).toBe("original plus more");
   });
 
-  it("Ctrl+Z during a lost send keeps the intent and adds no history entry (spec commit 3)", async () => {
+  it("Ctrl+Z during a lost send keeps the intent and adds no history entry", async () => {
     const slides: SlideDraftInput[] = [
       {
         id: "a",
@@ -567,7 +567,7 @@ describe("CommandHistory × DeckDraftStore integration", () => {
     const history = new CommandHistory(createStoreApplier(store), { now: () => now });
     store.onBusinessChange((change) => history.handle(change));
 
-    // Type B: one history entry; the debounced save goes out and hangs.
+    // Edit the slide: one history entry; the debounced save goes out and hangs.
     store.setSlideData("a", { type: "content", title: "T", body: "typed" }, 30, true, "30");
     await new Promise((resolve) => setTimeout(resolve, 700));
     expect(calls).toHaveLength(1);
@@ -615,7 +615,7 @@ describe("CommandHistory × DeckDraftStore integration", () => {
   });
 });
 
-describe("CommandHistory structural commands (spec commit 6)", () => {
+describe("CommandHistory structural commands", () => {
   /** Fake structural applier simulating server identities: restores create a
    *  new id, moves/deletes target the resolved id. */
   class FakeStructuralApplier extends FakeApplier {

@@ -1,7 +1,7 @@
 import type { SlideData } from "@slide-solution/shared";
 import type { EditorSlide } from "@/components/slides/types";
 
-// Effective-slide merge (spec commit 8, performance): the editor renders the
+// Effective-slide merge: the editor renders the
 // server rows merged with the local drafts so the preview and the forms
 // reflect typing immediately. This pure class owns that merge and its cache,
 // keeping React out of it (no ref access during render).

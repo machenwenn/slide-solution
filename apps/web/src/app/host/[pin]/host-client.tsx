@@ -120,7 +120,7 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
     return (
       <main className="mx-auto min-h-screen max-w-lg bg-canvas p-8 text-ink">
         <p role="alert" className="text-danger">{t("host.cannot_host", { pin, reason: error })}</p>
-        {/* Error state keeps navigation escape hatches (spec lot 9): back to
+        {/* Error state keeps navigation escape hatches: back to
             the presentations list and to the profile — plain links, the
             session is untouched. */}
         <p className="mt-2 flex flex-wrap gap-4">

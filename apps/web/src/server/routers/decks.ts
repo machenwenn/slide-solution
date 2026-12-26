@@ -83,7 +83,7 @@ function conflictOnStaleWrite(error: unknown): never {
   throw error;
 }
 
-/** Retention of idempotency registry rows (spec commit 5): 24 hours,
+/** Retention of idempotency registry rows: 24 hours,
  *  purged opportunistically on the next structural operation. */
 const OPERATION_RETENTION_MS = 24 * 60 * 60 * 1000;
 
@@ -95,7 +95,7 @@ function payloadHash(input: unknown): string {
 }
 
 /**
- * Claims an operation key inside the caller's transaction (spec commit 5).
+ * Claims an operation key inside the caller's transaction.
  * Returns the replayed result when this exact request was already executed
  * (identical owner, deck, kind and canonical payload hash) — BEFORE any
  * version check, so a response lost after the commit never duplicates an
@@ -300,7 +300,7 @@ export const decksRouter = router({
         data: slideDataSchema.optional(),
         imageId: assetIdSchema.nullish(),
         structureVersion: versionSchema,
-        // Idempotency key (spec commit 5): reused when the same send is
+        // Idempotency key: reused when the same send is
         // retried after a lost response.
         operationKey: operationKeySchema,
       }),
@@ -381,7 +381,7 @@ export const decksRouter = router({
           slideIds: createdIds,
           structureVersion: newVersion,
         });
-        // The COMPLETE creation result (spec commit 6): the main slide keeps
+        // The COMPLETE creation result: the main slide keeps
         // its top-level fields (existing callers keep working), plus every
         // really created id, their order and content, and the confirmed
         // structure version — one user action, one business transaction.
@@ -580,7 +580,7 @@ export const decksRouter = router({
       });
     }),
 
-  /** Group delete (spec commit 6): undo of an add removes EXACTLY the objects
+  /** Group delete: undo of an add removes EXACTLY the objects
    *  that action created — one business transaction, one structure version
    *  increment, all-or-nothing. A missing element (e.g. the auto-leaderboard
    *  already deleted elsewhere) refuses the WHOLE operation: no partial
@@ -626,7 +626,7 @@ export const decksRouter = router({
       return { ok: true as const };
     }),
 
-  /** Group restore (spec commit 6): redo of an add re-creates the created
+  /** Group restore: redo of an add re-creates the created
    *  objects TOGETHER, once, at their expected positions — one business
    *  transaction, one structure version increment, all-or-nothing. NO
    *  automatic leaderboard insertion happens during a restoration: the group

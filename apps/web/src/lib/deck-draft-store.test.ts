@@ -10,8 +10,8 @@ import {
 
 // Unit tests for the draft controller: controlled clock (fake timers) and
 // deferred mutations (manually resolved promises). The "reliability" describe
-// block reproduces the false-"saved" and shared-timer defects from the
-// reliability spec (commit 1) before the fixes.
+// block reproduces the false-"saved" and shared-timer defects and verifies
+// their fixes.
 
 function contentData(body: string): SlideData {
   return { type: "content", title: "T", body };
@@ -397,7 +397,7 @@ describe("DeckDraftStore", () => {
   });
 });
 
-describe("DeckDraftStore reliability (spec commit 1)", () => {
+describe("DeckDraftStore reliability", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -405,7 +405,7 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     vi.useRealTimers();
   });
 
-  it("A→B→A on a note: never claims saved while B is persisted and A is on screen", async () => {
+  it("restoring the original note never claims saved while the newer note is persisted", async () => {
     const m = new FakeMutations();
     const store = makeStore(m, [{ ...slide("a", "one"), speakerNotes: "A" }]);
     const flight = deferred<NoteResult>();
@@ -413,14 +413,14 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     store.setSpeakerNote("a", "B");
     await vi.advanceTimersByTimeAsync(600);
     expect(m.noteCalls).toHaveLength(1);
-    // Return to A while B's request is in flight.
+    // Restore the original note while the newer request is in flight.
     store.setSpeakerNote("a", "A");
     flight.resolve({ version: 7, speakerNotes: "B" });
     await flushMicrotasks();
-    // B is persisted, A is on screen: the entity must read as unsaved.
+    // The newer note is persisted and the original is on screen: the entity must read as unsaved.
     expect(store.getSnapshot().slides.a?.noteDirty).toBe(true);
     expect(store.getSnapshot().slides.a?.status).not.toBe("saved");
-    // flushAll performs the compensating write of A.
+    // flushAll performs the compensating write of the original note.
     const result = await store.flushAll();
     expect(result.ok).toBe(true);
     expect(m.noteCalls).toHaveLength(2);
@@ -429,7 +429,7 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     expect(store.getSnapshot().slides.a?.status).toBe("saved");
   });
 
-  it("A→B→A on the title: same guarantee", async () => {
+  it("restoring the original title applies the same saved-status guarantee", async () => {
     const m = new FakeMutations();
     const store = makeStore(m);
     const flight = deferred<RenameResult>();
@@ -449,7 +449,7 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     expect(store.getSnapshot().titleStatus).toBe("saved");
   });
 
-  it("A→B→A on content: same guarantee", async () => {
+  it("restoring the original content applies the same saved-status guarantee", async () => {
     const m = new FakeMutations();
     const store = makeStore(m);
     const flight = deferred<UpdateSlideResult>();
@@ -468,7 +468,7 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     expect(store.getSnapshot().slides.a?.status).toBe("saved");
   });
 
-  it("A→B→C: the follow-up write carries the latest state, not the stale one", async () => {
+  it("a follow-up write carries the latest state rather than the stale acknowledged state", async () => {
     const m = new FakeMutations();
     const store = makeStore(m);
     const flight = deferred<UpdateSlideResult>();
@@ -487,7 +487,7 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     expect(m.updateSlideCalls[1]?.version).toBe(7);
   });
 
-  it("A→B→A before any network departure writes nothing", async () => {
+  it("restoring the original value before the debounce writes nothing", async () => {
     const m = new FakeMutations();
     const store = makeStore(m);
     store.setSlideData("a", contentData("B"), null, true);
@@ -561,7 +561,7 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     const flushing = store.flushAll();
     await flushMicrotasks();
     expect(m.updateSlideCalls).toHaveLength(1);
-    // Type on another slide while A's request is in flight.
+    // Type on another slide while the first slide's request is in flight.
     store.setSlideData("b", contentData("new-b"), null, true);
     flight.resolve({ version: 5, data: contentData("new-a"), timerSeconds: null });
     const result = await flushing;
@@ -586,10 +586,11 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
   });
 
   it("indeterminate loss after server commit preserves the newer intent and resends it (note)", async () => {
-    // The reproduced defect (spec commit 3): A confirmed, B sent, the author
-    // returns to A DURING the send, the server validates B but the response
-    // is lost. The old code replaced A with B and declared saved. Now the
-    // re-read attributes B to our send and resends the wanted A.
+    // The reproduced defect: the original note is confirmed and a newer note
+    // is sent. The author restores the original DURING the send, the server
+    // validates the newer note but the response is lost. The old code replaced
+    // the original with the newer note and declared saved. Now the re-read
+    // attributes the newer note to our send and resends the wanted original.
     const m = new FakeMutations();
     const reload = deferred<{
       title: string;
@@ -604,17 +605,17 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     m.nextNote = flight;
     store.setSpeakerNote("a", "B");
     await vi.advanceTimersByTimeAsync(600);
-    // Back to the confirmed A while B's request is in flight: a NEWER intent
+    // Restore the confirmed original while the newer request is in flight: a NEWER intent
     // even though the local dirty computation reads false.
     store.setSpeakerNote("a", "A");
     flight.reject(new Error("response lost"));
     await flushMicrotasks(10);
-    // No false "saved" while the outcome is unknown; the draft keeps A.
+    // No false "saved" while the outcome is unknown; the draft keeps the original note.
     expect(store.getSnapshot().slides.a?.status).toBe("error");
     expect(store.getSnapshot().slides.a?.speakerNotes).toBe("A");
     expect(refetch).toHaveBeenCalledTimes(1);
-    // The re-read shows B at version+1: attributable to our send. The store
-    // resends the wanted A with the fresh version (compensating write).
+    // The re-read shows the newer note at version+1: attributable to our send.
+    // The store resends the wanted original with the fresh version (compensating write).
     reload.resolve({
       title: "Deck",
       titleVersion: 0,
@@ -623,16 +624,16 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     await flushMicrotasks(10);
     await vi.advanceTimersByTimeAsync(600);
     await flushMicrotasks(10);
-    // Screen: A. Base: the compensating write carried A with the fresh version.
+    // Screen: original note. Base: the compensating write carried it with the fresh version.
     expect(store.getSnapshot().slides.a?.speakerNotes).toBe("A");
     const lastNote = m.noteCalls[m.noteCalls.length - 1];
     expect(lastNote?.note).toBe("A");
     expect(lastNote?.version).toBe(1);
     expect(store.getSnapshot().slides.a?.status).toBe("saved");
     // History: the reconciliation emitted no business change — only the two
-    // user inputs (B then A) were emitted.
+    // user inputs (newer note then original) were emitted.
     expect(events.map((e) => e.kind)).toEqual(["note", "note"]);
-    // flushAll now succeeds: screen, base and flush agree on A.
+    // flushAll now succeeds: screen, base and flush agree on the original note.
     expect((await store.flushAll()).ok).toBe(true);
   });
 
@@ -649,8 +650,8 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
     m.nextUpdateSlide = flight;
     store.setSlideData("a", contentData("two"), null, true);
     await vi.advanceTimersByTimeAsync(600);
-    // Back to A during the send; the response is lost but the server never
-    // applied B (re-read shows A, version unchanged).
+    // Restore the original content during the send; the response is lost but the
+    // server never applied the newer content (re-read shows the original, version unchanged).
     store.setSlideData("a", contentData("one"), null, true);
     flight.reject(new Error("response lost"));
     await flushMicrotasks(10);
@@ -869,7 +870,7 @@ describe("DeckDraftStore reliability (spec commit 1)", () => {
   });
 });
 
-describe("DeckDraftStore React lifecycle and forms (spec commit 2)", () => {
+describe("DeckDraftStore React lifecycle and forms", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -938,7 +939,7 @@ describe("DeckDraftStore React lifecycle and forms (spec commit 2)", () => {
     expect(m.updateSlideCalls).toHaveLength(0);
     // The empty text survives (slide navigation re-reads the draft).
     expect(store.getSnapshot().slides.a?.timerText).toBe("");
-    // Retyping the confirmed value cleans the entity without any write (A→B→A).
+    // Retyping the confirmed value cleans the entity without any write.
     store.setSlideData("a", timedData("one"), 30, true, "30");
     expect(store.getSnapshot().slides.a?.dataDirty).toBe(false);
     expect(store.getSnapshot().slides.a?.status).toBe("saved");
@@ -1044,7 +1045,7 @@ describe("DeckDraftStore React lifecycle and forms (spec commit 2)", () => {
   });
 });
 
-describe("DeckDraftStore cross-tab consistency (spec commit 3)", () => {
+describe("DeckDraftStore cross-tab consistency", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -1091,7 +1092,7 @@ describe("DeckDraftStore cross-tab consistency (spec commit 3)", () => {
   });
 });
 
-describe("DeckDraftStore business-change emissions (spec commit 5)", () => {
+describe("DeckDraftStore business-change emissions", () => {
   beforeEach(() => {
     vi.useFakeTimers();
   });
@@ -1169,7 +1170,7 @@ describe("DeckDraftStore business-change emissions (spec commit 5)", () => {
   });
 });
 
-describe("logical field grouping (spec commit 4)", () => {
+describe("logical field grouping", () => {
   it("reports each changed array item as its own logical field", () => {
     const pick = (options: string[]): SlideData => ({
       type: "pickanswer",
@@ -1196,7 +1197,7 @@ describe("logical field grouping (spec commit 4)", () => {
   });
 });
 
-describe("getDocument (V1 contract projection, spec commit 2)", () => {
+describe("getDocument V1 contract projection", () => {
   it("projects the current drafts into a validated document", () => {
     const m = new FakeMutations();
     const store = makeStore(m, [
@@ -1242,7 +1243,7 @@ describe("getDocument (V1 contract projection, spec commit 2)", () => {
     expect(store.getDocument()).toBeNull();
   });
 
-  it("tracks the last valid representation while a draft is invalid (spec commit 6)", () => {
+  it("tracks the last valid representation while a draft is invalid", () => {
     const m = new FakeMutations();
     const store = makeStore(m, [{ ...slide("a", "one"), data: timedData("one") }]);
     // A valid edit becomes the last valid representation.
@@ -1265,7 +1266,7 @@ describe("getDocument (V1 contract projection, spec commit 2)", () => {
     expect(draft?.lastValidSpeakerNotes).toBe("note v1");
   });
 
-  it("restoreLocalDraft re-applies a recovered draft silently (spec commit 6)", () => {
+  it("restoreLocalDraft re-applies a recovered draft silently", () => {
     const m = new FakeMutations();
     const store = makeStore(m);
     const emitted: string[] = [];

@@ -9,7 +9,7 @@ import { getSessionUser } from "@/server/session";
 
 export const dynamic = "force-dynamic";
 
-// Home page (spec §4): light workspace entry door with two paths — create a
+// Home page: light workspace entry door with two paths — create a
 // presentation (host) or join a session (participant, PIN card). Signed-in
 // users get the standard UserHeader; anonymous visitors get a compact header
 // with language picker, sign in and create account. Translated copy lives in

@@ -15,11 +15,11 @@ import { projectDraftDocument, type DraftSlideValues } from "./document-v1-adapt
 // last confirmed version, the local draft, the version being sent and the
 // errors. Mutations are serialized per entity through a promise queue.
 //
-// Reliability rules (reliability spec commit 1):
+// Reliability rules:
 // - Acknowledgements update the confirmed reference with the value ACTUALLY
 //   persisted (canonical server value) and recompute the dirty marker in
-//   BOTH directions against it, so an A→B→A regression can never show
-//   "saved" while B is in the database. Newer keystrokes are preserved.
+//   BOTH directions against it, so restoring an earlier value can never show
+//   "saved" while a newer value is in the database. Newer keystrokes are preserved.
 // - Scheduling is decided per slide from the aggregate state: a valid change
 //   on either channel (data or note) keeps the work scheduled; an identical
 //   re-emission neither cancels nor postpones another channel's write.
@@ -69,7 +69,7 @@ export interface SlideDraftState {
   noteDirty: boolean;
   valid: boolean;
   noteValid: boolean;
-  /** Last VALID representation of the data/timer channels (spec commit 6):
+  /** Last VALID representation of the data/timer channels:
    *  a deleted slide with a momentarily invalid draft is restored from this
    *  representation — invalid data is never sent to the server — while the
    *  raw draft stays recoverable. */
@@ -131,7 +131,7 @@ export interface DeckDraftServerState {
   slides: readonly SlideDraftInput[];
 }
 
-/** Intent memorized per write channel (spec commit 3). */
+/** Intent memorized per write channel. */
 interface ChannelIntent {
   /** Generation of the latest effective user input on this channel. */
   gen: number;
@@ -315,7 +315,7 @@ function changedDataFields(
     const b = (before as Record<string, unknown>)[key];
     const a = (after as Record<string, unknown>)[key];
     if (Array.isArray(b) && Array.isArray(a)) {
-      // Each array item is its OWN logical field (spec commit 4): two options
+      // Each array item is its OWN logical field: two options
       // of a quiz are two distinct fields even though they share the array,
       // so editing one then the other creates two history entries.
       const len = Math.max(b.length, a.length);
@@ -353,8 +353,8 @@ export class DeckDraftStore {
   private rebasing = false;
   private disposeTimer: ReturnType<typeof setTimeout> | null = null;
 
-  // Per-channel intent tracking (spec commit 3: preserve the intent after a
-  // lost response). Each write channel — slide data, slide note, title —
+  // Per-channel intent tracking preserves intent after a lost response. Each
+  // write channel — slide data, slide note, title —
   // memorizes the generation of the latest user input, the value and version
   // of the in-flight send, and whether an indeterminate outcome is being
   // verified. Returning to the confirmed value DURING a send expresses a
@@ -458,7 +458,7 @@ export class DeckDraftStore {
 
   /**
    * The current business document, projected through the canonical V1
-   * contract (spec commit 2). Returns null while any value is invalid or
+   * contract. Returns null while any value is invalid or
    * conflicted: raw invalid input stays in the draft, correctable, and
    * blocks the launch — it never reaches the validated document. Technical
    * versions are NOT part of the document; they stay in the synchronization
@@ -966,7 +966,7 @@ export class DeckDraftStore {
     this.updateSchedule(TITLE_KEY, false);
   }
 
-  // --- Indeterminate-outcome reconciliation (spec commit 3) ---------------
+  // --- Indeterminate-outcome reconciliation ---
 
   /** Canonical key of a write channel: slide data, slide note or title. */
   private channelKey(key: string, channel: "data" | "note" | "title"): string {
@@ -1079,7 +1079,7 @@ export class DeckDraftStore {
    * Reconciles an indeterminate write outcome — the response may have been
    * lost AFTER the server applied it — without ever overwriting the user's
    * newer intent. One re-read serves every channel with a send context;
-   * each channel is decided from three memorized values (spec commit 3):
+   * each channel is decided from three memorized values:
    *
    * 1. server === WANTED              -> confirm the wanted value;
    * 2. server === last CONFIRMED with an unchanged version -> our send did
@@ -1230,7 +1230,7 @@ export class DeckDraftStore {
 
   /** Retries a failed (non-conflict) slide save with the local draft. When
    *  the failed send's outcome is indeterminate, Retry first re-runs the
-   *  server verification (spec commit 3): a blind resend would use a stale
+   *  server verification: a blind resend would use a stale
    *  version and conflict, or worse, overwrite a newer intent. */
   retrySlide(slideId: string): void {
     const d = this.snapshot.slides[slideId];
@@ -1377,8 +1377,8 @@ export class DeckDraftStore {
     this.publish();
   }
 
-  /** Re-applies a recovered raw local draft after a restoration (spec
-   *  commit 6): the invalid text comes back VISIBLE and correctable instead
+  /** Re-applies a recovered raw local draft after a restoration: the invalid
+   *  text comes back VISIBLE and correctable instead
    *  of being silently lost, while the restoration itself only ever sent the
    *  last valid representation. Silent on purpose: no business change is
    *  emitted, so no history entry is recorded and the redo stack survives.

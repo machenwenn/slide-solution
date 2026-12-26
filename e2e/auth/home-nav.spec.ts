@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { register, uniqueEmail } from "../support/test-utils";
 
-// Home + header navigation (spec lot 9b): signed-in users get a localized
+// Home + header navigation: signed-in users get a localized
 // greeting (with display name when set) in the hero, a profile link in the
 // header and in the hero, and shortcuts to presentations + participation.
 // Anonymous visitors keep the previous hero without greeting/profile link.

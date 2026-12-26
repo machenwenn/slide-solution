@@ -1,4 +1,4 @@
-// Smoke test: private speaker notes (spec §8, recette NOTE-01..NOTE-04).
+// Smoke test: private speaker notes and historical privacy guarantees.
 // Runs against a real migrated PostgreSQL (CI integration job):
 // Usage: start the app, then `SMOKE_URL=http://localhost:3001 node scripts/smoke-notes.mjs`
 import { createRequire } from "node:module";

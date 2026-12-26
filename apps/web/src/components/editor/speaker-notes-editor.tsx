@@ -10,7 +10,7 @@ import {
 import { useDeckDraft } from "@/lib/deck-draft-context";
 import type { EditorSlide } from "@/components/slides/types";
 
-// Private speaker note of the selected slide (spec §5/§8). The DRAFT is the
+// Private speaker note of the selected slide. The DRAFT is the
 // source of truth: the textarea renders the draft value and every change goes
 // straight to the draft controller, which persists valid notes independently
 // of the form's validity. An explicit conflict reload therefore updates the

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { SlideData } from "@slide-solution/shared";
 import { EffectiveSlideMerge } from "./effective-slides";
 
-// Unit tests for the effective-slide merge (spec commit 8): O(n) indexed
+// Unit tests for the effective-slide merge: O(n) indexed
 // merge and reference preservation for unmodified slides.
 
 function data(body: string): SlideData {

@@ -15,8 +15,8 @@ import {
 import { speakerNoteSchema } from "./speaker-notes";
 import { hasSlideTimer, slideTimerSchema } from "./timer";
 
-// Canonical business document contract V1 (spec "Contrat du document V1",
-// commit 1). Pure TypeScript: no React, no Prisma, no browser, no graphics
+// Canonical business document contract V1. Pure TypeScript: no React, no
+// Prisma, no browser, no graphics
 // library — the editor, the server adapters and future graphic tools all
 // speak this one format. Geometry, rich text and creation tools belong to a
 // later schema; this version fixes identity, order, the representation of

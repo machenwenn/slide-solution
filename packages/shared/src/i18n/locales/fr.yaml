@@ -374,7 +374,7 @@ settings.wrong_current: Le mot de passe actuel est incorrect.
 settings.mismatch: Les nouveaux mots de passe ne correspondent pas.
 settings.too_many: Trop de tentatives, réessayez plus tard.
 
-# Page documentation + pied de page (lot 9)
+# Documentation page and site footer
 docs.title: Documentation
 docs.intro: Chaque type de slide disponible dans vos présentations — son objectif, un exemple, les interactions des participants et ses règles de chronomètre et de score.
 docs.nav_label: Types de slide
@@ -429,12 +429,12 @@ docs.leaderboard.interactions: Aucune — lecture seule.
 docs.leaderboard.rules: Affiche les scores cumulés calculés par le serveur.
 footer.documentation: Documentation
 
-# Salutation accueil utilisateur connecté (lot 9b)
+# Home greeting for signed-in users
 home.greeting: "Bon retour !"
 home.greeting_named: "Bonjour {name} !"
 reactions.party: Fête
 
-# Pick Answer multi-correct (lot 12)
+# Pick Answer with multiple correct answers
 editor.correct_option: "Marquer l'option {n} comme correcte"
 play.multi_hint: "Plusieurs réponses peuvent être correctes."
 

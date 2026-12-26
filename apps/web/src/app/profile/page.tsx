@@ -20,7 +20,7 @@ import { getSessionUser } from "@/server/session";
 
 export const dynamic = "force-dynamic";
 
-// Profile page (spec §16): two visually distinct sections — "My account"
+// Profile page: two visually distinct sections — "My account"
 // (avatar initials, email, shortcuts) and "My past sessions" (history table
 // on desktop, cards on mobile). Each session row shows the deck title as
 // snapshotted at launch (deckTitle survives deck deletion/rename), PIN,

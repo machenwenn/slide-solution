@@ -7,7 +7,7 @@ import { APP_NAME, t } from "@slide-solution/shared";
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { SiteFooter } from "@/components/site-footer";
 
-// Shared two-column layout for /login and /register (spec §5): a decorative
+// Shared two-column layout for /login and /register: a decorative
 // game-universe panel on the left (desktop only, aria-hidden), the form on
 // the right; on mobile only the form with a compact brand header.
 export function AuthShell({ title, children }: { title: string; children: ReactNode }) {

@@ -4,8 +4,8 @@ import type { SlideTypeDefinition } from "./types";
 
 const titleField = z.string().trim().max(200).default("");
 
-// Multi-correct model (spec lot 12), backward compatible by READ-TIME
-// NORMALIZATION — no data migration: slide data and answer payloads are JSON
+// Multi-correct model with read-time normalization for backward compatibility:
+// no data migration. Slide data and answer payloads are JSON
 // columns, and every reader goes through correctIndexesOf()/selectedIndexesOf():
 // - NEW writes use correctIndexes (slide data) / optionIndexes (player payload).
 // - OLD decks, snapshots, sessions, answers and exports keep the legacy single

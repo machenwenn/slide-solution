@@ -375,7 +375,7 @@ settings.wrong_current: Current password is incorrect.
 settings.mismatch: The new passwords do not match.
 settings.too_many: Too many attempts, try again later.
 
-# Documentation page + site footer (lot 9)
+# Documentation page and site footer
 docs.title: Documentation
 docs.intro: Every slide type you can add to a presentation — what it does, an example, how participants interact with it, and its timer and scoring rules.
 docs.nav_label: Slide types
@@ -430,12 +430,12 @@ docs.leaderboard.interactions: None — read-only.
 docs.leaderboard.rules: Displays the cumulative server-computed scores.
 footer.documentation: Documentation
 
-# Home greeting for signed-in users (lot 9b)
+# Home greeting for signed-in users
 home.greeting: "Welcome back!"
 home.greeting_named: "Hello, {name}!"
 reactions.party: Party
 
-# Pick Answer multi-correct (lot 12)
+# Pick Answer with multiple correct answers
 editor.correct_option: "Mark option {n} as correct"
 play.multi_hint: "Several answers may be correct."
 
