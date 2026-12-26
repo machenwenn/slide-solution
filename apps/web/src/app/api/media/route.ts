@@ -1,6 +1,7 @@
 import { getMediaConfig } from "../../../server/media/config";
 import { mediaErrorResponse, getMediaImportService } from "../../../server/media/runtime";
 import { MediaServiceError } from "../../../server/media/lifecycle";
+import { parseMediaMultipart } from "../../../server/media/multipart";
 import { clientIpFromHeaders, getRateLimiter } from "../../../server/rate-limit";
 import { getSessionUser } from "../../../server/session";
 
@@ -71,28 +72,23 @@ export async function POST(request: Request): Promise<Response> {
         { status: 429 },
       );
     }
-    const contentLength = Number(request.headers.get("content-length") ?? "0");
-    if (contentLength > config.maxInputBytes + 1024 * 1024) {
-      throw new MediaServiceError("MEDIA_TOO_LARGE", "The multipart request exceeds the size limit");
+    const maxMultipartBytes = config.maxInputBytes + 1024 * 1024;
+    const rawContentLength = request.headers.get("content-length");
+    if (rawContentLength !== null) {
+      const contentLength = Number(rawContentLength);
+      if (!Number.isSafeInteger(contentLength) || contentLength < 0) {
+        throw new MediaServiceError("MEDIA_INVALID_INPUT", "Invalid Content-Length");
+      }
+      if (contentLength > maxMultipartBytes) {
+        throw new MediaServiceError("MEDIA_TOO_LARGE", "The multipart request exceeds the size limit");
+      }
     }
-    if (!request.headers.get("content-type")?.startsWith("multipart/form-data")) {
-      throw new MediaServiceError("MEDIA_INVALID_INPUT", "Multipart form data is required");
-    }
-    const form = await request.formData();
-    const deckId = form.get("deckId");
-    const operationKey = form.get("operationKey");
-    const file = form.get("file");
-    if (typeof deckId !== "string" || typeof operationKey !== "string" || !(file instanceof File)) {
-      throw new MediaServiceError("MEDIA_INVALID_INPUT", "deckId, operationKey, and file are required");
-    }
-    if (file.size > config.maxInputBytes) {
-      throw new MediaServiceError("MEDIA_TOO_LARGE", "The uploaded file exceeds the size limit");
-    }
+    const form = await parseMediaMultipart(request, config.maxInputBytes, maxMultipartBytes);
     const descriptor = await getMediaImportService().importMedia({
       ownerId: user.id,
-      deckId,
-      operationKey,
-      data: Buffer.from(await file.arrayBuffer()),
+      deckId: form.deckId,
+      operationKey: form.operationKey,
+      data: form.data,
     });
     return Response.json(descriptor, { status: 201 });
   } catch (error) {

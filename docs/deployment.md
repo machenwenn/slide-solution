@@ -100,6 +100,37 @@ sudo certbot --nginx -d YOUR_DOMAIN   # issues/renews the certificates reference
 
 nginx terminates TLS and proxies to `127.0.0.1:3001` with WebSocket upgrade
 headers and `X-Forwarded-For` (the app's rate limiter relies on it).
+Private media has no direct `/media/` alias. The exact `/api/media` upload
+location limits request bodies to 11 MiB by default; adjust it together with
+`MEDIA_MAX_INPUT_BYTES` and the 1 MiB multipart envelope when those defaults
+change.
+
+Before changing the active configuration, back it up and compare the real
+storage, derivative and public roots, including symbolic links:
+
+```bash
+sudo cp /etc/nginx/sites-available/slide-solution.conf \
+  "/etc/nginx/sites-available/slide-solution.conf.bak.$(date +%Y%m%d%H%M%S)"
+readlink -f "$MEDIA_STORAGE_DIR"
+find "$MEDIA_STORAGE_DIR" /srv/slide-solution/apps/web/public -type l -ls
+```
+
+Remove any active private-media alias and move historical public media outside
+every public root without changing its ownership or references. Validate and
+reload, then keep the backup for rollback:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+# Rollback, with BACKUP set to the saved configuration path:
+sudo cp "$BACKUP" /etc/nginx/sites-available/slide-solution.conf
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+With a known test image, verify that its former direct URL returns 404, the
+authorized `GET /api/media/{assetId}` route returns the expected bytes for the
+owner, and an authenticated third party receives no file bytes. Repeat for a
+thumbnail and a static derivative. These are runbook steps for an authorized
+server, not changes executed by this repository change.
 
 ## 4. Database migrations & first deploy
 
