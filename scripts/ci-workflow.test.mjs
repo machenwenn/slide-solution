@@ -36,12 +36,24 @@ test("merge downloads every blob, verifies the union and fails closed", () => {
 
 test("deploy requires explicit successful results and only legitimate path skips", () => {
   const deploy = workflow.jobs.deploy;
-  assert.deepEqual(deploy.needs, ["changes", "check", "integration", "e2e", "e2e_merge", "load-test"]);
-  for (const required of ["always()", "needs.changes.result == 'success'", "needs.check.result == 'success'", "needs.integration.result == 'success'", "needs.e2e_merge.result"]) {
+  assert.deepEqual(deploy.needs, ["naming", "changes", "check", "integration", "e2e", "e2e_merge", "load-test"]);
+  for (const required of ["always()", "needs.naming.result == 'success'", "needs.changes.result == 'success'", "needs.check.result == 'success'", "needs.integration.result == 'success'", "needs.e2e_merge.result"]) {
     assert.ok(deploy.if.includes(required), required);
   }
   assert.match(deploy.if, /needs\['load-test'\]\.result/);
   assert.match(deploy.if, /needs\.changes\.outputs\.app != 'true'/);
+});
+
+test("semantic naming checks the exact head, new changes, and branch name", () => {
+  const naming = workflow.jobs.naming;
+  const checkout = naming.steps.find((step) => step.uses?.startsWith("actions/checkout@"));
+  assert.equal(checkout.with["fetch-depth"], 0);
+  assert.match(checkout.with.ref, /pull_request\.head\.sha/);
+  const gate = stepNamed(naming, "Check semantic naming");
+  assert.match(gate.run, /git fetch --no-tags origin "\$BASE_SHA" "\$HEAD_SHA"/);
+  assert.match(gate.run, /check-semantic-naming\.mjs --base "\$BASE_SHA" --head "\$HEAD_SHA" --branch "\$HEAD_REF"/);
+  assert.match(gate.env.BASE_SHA, /pull_request\.base\.sha/);
+  assert.match(gate.env.HEAD_REF, /pull_request\.head\.ref/);
 });
 
 test("cumulative PR filter verification and independent bundle reporting remain present", () => {
