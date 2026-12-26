@@ -1,6 +1,16 @@
 import { expect, test, type Page } from "@playwright/test";
 
+import { mkdir } from "node:fs/promises";
 import { createDeckWithSlide, registerHost } from "../support/test-utils";
+
+const GRID_PROOFS = "test-results/content-graphic-acceptance";
+
+async function addSlideOfType(host: Page, type: string): Promise<void> {
+  await host.getByRole("button", { name: "Add slide", exact: true }).click();
+  const card = host.getByRole("dialog").locator(`button[data-slide-type="${type}"]`);
+  await card.click();
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+}
 
 // Recette responsive (spec commit 8, §9-10): the editor header with the
 // undo/redo buttons at 1366×768, 1024×768 and 390×844 (portrait and
@@ -72,4 +82,45 @@ test("844×390 landscape: header actions kept, no global scroll", async ({ brows
   await host.setViewportSize({ width: 844, height: 390 });
   await headerActionsVisible(host);
   await noGlobalScroll(host);
+});
+
+test("grid view captures the button, open grid, and restored column", async ({ browser }) => {
+  test.setTimeout(120_000);
+  await mkdir(GRID_PROOFS, { recursive: true });
+  const host = await registerHost(browser, "grid-view-captures", {
+    viewport: { width: 1440, height: 900 },
+    reducedMotion: "reduce",
+  });
+  await createDeckWithSlide(host, "content", "Grid view capture deck");
+  await addSlideOfType(host, "truefalse");
+  await addSlideOfType(host, "content");
+
+  const gridButton = host.getByRole("button", { name: "Grid view", exact: true });
+  await gridButton.scrollIntoViewIfNeeded();
+  await expect(gridButton).toBeVisible();
+  await expect(gridButton).toHaveAttribute("aria-expanded", "false");
+  await host.evaluate(() => document.fonts.ready.then(() => undefined));
+  await host.screenshot({
+    path: `${GRID_PROOFS}/grid-view-button.png`,
+    animations: "disabled",
+  });
+
+  await gridButton.click();
+  const overlay = host.locator("[data-grid-overlay]");
+  await expect(overlay).toBeVisible();
+  await expect(overlay).toHaveCSS("opacity", "1");
+  await expect(host.locator("[data-grid-tile]")).toHaveCount(3);
+  await expect(host.getByRole("button", { name: "Close grid view", exact: true })).toBeVisible();
+  await host.screenshot({
+    path: `${GRID_PROOFS}/grid-view-open.png`,
+    animations: "disabled",
+  });
+
+  await host.getByRole("button", { name: "Close grid view", exact: true }).click();
+  await expect(overlay).toHaveCount(0);
+  await expect(gridButton).toHaveAttribute("aria-expanded", "false");
+  await host.screenshot({
+    path: `${GRID_PROOFS}/grid-view-column-restored.png`,
+    animations: "disabled",
+  });
 });
