@@ -8,6 +8,9 @@ import {
   effectiveSlideTimer,
   hasSlideTimer,
   normalizeSpeakerNote,
+  opaqueIdSchema,
+  operationKeySchema,
+  PRESENTATION_SLIDES_MAX,
   SLIDE_TYPES,
   deckTitleSchema,
   getSlideDefinition,
@@ -22,6 +25,13 @@ import {
 import { stableStringify } from "../../lib/deck-draft-store";
 import { prisma } from "../db";
 import {
+  insertSlideGroupOrder,
+  insertSlideOrder,
+  moveSlideOrder,
+  removeSlideOrder,
+} from "../deck-order";
+import { persistSlideOrder } from "../deck-order-persistence";
+import {
   assertGraphicDataWritable,
   assertGraphicTransitionWritable,
   graphicWritesEnabled,
@@ -31,7 +41,8 @@ import { getMediaLibraryCapabilities } from "../media/library/capabilities";
 import { getOwnedMediaDescriptor, MediaServiceError } from "../media/lifecycle";
 import { protectedProcedure, router } from "../trpc";
 
-const idSchema = z.object({ id: z.string().min(1) });
+const idSchema = z.object({ id: opaqueIdSchema });
+const positionSchema = z.number().int().min(0).max(PRESENTATION_SLIDES_MAX - 1);
 // Title bounds come from packages/shared (deckTitleSchema) so the editor UI
 // and this API enforce the same rule.
 const titleSchema = deckTitleSchema;
@@ -171,25 +182,33 @@ async function replayedSlides(
   });
 }
 
-/** Verifies the caller's structure token and increments it inside the same
- *  transaction as the structural operation. Throws CONFLICT when another tab
- *  changed the order, add or delete set meanwhile. */
+/** Locks the deck row, re-reads ownership and the caller's structure token,
+ *  then increments the token inside the same transaction as the operation.
+ *  Throws CONFLICT when another tab changed the structure meanwhile. */
 async function claimStructureVersion(
   tx: Prisma.TransactionClient,
   deckId: string,
   ownerId: string,
   expected: number,
 ): Promise<number> {
-  const result = await tx.deck.updateMany({
-    where: { id: deckId, ownerId, structureVersion: expected },
-    data: { structureVersion: { increment: 1 } },
-  });
-  if (!result.count) {
+  const rows = await tx.$queryRaw<{ id: string; ownerId: string; structureVersion: number }[]>`
+    SELECT "id", "ownerId", "structureVersion" FROM "Deck"
+    WHERE "id" = ${deckId}
+    FOR UPDATE`;
+  const deck = rows[0];
+  if (!deck || deck.ownerId !== ownerId) {
+    throw new TRPCError({ code: "NOT_FOUND", message: "Deck not found" });
+  }
+  if (deck.structureVersion !== expected) {
     throw new TRPCError({
       code: "CONFLICT",
       message: "Slide structure modified in another tab",
     });
   }
+  await tx.deck.update({
+    where: { id: deckId },
+    data: { structureVersion: { increment: 1 } },
+  });
   return expected + 1;
 }
 
@@ -217,7 +236,7 @@ function assertMediaConcordance(data: SlideData, imageId: string | null): void {
 export const decksRouter = router({
   // Ownership is checked in the delete statement. Session snapshots survive.
   delete: protectedProcedure
-    .input(z.object({ id: z.string().min(1) }))
+    .input(idSchema)
     .mutation(async ({ ctx, input }) => {
       const result = await prisma.deck.deleteMany({
         where: { id: input.id, ownerId: ctx.user.id },
@@ -283,7 +302,7 @@ export const decksRouter = router({
         structureVersion: versionSchema,
         // Idempotency key (spec commit 5): reused when the same send is
         // retried after a lost response.
-        operationKey: z.string().min(1),
+        operationKey: operationKeySchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -378,8 +397,8 @@ export const decksRouter = router({
   updateSlide: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
-        slideId: z.string().min(1),
+        deckId: opaqueIdSchema,
+        slideId: opaqueIdSchema,
         data: slideDataSchema,
         timerSeconds: slideTimerSchema.nullish(),
         imageId: assetIdSchema.nullish(),
@@ -437,8 +456,8 @@ export const decksRouter = router({
   updateSpeakerNote: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
-        slideId: z.string().min(1),
+        deckId: opaqueIdSchema,
+        slideId: opaqueIdSchema,
         note: speakerNoteSchema.nullable(),
         version: versionSchema,
       }),
@@ -475,9 +494,9 @@ export const decksRouter = router({
   restoreSlide: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
+        deckId: opaqueIdSchema,
         structureVersion: versionSchema,
-        position: z.number().int().min(0),
+        position: positionSchema,
         type: z.enum(SLIDE_TYPES),
         data: slideDataSchema,
         timerSeconds: slideTimerSchema.nullish(),
@@ -485,7 +504,7 @@ export const decksRouter = router({
         // Stable media reference (V1 contract), preserved through
         // restorations. Never a URL, path or inline bytes.
         imageId: assetIdSchema.nullish(),
-        operationKey: z.string().min(1),
+        operationKey: operationKeySchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -529,13 +548,8 @@ export const decksRouter = router({
         const existing = await tx.slide.findMany({
           where: { deckId: deck.id },
           orderBy: { position: "asc" },
-          select: { id: true },
+          select: { id: true, position: true },
         });
-        const pos = Math.max(0, Math.min(input.position, existing.length));
-        // Collision-safe two-phase repositioning around the restored slide.
-        for (const [i, s] of existing.entries()) {
-          await tx.slide.update({ where: { id: s.id }, data: { position: -(i + 1) } });
-        }
         const created = await tx.slide.create({
           data: {
             deckId: deck.id,
@@ -547,14 +561,17 @@ export const decksRouter = router({
             imageId: input.imageId ?? null,
           },
         });
-        const order = [
-          ...existing.slice(0, pos).map((s) => s.id),
+        const order = insertSlideOrder(
+          existing.map((slide) => slide.id),
           created.id,
-          ...existing.slice(pos).map((s) => s.id),
-        ];
-        for (const [i, id] of order.entries()) {
-          await tx.slide.update({ where: { id }, data: { position: i } });
-        }
+          input.position,
+        );
+        await persistSlideOrder(
+          tx,
+          deck.id,
+          order,
+          [...existing, { id: created.id, position: created.position }],
+        );
         await recordOperationResult(tx, input.operationKey, {
           slideIds: [created.id],
           structureVersion: newVersion,
@@ -571,10 +588,10 @@ export const decksRouter = router({
   deleteSlides: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
-        slideIds: z.array(z.string().min(1)).min(1),
+        deckId: opaqueIdSchema,
+        slideIds: z.array(opaqueIdSchema).min(1).max(PRESENTATION_SLIDES_MAX),
         structureVersion: versionSchema,
-        operationKey: z.string().min(1),
+        operationKey: operationKeySchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -591,27 +608,19 @@ export const decksRouter = router({
           payload: { slideIds },
         });
         if (claim.replayed) return; // identical retry: the group delete already happened
-        // All-or-nothing: every element must exist and belong to the deck.
-        const rows = await tx.slide.findMany({
-          where: { deckId: deck.id, id: { in: slideIds } },
-          select: { id: true },
-        });
-        if (rows.length !== slideIds.length) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
-        }
         await claimStructureVersion(tx, deck.id, ctx.user.id, input.structureVersion);
-        const remaining = await tx.slide.findMany({
-          where: { deckId: deck.id, id: { notIn: slideIds } },
+        const slides = await tx.slide.findMany({
+          where: { deckId: deck.id },
           orderBy: { position: "asc" },
         });
+        const existingIds = new Set(slides.map((slide) => slide.id));
+        if (slideIds.some((id) => !existingIds.has(id))) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
+        }
+        const remainingIds = removeSlideOrder(slides.map((slide) => slide.id), slideIds);
+        const remaining = slides.filter((slide) => !slideIds.includes(slide.id));
         await tx.slide.deleteMany({ where: { deckId: deck.id, id: { in: slideIds } } });
-        // Collision-safe two-phase repositioning inside the same transaction.
-        for (const [i, s] of remaining.entries()) {
-          await tx.slide.update({ where: { id: s.id }, data: { position: -(i + 1) } });
-        }
-        for (const [i, s] of remaining.entries()) {
-          await tx.slide.update({ where: { id: s.id }, data: { position: i } });
-        }
+        await persistSlideOrder(tx, deck.id, remainingIds, remaining);
         await recordOperationResult(tx, input.operationKey, { ok: true });
       });
       return { ok: true as const };
@@ -626,13 +635,13 @@ export const decksRouter = router({
   restoreSlides: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
+        deckId: opaqueIdSchema,
         structureVersion: versionSchema,
-        operationKey: z.string().min(1),
+        operationKey: operationKeySchema,
         slides: z
           .array(
             z.object({
-              position: z.number().int().min(0),
+              position: positionSchema,
               type: z.enum(SLIDE_TYPES),
               data: slideDataSchema,
               timerSeconds: slideTimerSchema.nullish(),
@@ -640,7 +649,8 @@ export const decksRouter = router({
               imageId: assetIdSchema.nullish(),
             }),
           )
-          .min(1),
+          .min(1)
+          .max(PRESENTATION_SLIDES_MAX),
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -692,21 +702,13 @@ export const decksRouter = router({
         const existing = await tx.slide.findMany({
           where: { deckId: deck.id },
           orderBy: { position: "asc" },
-          select: { id: true },
+          select: { id: true, position: true },
         });
-        // Collision-safe two-phase repositioning around the restored group.
-        for (const [i, s] of existing.entries()) {
-          await tx.slide.update({ where: { id: s.id }, data: { position: -(i + 1) } });
-        }
-        // Members are inserted in ascending expected-position order, each
-        // clamped into the current order — deterministic and adjacent for a
-        // group that was created together. The created ids are returned in
-        // INPUT order so the caller can remap every identity.
         const members = input.slides
           .map((m, index) => ({ m, index }))
-          .sort((a, b) => a.m.position - b.m.position);
-        const order = existing.map((s) => s.id);
+          .sort((a, b) => a.m.position - b.m.position || a.index - b.index);
         const createdIds: string[] = Array.from({ length: input.slides.length }, () => "");
+        const createdRows: { id: string; position: number }[] = [];
         for (const [k, { m, index }] of members.entries()) {
           const created = await tx.slide.create({
             data: {
@@ -720,12 +722,15 @@ export const decksRouter = router({
             },
           });
           createdIds[index] = created.id;
-          const pos = Math.max(0, Math.min(m.position, order.length));
-          order.splice(pos, 0, created.id);
+          createdRows.push({ id: created.id, position: created.position });
         }
-        for (const [i, id] of order.entries()) {
-          await tx.slide.update({ where: { id }, data: { position: i } });
-        }
+        const insertions = input.slides.map((member, index) => {
+          const id = createdIds[index];
+          if (!id) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Restored row missing" });
+          return { id, position: member.position };
+        });
+        const order = insertSlideGroupOrder(existing.map((slide) => slide.id), insertions);
+        await persistSlideOrder(tx, deck.id, order, [...existing, ...createdRows]);
         await recordOperationResult(tx, input.operationKey, {
           slideIds: createdIds,
           structureVersion: newVersion,
@@ -751,10 +756,10 @@ export const decksRouter = router({
   deleteSlide: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
-        slideId: z.string().min(1),
+        deckId: opaqueIdSchema,
+        slideId: opaqueIdSchema,
         structureVersion: versionSchema,
-        operationKey: z.string().min(1),
+        operationKey: operationKeySchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -770,25 +775,19 @@ export const decksRouter = router({
           payload: { slideId: input.slideId },
         });
         if (claim.replayed) return; // identical retry: the delete already happened
-        const slide = await tx.slide.findUnique({
-          where: { id: input.slideId },
-        });
-        if (!slide || slide.deckId !== deck.id) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
-        }
         await claimStructureVersion(tx, deck.id, ctx.user.id, input.structureVersion);
-        const remaining = await tx.slide.findMany({
-          where: { deckId: deck.id, id: { not: slide.id } },
+        const slides = await tx.slide.findMany({
+          where: { deckId: deck.id },
           orderBy: { position: "asc" },
         });
+        const slide = slides.find((candidate) => candidate.id === input.slideId);
+        if (!slide) {
+          throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
+        }
+        const remainingIds = removeSlideOrder(slides.map((candidate) => candidate.id), [slide.id]);
+        const remaining = slides.filter((candidate) => candidate.id !== slide.id);
         await tx.slide.delete({ where: { id: slide.id } });
-        // Collision-safe two-phase repositioning inside the same transaction.
-        for (const [i, s] of remaining.entries()) {
-          await tx.slide.update({ where: { id: s.id }, data: { position: -(i + 1) } });
-        }
-        for (const [i, s] of remaining.entries()) {
-          await tx.slide.update({ where: { id: s.id }, data: { position: i } });
-        }
+        await persistSlideOrder(tx, deck.id, remainingIds, remaining);
         await recordOperationResult(tx, input.operationKey, { ok: true });
       });
       return { ok: true as const };
@@ -797,11 +796,11 @@ export const decksRouter = router({
   moveSlide: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
-        slideId: z.string().min(1),
-        toIndex: z.number().int().min(0),
+        deckId: opaqueIdSchema,
+        slideId: opaqueIdSchema,
+        toIndex: positionSchema,
         structureVersion: versionSchema,
-        operationKey: z.string().min(1),
+        operationKey: operationKeySchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
@@ -820,23 +819,15 @@ export const decksRouter = router({
           where: { deckId: deck.id },
           orderBy: { position: "asc" },
         });
-        const from = slides.findIndex((s) => s.id === input.slideId);
-        if (from === -1) {
+        const reordered = moveSlideOrder(
+          slides.map((slide) => slide.id),
+          input.slideId,
+          input.toIndex,
+        );
+        if (!reordered) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
         }
-        const to = Math.max(0, Math.min(slides.length - 1, input.toIndex));
-        if (from !== to) {
-          const reordered = [...slides];
-          const [moved] = reordered.splice(from, 1);
-          if (!moved) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR" });
-          reordered.splice(to, 0, moved);
-          for (const [i, s] of reordered.entries()) {
-            await tx.slide.update({ where: { id: s.id }, data: { position: -(i + 1) } });
-          }
-          for (const [i, s] of reordered.entries()) {
-            await tx.slide.update({ where: { id: s.id }, data: { position: i } });
-          }
-        }
+        await persistSlideOrder(tx, deck.id, reordered, slides);
         await recordOperationResult(tx, input.operationKey, { ok: true });
       });
       return { ok: true as const };

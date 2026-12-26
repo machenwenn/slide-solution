@@ -1,6 +1,7 @@
 import {
   effectiveSlideTimer,
   emptyReactionCounts,
+  isEndedSessionViewable,
   parseSlideData,
   type ReactionCounts,
   type RoomSlideMeta,
@@ -9,6 +10,7 @@ import {
   type SlideData,
 } from "@slide-solution/shared";
 import { prisma } from "../db";
+import { endedSessionGraceMs } from "../ended-grace";
 
 // In-memory room store. Live state is authoritative here while the process
 // runs; every transition is mirrored to Postgres (GameSession.phase /
@@ -34,11 +36,7 @@ export interface RoomParticipant {
   socketIds: Set<string>;
   /** Last accepted reaction timestamp (ms) — anti-flood throttle (0.5s min). */
   lastReactAt: number;
-  /**
-   * Last host:kick time (ms epoch), null when not currently kicked. Kick never
-   * removes the participant from the room: the roster never shrinks and the
-   * score/answers are preserved. Rejoin clears it.
-   */
+  /** Legacy moderation timestamp retained for historical exports only. */
   kickedAt: number | null;
 }
 
@@ -91,38 +89,61 @@ const globalForRooms = globalThis as unknown as { __rooms?: Map<string, RoomRunt
 const rooms = globalForRooms.__rooms ?? new Map<string, RoomRuntime>();
 globalForRooms.__rooms = rooms;
 
-export function roomName(pin: string): string {
-  return `session:${pin}`;
+export function roomName(sessionId: string): string {
+  return `session:${sessionId}`;
 }
 
-export function getRoom(pin: string): RoomRuntime | undefined {
-  return rooms.get(pin);
+export function connectedParticipants(room: RoomRuntime): RoomParticipant[] {
+  return [...room.participants.values()].filter((p) => p.socketIds.size > 0);
 }
 
-/** Returns the in-memory room, loading it from Postgres on first access. */
-export async function getOrLoadRoom(pin: string): Promise<RoomRuntime | undefined> {
-  const existing = rooms.get(pin);
+export function getRoom(sessionId: string): RoomRuntime | undefined {
+  return rooms.get(sessionId);
+}
+
+export async function getOrLoadRoom(sessionId: string): Promise<RoomRuntime | undefined> {
+  const existing = rooms.get(sessionId);
   if (existing) return existing;
-  // pin is unique only among open sessions (partial index); several ended
-  // sessions may share the PIN, so pick the most recent row.
-  const session = await prisma.gameSession.findFirst({
-    where: { pin },
-    orderBy: { id: "desc" },
-    select: { id: true },
-  });
-  if (!session) return undefined;
   try {
-    return await createRoomFromSession(session.id);
+    return await createRoomFromSession(sessionId);
   } catch (err) {
-    console.error(`[realtime] failed to load room for pin ${pin}:`, err);
+    console.error(`[realtime] failed to load room for session ${sessionId}:`, err);
     return undefined;
   }
 }
 
-export function removeRoom(pin: string): void {
-  const room = rooms.get(pin);
-  if (room?.timerHandle) clearTimeout(room.timerHandle);
-  rooms.delete(pin);
+export async function getOrLoadOpenRoomByPin(pin: string): Promise<RoomRuntime | undefined> {
+  const session = await prisma.gameSession.findFirst({
+    where: { pin, status: { not: "ended" } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  return session ? getOrLoadRoom(session.id) : undefined;
+}
+
+export async function getOrLoadViewableRoomByPin(pin: string): Promise<RoomRuntime | undefined> {
+  const open = await prisma.gameSession.findFirst({
+    where: { pin, status: { not: "ended" } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  if (open) return getOrLoadRoom(open.id);
+  const ended = await prisma.gameSession.findFirst({
+    where: { pin, status: "ended" },
+    orderBy: { endedAt: "desc" },
+    select: { id: true, endedAt: true },
+  });
+  if (!ended || !isEndedSessionViewable(ended.endedAt?.getTime() ?? null, Date.now(), endedSessionGraceMs())) {
+    return undefined;
+  }
+  return getOrLoadRoom(ended.id);
+}
+
+export function removeRoom(sessionId: string, expected?: RoomRuntime): void {
+  const room = rooms.get(sessionId);
+  if (!room || (expected && room !== expected)) return;
+  if (room.timerHandle) clearTimeout(room.timerHandle);
+  rooms.delete(sessionId);
 }
 
 /** All live in-memory rooms (used by the boot timer recovery and the janitor). */
@@ -136,7 +157,7 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     include: { slides: { orderBy: { position: "asc" } } },
   });
   if (!session) throw new Error(`session not found: ${sessionId}`);
-  const existing = rooms.get(session.pin);
+  const existing = rooms.get(session.id);
   if (existing) return existing;
 
   const slides: RuntimeSlide[] = session.slides.map((s) => ({
@@ -151,6 +172,20 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
   const phase = PHASES.includes(session.phase as SessionPhase)
     ? (session.phase as SessionPhase)
     : "lobby";
+  const currentSlide = session.currentSlideIndex === null ? null : slides[session.currentSlideIndex] ?? null;
+  const persistedSlideShownAt = session.slideShownAt?.getTime() ?? null;
+  const slideShownAt = persistedSlideShownAt ?? (
+    session.phaseEndsAt && currentSlide?.timerSeconds
+      ? session.phaseEndsAt.getTime() - currentSlide.timerSeconds * 1000
+      : null
+  );
+  if (
+    currentSlide?.timerSeconds &&
+    slideShownAt === null &&
+    (phase === "show" || phase === "locked" || phase === "reveal")
+  ) {
+    console.warn(`[realtime] scoring time origin is uncertain for session ${session.id}`);
+  }
   const room: RoomRuntime = {
     pin: session.pin,
     sessionId: session.id,
@@ -166,13 +201,13 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     startedAt: session.startedAt ? session.startedAt.getTime() : null,
     participants: new Map(),
     answers: new Map(),
-    slideShownAt: null,
+    slideShownAt,
     timerHandle: null,
     slideState: {},
     reactions: emptyReactionCounts(),
     serial: Promise.resolve(),
   };
-  rooms.set(session.pin, room);
+  rooms.set(session.id, room);
   return room;
 }
 

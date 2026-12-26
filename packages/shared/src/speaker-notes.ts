@@ -17,7 +17,7 @@ export function speakerNoteLength(value: string): number {
 export const speakerNoteSchema = z
   .string()
   .refine((v) => speakerNoteLength(v) <= SPEAKER_NOTE_MAX_LENGTH, {
-    message: "Speaker note is too long",
+    error: "Speaker note is too long",
   });
 
 /**

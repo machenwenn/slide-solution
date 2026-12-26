@@ -17,7 +17,7 @@ A live interaction platform (AhaSlides category): a host presents mixed interact
 
 - **Language:** TypeScript everywhere, `strict` mode, no `any` unless justified in a comment.
 - **Frontend:** Next.js (App Router) only — one app (`apps/web`) hosting host console, player, API routes and the Socket.IO server (settled in `docs/architecture.md`); Tailwind CSS; self-hosted fonts (woff2 files in `public/fonts/`, loaded via CSS, never a remote stylesheet).
-- **Realtime:** Socket.IO (server + clients), rooms keyed by game PIN. Redis adapter for horizontal scale later.
+- **Realtime:** Socket.IO (server + clients), rooms keyed by `GameSession.id`; a PIN resolves only the open session on entry. Redis adapter for horizontal scale later.
 - **API:** tRPC, colocated in the Next.js app — one choice, used consistently (settled in `docs/architecture.md`).
 - **Database:** PostgreSQL via Prisma. Migrations are files, reviewed like code.
 - **Cache / rooms / rate limits:** Redis.
@@ -41,7 +41,7 @@ A live interaction platform (AhaSlides category): a host presents mixed interact
 
 ## Do / Don't
 
-- DO keep the player app under ~200 KB of critical-path JS and mobile-first responsive.
+- DO track the player's initial JavaScript on production builds. Compare compressed bytes against the target branch, investigate material increases and preserve mobile join performance. The previous 200 kB figure was illustrative and is not a release gate.
 - DO use QR codes generated client-side with a bundled library (e.g. `qrcode.react`), never an external API.
 - DON'T store secrets in code; use environment variables with a `.env.example`.
 - DON'T introduce any "quick" external service (auth, maps, fonts, analytics) without flagging it first: in this project, external = broken in China.

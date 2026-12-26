@@ -3,6 +3,11 @@ import { z } from "zod";
 import { assetIdSchema, type AssetId } from "./asset-id";
 import { deckTitleSchema } from "./deck";
 import {
+  opaqueIdSchema,
+  PRESENTATION_SLIDES_MAX,
+  presentationSlideIdsSchema,
+} from "./input-limits";
+import {
   contentMediaConcordanceError,
   slideDataSchema,
   type SlideData,
@@ -64,7 +69,7 @@ export interface DocumentState {
   readonly revision: number;
 }
 
-const slideIdSchema = z.string().min(1);
+const slideIdSchema = opaqueIdSchema;
 
 /** One slide of the document. The timer follows the existing rules: timed
  *  types accept null (legacy decks saved without a duration) or an integer
@@ -85,7 +90,7 @@ export const slideDocumentV1Schema = z
       const mediaError = contentMediaConcordanceError(slide.data, slide.imageId);
       if (mediaError) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["imageId"],
           message: mediaError,
         });
@@ -93,7 +98,7 @@ export const slideDocumentV1Schema = z
     }
     if (slide.data.type !== "content" && !hasSlideTimer(slide.data.type) && slide.timerSeconds !== null) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["timerSeconds"],
         message: "This slide type has no timer",
       });
@@ -111,17 +116,24 @@ export const slideDocumentV1Schema = z
 export const presentationDocumentV1Schema = z
   .object({
     schemaVersion: z.literal(1),
-    id: z.string().min(1),
+    id: opaqueIdSchema,
     title: deckTitleSchema,
-    slideOrder: z.array(slideIdSchema),
+    slideOrder: presentationSlideIdsSchema,
     slides: z.record(slideIdSchema, slideDocumentV1Schema),
   })
   .superRefine((doc, ctx) => {
+    if (Object.keys(doc.slides).length > PRESENTATION_SLIDES_MAX) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["slides"],
+        message: `Presentation exceeds ${PRESENTATION_SLIDES_MAX} slides`,
+      });
+    }
     const seen = new Set<string>();
     for (const [index, id] of doc.slideOrder.entries()) {
       if (seen.has(id)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["slideOrder", index],
           message: "Duplicate slide id in slideOrder",
         });
@@ -129,7 +141,7 @@ export const presentationDocumentV1Schema = z
       seen.add(id);
       if (!doc.slides[id]) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["slideOrder", index],
           message: "slideOrder references a missing slide",
         });
@@ -138,14 +150,14 @@ export const presentationDocumentV1Schema = z
     for (const [key, slide] of Object.entries(doc.slides)) {
       if (!seen.has(key)) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["slides", key],
           message: "Slide key is missing from slideOrder",
         });
       }
       if (slide.id !== key) {
         ctx.addIssue({
-          code: z.ZodIssueCode.custom,
+          code: "custom",
           path: ["slides", key, "id"],
           message: "Slide id does not match its record key",
         });

@@ -64,6 +64,10 @@ export class MediaImportService {
       throw new MediaServiceError("MEDIA_TOO_LARGE", "The uploaded file exceeds the size limit");
     }
     await this.store.assertDeckOwnership(input.ownerId, input.deckId);
+    await this.store.reconcileStaleOperations(
+      input.ownerId,
+      this.now() - this.config.importStaleMs,
+    );
     const usage = await this.store.getStorageUsage(input.ownerId);
     if (usage + input.data.byteLength > this.config.maxOwnerBytes) {
       throw new MediaServiceError("MEDIA_QUOTA_EXCEEDED", "Media storage quota exceeded");
@@ -144,6 +148,18 @@ export class MediaImportService {
   ): Promise<MediaDescriptor> {
     try {
       const image = await this.decode(data);
+      const reservation = await this.store.reserveOperation({
+        ...candidate,
+        reservedBytes: image.size,
+        maxOwnerBytes: this.config.maxOwnerBytes,
+      });
+      if (reservation === "superseded") {
+        const current = await this.store.getOperation(candidate.ownerId, candidate.key);
+        if (current?.state === "ready" && current.assetId) {
+          return await this.store.getDescriptor(candidate.ownerId, current.assetId);
+        }
+        throw new MediaServiceError("MEDIA_IMPORT_IN_PROGRESS", "Media import was superseded");
+      }
       await this.storage.writeAtomic(candidate.storageKey, image.data);
       const result = await this.store.completeOperation({
         ...candidate,

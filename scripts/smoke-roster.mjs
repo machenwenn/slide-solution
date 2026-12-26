@@ -1,6 +1,6 @@
 // Smoke test: roster semantics — connected-only display list vs persisted
-// session data, kick as a mark (kickedAt), multi-window same session ID, and
-// auto-rejoin via the reconnect token.
+// session data, historical kickedAt metadata, multi-window same session ID,
+// and auto-rejoin via the reconnect token.
 //
 // Usage: start the app (e.g. `pnpm dev`), then:
 //   `SMOKE_URL=http://localhost:3001 node scripts/smoke-roster.mjs`
@@ -95,8 +95,8 @@ async function displayRoster(pin) {
   v.close();
   return ack?.ok ? ack.state.participants : [];
 }
-async function csvFor(pin, cookie) {
-  const r = await trpcQuery("sessions.exportCsv", { pin }, cookie);
+async function csvFor(sessionId, cookie) {
+  const r = await trpcQuery("sessions.exportCsv", { sessionId }, cookie);
   return r.data?.csv ?? "";
 }
 
@@ -138,7 +138,8 @@ async function main() {
   check("deck with two quiz slides ready", !!deckId && !!slideId && !!slideId2 && !r.error, r.error);
   r = await trpc("sessions.create", await sessionCreateInput(cookie, deckId), cookie);
   const pin = r.data?.pin;
-  check("sessions.create returns 6-digit pin", !!pin && /^\d{6}$/.test(pin), r.error ?? pin);
+  const sessionId = r.data?.sessionId;
+  check("sessions.create returns 6-digit pin", !!pin && !!sessionId && /^\d{6}$/.test(pin), r.error ?? pin);
 
   const host = await connectSocket({ cookie });
   let ack = await emitAck(host, "host:hello", { pin });
@@ -166,7 +167,7 @@ async function main() {
 
   // 3. same session ID from a second window (multi-tab): rejoin, both sockets live
   const winB = await connectSocket();
-  ack = await emitAck(winB, "player:rejoin", { reconnectToken: token });
+  ack = await emitAck(winB, "player:rejoin", { pin, reconnectToken: token });
   check("second window rejoins with the SAME session ID (no new pseudo)", ack.ok === true && ack.participantId === aliceId, ack);
   token = ack.reconnectToken; // rejoin rotates the token
   let roster = await displayRoster(pin);
@@ -187,7 +188,7 @@ async function main() {
   // ...but the persisted session still has her with her score
   let row = await prisma.participant.findUnique({ where: { id: aliceId } });
   check("DB row kept after full disconnect, score preserved", !!row && row.score > 0 && row.kickedAt === null, row);
-  let csv = await csvFor(pin, cookie);
+  let csv = await csvFor(sessionId, cookie);
   // fields: participants,display_name,score,joined_at,kicked_at
   const aliceCsv1 = csv.split("\r\n").find((l) => l.startsWith("participants,Alice,"))?.split(",");
   check("CSV export still lists Alice with score and empty kicked_at",
@@ -195,57 +196,51 @@ async function main() {
 
   // 6. rejoin after disconnect via session ID -> back in the display roster
   const winC = await connectSocket();
-  ack = await emitAck(winC, "player:rejoin", { reconnectToken: token });
+  ack = await emitAck(winC, "player:rejoin", { pin, reconnectToken: token });
   check("rejoin after disconnect restores same participant", ack.ok === true && ack.participantId === aliceId && ack.state?.self?.score > 0, ack);
   token = ack.reconnectToken;
   roster = await displayRoster(pin);
   check("rejoined Alice visible again in display roster", roster.some((p) => p.id === aliceId), roster);
 
-  // 7. kick: mark, not delete — kicked on every socket, out of display, in DB/CSV
-  const kickedP = waitForEvent(winC, "kicked", 5000).catch(() => null);
-  ack = await emitAck(host, "host:kick", { participantId: aliceId });
-  check("host:kick ok", ack.ok === true, ack);
-  check("kicked player socket receives 'kicked'", (await kickedP) !== null);
-  const ansKicked = await emitAck(winC, "player:answer", { slideId: st.slide.id, payload: { optionIndex: 1 } });
-  check("kicked player cannot answer (reason kicked)", ansKicked?.ok === false && ansKicked?.reason === "kicked", ansKicked);
+  // 7. Historical kick metadata never controls the live roster or reactions.
+  const historicalKick = new Date("2026-01-01T00:00:00.000Z");
+  await prisma.participant.update({ where: { id: aliceId }, data: { kickedAt: historicalKick } });
   roster = await displayRoster(pin);
-  check("kicked player disappears from display roster", !roster.some((p) => p.id === aliceId), roster);
-  row = await prisma.participant.findUnique({ where: { id: aliceId } });
-  check("kick does NOT delete the DB row (kickedAt stamped)", !!row && row.kickedAt !== null && row.score > 0, row);
-  csv = await csvFor(pin, cookie);
+  check("historical kickedAt does not remove a connected player from the roster", roster.some((p) => p.id === aliceId), roster);
+  ack = await emitAck(winC, "player:react", { type: "thumbsup" });
+  check("historical kickedAt does not block a reaction", ack.ok === true, ack);
+  csv = await csvFor(sessionId, cookie);
   const aliceCsv2 = csv.split("\r\n").find((l) => l.startsWith("participants,Alice,"))?.split(",");
-  check("CSV keeps kicked player with kicked_at timestamp",
+  check("CSV preserves historical kicked_at metadata",
     !!aliceCsv2 && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(aliceCsv2[4] ?? ""), aliceCsv2);
 
-  // 8. kicked player rejoins via session ID -> mark cleared, back in roster.
-  // The rejoin ROTATES the token: the previous one must be revoked.
+  // 8. Rejoin rotates the token without clearing historical metadata.
   const prevToken = token;
   const winD = await connectSocket();
-  ack = await emitAck(winD, "player:rejoin", { reconnectToken: token });
-  check("kicked player CAN rejoin via session ID (same participant, score kept)", ack.ok === true && ack.participantId === aliceId && ack.state?.self?.score > 0, ack);
+  ack = await emitAck(winD, "player:rejoin", { pin, reconnectToken: token });
+  check("rejoin restores the same participant and score", ack.ok === true && ack.participantId === aliceId && ack.state?.self?.score > 0, ack);
   token = ack.reconnectToken;
   check("rejoin rotates the token", token !== prevToken, { prevToken, token });
   const staleSocket = await connectSocket();
-  const staleAck = await emitAck(staleSocket, "player:rejoin", { reconnectToken: prevToken });
+  const staleAck = await emitAck(staleSocket, "player:rejoin", { pin, reconnectToken: prevToken });
   check("OLD token is revoked after rotation (rejoin rejected)", staleAck?.ok === false, staleAck);
   staleSocket.close();
   row = await prisma.participant.findUnique({ where: { id: aliceId } });
   check("rejoin audited in DB (rejoinCount > 0, lastRejoinAt set)", !!row && row.rejoinCount > 0 && row.lastRejoinAt !== null, row && { rejoinCount: row.rejoinCount, lastRejoinAt: row.lastRejoinAt });
   roster = await displayRoster(pin);
-  check("re-kicked-then-rejoined Alice visible again", roster.some((p) => p.id === aliceId), roster);
+  check("rejoined Alice remains visible", roster.some((p) => p.id === aliceId), roster);
   row = await prisma.participant.findUnique({ where: { id: aliceId } });
-  check("rejoin clears kickedAt in DB", !!row && row.kickedAt === null, row);
-  csv = await csvFor(pin, cookie);
+  check("rejoin preserves historical kickedAt", row?.kickedAt?.getTime() === historicalKick.getTime(), row);
+  csv = await csvFor(sessionId, cookie);
   const aliceCsv3 = csv.split("\r\n").find((l) => l.startsWith("participants,Alice,"))?.split(",");
-  check("CSV kicked_at empty again after rejoin", !!aliceCsv3 && aliceCsv3[4] === "", aliceCsv3);
+  check("CSV still preserves historical kicked_at after rejoin",
+    !!aliceCsv3 && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/.test(aliceCsv3[4] ?? ""), aliceCsv3);
 
-  // 9. kick -> rejoin from a NEW socket: the OLD socket (winC, kicked in step
-  // 7, still connected at TCP level) must NOT be re-authorized. Advance to the
-  // next QUIZ slide (addSlide auto-inserts a leaderboard after each quiz, so
-  // slide index 1 is a leaderboard, not the second quiz).
-  // Attach the waiter ONCE, then hop host:next until a quiz slide is shown
-  // (the waiter must not be re-attached per hop, and awaiting it inside the
-  // loop would deadlock before the next hop is emitted).
+  // 9. Rejoin from a new socket does not kick other connected windows. Advance
+  // to the next QUIZ slide (addSlide auto-inserts a leaderboard after each
+  // quiz, so slide index 1 is a leaderboard, not the second quiz). Attach the
+  // waiter ONCE, then hop host:next until a quiz slide is shown (awaiting it
+  // inside the loop would deadlock before the next hop is emitted).
   const showQuizP = waitForEvent(
     winD, "state", 20000,
     (s) => s.phase === "show" && s.slide?.type === "pickanswer" && s.slideIndex !== 0,
@@ -261,14 +256,11 @@ async function main() {
   }
   const st2 = await showQuizP;
   check("reached a quiz slide in show phase", st2?.slide?.type === "pickanswer", st2?.slide);
-  const staleAns = await emitAck(winC, "player:answer", { slideId: st2.slide.id, payload: { optionIndex: 1 } });
-  check("STALE socket (kicked, then rejoin from another window) cannot answer",
-    staleAns?.ok === false && staleAns?.reason === "kicked", staleAns);
-  const staleReact = await emitAck(winC, "player:react", { type: "thumbsup" });
-  check("STALE socket cannot react either",
-    staleReact?.ok === false && staleReact?.reason === "kicked", staleReact);
-  const freshAns = await emitAck(winD, "player:answer", { slideId: st2.slide.id, payload: { optionIndex: 1 } });
-  check("the NEW socket (winD) can still answer", freshAns?.ok === true, freshAns);
+  const existingWindowAns = await emitAck(winC, "player:answer", { slideId: st2.slide.id, payload: { optionIndex: 1 } });
+  check("an existing window can answer after another window rejoins", existingWindowAns?.ok === true, existingWindowAns);
+  await new Promise((res) => setTimeout(res, 600));
+  const newWindowReact = await emitAck(winD, "player:react", { type: "thumbsup" });
+  check("the newest window can react with historical kickedAt present", newWindowReact?.ok === true, newWindowReact);
 
   ack = await emitAck(host, "host:end");
   check("host:end ok", ack.ok === true, ack);

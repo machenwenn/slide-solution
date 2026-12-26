@@ -5,6 +5,7 @@ import type {
   SessionState,
   StateDiff,
 } from "./session";
+import { opaqueIdSchema } from "./input-limits";
 import { REACTION_TYPES, type ReactionCounts, type ReactionType } from "./reactions";
 import type { SlideAggregate } from "./slides";
 
@@ -27,8 +28,6 @@ export const SOCKET_EVENTS = {
   SLIDE_EVENT: "slide:event",
   /** Live participant reaction broadcast to the whole room (see ReactionPayload). */
   REACTION: "reaction",
-  /** Sent to a single player socket when the host removes them from the session. */
-  KICKED: "kicked",
   // host -> server (intents)
   HOST_HELLO: "host:hello",
   HOST_START: "host:start",
@@ -36,8 +35,6 @@ export const SOCKET_EVENTS = {
   HOST_REVEAL: "host:reveal",
   HOST_LOCK: "host:lock",
   HOST_END: "host:end",
-  /** Host removes a participant from the session (moderation). */
-  HOST_KICK: "host:kick",
   /** Generic per-slide host action, dispatched to the current slide type's handler. */
   HOST_ACTION: "host:action",
   // player -> server
@@ -61,12 +58,13 @@ export const joinPayloadSchema = z.object({
 export type JoinPayload = z.infer<typeof joinPayloadSchema>;
 
 export const reconnectPayloadSchema = z.object({
-  reconnectToken: z.string().min(1),
+  pin: z.string().regex(/^\d{6}$/, "PIN must be exactly 6 digits"),
+  reconnectToken: z.string().min(1).max(200),
 });
 export type ReconnectPayload = z.infer<typeof reconnectPayloadSchema>;
 
 export const answerPayloadSchema = z.object({
-  slideId: z.string().min(1),
+  slideId: opaqueIdSchema,
   // Validated per slide type against the definition's playerPayloadSchema.
   payload: z.unknown(),
 });
@@ -92,13 +90,6 @@ export const reactPayloadSchema = z.object({
   type: z.enum(REACTION_TYPES),
 });
 export type ReactPayload = z.infer<typeof reactPayloadSchema>;
-
-/** Host -> server: remove one participant from the current session. */
-export const hostKickPayloadSchema = z.object({
-  participantId: z.string().min(1),
-});
-
-export type HostKickPayload = z.infer<typeof hostKickPayloadSchema>;
 
 // Host hello additionally relies on the session cookie (handshake headers),
 // verified server-side; ownership of the session's deck is checked.
@@ -128,16 +119,12 @@ export type AnswerAck =
   | { ok: true }
   | {
       ok: false;
-      reason: "invalid" | "wrong_slide" | "locked" | "duplicate" | "not_joined" | "rate_limited" | "kicked";
+      reason: "invalid" | "wrong_slide" | "locked" | "duplicate" | "not_joined" | "rate_limited";
     };
 
 export type HostActionAck =
   | { ok: true; /** echoed when the action broadcast a slide:event to the room */ event?: SlideEventPayload }
   | { ok: false; reason: string };
-
-export type HostKickAck =
-  | { ok: true }
-  | { ok: false; reason: "invalid" | "session_not_found" | "forbidden" | "not_found" };
 
 /** Type-specific event broadcast to the whole room by a slide handler. */
 export interface SlideEventPayload {
@@ -184,5 +171,5 @@ export interface ReactionPayload {
 
 export type ReactAck =
   | { ok: true }
-  | { ok: false; reason: "invalid" | "not_joined" | "rate_limited" | "session_ended" | "lobby" | "kicked" };
+  | { ok: false; reason: "invalid" | "not_joined" | "rate_limited" | "session_ended" | "lobby" | "persistence_failed" };
 

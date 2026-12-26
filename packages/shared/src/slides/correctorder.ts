@@ -36,12 +36,12 @@ export type CorrectOrderSlideData = z.infer<typeof correctOrderSlideDataObject>;
  */
 export const correctOrderPlayerPayloadSchema = z
   .object({
-    order: z.array(z.number().int().min(0)),
+    order: z.array(z.number().int().min(0)).max(CORRECT_ORDER_MAX_STATEMENTS),
   })
   .superRefine((p, ctx) => {
     if (new Set(p.order).size !== p.order.length) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["order"],
         message: "order must not contain duplicate indexes",
       });

@@ -11,6 +11,7 @@ export * from "./deck";
 export * from "./document-v1";
 
 export * from "./i18n";
+export * from "./input-limits";
 export * as imageGeometry from "./image-geometry";
 
 export * from "./pin";

@@ -4,7 +4,12 @@ import { notFound, redirect } from "next/navigation";
 import { t } from "@slide-solution/shared";
 import { UserHeader } from "@/components/user-header";
 
-import { findOwnedSessionPageView, findSessionPageView } from "@/server/active-session";
+import {
+  findOwnedSessionPageView,
+  findOwnedSessionPageViewById,
+  findSessionPageView,
+  findSessionPageViewById,
+} from "@/server/active-session";
 import { getSessionUser } from "@/server/session";
 
 import HostClient from "./host-client";
@@ -20,20 +25,29 @@ export const dynamic = "force-dynamic";
 
 export default async function HostPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ pin: string }>;
+  searchParams: Promise<{ sessionId?: string }>;
 }) {
   const { pin } = await params;
-  const session = await findSessionPageView(pin);
+  const { sessionId } = await searchParams;
+  const hasSessionId = sessionId !== undefined;
+  const session = hasSessionId
+    ? await findSessionPageViewById(sessionId)
+    : await findSessionPageView(pin);
   if (!session) notFound();
   const user = await getSessionUser();
-  if (!user) redirect(`/login?next=${encodeURIComponent(`/host/${pin}`)}`);
-  const owned = await findOwnedSessionPageView(pin, user.id);
-  if (!owned) notFound();
+  const hostPath = `/host/${pin}${hasSessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ""}`;
+  if (!user) redirect(`/login?next=${encodeURIComponent(hostPath)}`);
+  const owned = hasSessionId
+    ? await findOwnedSessionPageViewById(sessionId, user.id)
+    : await findOwnedSessionPageView(pin, user.id);
+  if (!owned || owned.id !== session.id) notFound();
   return (
     <>
       <UserHeader leading={<BackToPresentationsButton />} />
-      <HostClient pin={pin} />
+      <HostClient pin={session.pin} sessionId={session.id} />
     </>
   );
 }

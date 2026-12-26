@@ -5,7 +5,7 @@ import { createDeckWithQuiz, joinPlayer, registerHost, startSession } from "../s
 // Full happy path (English UI, default locale): host registers, builds a deck
 // with a pickanswer slide, launches a session; a player joins by PIN and answers;
 // the projector shows QR + live state; the host ends the session.
-// Rejoin/kick/late-join live in lifecycle.spec.ts.
+// Rejoin and late-join live in lifecycle.spec.ts.
 
 test("host + player + projector full session flow", async ({ browser }) => {
   // --- Host: register (auto-login → /profile), create deck + pickanswer slide ---

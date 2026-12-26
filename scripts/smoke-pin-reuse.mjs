@@ -1,4 +1,4 @@
-// Smoke test: PIN reuse after ended sessions + engine flow + kick.
+// Smoke test: PIN reuse after ended sessions + engine flow + historical metadata.
 // Usage: start the app (e.g. `PORT=3002 pnpm --filter @slide-solution/web dev`),
 // then: `SMOKE_URL=http://localhost:3002 node scripts/smoke-pin-reuse.mjs`
 import { createRequire } from "node:module";
@@ -160,8 +160,8 @@ async function main() {
   const ownerId = other.data?.user?.id;
   if (!ownerId || !other.cookie) throw new Error("Missing second account");
   await prisma.deck.update({ where: { id: deckId }, data: { ownerId } });
-  const input = encodeURIComponent(JSON.stringify({ "0": { json: { pin } } }));
-  for (const endpoint of ["sessions.getByPin", "sessions.exportCsv"]) {
+  const input = encodeURIComponent(JSON.stringify({ "0": { json: { sessionId } } }));
+  for (const endpoint of ["sessions.getById", "sessions.exportCsv"]) {
     const url = BASE + "/api/trpc/" + endpoint + "?batch=1&input=" + input;
     const allowed = await fetch(url, { headers: { cookie } });
     const denied = await fetch(url, { headers: { cookie: other.cookie } });
@@ -181,7 +181,6 @@ async function main() {
   const alice = await connectSocket();
   ack = await emitAck(alice, "player:join", { pin, displayName: "Alice" });
   check("player:join ok (Alice)", ack.ok === true, ack);
-  const aliceId = ack.participantId;
 
   const showP = waitForEvent(alice, "state", 8000, (s) => s.phase === "show");
   ack = await emitAck(host, "host:start");
@@ -193,27 +192,24 @@ async function main() {
   ack = await emitAck(host, "host:next");
   check("host:next ok", ack.ok === true, ack);
 
-  // 5. kick: Bob is removed but may rejoin
+  // 5. Historical kickedAt does not prevent rejoin or get cleared by it.
   const bob = await connectSocket();
   ack = await emitAck(bob, "player:join", { pin, displayName: "Bob" });
   const bobId = ack.participantId;
+  const bobToken = ack.reconnectToken;
   check("player:join ok (Bob)", ack.ok === true, ack);
-  const kickedP = waitForEvent(bob, "kicked", 5000).catch(() => null);
-  ack = await emitAck(host, "host:kick", { participantId: bobId });
-  check("host:kick ok", ack.ok === true, ack);
-  check("kicked player socket receives 'kicked'", (await kickedP) !== null);
+  const historicalKick = new Date("2026-01-01T00:00:00.000Z");
+  await prisma.participant.update({ where: { id: bobId }, data: { kickedAt: historicalKick } });
   const bob2 = await connectSocket();
-  ack = await emitAck(bob2, "player:join", { pin, displayName: "Bob" });
-  check("kicked player CAN rejoin (kick is not a ban)", ack.ok === true, ack);
-
-  // 6. a non-host socket cannot kick
-  ack = await emitAck(bob2, "host:kick", { participantId: aliceId });
-  check("player socket cannot host:kick (forbidden)", ack.ok === false && ack.reason === "forbidden", ack);
+  ack = await emitAck(bob2, "player:rejoin", { pin, reconnectToken: bobToken });
+  check("player with historical kickedAt can rejoin", ack.ok === true && ack.participantId === bobId, ack);
+  const bobRow = await prisma.participant.findUnique({ where: { id: bobId } });
+  check("rejoin preserves historical kickedAt", bobRow?.kickedAt?.getTime() === historicalKick.getTime(), bobRow);
 
   ack = await emitAck(host, "host:end");
   check("host:end ok", ack.ok === true, ack);
 
-  // 8. ended session: join rejected, PIN freed for reuse at DB level
+  // 6. Ended session: join rejected, PIN freed for reuse at DB level
   const late = await connectSocket();
   ack = await emitAck(late, "player:join", { pin, displayName: "Late" });
   check("join rejected after session ended", ack.ok === false, ack);

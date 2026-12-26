@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import test from "node:test";
+import YAML from "yaml";
+
+const workflow = YAML.parse(readFileSync(resolve(import.meta.dirname, "../.github/workflows/ci.yml"), "utf8"));
+const stepNamed = (job, name) => job.steps.find((step) => step.name === name);
+
+test("E2E uses three isolated shards without fail-fast or worktrees", () => {
+  const e2e = workflow.jobs.e2e;
+  assert.equal(e2e.strategy["fail-fast"], false);
+  assert.deepEqual(e2e.strategy.matrix.shard, [1, 2, 3]);
+  assert.match(e2e.env.DATABASE_URL, /slide_solution_shard_\$\{\{ matrix\.shard \}\}/);
+  assert.match(e2e.env.REDIS_URL, /6379\/\$\{\{ matrix\.shard \}\}/);
+  assert.match(e2e.env.MEDIA_STORAGE_DIR, /e2e-media-\$\{\{ matrix\.shard \}\}/);
+  assert.match(stepNamed(e2e, "Run E2E shard").run, /--shard=\$\{\{ matrix\.shard \}\}\/3 --workers=1/);
+  assert.equal(stepNamed(e2e, "Upload Playwright blob report").with.name, "playwright-blob-${{ matrix.shard }}");
+  assert.ok(!JSON.stringify(e2e).includes("git worktree"));
+});
+
+test("merge downloads every blob, verifies the union and fails closed", () => {
+  const merge = workflow.jobs.e2e_merge;
+  assert.deepEqual(merge.needs, ["changes", "e2e"]);
+  assert.match(merge.if, /always\(\)/);
+  assert.ok(stepNamed(merge, "Download every shard blob"));
+  assert.ok(stepNamed(merge, "Verify the full test ID union"));
+  assert.match(stepNamed(merge, "Merge shard reports with the locked Playwright version").run, /merge-reports/);
+  const gate = stepNamed(merge, "Require every E2E shard and a merged report");
+  assert.equal(gate.if, "always()");
+  assert.match(gate.run, /E2E_RESULT.*success/);
+  assert.match(gate.run, /-eq 3/);
+  assert.match(gate.run, /--merged=artifacts\/merged\/results\.json/);
+  assert.match(gate.run, /--fail-on-error/);
+});
+
+test("deploy requires explicit successful results and only legitimate path skips", () => {
+  const deploy = workflow.jobs.deploy;
+  assert.deepEqual(deploy.needs, ["changes", "check", "integration", "e2e", "e2e_merge", "load-test"]);
+  for (const required of ["always()", "needs.changes.result == 'success'", "needs.check.result == 'success'", "needs.integration.result == 'success'", "needs.e2e_merge.result"]) {
+    assert.ok(deploy.if.includes(required), required);
+  }
+  assert.match(deploy.if, /needs\['load-test'\]\.result/);
+  assert.match(deploy.if, /needs\.changes\.outputs\.app != 'true'/);
+});
+
+test("cumulative PR filter verification and independent bundle reporting remain present", () => {
+  assert.ok(stepNamed(workflow.jobs.changes, "Read cumulative PR files"));
+  assert.ok(stepNamed(workflow.jobs.changes, "Verify path filter against the cumulative PR diff"));
+  assert.ok(stepNamed(workflow.jobs.check, "Measure player bundle on long-lived branches"));
+  assert.ok(stepNamed(workflow.jobs.check, "Compare player bundle with the exact PR base"));
+  assert.equal(workflow.permissions["pull-requests"], "read");
+  assert.equal(workflow.permissions.actions, "read");
+});

@@ -418,7 +418,7 @@ async function main() {
   const mediaRow = await prisma.media.findUniqueOrThrow({ where: { id: assetId } });
   if (!mediaRow.storageKey || !process.env.MEDIA_STORAGE_DIR) throw new Error("Media smoke storage is not configured");
   const storedBytes = await readFile(join(process.env.MEDIA_STORAGE_DIR, mediaRow.storageKey));
-  const sessionPayload = await trpcQuery("sessions.getByPin", { pin: mediaSession.pin }, cookie);
+  const sessionPayload = await trpcQuery("sessions.getById", { sessionId: mediaSession.sessionId }, cookie);
   const serializedSession = JSON.stringify(sessionPayload.data);
   check(
     "historical payload preserves graphic but excludes notes and storage keys",

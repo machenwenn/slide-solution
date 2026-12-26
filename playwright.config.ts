@@ -13,12 +13,12 @@ const singleBrowser = browserOverride === "chromium" || browserOverride === "fir
 
 export default defineConfig({
   testDir: "./e2e",
-  // Serial: the auth specs share the per-IP auth rate limit and the seeded
-  // QA account, so tests must not run concurrently against one server.
-  workers: 1,
-  fullyParallel: false,
+  // Fixtures use unique accounts, decks and media IDs. Local runs default to
+  // two workers; each CI shard explicitly overrides this with --workers=1.
+  workers: process.env.E2E_WORKERS ? Number(process.env.E2E_WORKERS) : 2,
+  fullyParallel: true,
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [["github"], ["list"]] : "list",
+  reporter: process.env.CI ? [["github"], ["list"], ["blob"]] : "list",
   timeout: 60_000,
   expect: { timeout: 15_000 },
   use: {
@@ -55,9 +55,9 @@ export default defineConfig({
           url: `${baseURL}/login`,
           reuseExistingServer: true,
           timeout: 180_000,
-          // The suite's auth calls all come from 127.0.0.1; relax the per-IP
-          // auth budget for the locally booted server (prod default stays 10).
-          env: { AUTH_RATE_LIMIT_MAX: "100" },
+          // Test-only budget: independent fixtures must not share the production
+          // per-IP limit (prod default stays 10).
+          env: { AUTH_RATE_LIMIT_MAX: "1000" },
         },
       }),
 });
