@@ -76,6 +76,8 @@ editor.redo: 重做
 editor.unknown_document_format: 此文档使用了更高版本的格式，当前版本无法读取。
 editor.graphic_thumbnail_unavailable: 图形不可用
 editor.graphic_unsupported: 此图形使用了更高版本的格式。保留读取，但禁止编辑和演示。
+editor.content_editor_loading: 正在加载内容编辑器…
+editor.content_editor_load_error: 无法加载内容编辑器。您的草稿未更改。
 editor.graphic_readonly: 图形编辑尚未启用。现有布局保持只读。
 editor.media_unavailable: 此图片不可用。仍可演示幻灯片的其余内容。
 editor.media_launch_unavailable: 所需图片不可用。请在演示前重新导入。

@@ -16,7 +16,7 @@ import { shortAnswerSlide } from "./shortanswer";
 
 import { trueFalseSlide } from "./truefalse";
 import { spinnerSlide } from "./spinner";
-import type { SlideComponents } from "./types";
+import type { RegisteredSlideComponents } from "./types";
 import { wordCloudSlide } from "./wordcloud";
 
 // Client-side slide-type component registry. Pages look the current slide's
@@ -24,7 +24,7 @@ import { wordCloudSlide } from "./wordcloud";
 // component; nothing in the pages is slide-type specific. Adding a slide
 // type = one module in this folder + one entry here. See docs/architecture.md §5.
 
-export const slideComponents: Record<string, SlideComponents> = {
+export const slideComponents: Record<string, RegisteredSlideComponents> = {
   pickanswer: pickAnswerSlide,
   leaderboard: leaderboardSlide,
   content: contentSlide,
@@ -38,7 +38,7 @@ export const slideComponents: Record<string, SlideComponents> = {
   matchpairs: matchPairsSlide,
 };
 
-export function getSlideComponents(type: string): SlideComponents | undefined {
+export function getSlideComponents(type: string): RegisteredSlideComponents | undefined {
   return slideComponents[type];
 }
 
@@ -51,4 +51,11 @@ export function UnknownSlide({ slide }: { slide: PublicSlide }) {
   );
 }
 
-export type { SlideComponents, SlideViewProps, SlideEditorProps, EditorSlide } from "./types";
+export type {
+  SlideComponents,
+  SlideReadingComponents,
+  RegisteredSlideComponents,
+  SlideViewProps,
+  SlideEditorProps,
+  EditorSlide,
+} from "./types";

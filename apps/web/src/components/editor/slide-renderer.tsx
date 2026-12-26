@@ -4,6 +4,7 @@ import type { RefObject } from "react";
 import { t } from "@slide-solution/shared";
 import { GraphicEditorStage } from "@/components/content-graphic/GraphicEditorStage";
 import { getSlideComponents } from "@/components/slides";
+import { getSlideEditorComponents } from "@/components/slides/editor-index";
 import { slidePreviewProps } from "@/components/slides/preview";
 import type { DeckSlide } from "./editor-types";
 
@@ -28,7 +29,7 @@ export function StageProjection({
 }
 
 export function SlideEditor({ deckId, slide }: { deckId: string; slide: DeckSlide }) {
-  const components = getSlideComponents(slide.type);
+  const components = getSlideEditorComponents(slide.type);
   if (!components) {
     return <p className="text-ink-muted">{t("editor.unsupported_slide_type", { type: slide.type })}</p>;
   }
