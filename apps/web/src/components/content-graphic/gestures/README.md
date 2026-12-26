@@ -8,7 +8,7 @@
 - `selectedId`, `disabled`, and `editingId`: controlled selection and interaction state. Editing and disabled zones do not intercept pointers or focus.
 - `viewport`: `logicalSize` plus the actual displayed `content` rectangle in CSS pixels, excluding letterbox bands. Horizontal and vertical scales are converted independently to tolerate real rectangle rounding.
 - `scopeId`: slide identity. Changing it or the viewport cancels an active gesture without a commit.
-- `lockRatio`: optional frame-ratio lock for pointer resizing. Keyboard resizing remains in D's properties panel.
+- `lockRatio`: optional frame-ratio lock for pointer resizing. Keyboard resizing remains in the editor properties panel.
 - `labels`: accessible background, element, edit, and resize-handle labels supplied by the caller.
 - `onSelect(id | null)`: selection changed.
 - `onPreview(rectangles)`: temporary rectangles keyed by id. Pointer previews are limited to one animation frame and always start from the gesture's initial rectangles.
@@ -41,4 +41,4 @@ const fixture = createGraphicGestureFixture();
 
 ## Verification
 
-See `VERIFICATION.md` for the historical controlled-layer proof. Real renderer/store integration, text-editing hit testing, off-plan pointer/keyboard/numeric equivalence, slow-drop launch, and actual editor/projector/player screens are covered by the graphic suites and `docs/recette/free-content-layout-acceptance.md`. Physical mobile devices and Safari remain explicit limits.
+See `VERIFICATION.md` for the historical controlled-layer proof. Real renderer/store integration, text-editing hit testing, off-plan pointer/keyboard/numeric equivalence, slow-drop launch, and actual editor/projector/player screens are covered by the graphic suites and `docs/acceptance/free-content-layout-acceptance.md`. Physical mobile devices and Safari remain explicit limits.

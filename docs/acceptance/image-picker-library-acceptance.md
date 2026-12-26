@@ -1,5 +1,8 @@
 # Image picker and personal library — acceptance
 
+> Historical acceptance evidence for the exact SHAs below, not current CI
+> status or policy. Current totals are maintained in [CI reliability](../ci.md).
+
 ## Evidence base
 
 - Initial development base: `57e76fb5c6e7bf7d81b6a66ebc3568436104cbc4`.
@@ -15,13 +18,13 @@
 | Animated GIF and static derivatives | `23090dc92d226d78b44ebd645c4887575ea32387` | `51832065709` |
 | Panel, association, history, translations, and library E2E | `9ce4cfcfaf5554964b2fd420821f13377dfb4303` | `51837786178` |
 
-- Recette and documentation: this commit. Its exact SHA, final CI run, and CI-artifact links are recorded in PR #55 after the required exact-SHA run.
+- Acceptance and documentation evidence: the exact SHA, final CI run, and CI-artifact links are recorded in PR #55 after the required exact-SHA run.
 
 ## Executed environment
 
-Local recette used production builds, PostgreSQL 17 on loopback, isolated `/tmp` media directories, Chromium and Firefox installed by Playwright, and loopback-only Node listeners. The restore smoke used separate source/target databases and storage roots with real `pg_dump`, `pg_restore`, and `tar` artifacts. No public listener, tunnel, external media provider, production configuration, or VPS change was used. Final CI runs the complete Chromium suite on the exact pushed SHA.
+Local acceptance used production builds, PostgreSQL 17 on loopback, isolated `/tmp` media directories, Chromium and Firefox installed by Playwright, and loopback-only Node listeners. The restore smoke used separate source/target databases and storage roots with real `pg_dump`, `pg_restore`, and `tar` artifacts. No public listener, tunnel, external media provider, production configuration, or VPS change was used. Final CI ran the complete Chromium suite on the exact pushed SHA.
 
-Final local checks passed: strict typecheck, i18n generation check, strict ESLint, external-call audit, 319 web tests, 299 shared tests, production build, 40/40 graphic Chromium scenarios, and the 18 focused Chromium/Firefox scenarios recorded across the final runs. The read-only and coordinated-restore smokes also passed.
+At the recorded acceptance SHA, final local checks passed: strict typecheck, i18n generation check, strict ESLint, external-call audit, 319 web tests, 299 shared tests, production build, 40/40 graphic Chromium scenarios, and the 18 focused Chromium/Firefox scenarios recorded across the final runs. The read-only and coordinated-restore smokes also passed.
 
 ## Requirement coverage
 
@@ -32,12 +35,12 @@ Final local checks passed: strict typecheck, i18n generation check, strict ESLin
 | Bounds and formats | A valid PNG padded to exactly 10,485,760 bytes is accepted by the real pipeline; one additional byte returns `MEDIA_TOO_LARGE`. JPEG EXIF orientation, static WebP, PNG alpha, static GIF, bad MIME/signature, truncation, cumulative GIF pixels, and frame-count limits have dedicated tests. SVG, APNG, and animated WebP remain rejected. |
 | Animated GIF | The original synthetic fixture has three distinct red/green/blue frames, delays `[40, 80, 120]`, and loop `0`. Stored bytes retain three frames, per-frame height 32 rather than strip height 96, delays, loop, and distinct pixels. Editor and projector use the animated original. Three projection samples at separate instants differ in both browsers. Reduced motion switches to an authorized static WebP first frame and identical samples remain identical. |
 | Personal library | A new account gets the localized empty state and returns to Upload with zero writes. Real PostgreSQL pagination covers 50 identical-`createdAt` rows in pages of 24/24/2, deterministic id tie-breaking, and a newer row inserted between pages without loss or duplicates. Module tests also cover 25 rows, cursor validation, partial pages, and retry behavior. |
-| Reuse and history | Import in A and selection in B preserve the same asset id with zero upload, zero new Media row, and zero quota change. Selection remains available after A is deleted and provenance becomes null. Choosing the current asset closes with identical slide data/version and no mutation. Removal, Undo, and Redo preserve exact identity and properties without deleting bytes. Replacement clears alt, centers focal, and preserves geometry and fit. |
+| Reuse and history | Import in the source deck and selection in the target deck preserve the same asset id with zero upload, zero new Media row, and zero quota change. Selection remains available after the source deck is deleted and provenance becomes null. Choosing the current asset closes with identical slide data/version and no mutation. Removal, Undo, and Redo preserve exact identity and properties without deleting bytes. Replacement clears alt, centers focal, and preserves geometry and fit. |
 | Privacy | Another account receives an empty private list, no foreign thumbnail bytes, and 403 on foreign association. An anonymous caller receives 401 for the list and 404 for a thumbnail. Owner scoping is derived only from the authenticated session. Existing public-session and historical-host authorization suites remain green. |
 | Read only | `scripts/smoke-media-readonly.mjs` runs with `GRAPHIC_WRITES_ENABLED=false`: object selection and thumbnail browsing work, upload/alt/remove controls are disabled, no save or upload request occurs, the slide version/data remain identical, and the existing image remains launchable. |
 | Free-layout regression | All 40 scenarios across the nine `content-graphic-*` files passed on the final local production build in Chromium, including creation, editing, viewport, media, library, GIF, transparency, session, and acceptance coverage. The 18 focused library/GIF/media scenarios also passed in Firefox across the recorded runs. The complete existing suite runs in final CI; no test was skipped or weakened. |
 
-## Defects found and fixed during recette
+## Defects found and fixed during acceptance
 
 - Chromium could move focus out of the document after the last dialog control. Explicit first/last Tab wrapping now supplements native `<dialog>` behavior, and the keyboard regression test passes in both browsers.
 - At 844×390 the properties aside becomes hidden. The picker was originally mounted inside that aside, which also hid the open dialog and emptied its accessible name. It is now portaled to `document.body`; the German landscape capture and accessible-name assertion pass.
@@ -130,4 +133,4 @@ The restore command requires `pg_dump`, `pg_restore`, and `tar`, an already migr
 - No physical phone, Safari/WebKit run, or human screen-reader audit was performed. Touch is browser-emulated; accessibility evidence is automated keyboard, focus, role, and accessible-name verification.
 - The exact 10 MiB boundary was executed at the real image-pipeline boundary with a valid padded PNG. Multipart/proxy overhead and nginx behavior were not retested on a VPS; existing route tests cover the separate HTTP envelope guard.
 - Memory and timing numbers are local synthetic-workload observations, not production budgets. No load limit was changed to make a test pass.
-- Production activation, reverse-proxy configuration, physical-device certification, and operations-owned backup restoration remain outside this branch. Automatic purge and physical deletion remain disabled.
+- Production activation, reverse-proxy configuration, physical-device certification, and operations-owned backup restoration remain outside the recorded local acceptance scope and require operations-owned validation before production activation. Automatic purge and physical deletion remain disabled.
