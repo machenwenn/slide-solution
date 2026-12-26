@@ -11,7 +11,8 @@ test("host console header links to presentations and profile without ending the 
 }) => {
   const host = await registerHost(browser, "hostnav");
   await createDeckWithQuiz(host, "Nav deck");
-  const pin = await startSession(host);
+  await startSession(host);
+  const hostUrl = host.url();
 
   // Header: back arrow to /presentations + profile link in the user header.
   const header = host.locator("header");
@@ -25,7 +26,7 @@ test("host console header links to presentations and profile without ending the 
   // host console still works.
   await header.getByRole("link", { name: "Back to my decks" }).click();
   await expect(host).toHaveURL(/\/presentations$/);
-  await host.goto(`/host/${pin}`);
+  await host.goto(hostUrl);
   await expect(host.getByRole("heading", { name: /PIN|Session/i }).first()).toBeVisible();
-  await expect(host).toHaveURL(new RegExp(`/host/${pin}$`));
+  await expect(host).toHaveURL(hostUrl);
 });

@@ -5,6 +5,7 @@ import type {
   SessionState,
   StateDiff,
 } from "./session";
+import { opaqueIdSchema } from "./input-limits";
 import { REACTION_TYPES, type ReactionCounts, type ReactionType } from "./reactions";
 import type { SlideAggregate } from "./slides";
 
@@ -63,7 +64,7 @@ export const reconnectPayloadSchema = z.object({
 export type ReconnectPayload = z.infer<typeof reconnectPayloadSchema>;
 
 export const answerPayloadSchema = z.object({
-  slideId: z.string().min(1),
+  slideId: opaqueIdSchema,
   // Validated per slide type against the definition's playerPayloadSchema.
   payload: z.unknown(),
 });

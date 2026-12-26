@@ -81,7 +81,7 @@ export async function createDeckWithQuiz(host: Page, title = "E2E deck"): Promis
 /** On a deck editor: starts a live session, returns the 6-digit PIN. */
 export async function startSession(host: Page): Promise<string> {
   await host.getByRole("button", { name: "Present", exact: true }).click();
-  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
   return new URL(host.url()).pathname.split("/").pop() ?? "";
 }
 

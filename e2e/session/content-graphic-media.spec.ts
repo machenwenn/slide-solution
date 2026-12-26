@@ -380,7 +380,7 @@ test("remove image is atomic, reversible, retained, and launchable while empty",
   expect(deletions).toEqual([]);
 
   await host.getByRole("button", { name: "Present", exact: true }).click();
-  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
 });
 
 test("another owner cannot associate the first owner's media", async ({ browser }) => {
@@ -470,7 +470,7 @@ test("present waits for the accepted association save and launches its image", a
   await host.waitForTimeout(300);
   await expect(host).toHaveURL(/\/presentations\/[^/]+$/);
   release();
-  await expect(host).toHaveURL(/\/host\/\d{6}$/, { timeout: 20_000 });
+  await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/, { timeout: 20_000 });
   expect((await readDeck(host, deckId)).slides[1]?.imageId).toBeTruthy();
 });
 

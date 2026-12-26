@@ -121,7 +121,7 @@ test("graphic picker cancel writes nothing and all three presets survive reload"
     await expect(host.getByText("Select an object on the slide to edit its properties.")).toBeVisible();
   }
   await host.getByRole("button", { name: "Present", exact: true }).click();
-  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
 });
 
 test("conversion preview is read-only and undo and redo normalize content duration", async ({ browser }) => {
@@ -230,6 +230,6 @@ test("all empty presets present without media requests or a gray empty image", a
     if (new URL(request.url()).pathname.startsWith("/api/media/")) mediaRequests.push(request.url());
   });
   await host.getByRole("button", { name: "Present", exact: true }).click();
-  await expect(host).toHaveURL(/\/host\/\d{6}$/);
+  await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
   expect(mediaRequests).toEqual([]);
 });

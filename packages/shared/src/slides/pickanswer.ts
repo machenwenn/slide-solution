@@ -47,7 +47,7 @@ export const pickAnswerPlayerPayloadSchema = z
     optionIndexes: z.array(z.number().int().min(0)).min(1).max(4).optional(),
   })
   .refine((p) => (p.optionIndexes?.length ?? 0) > 0 || typeof p.optionIndex === "number", {
-    message: "optionIndexes or optionIndex is required",
+    error: "optionIndexes or optionIndex is required",
   });
 export type PickAnswerPlayerPayload = z.infer<typeof pickAnswerPlayerPayloadSchema>;
 

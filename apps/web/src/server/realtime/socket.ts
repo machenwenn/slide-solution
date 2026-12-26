@@ -1,6 +1,6 @@
 import type { Server as HttpServer } from "node:http";
 import { Server, type Socket } from "socket.io";
-import { SOCKET_EVENTS } from "@slide-solution/shared";
+import { INPUT_TRANSPORT_MAX_BYTES, SOCKET_EVENTS } from "@slide-solution/shared";
 import * as engine from "./engine";
 
 // Attaches Socket.IO to the Next.js HTTP server. Single namespace; roles are
@@ -9,6 +9,7 @@ export function attachRealtime(httpServer: HttpServer): Server {
   const io = new Server(httpServer, {
     // Same-origin only: the player/host apps are served by this app itself.
     cors: { origin: false },
+    maxHttpBufferSize: INPUT_TRANSPORT_MAX_BYTES,
   });
 
   // The ack callback is always the last argument if it is a function.

@@ -1,24 +1,25 @@
 import { randomInt } from "node:crypto";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
-import { buildSessionCsv, parseSlideData, pinPayloadSchema } from "@slide-solution/shared";
+import {
+  buildSessionCsv,
+  opaqueIdSchema,
+  parseSlideData,
+  PRESENTATION_SLIDES_MAX,
+} from "@slide-solution/shared";
 import { parseHistoricalSlideRow } from "../../lib/document-v1-adapter";
 import { prisma } from "../db";
 import { assertGraphicLaunchReady } from "../graphic-writes";
 import { getOwnedMediaDescriptors, MediaServiceError } from "../media/lifecycle";
 import { protectedProcedure, router } from "../trpc";
 
-/** Resolves the open session for a PIN before any ended-session fallback. */
-async function ownedSessionByPin(userId: string, pin: string) {
-  const openSession = await prisma.gameSession.findFirst({
-    where: { pin, status: { not: "ended" } },
-    orderBy: { createdAt: "desc" },
+const sessionIdInput = z.object({ sessionId: opaqueIdSchema });
+
+async function ownedSessionById(userId: string, sessionId: string) {
+  const session = await prisma.gameSession.findFirst({
+    where: { id: sessionId, hostId: userId },
   });
-  const session = openSession ?? await prisma.gameSession.findFirst({
-    where: { pin, status: "ended" },
-    orderBy: { endedAt: "desc" },
-  });
-  if (!session || session.hostId !== userId) {
+  if (!session) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Session not found" });
   }
   return session;
@@ -34,11 +35,14 @@ export const sessionsRouter = router({
   create: protectedProcedure
     .input(
       z.object({
-        deckId: z.string().min(1),
+        deckId: opaqueIdSchema,
         deckVersion: z.number().int().min(0),
         structureVersion: z.number().int().min(0),
-        slideVersions: z.record(z.string(), z.number().int().min(0)),
-      }),
+        slideVersions: z.record(opaqueIdSchema, z.number().int().min(0)),
+      }).refine(
+        (input) => Object.keys(input.slideVersions).length <= PRESENTATION_SLIDES_MAX,
+        { error: `Presentation exceeds ${PRESENTATION_SLIDES_MAX} slides` },
+      ),
     )
     .mutation(async ({ ctx, input }) => {
       const transactionStarted = process.env.MEDIA_BENCH_TRANSACTION_LOG === "1" ? performance.now() : null;
@@ -133,10 +137,10 @@ export const sessionsRouter = router({
   /** Host view of a session: session row + deck + typed slides. Session host only.
    *  Slide selection is explicit: speaker notes are NOT part of this payload
    *  (they are read separately through getSpeakerNote). */
-  getByPin: protectedProcedure
-    .input(pinPayloadSchema)
+  getById: protectedProcedure
+    .input(sessionIdInput)
     .query(async ({ ctx, input }) => {
-      const session = await ownedSessionByPin(ctx.user.id, input.pin);
+      const session = await ownedSessionById(ctx.user.id, input.sessionId);
       const rows = await prisma.sessionSlide.findMany({
         where: { sessionId: session.id },
         orderBy: { position: "asc" },
@@ -188,9 +192,9 @@ export const sessionsRouter = router({
    *  (sessionId, slideId) pair. The note never travels through socket
    *  broadcasts, public previews or exports. */
   getSpeakerNote: protectedProcedure
-    .input(pinPayloadSchema.extend({ slideId: z.string().min(1) }))
+    .input(sessionIdInput.extend({ slideId: opaqueIdSchema }))
     .query(async ({ ctx, input }) => {
-      const session = await ownedSessionByPin(ctx.user.id, input.pin);
+      const session = await ownedSessionById(ctx.user.id, input.sessionId);
       const slide = await prisma.sessionSlide.findUnique({
         where: { sessionId_id: { sessionId: session.id, id: input.slideId } },
         select: { id: true, speakerNotes: true },
@@ -203,11 +207,10 @@ export const sessionsRouter = router({
 
   /** CSV export of a session (participants + answers). Session host only. */
   exportCsv: protectedProcedure
-    .input(pinPayloadSchema)
+    .input(sessionIdInput)
     .query(async ({ ctx, input }) => {
       const session = await prisma.gameSession.findFirst({
-        where: { pin: input.pin },
-        orderBy: { id: "desc" },
+        where: { id: input.sessionId, hostId: ctx.user.id },
         include: {
           slides: { orderBy: { position: "asc" } },
           participants: { include: { answers: true } },
@@ -217,6 +220,7 @@ export const sessionsRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Session not found" });
       }
       const csv = buildSessionCsv({
+        sessionId: session.id,
         pin: session.pin,
         deckTitle: session.deckTitle,
         exportedAt: new Date().toISOString(),
@@ -242,7 +246,7 @@ export const sessionsRouter = router({
           })),
         ),
       });
-      return { pin: session.pin, csv };
+      return { sessionId: session.id, pin: session.pin, csv };
     }),
 
   /** Session history of the logged-in host, for the /profile page:

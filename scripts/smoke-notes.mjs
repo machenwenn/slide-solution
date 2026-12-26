@@ -126,26 +126,27 @@ async function main() {
   // 4. Launch a session: the note is copied into the frozen snapshot.
   r = await trpc("sessions.create", await sessionCreateInput(cookieA, deckId), cookieA);
   const pin = r.data?.pin;
-  check("session created", !!pin, r.error);
-  const sessionRow = await prisma.gameSession.findFirst({ where: { pin }, orderBy: { id: "desc" } });
+  const sessionId = r.data?.sessionId;
+  check("session created", !!pin && !!sessionId, r.error);
+  const sessionRow = await prisma.gameSession.findUnique({ where: { id: sessionId } });
   const snapshot = await prisma.sessionSlide.findUnique({
     where: { sessionId_id: { sessionId: sessionRow.id, id: slideId } },
   });
   check("session snapshot copied the note", snapshot?.speakerNotes === SENTINEL, snapshot);
 
-  // 5. Host-only session read by (pin, slideId) pair.
-  r = await trpcQuery("sessions.getSpeakerNote", { pin, slideId }, cookieA);
+  // 5. Host-only session read by (sessionId, slideId) pair.
+  r = await trpcQuery("sessions.getSpeakerNote", { sessionId, slideId }, cookieA);
   check("host reads the frozen note", r.data?.speakerNotes === SENTINEL, r);
-  r = await trpcQuery("sessions.getSpeakerNote", { pin, slideId }, cookieB);
-  check("getSpeakerNote rejected for another account (PIN is not enough)", !!r.error && !r.data, r.data);
+  r = await trpcQuery("sessions.getSpeakerNote", { sessionId, slideId }, cookieB);
+  check("getSpeakerNote rejected for another account (session ID is not enough)", !!r.error && !r.data, r.data);
 
-  // 6. getByPin never carries the note (explicit column selection).
-  r = await trpcQuery("sessions.getByPin", { pin }, cookieA);
+  // 6. getById never carries the note (explicit column selection).
+  r = await trpcQuery("sessions.getById", { sessionId }, cookieA);
   const payload = JSON.stringify(r.data ?? {});
-  check("getByPin payload excludes speaker notes", !payload.includes("NOTE-SENTINEL"), payload.slice(0, 200));
+  check("getById payload excludes speaker notes", !payload.includes("NOTE-SENTINEL"), payload.slice(0, 200));
 
   // 7. CSV export excludes the note.
-  r = await trpcQuery("sessions.exportCsv", { pin }, cookieA);
+  r = await trpcQuery("sessions.exportCsv", { sessionId }, cookieA);
   check("CSV export excludes speaker notes", !String(r.data?.csv ?? "").includes("NOTE-SENTINEL"));
 
   // 8. Socket broadcast (host hello state) excludes the note.
@@ -157,7 +158,7 @@ async function main() {
   // 9. Frozen copy: editing the deck note afterwards does not alter the session.
   r = await trpc("decks.updateSpeakerNote", { deckId, slideId, note: "edited later", version: versionAfterNote }, cookieA);
   check("deck note editable after launch", r.data?.speakerNotes === "edited later", r.error);
-  r = await trpcQuery("sessions.getSpeakerNote", { pin, slideId }, cookieA);
+  r = await trpcQuery("sessions.getSpeakerNote", { sessionId, slideId }, cookieA);
   check("session note stays frozen at launch value", r.data?.speakerNotes === SENTINEL, r.data);
 
   // 10. Whitespace-only input erases the note (stored null).

@@ -28,7 +28,7 @@ import { Button, Card, Input, useLocale } from "@slide-solution/ui";
 // The per-slide panel (e.g. spinner wheel, open-text wall) is slide-type
 // specific and lives in components/slides/<type>.tsx; per-slide host actions
 // go through the generic host:action event dispatched by the slide handler.
-export default function HostClient({ pin }: { pin: string }) {
+export default function HostClient({ pin, sessionId }: { pin: string; sessionId: string }) {
   useLocale();
   const [state, setState] = useState<SessionState | null>(null);
   const [results, setResults] = useState<ResultsPayload | null>(null);
@@ -49,12 +49,12 @@ export default function HostClient({ pin }: { pin: string }) {
   const exportCsv = async () => {
     setError(null);
     try {
-      const data = await utils.sessions.exportCsv.fetch({ pin });
+      const data = await utils.sessions.exportCsv.fetch({ sessionId });
       const blob = new Blob([data.csv], { type: "text/csv;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `session-${data.pin}.csv`;
+      a.download = `session-${data.sessionId}.csv`;
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
@@ -212,7 +212,7 @@ export default function HostClient({ pin }: { pin: string }) {
         </Card>
       )}
 
-      <SpeakerNotesPanel pin={pin} slideId={slide?.id ?? null} ended={state.phase === "ended"} />
+      <SpeakerNotesPanel sessionId={sessionId} slideId={slide?.id ?? null} ended={state.phase === "ended"} />
 
       <div className="mt-4 flex flex-wrap gap-2">
         {state.phase === "lobby" && (
@@ -265,16 +265,16 @@ export default function HostClient({ pin }: { pin: string }) {
 // Hidden without an active slide, at session end, and when the note is empty.
 // A read error stays local to this panel and never blocks the live controls.
 function SpeakerNotesPanel({
-  pin,
+  sessionId,
   slideId,
   ended,
 }: {
-  pin: string;
+  sessionId: string;
   slideId: string | null;
   ended: boolean;
 }) {
   const noteQuery = trpc.sessions.getSpeakerNote.useQuery(
-    { pin, slideId: slideId ?? "" },
+    { sessionId, slideId: slideId ?? "" },
     { enabled: slideId !== null && !ended, retry: false },
   );
   if (slideId === null || ended) return null;

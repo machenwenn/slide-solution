@@ -313,7 +313,7 @@ describe("fixture round-trips without business loss", () => {
   });
 
   it("a session fixture reads and projects per phase without leaking notes", () => {
-    // Frozen SessionSlide-like rows (no notes selected, as in getByPin).
+    // Frozen SessionSlide-like rows (no notes selected, as in getById).
     const sessionRows = historicalRows().map((r) => ({ ...r, speakerNotes: undefined }));
     const doc = readHistoricalDocument({ id: "deck-1", title: "Fixture" }, sessionRows);
     for (const [index, id] of doc.slideOrder.entries()) {

@@ -160,8 +160,8 @@ async function main() {
   const ownerId = other.data?.user?.id;
   if (!ownerId || !other.cookie) throw new Error("Missing second account");
   await prisma.deck.update({ where: { id: deckId }, data: { ownerId } });
-  const input = encodeURIComponent(JSON.stringify({ "0": { json: { pin } } }));
-  for (const endpoint of ["sessions.getByPin", "sessions.exportCsv"]) {
+  const input = encodeURIComponent(JSON.stringify({ "0": { json: { sessionId } } }));
+  for (const endpoint of ["sessions.getById", "sessions.exportCsv"]) {
     const url = BASE + "/api/trpc/" + endpoint + "?batch=1&input=" + input;
     const allowed = await fetch(url, { headers: { cookie } });
     const denied = await fetch(url, { headers: { cookie: other.cookie } });

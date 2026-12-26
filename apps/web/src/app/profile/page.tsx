@@ -145,7 +145,7 @@ export default async function ProfilePage() {
                                 {REACTION_TYPES.map((rt) => `${REACTION_EMOJI[rt]} ${counts?.[rt] ?? 0}`).join("  ")}
                               </td>
                               <td className="px-3 py-2 text-right">
-                                <ProfileExportButton pin={s.pin} />
+                                <ProfileExportButton sessionId={s.id} />
                               </td>
                             </tr>
                           );
@@ -175,7 +175,7 @@ export default async function ProfilePage() {
                               <span aria-label={t("profile.reactions")} title={t("profile.reactions")}>
                                 {REACTION_TYPES.map((rt) => `${REACTION_EMOJI[rt]} ${counts?.[rt] ?? 0}`).join("  ")}
                               </span>
-                              <ProfileExportButton pin={s.pin} />
+                              <ProfileExportButton sessionId={s.id} />
                             </div>
                           </Card>
                         </li>

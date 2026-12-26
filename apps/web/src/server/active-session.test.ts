@@ -5,7 +5,7 @@ vi.mock("./db", () => ({
 }));
 
 import { prisma } from "./db";
-import { findSessionPageView } from "./active-session";
+import { findSessionPageView, findSessionPageViewById } from "./active-session";
 
 const pm = prisma as unknown as {
   gameSession: { findFirst: ReturnType<typeof vi.fn> };
@@ -31,21 +31,13 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-describe("findSessionPageView", () => {
-  it("prefers the open session when a PIN has been reused", async () => {
+describe("unambiguous session page resolution", () => {
+  it("prefers an open session for PIN-only entry", async () => {
     pm.gameSession.findFirst.mockResolvedValue(openSession);
-
-    await expect(findSessionPageView("123456")).resolves.toEqual({
-      id: "session-b",
-      pin: "123456",
-      status: "running",
-      endedAt: null,
-    });
+    await expect(findSessionPageView("123456")).resolves.toMatchObject({ id: "session-b" });
     expect(pm.gameSession.findFirst).toHaveBeenCalledTimes(1);
     expect(pm.gameSession.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { pin: "123456", status: { not: "ended" } },
-      }),
+      expect.objectContaining({ where: { pin: "123456", status: { not: "ended" } } }),
     );
   });
 
@@ -58,10 +50,31 @@ describe("findSessionPageView", () => {
     expect(pm.gameSession.findFirst).toHaveBeenCalledTimes(2);
   });
 
-  it("does not fall back to another host's ended session", async () => {
+  it("does not expose an open session to another host", async () => {
     pm.gameSession.findFirst.mockResolvedValue(openSession);
 
     await expect(findSessionPageView("123456", "host-a")).resolves.toBeNull();
     expect(pm.gameSession.findFirst).toHaveBeenCalledTimes(1);
+  });
+
+  it("resolves an explicit sessionId without consulting the reused PIN", async () => {
+    pm.gameSession.findFirst.mockResolvedValue(endedSession);
+    await expect(findSessionPageViewById("session-a")).resolves.toMatchObject({ id: "session-a" });
+    expect(pm.gameSession.findFirst).toHaveBeenCalledTimes(1);
+    expect(pm.gameSession.findFirst).toHaveBeenCalledWith({
+      where: { id: "session-a" },
+      select: {
+        id: true,
+        hostId: true,
+        pin: true,
+        status: true,
+        endedAt: true,
+      },
+    });
+  });
+
+  it("does not expose an exact session to another host", async () => {
+    pm.gameSession.findFirst.mockResolvedValue(endedSession);
+    await expect(findSessionPageViewById("session-a", "host-b")).resolves.toBeNull();
   });
 });

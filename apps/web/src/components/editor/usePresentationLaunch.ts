@@ -99,7 +99,7 @@ export function usePresentationLaunch({
           structureVersion: structureVersionRef.current,
           slideVersions,
         });
-        router.push(`/host/${session.pin}`);
+        router.push(`/host/${session.pin}?sessionId=${encodeURIComponent(session.sessionId)}`);
       } catch (error) {
         if ((error as { data?: { code?: string } })?.data?.code === "CONFLICT") {
           void utils.decks.get.invalidate({ id });

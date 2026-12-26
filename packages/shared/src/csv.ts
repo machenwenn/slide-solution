@@ -26,6 +26,7 @@ export interface CsvAnswerRow {
 }
 
 export interface SessionCsvInput {
+  sessionId: string;
   pin: string;
   deckTitle: string;
   exportedAt: string;
@@ -34,16 +35,29 @@ export interface SessionCsvInput {
   answers: CsvAnswerRow[];
 }
 
-/** RFC 4180 escaping: quote when the value contains a comma, quote or newline. */
+const LEADING_IGNORED = /^[\s\p{Cc}\p{Cf}]*/u;
+const CONTROL = /[\p{Cc}\p{Cf}]/u;
+const FORMULA_PREFIX = /^[=+\-@＝＋－＠]/u;
+
 export function csvEscape(value: string): string {
-  if (/[",\r\n]/.test(value)) {
-    return `"${value.replace(/"/g, '""')}"`;
+  const leading = LEADING_IGNORED.exec(value)?.[0] ?? "";
+  const remainder = value.slice(leading.length);
+  const unsafe = CONTROL.test(leading) || FORMULA_PREFIX.test(remainder);
+  const inert = unsafe ? `'${value}` : value;
+  if (/[",\r\n]/.test(inert)) {
+    return `"${inert.replace(/"/g, '""')}"`;
   }
-  return value;
+  return inert;
 }
 
 function row(cells: (string | number)[]): string {
-  return cells.map((c) => csvEscape(String(c))).join(",");
+  return cells.map((cell) => {
+    if (typeof cell === "number") {
+      if (!Number.isFinite(cell)) throw new RangeError("CSV numbers must be finite");
+      return String(cell);
+    }
+    return csvEscape(cell);
+  }).join(",");
 }
 
 /**
@@ -58,6 +72,7 @@ export function buildSessionCsv(input: SessionCsvInput): string {
   const lines: string[] = [];
 
   lines.push(row(["section", "key", "value"]));
+  lines.push(row(["session", "session_id", input.sessionId]));
   lines.push(row(["session", "pin", input.pin]));
   lines.push(row(["session", "deck_title", input.deckTitle]));
   lines.push(row(["session", "exported_at", input.exportedAt]));

@@ -8,6 +8,10 @@ import {
   type GraphicTextElement,
 } from "../content-graphic/schema";
 import { createGraphicPreset } from "../content-graphic/presets";
+import {
+  GRAPHIC_JSON_DEPTH_MAX,
+  GRAPHIC_JSON_NODES_MAX,
+} from "../input-limits";
 import type { SlideTypeDefinition } from "./types";
 
 const titleField = z.string().trim().max(GRAPHIC_TITLE_MAX_LENGTH).default("");
@@ -23,17 +27,55 @@ export type GraphicJsonValue =
 const graphicJsonValueSchema: z.ZodType<GraphicJsonValue> = z.lazy(() =>
   z.union([
     z.string(),
-    z.number().finite(),
+    z.number(),
     z.boolean(),
     z.null(),
     z.array(graphicJsonValueSchema),
-    z.record(graphicJsonValueSchema),
+    z.record(z.string(), graphicJsonValueSchema),
   ]),
 );
 
+function graphicJsonBoundsError(input: unknown): string | null {
+  const stack: Array<{ value: unknown; depth: number }> = [{ value: input, depth: 0 }];
+  let nodes = 0;
+  while (stack.length > 0) {
+    const frame = stack.pop();
+    if (!frame) continue;
+    nodes += 1;
+    if (nodes > GRAPHIC_JSON_NODES_MAX) {
+      return `Graphic JSON exceeds ${GRAPHIC_JSON_NODES_MAX} nodes`;
+    }
+    if (frame.depth > GRAPHIC_JSON_DEPTH_MAX) {
+      return `Graphic JSON exceeds depth ${GRAPHIC_JSON_DEPTH_MAX}`;
+    }
+    if (typeof frame.value === "string") {
+      if (Array.from(frame.value).length > GRAPHIC_TEXT_MAX_LENGTH) {
+        return `Graphic JSON string exceeds ${GRAPHIC_TEXT_MAX_LENGTH} characters`;
+      }
+    } else if (Array.isArray(frame.value)) {
+      for (const value of frame.value) stack.push({ value, depth: frame.depth + 1 });
+    } else if (typeof frame.value === "object" && frame.value !== null) {
+      for (const value of Object.values(frame.value as Record<string, unknown>)) {
+        stack.push({ value, depth: frame.depth + 1 });
+      }
+    }
+  }
+  return null;
+}
+
 export const futureGraphicContentSchema = z
-  .object({ schemaVersion: z.number().int().min(2) })
-  .catchall(graphicJsonValueSchema);
+  .unknown()
+  .superRefine((input, ctx) => {
+    const message = graphicJsonBoundsError(input);
+    if (message) {
+      ctx.addIssue({ code: "custom", message });
+    }
+  })
+  .pipe(
+    z
+      .object({ schemaVersion: z.number().int().min(2) })
+      .catchall(graphicJsonValueSchema),
+  );
 
 export const contentGraphicFieldSchema = z.union([
   graphicContentV1Schema,
