@@ -32,13 +32,15 @@ export interface GestureItem {
   readonly zone: GestureRect;
   readonly minWidth: number;
   readonly minHeight: number;
+  readonly maxWidth?: number;
+  readonly maxHeight?: number;
   readonly groupId: string | null;
   readonly operations: GestureOperations;
   readonly hitTest?: boolean;
 }
 
 export type GestureRectangles = Record<string, GestureRect>;
-export type GestureCorner = "nw" | "ne" | "sw" | "se";
+export type GestureHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
 export interface GestureCommit {
   readonly before: GestureRectangles;

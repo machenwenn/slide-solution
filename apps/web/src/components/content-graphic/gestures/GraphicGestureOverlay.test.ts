@@ -54,7 +54,7 @@ function render(overrides: Partial<Parameters<typeof GraphicGestureOverlay>[0]> 
 
 describe("GraphicGestureOverlay", () => {
   it("renders controlled cards in painting order with logical-to-client geometry", () => {
-    const html = render();
+    const html = render({ selectedId: null });
     expect(html.indexOf('data-gesture-id="bottom"')).toBeLessThan(html.indexOf('data-gesture-id="top"'));
     expect(html).toContain('aria-label="Select bottom"');
     expect(html).toContain('aria-description="Edit bottom"');
@@ -64,11 +64,24 @@ describe("GraphicGestureOverlay", () => {
     expect(html).toContain("height:150px");
   });
 
-  it("shows four 44px handles only for a selected resizable item", () => {
+  it("shows eight 10px visuals with 44px targets only for a selected resizable item", () => {
     const html = render();
-    expect(html.match(/data-resize-handle=/g)).toHaveLength(4);
+    expect(html.match(/data-resize-handle=/g)).toHaveLength(8);
+    for (const handle of ["nw", "n", "ne", "e", "se", "s", "sw", "w"]) {
+      expect(html).toContain(`data-resize-handle="${handle}"`);
+    }
     expect(html).toContain("h-11 w-11");
+    expect(html).toContain("h-2.5 w-2.5");
+    expect(html).not.toContain("h-3 w-3");
     expect(render({ selectedId: "top" })).not.toContain("data-resize-handle=");
+  });
+
+  it("clips plan hit targets separately from the active selection layer", () => {
+    const html = render();
+    expect(html).toContain("data-gesture-plan-layer");
+    expect(html).toContain("overflow:hidden");
+    expect(html).toContain("data-gesture-selection-layer");
+    expect(html.indexOf("data-gesture-plan-layer")).toBeLessThan(html.indexOf("data-gesture-selection-layer"));
   });
 
   it("keeps empty text visible without intercepting pointer hit-testing", () => {

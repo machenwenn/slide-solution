@@ -105,6 +105,7 @@ function DeckEditorInner({
   const gridOpenRef = useRef(gridOpen);
   const gridToggleRef = useRef<HTMLButtonElement>(null);
   const gridAddTriggerRef = useRef<HTMLButtonElement>(null);
+  const stageWorkspaceRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     gridOpenRef.current = gridOpen;
   }, [gridOpen]);
@@ -632,11 +633,15 @@ function DeckEditorInner({
                 <div
                   className={`${mobileView === "notes" ? "hidden" : "flex"} relative min-h-0 min-w-0 flex-1 flex-col min-[900px]:flex`}
                 >
-                  <SlideStage graphic={selected.data.type === "content" && selected.data.graphic !== undefined}>
+                  <SlideStage
+                    graphic={selected.data.type === "content" && selected.data.graphic !== undefined}
+                    workspaceRef={stageWorkspaceRef}
+                  >
                     <StageProjection
                       deckId={id}
                       slide={selected}
                       position={slides.findIndex((s) => s.id === selected.id) + 1}
+                      workspaceRef={stageWorkspaceRef}
                     />
                   </SlideStage>
                   {selectedGraphicElementId && (
@@ -644,7 +649,7 @@ function DeckEditorInner({
                       type="button"
                       size="sm"
                       data-graphic-properties
-                      className="absolute bottom-2 right-2 min-[900px]:hidden"
+                      className="absolute bottom-2 right-2 z-30 min-[900px]:hidden"
                       onClick={openGraphicProperties}
                     >
                       {t("editor.graphic_properties")}

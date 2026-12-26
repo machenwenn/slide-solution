@@ -128,6 +128,14 @@ editor.graphic_background: Graphic slide background
 editor.graphic_select_element: Select {element}
 editor.graphic_edit_element: Double-click or press Enter to edit {element}
 editor.graphic_resize_corner: Resize {corner}
+editor.graphic_handle_northwest: Northwest
+editor.graphic_handle_north: North
+editor.graphic_handle_northeast: Northeast
+editor.graphic_handle_east: East
+editor.graphic_handle_southeast: Southeast
+editor.graphic_handle_south: South
+editor.graphic_handle_southwest: Southwest
+editor.graphic_handle_west: West
 editor.graphic_invalid: Some graphic fields need attention. Invalid values are kept locally and are not saved.
 editor.graphic_import_image: Import image
 editor.graphic_replace_image: Replace image

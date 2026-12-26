@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import { mkdir } from "node:fs/promises";
 import { createDeckWithSlide, registerHost } from "../support/test-utils";
 
 interface Rect {
@@ -256,6 +257,62 @@ test("pointer and numeric geometry save on commit and recenter is reversible", a
   expect(dragged.y).toBeLessThan(centered.y);
   expect(dragged.x).toBeLessThan(0);
   expect(dragged.y).toBeLessThan(0);
+});
+
+test("eight handles resize outside the plan without an off-center jump", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-outside-handles", { viewport: { width: 1440, height: 900 } });
+  await createDeckWithSlide(host, "content", "Graphic outside handles");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  await addGraphic(host, "text-image");
+  const image = element((await readDeck(host)).slides[1], "image");
+  await host.getByRole("combobox", { name: "Object to edit" }).selectOption(image.id);
+  await setNumericRect(host, image.id, { x: 1400, y: 300, width: 240, height: 240 });
+
+  const handles = host.locator(`[data-gesture-owner='${image.id}'][data-resize-handle]`);
+  await expect(handles).toHaveCount(8);
+  const east = host.locator(`[data-gesture-owner='${image.id}'][data-resize-handle='e']`);
+  const target = await east.boundingBox();
+  const plan = await host.locator("[data-graphic-viewport='true']").boundingBox();
+  if (!target || !plan) throw new Error("Missing east handle or graphic plan");
+  const center = { x: target.x + target.width / 2, y: target.y + target.height / 2 };
+  expect(center.x).toBeGreaterThan(plan.x + plan.width);
+  const visual = await east.locator("span").boundingBox();
+  if (!visual) throw new Error("Missing east handle visual");
+  expect(visual.width).toBeCloseTo(10, 1);
+  expect(visual.height).toBeCloseTo(10, 1);
+  const hitHandle = await host.evaluate((point) => {
+    const hit = document.elementFromPoint(point.x, point.y);
+    return hit?.closest("[data-resize-handle]")?.getAttribute("data-resize-handle") ?? null;
+  }, center);
+  expect(hitHandle).toBe("e");
+
+  await mkdir("test-results/content-graphic-handles", { recursive: true });
+  await host.screenshot({ path: "test-results/content-graphic-handles/before-outside-resize.png", animations: "disabled" });
+  const before = element((await readDeck(host)).slides[1], "image").rect;
+  const writes: string[] = [];
+  host.on("request", (request) => {
+    if (request.url().includes("decks.updateSlide")) writes.push(request.url());
+  });
+  const start = { x: center.x - 12, y: center.y + 4 };
+  await host.mouse.move(start.x, start.y);
+  await host.mouse.down();
+  await host.mouse.move(start.x + 6, start.y, { steps: 2 });
+  expect(writes).toHaveLength(0);
+  const saved = waitForSave(host);
+  await host.mouse.up();
+  await saved;
+  expect(writes).toHaveLength(1);
+  const after = element((await readDeck(host)).slides[1], "image").rect;
+  expect(after.x).toBe(before.x);
+  expect(after.y).toBe(before.y);
+  expect(after.height).toBe(before.height);
+  expect(after.width).toBeCloseTo(before.width + 6 * 1600 / plan.width, 3);
+  await host.screenshot({ path: "test-results/content-graphic-handles/after-outside-resize.png", animations: "disabled" });
+
+  const undone = waitForSave(host);
+  await host.keyboard.press("Control+z");
+  await undone;
+  expect(element((await readDeck(host)).slides[1], "image").rect).toEqual(before);
 });
 
 test("viewport changes cancel temporary gestures without a save", async ({ browser }) => {

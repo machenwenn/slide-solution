@@ -1,5 +1,5 @@
 import type {
-  GestureCorner,
+  GestureHandle,
   GestureItem,
   GesturePoint,
   GestureRect,
@@ -161,32 +161,45 @@ export function moveGesture(
 }
 
 interface ResizeAxes {
-  readonly anchor: GesturePoint;
-  readonly signX: 1 | -1;
-  readonly signY: 1 | -1;
+  readonly signX: -1 | 0 | 1;
+  readonly signY: -1 | 0 | 1;
 }
 
-function resizeAxes(rect: GestureRect, corner: GestureCorner): ResizeAxes {
-  switch (corner) {
-    case "se":
-      return { anchor: { x: rect.x, y: rect.y }, signX: 1, signY: 1 };
-    case "ne":
-      return { anchor: { x: rect.x, y: rect.y + rect.height }, signX: 1, signY: -1 };
-    case "sw":
-      return { anchor: { x: rect.x + rect.width, y: rect.y }, signX: -1, signY: 1 };
-    case "nw":
-      return {
-        anchor: { x: rect.x + rect.width, y: rect.y + rect.height },
-        signX: -1,
-        signY: -1,
-      };
-  }
+const resizeAxes: Record<GestureHandle, ResizeAxes> = {
+  nw: { signX: -1, signY: -1 },
+  n: { signX: 0, signY: -1 },
+  ne: { signX: 1, signY: -1 },
+  e: { signX: 1, signY: 0 },
+  se: { signX: 1, signY: 1 },
+  s: { signX: 0, signY: 1 },
+  sw: { signX: -1, signY: 1 },
+  w: { signX: -1, signY: 0 },
+};
+
+const handleAnchors: Record<GestureHandle, GesturePoint> = {
+  nw: { x: 0, y: 0 },
+  n: { x: 0.5, y: 0 },
+  ne: { x: 1, y: 0 },
+  e: { x: 1, y: 0.5 },
+  se: { x: 1, y: 1 },
+  s: { x: 0.5, y: 1 },
+  sw: { x: 0, y: 1 },
+  w: { x: 0, y: 0.5 },
+};
+
+export function gestureHandleCenter(rect: GestureRect, handle: GestureHandle): GesturePoint {
+  assertRect(rect, "Handle rectangle");
+  const anchor = handleAnchors[handle];
+  return {
+    x: rect.x + rect.width * anchor.x,
+    y: rect.y + rect.height * anchor.y,
+  };
 }
 
-export function resizeItemAtLogicalPoint(
+export function resizeItemByLogicalDelta(
   item: GestureItem,
-  corner: GestureCorner,
-  pointer: GesturePoint,
+  handle: GestureHandle,
+  delta: GesturePoint,
   lockRatio = false,
 ): GestureRect {
   if (!item.operations.resize) return copyRect(item.rect);
@@ -197,20 +210,29 @@ export function resizeItemAtLogicalPoint(
   assertRect(item.zone, "Item zone");
   assertPositive(item.minWidth, "Minimum width");
   assertPositive(item.minHeight, "Minimum height");
-  assertFinite(pointer.x, "Pointer x");
-  assertFinite(pointer.y, "Pointer y");
-  const { anchor, signX, signY } = resizeAxes(item.rect, corner);
-  const maximumWidth = signX === 1 ? item.zone.x + item.zone.width - anchor.x : anchor.x - item.zone.x;
-  const maximumHeight = signY === 1 ? item.zone.y + item.zone.height - anchor.y : anchor.y - item.zone.y;
-  if (maximumWidth < item.minWidth || maximumHeight < item.minHeight) {
-    throw new RangeError("Gesture zone is smaller than the item minimums");
+  assertFinite(delta.x, "Delta x");
+  assertFinite(delta.y, "Delta y");
+  const { signX, signY } = resizeAxes[handle];
+  const zoneMaximumWidth = signX === 1
+    ? item.zone.x + item.zone.width - item.rect.x
+    : item.rect.x + item.rect.width - item.zone.x;
+  const zoneMaximumHeight = signY === 1
+    ? item.zone.y + item.zone.height - item.rect.y
+    : item.rect.y + item.rect.height - item.zone.y;
+  const maximumWidth = Math.min(zoneMaximumWidth, item.maxWidth ?? Number.POSITIVE_INFINITY);
+  const maximumHeight = Math.min(zoneMaximumHeight, item.maxHeight ?? Number.POSITIVE_INFINITY);
+  if (signX !== 0 && maximumWidth < item.minWidth) {
+    throw new RangeError("Gesture zone is smaller than the item minimum width");
+  }
+  if (signY !== 0 && maximumHeight < item.minHeight) {
+    throw new RangeError("Gesture zone is smaller than the item minimum height");
   }
 
-  const desiredWidth = (pointer.x - anchor.x) * signX;
-  const desiredHeight = (pointer.y - anchor.y) * signY;
-  let width: number;
-  let height: number;
-  if (lockRatio) {
+  const desiredWidth = item.rect.width + signX * delta.x;
+  const desiredHeight = item.rect.height + signY * delta.y;
+  let width = item.rect.width;
+  let height = item.rect.height;
+  if (lockRatio && signX !== 0 && signY !== 0) {
     const minimumScale = Math.max(item.minWidth / item.rect.width, item.minHeight / item.rect.height);
     const maximumScale = Math.min(maximumWidth / item.rect.width, maximumHeight / item.rect.height);
     if (minimumScale > maximumScale) throw new RangeError("Ratio cannot fit inside the gesture zone");
@@ -222,22 +244,37 @@ export function resizeItemAtLogicalPoint(
     width = item.rect.width * scale;
     height = item.rect.height * scale;
   } else {
-    width = clamp(desiredWidth, item.minWidth, maximumWidth);
-    height = clamp(desiredHeight, item.minHeight, maximumHeight);
+    if (signX !== 0) width = clamp(desiredWidth, item.minWidth, maximumWidth);
+    if (signY !== 0) height = clamp(desiredHeight, item.minHeight, maximumHeight);
   }
 
   return {
-    x: signX === 1 ? anchor.x : anchor.x - width,
-    y: signY === 1 ? anchor.y : anchor.y - height,
+    x: signX === -1 ? item.rect.x + item.rect.width - width : item.rect.x,
+    y: signY === -1 ? item.rect.y + item.rect.height - height : item.rect.y,
     width,
     height,
   };
 }
 
+export function resizeItemAtLogicalPoint(
+  item: GestureItem,
+  handle: GestureHandle,
+  pointer: GesturePoint,
+  lockRatio = false,
+): GestureRect {
+  assertFinite(pointer.x, "Pointer x");
+  assertFinite(pointer.y, "Pointer y");
+  const start = gestureHandleCenter(item.rect, handle);
+  return resizeItemByLogicalDelta(item, handle, {
+    x: pointer.x - start.x,
+    y: pointer.y - start.y,
+  }, lockRatio);
+}
+
 export function resizeGesture(
   items: readonly GestureItem[],
   targetId: string,
-  corner: GestureCorner,
+  handle: GestureHandle,
   startClient: GesturePoint,
   currentClient: GesturePoint,
   viewport: GestureViewport,
@@ -245,9 +282,11 @@ export function resizeGesture(
 ): GestureRectangles {
   const item = items.find((candidate) => candidate.id === targetId);
   if (!item) throw new RangeError(`Unknown gesture item: ${targetId}`);
-  clientToLogicalPoint(viewport, startClient);
-  const pointer = clientToLogicalPoint(viewport, currentClient);
+  const delta = clientDeltaToLogical(viewport, {
+    x: currentClient.x - startClient.x,
+    y: currentClient.y - startClient.y,
+  });
   const result = rectanglesFromItems(items);
-  result[targetId] = resizeItemAtLogicalPoint(item, corner, pointer, lockRatio);
+  result[targetId] = resizeItemByLogicalDelta(item, handle, delta, lockRatio);
   return result;
 }

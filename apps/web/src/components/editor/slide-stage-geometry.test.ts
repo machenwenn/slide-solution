@@ -54,4 +54,12 @@ describe("computeStageGeometry", () => {
     expect(g.frameWidth - g.contentWidth).toBeCloseTo(2 * STAGE_FRAME_BORDER, 6);
     expect(g.frameHeight - g.contentHeight).toBeCloseTo(2 * STAGE_FRAME_BORDER, 6);
   });
+
+  it("reserves editing space without changing the 16:9 ratio", () => {
+    const plain = computeStageGeometry({ width: 1002, height: 802 });
+    const editing = computeStageGeometry({ width: 1002, height: 802 }, 24);
+    expect(editing.contentWidth).toBeLessThan(plain.contentWidth);
+    expect(editing.contentWidth / editing.contentHeight).toBeCloseTo(16 / 9, 6);
+    expect(plain.contentWidth - editing.contentWidth).toBeCloseTo(48, 6);
+  });
 });

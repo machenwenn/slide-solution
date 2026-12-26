@@ -127,6 +127,14 @@ editor.graphic_background: 图形幻灯片背景
 editor.graphic_select_element: 选择{element}
 editor.graphic_edit_element: 双击或按 Enter 编辑{element}
 editor.graphic_resize_corner: 调整大小：{corner}
+editor.graphic_handle_northwest: 西北
+editor.graphic_handle_north: 北
+editor.graphic_handle_northeast: 东北
+editor.graphic_handle_east: 东
+editor.graphic_handle_southeast: 东南
+editor.graphic_handle_south: 南
+editor.graphic_handle_southwest: 西南
+editor.graphic_handle_west: 西
 editor.graphic_invalid: 部分图形字段无效。无效值仅保留在本地，不会保存。
 editor.graphic_import_image: 导入图片
 editor.graphic_replace_image: 替换图片

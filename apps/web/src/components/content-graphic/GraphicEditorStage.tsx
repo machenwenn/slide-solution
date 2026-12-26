@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { contentGraphic, currentGraphic, t } from "@slide-solution/shared";
 import { graphicRoleName, useGraphicEditor } from "@/lib/graphic-editor-context";
@@ -8,7 +8,7 @@ import { graphicElementText, patchGraphicRects } from "@/lib/graphic-editing";
 import type { EditorSlide } from "@/components/slides/types";
 import { GraphicContentView } from "./GraphicContentView";
 import { GraphicGestureOverlay } from "./gestures/GraphicGestureOverlay";
-import type { GestureRectangles, GestureViewport } from "./gestures/types";
+import type { GestureHandle, GestureRectangles, GestureViewport } from "./gestures/types";
 import { useGraphicCommit } from "./useGraphicCommit";
 
 type GraphicContentV1 = contentGraphic.GraphicContentV1;
@@ -39,7 +39,15 @@ function sameGeometry(current: OverlayGeometry, next: OverlayGeometry): boolean 
   );
 }
 
-export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: EditorSlide }) {
+export function GraphicEditorStage({
+  deckId,
+  slide,
+  workspaceRef,
+}: {
+  deckId: string;
+  slide: EditorSlide;
+  workspaceRef?: RefObject<HTMLDivElement | null>;
+}) {
   const { stageData, commit } = useGraphicCommit(deckId, slide);
   const editor = useGraphicEditor();
   const graphic = currentGraphic(stageData.graphic);
@@ -51,6 +59,7 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
   const [temporaryRects, setTemporaryRects] = useState<GestureRectangles | null>(null);
   const [geometry, setGeometry] = useState<OverlayGeometry | null>(null);
   const suspended = editor.suspended === true;
+  const scopeId = `${deckId}:${slide.id}`;
 
   // Changing the slide invalidates every measured value and any temporary
   // gesture rectangle in the layout phase, before the first paint of the
@@ -59,7 +68,7 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
   useIsomorphicLayoutEffect(() => {
     setTemporaryRects(null);
     setGeometry(null);
-  }, [slide.id]);
+  }, [deckId, slide.id]);
 
   useEffect(() => {
     // While a layer above the editor owns input, no hit target may stay
@@ -70,22 +79,31 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
       return;
     }
     let frame: number | null = null;
+    let animationHandlers = 0;
     const update = () => {
       const element = viewportRef.current;
-      // A missing, disconnected or zero-sized viewport invalidates the
-      // geometry instead of leaving stale hit targets on screen while
-      // waiting for the next measurement.
-      if (!element || !element.isConnected) {
+      const workspace = workspaceRef?.current;
+      if (!element || !element.isConnected || !workspace || !workspace.isConnected) {
         setGeometry(null);
         return;
       }
       const rect = element.getBoundingClientRect();
-      if (rect.width <= 0 || rect.height <= 0) {
+      const workspaceRect = workspace.getBoundingClientRect();
+      const visualViewport = window.visualViewport;
+      const viewLeft = visualViewport?.offsetLeft ?? 0;
+      const viewTop = visualViewport?.offsetTop ?? 0;
+      const viewRight = viewLeft + (visualViewport?.width ?? window.innerWidth);
+      const viewBottom = viewTop + (visualViewport?.height ?? window.innerHeight);
+      const left = Math.max(workspaceRect.left, viewLeft);
+      const top = Math.max(workspaceRect.top, viewTop);
+      const right = Math.min(workspaceRect.right, viewRight);
+      const bottom = Math.min(workspaceRect.bottom, viewBottom);
+      if (rect.width <= 0 || rect.height <= 0 || right <= left || bottom <= top) {
         setGeometry(null);
         return;
       }
       const next: OverlayGeometry = {
-        slideId: slide.id,
+        slideId: scopeId,
         node: element,
         viewport: {
           logicalSize: {
@@ -99,7 +117,7 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
             height: rect.height,
           },
         },
-        clipPath: `inset(${rect.top}px ${window.innerWidth - rect.right}px ${window.innerHeight - rect.bottom}px ${rect.left}px)`,
+        clipPath: `inset(${top}px ${window.innerWidth - right}px ${window.innerHeight - bottom}px ${left}px)`,
       };
       setGeometry((current) => (current && sameGeometry(current, next) ? current : next));
     };
@@ -108,7 +126,16 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
       frame = requestAnimationFrame(() => {
         frame = null;
         update();
+        if (animationHandlers > 0) schedule();
       });
+    };
+    const startTracking = () => {
+      animationHandlers += 1;
+      schedule();
+    };
+    const endTracking = () => {
+      animationHandlers = Math.max(0, animationHandlers - 1);
+      schedule();
     };
     schedule();
     const observer = new ResizeObserver(schedule);
@@ -123,6 +150,8 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
       }
       const viewport = viewportRef.current;
       if (viewport) observer.observe(viewport);
+      const workspace = workspaceRef?.current;
+      if (workspace) observer.observe(workspace);
     };
     attach();
     // The renderer can replace its viewport node without resizing the
@@ -141,6 +170,12 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
     document.addEventListener("scroll", schedule, true);
     visualViewport?.addEventListener("resize", schedule);
     visualViewport?.addEventListener("scroll", schedule);
+    document.addEventListener("transitionrun", startTracking, true);
+    document.addEventListener("animationstart", startTracking, true);
+    document.addEventListener("transitionend", endTracking, true);
+    document.addEventListener("transitioncancel", endTracking, true);
+    document.addEventListener("animationend", endTracking, true);
+    document.addEventListener("animationcancel", endTracking, true);
     return () => {
       if (frame !== null) cancelAnimationFrame(frame);
       observer.disconnect();
@@ -150,8 +185,14 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
       document.removeEventListener("scroll", schedule, true);
       visualViewport?.removeEventListener("resize", schedule);
       visualViewport?.removeEventListener("scroll", schedule);
+      document.removeEventListener("transitionrun", startTracking, true);
+      document.removeEventListener("animationstart", startTracking, true);
+      document.removeEventListener("transitionend", endTracking, true);
+      document.removeEventListener("transitioncancel", endTracking, true);
+      document.removeEventListener("animationend", endTracking, true);
+      document.removeEventListener("animationcancel", endTracking, true);
     };
-  }, [slide.id, editor.selectedElementId, editor.editingElementId, suspended]);
+  }, [scopeId, editor.selectedElementId, editor.editingElementId, suspended, workspaceRef]);
 
   const items = useMemo(() => {
     if (!graphic) return [];
@@ -165,6 +206,8 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
         zone: constraints.zone,
         minWidth: constraints.minWidth,
         minHeight: constraints.minHeight,
+        maxWidth: contentGraphic.GRAPHIC_DIMENSION_LIMIT,
+        maxHeight: contentGraphic.GRAPHIC_DIMENSION_LIMIT,
         groupId: constraints.groupId,
         operations: constraints.operations,
         hitTest: element.kind !== "text" || graphicElementText(element).trim().length > 0,
@@ -180,15 +223,25 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
     const element = graphic.elements[id];
     return element ? graphicRoleName(element.role) : id;
   };
+  const handleNames: Record<GestureHandle, string> = {
+    nw: t("editor.graphic_handle_northwest"),
+    n: t("editor.graphic_handle_north"),
+    ne: t("editor.graphic_handle_northeast"),
+    e: t("editor.graphic_handle_east"),
+    se: t("editor.graphic_handle_southeast"),
+    s: t("editor.graphic_handle_south"),
+    sw: t("editor.graphic_handle_southwest"),
+    w: t("editor.graphic_handle_west"),
+  };
   // The geometry is only valid for the slide and viewport node it was
   // measured on; anything else keeps the portal closed.
-  const overlay = geometry && geometry.slideId === slide.id && !suspended && typeof document !== "undefined" ? createPortal(
+  const overlay = geometry && geometry.slideId === scopeId && !suspended && typeof document !== "undefined" ? createPortal(
     <div
       data-graphic-editor-overlay
       style={{
         position: "fixed",
         inset: 0,
-        zIndex: 20,
+        zIndex: 10,
         clipPath: geometry.clipPath,
         pointerEvents: "none",
       }}
@@ -203,9 +256,9 @@ export function GraphicEditorStage({ deckId, slide }: { deckId: string; slide: E
           background: t("editor.graphic_background"),
           element: (id) => t("editor.graphic_select_element", { element: roleName(id) }),
           edit: (id) => t("editor.graphic_edit_element", { element: roleName(id) }),
-          resizeHandle: (corner) => t("editor.graphic_resize_corner", { corner }),
+          resizeHandle: (handle) => t("editor.graphic_resize_corner", { corner: handleNames[handle] }),
         }}
-        scopeId={slide.id}
+        scopeId={scopeId}
         onSelect={editor.selectElement}
         onPreview={setTemporaryRects}
         onCancel={() => setTemporaryRects(null)}

@@ -7,6 +7,7 @@
 export const STAGE_REFERENCE_WIDTH = 1280;
 export const STAGE_REFERENCE_HEIGHT = 720;
 export const STAGE_FRAME_BORDER = 1;
+export const STAGE_EDITING_GUTTER = 24;
 
 export interface StageBox {
   readonly width: number;
@@ -21,9 +22,9 @@ export interface StageGeometry {
   readonly scale: number;
 }
 
-export function computeStageGeometry(box: StageBox): StageGeometry {
-  const availableWidth = Math.max(0, box.width - 2 * STAGE_FRAME_BORDER);
-  const availableHeight = Math.max(0, box.height - 2 * STAGE_FRAME_BORDER);
+export function computeStageGeometry(box: StageBox, gutter = 0): StageGeometry {
+  const availableWidth = Math.max(0, box.width - 2 * STAGE_FRAME_BORDER - 2 * gutter);
+  const availableHeight = Math.max(0, box.height - 2 * STAGE_FRAME_BORDER - 2 * gutter);
   const contentWidth = Math.max(0, Math.min(availableWidth, (availableHeight * 16) / 9));
   const contentHeight = (contentWidth * 9) / 16;
   return {

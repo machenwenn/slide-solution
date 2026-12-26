@@ -127,6 +127,14 @@ editor.graphic_background: Hintergrund der Grafikfolie
 editor.graphic_select_element: "{element} auswählen"
 editor.graphic_edit_element: Doppelklicken Sie oder drücken Sie die Eingabetaste, um {element} zu bearbeiten
 editor.graphic_resize_corner: "Größe ändern: {corner}"
+editor.graphic_handle_northwest: Nordwesten
+editor.graphic_handle_north: Norden
+editor.graphic_handle_northeast: Nordosten
+editor.graphic_handle_east: Osten
+editor.graphic_handle_southeast: Südosten
+editor.graphic_handle_south: Süden
+editor.graphic_handle_southwest: Südwesten
+editor.graphic_handle_west: Westen
 editor.graphic_invalid: Einige Grafikfelder sind ungültig. Die Werte bleiben lokal erhalten und werden nicht gespeichert.
 editor.graphic_import_image: Bild importieren
 editor.graphic_replace_image: Bild ersetzen

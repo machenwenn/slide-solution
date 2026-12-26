@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import {
   clientDeltaToLogical,
   clientToLogicalPoint,
+  gestureHandleCenter,
   logicalRectToClient,
   moveGesture,
   moveItemsByLogicalDelta,
   resizeGesture,
   resizeItemAtLogicalPoint,
+  resizeItemByLogicalDelta,
   type GestureItem,
   type GestureViewport,
 } from "./index";
@@ -128,16 +130,64 @@ describe("resize transformations", () => {
     expect(locked.y).toBe(100);
   });
 
-  it("uses absolute pointer coordinates from the current gesture", () => {
+  it("uses only pointer movement from the gesture start", () => {
     const items = [item("a")];
     const result = resizeGesture(
       items,
       "a",
       "se",
-      { x: 999, y: 999 },
+      { x: 100, y: 100 },
       { x: 200, y: 150 },
       viewport,
     );
-    expect(result.a).toEqual({ x: 100, y: 100, width: 300, height: 200 });
+    expect(result.a).toEqual({ x: 100, y: 100, width: 400, height: 200 });
+  });
+
+  it("resizes from all eight handles with fixed opposite edges", () => {
+    const original = item("a", { rect: { x: 200, y: 150, width: 400, height: 240 } });
+    const cases = [
+      ["nw", { x: 240, y: 130, width: 360, height: 260 }],
+      ["n", { x: 200, y: 130, width: 400, height: 260 }],
+      ["ne", { x: 200, y: 130, width: 440, height: 260 }],
+      ["e", { x: 200, y: 150, width: 440, height: 240 }],
+      ["se", { x: 200, y: 150, width: 440, height: 220 }],
+      ["s", { x: 200, y: 150, width: 400, height: 220 }],
+      ["sw", { x: 240, y: 150, width: 360, height: 220 }],
+      ["w", { x: 240, y: 150, width: 360, height: 240 }],
+    ] as const;
+    for (const [handle, expected] of cases) {
+      expect(resizeItemByLogicalDelta(original, handle, { x: 40, y: -20 })).toEqual(expected);
+    }
+  });
+
+  it("centers edge handles on their exact segments", () => {
+    const rect = { x: 100, y: 50, width: 400, height: 200 };
+    expect(gestureHandleCenter(rect, "n")).toEqual({ x: 300, y: 50 });
+    expect(gestureHandleCenter(rect, "e")).toEqual({ x: 500, y: 150 });
+    expect(gestureHandleCenter(rect, "s")).toEqual({ x: 300, y: 250 });
+    expect(gestureHandleCenter(rect, "w")).toEqual({ x: 100, y: 150 });
+  });
+
+  it("enforces explicit dimension maximums", () => {
+    const original = item("a", { maxWidth: 500, maxHeight: 300 });
+    expect(resizeItemByLogicalDelta(original, "se", { x: 1000, y: 1000 })).toEqual({
+      x: 100,
+      y: 100,
+      width: 500,
+      height: 300,
+    });
+  });
+
+  it("ignores an off-center handle grab when applying pointer movement", () => {
+    const items = [item("a", { rect: { x: 200, y: 150, width: 400, height: 240 } })];
+    const result = resizeGesture(
+      items,
+      "a",
+      "e",
+      { x: 314, y: 240 },
+      { x: 320, y: 240 },
+      viewport,
+    );
+    expect(result.a).toEqual({ x: 200, y: 150, width: 412, height: 240 });
   });
 });

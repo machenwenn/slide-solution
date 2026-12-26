@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import {
   computeStageGeometry,
+  STAGE_EDITING_GUTTER,
   STAGE_REFERENCE_HEIGHT,
   STAGE_REFERENCE_WIDTH,
 } from "./slide-stage-geometry";
@@ -12,9 +13,21 @@ import {
 // (rounded-card, 1px line border, white background, card shadow): the border
 // wraps a 16:9 content box, so classic slides keep their 1280×720 reference
 // and graphics fill the same inner rectangle with their own fit.
-export function SlideStage({ children, graphic = false }: { children: ReactNode; graphic?: boolean }) {
+export function SlideStage({
+  children,
+  graphic = false,
+  workspaceRef,
+}: {
+  children: ReactNode;
+  graphic?: boolean;
+  workspaceRef?: RefObject<HTMLDivElement | null>;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
+  const setContainerRef = useCallback((node: HTMLDivElement | null) => {
+    containerRef.current = node;
+    if (workspaceRef) workspaceRef.current = node;
+  }, [workspaceRef]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -27,12 +40,12 @@ export function SlideStage({ children, graphic = false }: { children: ReactNode;
     return () => observer.disconnect();
   }, []);
 
-  const geometry = computeStageGeometry(box);
+  const geometry = computeStageGeometry(box, graphic ? STAGE_EDITING_GUTTER : 0);
   const { frameWidth, frameHeight, contentWidth, scale } = geometry;
 
   return (
     <div
-      ref={containerRef}
+      ref={setContainerRef}
       className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden"
     >
       {contentWidth > 0 && geometry.contentHeight > 0 && (
