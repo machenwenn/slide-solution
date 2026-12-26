@@ -1,6 +1,6 @@
 [
   {
-    "label": "base-57ae116",
+    "label": "classic-base-57ae116",
     "count": 100,
     "loadMs": [
       100.12246000000005,
@@ -14,7 +14,7 @@
     "selectionResizeSaveRequests": 0
   },
   {
-    "label": "base-57ae116",
+    "label": "classic-base-57ae116",
     "count": 500,
     "loadMs": [
       248.09867200000008,

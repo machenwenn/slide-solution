@@ -8,10 +8,10 @@ Technical architecture for the MVP. Read together with `AGENTS.md` (constraints)
 |---|---|---|
 | Language | TypeScript (strict) | one language across the whole team (international) |
 | Web app | Next.js (App Router), monorepo via pnpm workspaces | host console + player + API in one deployable; SSR not critical, simplicity is |
-| Realtime | Socket.IO with Redis adapter | rooms by `GameSession.id`, broadcast diffs, reconnect recovery; adapter enables multi-instance later |
+| Realtime | Socket.IO | rooms by `GameSession.id`, broadcast diffs and reconnect recovery; a Redis adapter remains a scale-out evolution |
 | API | tRPC colocated in the Next.js app | types end-to-end without codegen |
-| Database | PostgreSQL 19 + Prisma | relational fit for decks/slides/sessions; migrations as reviewable files |
-| Cache & recovery | Redis 8 | live room state (so a process restart recovers sessions), rate limiting, pub/sub adapter |
+| Database | PostgreSQL + Prisma | relational fit for decks/slides/sessions; CI currently validates PostgreSQL 16, with PostgreSQL 17 also covered by acceptance evidence |
+| Cache & rate limits | In-memory rooms mirrored to PostgreSQL; optional Redis | live rooms are rebuilt from PostgreSQL after restart; CI uses Redis 7 for rate limiting, and a Redis room adapter remains a scale-out evolution |
 | Media | local disk served behind nginx; object storage (Alibaba OSS) later | no S3/blocked providers |
 
 ## 2. Monorepo layout
@@ -37,7 +37,7 @@ scripts/                         deploy, backup, load-test, smoke, external-call
 - `Answer` — (participantId, slideId, payload Json, receivedAt, points) ; unique (participantId, slideId)
 - `ScoreAttribution` — durable unique marker (sessionId, slideId, participantId) with points and resulting total, including zero-point and absent-answer attributions
 
-Design notes: structural slide mutations lock the deck row, re-read ownership and `structureVersion`, compute a pure ID permutation and persist only changed positions in a collision-free two-phase transaction; see `docs/deck-ordering.md`. Keep `Slide.data` schema-validated with Zod per slide type in `packages/shared`; keep scoring results denormalized on `Answer.points` for cheap leaderboard reads; `GameSession` live state (current slide index, phase, timers) lives in Redis, persisted to Postgres at slide transitions so a crash loses at most one transition. Entering `show` persists `slideShownAt` with the phase, slide index and `phaseEndsAt` in one update. Recovery reuses that origin, or reconstructs it only when a frozen duration and deadline make the deduction certain; an uncertain timed reveal is refused. Score attribution locks the session, verifies the expected phase and slide, reads persisted answers, writes unique attribution markers and participant totals, and commits the transition before results or leaderboard publication. Retries read the acquired markers instead of incrementing again, and a publication failure reloads memory from Postgres.
+Design notes: structural slide mutations lock the deck row, re-read ownership and `structureVersion`, compute a pure ID permutation and persist only changed positions in a collision-free two-phase transaction; see `docs/deck-ordering.md`. Keep `Slide.data` schema-validated with Zod per slide type in `packages/shared`; keep scoring results denormalized on `Answer.points` for cheap leaderboard reads; `GameSession` live state (current slide index, phase, timers) is held in memory and mirrored to Postgres at every transition so restart recovery loses at most one transition. Entering `show` persists `slideShownAt` with the phase, slide index and `phaseEndsAt` in one update. Recovery reuses that origin, or reconstructs it only when a frozen duration and deadline make the deduction certain; an uncertain timed reveal is refused. Score attribution locks the session, verifies the expected phase and slide, reads persisted answers, writes unique attribution markers and participant totals, and commits the transition before results or leaderboard publication. Retries read the acquired markers instead of incrementing again, and a publication failure reloads memory from Postgres.
 
 Historical session reads, speaker notes and CSV exports resolve `GameSession.id` together with the authenticated `hostId`, never an ambiguous PIN. They use frozen session data, so deck deletion and PIN reuse cannot change the result. Profile and console links carry `sessionId`, exports include a `session_id` metadata row and filenames use that ID. CSV text cells share one escaper: formula prefixes (including fullwidth variants and prefixes after whitespace or controls) and leading tabs/CR/LF are prefixed with an apostrophe before RFC 4180 quoting. Finite numbers produced by the server remain numeric and are never formula-neutralized.
 
@@ -60,7 +60,7 @@ Roster vs persisted data: the broadcast `participants` list (host console, proje
 
 Multi-window: one participant (session ID) may be connected from SEVERAL sockets at once (several browser tabs/devices). The participant leaves the display roster only when its LAST socket disconnects (`socketIds` set per participant; same for the host's `hostSocketIds`).
 
-Timer: server-side only (Redis key with TTL, or in-process with periodic sync); clients display a countdown from timestamps broadcast in state, never from their own timer start.
+Timer: server-side only; clients display a countdown from timestamps broadcast in state, never from their own timer start. Deadlines are persisted in PostgreSQL and re-armed after restart.
 
 ## 5. Slide type system (plugin architecture)
 
@@ -105,7 +105,7 @@ interface SlideComponents {
 }
 ```
 
-Pages (`/decks/[id]`, `/s/[pin]`, `/play`, `/host/[pin]`) only look up `getSlideComponents(slide.type)` / `getSlideHandler(...)` and render; they contain zero per-type branches.
+Slide surfaces (`/presentations/[id]`, `/s/[pin]`, `/play`, `/host/[pin]`) only look up `getSlideComponents(slide.type)` / `getSlideHandler(...)` and render; they contain zero per-type branches.
 
 **Adding a slide type (checklist):**
 
@@ -114,7 +114,7 @@ Pages (`/decks/[id]`, `/s/[pin]`, `/play`, `/host/[pin]`) only look up `getSlide
 3. `apps/web/src/components/slides/<type>.tsx` — the four components; register in the component `index.tsx`.
 4. Unit tests for the aggregate / scoring rules and the state-machine flags (Vitest).
 
-No change to `engine.ts`, `socket.ts`, `session-machine.ts`, or any page. Types: pickanswer, content, poll, wordcloud, opentext, spinner, truefalse, shortanswer, correctorder, matchpairs. Each definition also declares a `category` ("quiz" | "content" | "interactive") used for the deck-editor grouping; the quiz-category slides (all scored question types) auto-insert a leaderboard slide after them and are scored with the quiz formula at reveal time (`revealsAnswer` + `revealOnAdvance`).
+No change to `engine.ts`, `socket.ts`, `session-machine.ts`, or any page. The registry contains 11 types: pickanswer, leaderboard, content, poll, wordcloud, opentext, spinner, truefalse, shortanswer, correctorder and matchpairs. Each definition also declares a `category` ("quiz" | "content" | "interactive") used for the deck-editor grouping; quiz-category slides auto-insert a leaderboard after them and are scored with the quiz formula at reveal time (`revealsAnswer` + `revealOnAdvance`).
 
 ## 6. Deployment
 
@@ -138,7 +138,6 @@ No change to `engine.ts`, `socket.ts`, `session-machine.ts`, or any page. Types:
 - PIN uniqueness is scoped to open sessions via a partial unique index (see §3); sessions are not limited to 10^6 total.
 - Uploads: mime sniffing + size caps (images 10 MB), served with `X-Content-Type-Options: nosniff`; never execute uploads.
 - No secrets in client bundles (Next.js server-only env access).
-- Pin entropy: 6 digits is fine for 90-second-lived sessions; invalidate pins on session end.
 
 ## 9. Development plan
 

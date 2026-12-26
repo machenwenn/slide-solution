@@ -1,12 +1,41 @@
-# Content graphic integration — final acceptance
+# Integrated content graphics — historical acceptance
 
 ## Scope and evidence base
 
-- Starting base: `57ae11648294ce494262a1bb123bd72e2640be1b` after A/B/C merged.
+- Starting base: `57ae11648294ce494262a1bb123bd72e2640be1b`, after the structured-model, media-service, and gesture prerequisites merged.
 - Last fully green functional prerequisite: `01a155f6968e03f1988d2b2416a90c42039ca2e9`, CI `51447137878` (148/148 E2E tests).
 - This acceptance also covers the responsive renderer correction in the final commit: layout measurement now uses `clientWidth`/`clientHeight`, avoiding a second scale inside the already transformed `SlideStage`.
-- Functional acceptance SHA: `38dfef76f48c47aac14c60dac2fb8ed162429943`. Exact-SHA CI run `51454256008` is green: `changes`, `check`, `integration`, `e2e` (151/151), and `load-test`; `deploy` skipped. The documentation-only recording commit and its own CI are linked in PR #53.
+- Responsive-correction acceptance SHA: `38dfef76f48c47aac14c60dac2fb8ed162429943`. Exact-SHA CI run `51454256008` is green: `changes`, `check`, `integration`, `e2e` (151/151), and `load-test`; `deploy` skipped. The documentation-only recording commit and its own CI are linked in PR #53.
 - Local proofs used production builds, Chromium, PostgreSQL, isolated `/tmp` media, and loopback listeners only. The restart smoke manages its own process on `127.0.0.1:3102`; no public listener, tunnel, production configuration, or VPS change was used.
+
+## Delivery history
+
+These SHAs and runs describe the integrated graphic delivery only. They are not
+current test totals or a substitute for the current CI baseline.
+
+| Semantic change | SHA | Recorded evidence |
+| --- | --- | --- |
+| Compatible graphic reading | `a185da1` (`feat(content): add compatible graphic reading`) | Derived legacy fields, media identity, write guards, authorized resolver, and editor/projector/player rendering. |
+| Graphic creation and conversion | `187f0b0f259617744cbad9cc8b9b46279b01803b` | [CI 51424281164](https://github.com/machenwenn/slide-solution/actions/runs/51424281164), green. |
+| Direct structured editing | `f7cadb9f64ee79b61367f79990655bba7bedc1ac` | [CI 51431416742](https://github.com/machenwenn/slide-solution/actions/runs/51431416742), green. |
+| Generation-safe image import | `746431e2a594afb033968ecc328c49fb5efd910e` | Atomic association, alt/fit/focal editing, operation tracking, and media lifecycle CI. |
+| Floating-point gesture assertion | `250ac150bdafaea889602846f2ec18e7d5279bcf` | [CI 51440269887](https://github.com/machenwenn/slide-solution/actions/runs/51440269887), green with 145 E2E tests. Run `51438521394` failed only because equivalent subtraction orders differed by `3×10⁻¹⁴`; no check was disabled. |
+| Graphic session media | `01a155f6968e03f1988d2b2416a90c42039ca2e9` | [CI 51447137878](https://github.com/machenwenn/slide-solution/actions/runs/51447137878), green with 148 E2E tests. |
+| Responsive scale correction | `38dfef76f48c47aac14c60dac2fb8ed162429943` | [CI 51454256008](https://github.com/machenwenn/slide-solution/actions/runs/51454256008), green with 151 E2E tests. |
+
+## Editor Undo/Redo race found during integration
+
+The first integrated run exposed an existing editor Undo/Redo race: a visible
+structural result could arrive before asynchronous replay left `history.busy`,
+so the next keyboard action was ignored. The targeted test was run against the
+detached baseline `57ae116` and the integrated branch, confirming the baseline
+race rather than a graphic-format parsing failure.
+
+Commit `10dce8d` (`fix(editor): serialize undo redo actions`) serializes user
+Undo/Redo actions, waits for earlier actions before each replay, and includes the
+queue in Present, Back, and beforeunload guards. After the fix, both affected
+scenarios passed five consecutive local repetitions each (10/10). The initial
+failed CI run remains recorded in PR #53; no check was disabled or removed.
 
 ## Responsive defect found by acceptance
 
@@ -34,22 +63,22 @@ The first touch proof found a real nested-transform defect. `ContentGraphicRende
 - `projector-quote-1280x720.png`
 - `mobile-390x844.png`, `mobile-844x390.png`, `tablet-1024x768.png`
 
-A's independent renderer fixtures remain in `apps/web/src/components/content-graphic/render/proofs/`. The integrated captures above use the real application, real multipart media, editor/projector routes, and loaded fonts rather than a demonstration bench.
+Independent renderer fixtures remain in `apps/web/src/components/content-graphic/render/proofs/`. The integrated captures above use the real application, real multipart media, editor/projector routes, and loaded fonts rather than a demonstration bench.
 
 ## Scale and request-count measurements
 
-Raw results are preserved in `performance-base.json`, `performance-d-classic.json`, and `performance-d-graphic.json`. The reproducible driver is `scripts/bench-editor-scale.mjs`.
+Raw results are preserved in [performance-classic-base.json](performance-classic-base.json), [performance-classic-integration.json](performance-classic-integration.json), and [performance-graphic-integration.json](performance-graphic-integration.json). The reproducible driver is `scripts/bench-editor-scale.mjs`.
 
-Method: one warm-up load, then three reloads per deck; the median is reported. Typing is one 12-character sample with 20 ms between keys, so these are local comparative measurements, not production SLAs. The base was a detached worktree at exactly `57ae11648294ce494262a1bb123bd72e2640be1b`, removed after the run. Classic decks isolate regression risk; the D-only graphic run additionally measures structured typing and the sequential overflow/present path.
+Method: one warm-up load, then three reloads per deck; the median is reported. Typing is one 12-character sample with 20 ms between keys, so these are local comparative measurements, not production SLAs. The base was a detached worktree at exactly `57ae11648294ce494262a1bb123bd72e2640be1b`, removed after the run. Classic decks isolate regression risk; the graphic-integration run additionally measures structured typing and the sequential overflow/present path.
 
 | Deck | Median load | Typing ms/character | Present | Saves while typing | Saves on selection/resize |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Base classic 100 | 108.59 ms | 31.41 | n/a | 1 | 0 |
-| D classic 100 | 103.53 ms | 30.79 | n/a | 1 | 0 |
-| Base classic 500 | 252.07 ms | 46.47 | n/a | 1 | 0 |
-| D classic 500 | 247.83 ms | 43.72 | n/a | 1 | 0 |
-| D graphic 100 | 113.52 ms | 28.48 | 2.02 s | 1 | 0 |
-| D graphic 500 | 304.91 ms | 37.12 | 10.46 s | 1 | 0 |
+| Classic baseline 100 | 108.59 ms | 31.41 | n/a | 1 | 0 |
+| Classic integration 100 | 103.53 ms | 30.79 | n/a | 1 | 0 |
+| Classic baseline 500 | 252.07 ms | 46.47 | n/a | 1 | 0 |
+| Classic integration 500 | 247.83 ms | 43.72 | n/a | 1 | 0 |
+| Graphic integration 100 | 113.52 ms | 28.48 | 2.02 s | 1 | 0 |
+| Graphic integration 500 | 304.91 ms | 37.12 | 10.46 s | 1 | 0 |
 
 No classic regression appears in this sample. The 500-unique-graphic present measurement is deliberately sequential and takes about 10.5 seconds locally; it does not mount 500 renderers simultaneously and is recorded as a known scalability limit, not hidden.
 
@@ -59,7 +88,7 @@ Use an isolated migrated database and an absolute temporary media directory. The
 
 ```bash
 pnpm build
-DATABASE_URL="$DATABASE_URL" MEDIA_STORAGE_DIR=/tmp/d-graphic-media \
+DATABASE_URL="$DATABASE_URL" MEDIA_STORAGE_DIR=/tmp/graphic-integration-media \
   node --import tsx scripts/smoke-graphic-restart.mjs
 ```
 
@@ -67,11 +96,11 @@ Benchmark against an already running loopback build:
 
 ```bash
 BASE_URL=http://127.0.0.1:3103 DATABASE_URL="$DATABASE_URL" \
-  BENCH_LABEL=d-graphic BENCH_GRAPHIC=1 BENCH_OUTPUT=/tmp/d-graphic-scale.json \
+  BENCH_LABEL=graphic-integration BENCH_GRAPHIC=1 BENCH_OUTPUT=/tmp/graphic-integration-scale.json \
   node --import tsx scripts/bench-editor-scale.mjs
 ```
 
-Omit `BENCH_GRAPHIC=1` for the classic base/D comparison. Activation, coordinated backup/restore, orphan recovery, and application-only rollback are documented in `docs/content-graphic-integration.md` and `docs/media-storage.md`.
+Omit `BENCH_GRAPHIC=1` for the classic baseline/integration comparison. Activation, coordinated backup/restore, orphan recovery, and application-only rollback are documented in `docs/content-graphic-integration.md` and `docs/media-storage.md`.
 
 ## Known limits
 

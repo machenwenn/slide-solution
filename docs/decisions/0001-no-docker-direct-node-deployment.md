@@ -1,10 +1,15 @@
 # ADR 0001 — No Docker: direct Node.js deployment on a VM
 
+## Status
+Accepted (MVP); amended 2026-12-26 (Redis optional)
+
 ## Context
 The team evaluated Docker-based deployment while testing existing open-source alternatives (QuizDock, Razzia), which both ship as Docker images.
 
 ## Decision
-Deploy as plain processes on a Linux VM: Node.js under systemd, nginx reverse proxy, native PostgreSQL and Redis. No Docker, docker-compose, or container-only tooling anywhere in the project.
+Deploy as plain processes on a Linux VM: Node.js under systemd, nginx reverse proxy, and native PostgreSQL. No Docker, docker-compose, or container-only tooling anywhere in the project.
+
+Amendment (2026-12-26): PostgreSQL remains required. Redis is optional for shared rate limiting; a single-process deployment uses the in-memory fallback when `REDIS_URL` is absent. Live rooms remain in memory and are mirrored to PostgreSQL.
 
 ## Consequences
 - Simpler ops for a small team; debugging is direct (logs, `journalctl`, htop).

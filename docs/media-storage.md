@@ -1,6 +1,6 @@
 # Media storage and retention
 
-Status: schema, lifecycle, import, authorized reading, and D's session integration are implemented. Both dedicated endpoints and graphic writes are disabled by default; activation requires the explicit flags and an attested persistent volume documented in `content-graphic-integration.md`.
+Status: schema, lifecycle, import, authorized reading, and frozen-session integration are implemented. Both dedicated endpoints and graphic writes are disabled by default; activation requires the explicit flags and an attested persistent volume documented in `content-graphic-integration.md`.
 
 ## Ownership and compatibility
 
@@ -32,7 +32,7 @@ A rolling application rollback is safe: the previous writer can still use `path`
 
 ## Verification
 
-The migration is applied by the existing CI integration job on an empty PostgreSQL database. Fixture-based verification with a historical deck, ended session, note, image, and orphan report must run against an isolated PostgreSQL instance before activation. No production activation or manual VPS change is part of this change.
+The migration is applied by the existing CI integration job on an empty PostgreSQL database. Fixture-based verification with a historical deck, ended session, note, image, and orphan report is recorded in `media-storage-verification.md`. The operations owner must repeat the relevant checks against the intended isolated environment before activation. No production activation or manual VPS change is performed by this repository change.
 
 ## Import pipeline
 
@@ -56,9 +56,9 @@ Sharp 0.35.5 (Apache-2.0) is a direct, self-hosted dependency. JPEG, PNG, static
 | `MEDIA_IMPORT_POLL_MS` | `50` | Retry polling interval. |
 | `MEDIA_IMPORT_STALE_MS` | `300000` | Abandoned operation lease before controlled takeover. |
 
-Without configuration, both `POST /api/media` and `GET /api/media/{assetId}` return 404 with `MEDIA_API_DISABLED`. Setting `MEDIA_API_ENABLED=true` without both persistent-storage flags returns 503 with `MEDIA_STORAGE_UNAVAILABLE`; enabling the API alone never makes files available. Setting these variables is an activation decision for the integration work, not part of this branch. Ephemeral or public directories must not be used.
+Without configuration, both `POST /api/media` and `GET /api/media/{assetId}` return 404 with `MEDIA_API_DISABLED`. Setting `MEDIA_API_ENABLED=true` without both persistent-storage flags returns 503 with `MEDIA_STORAGE_UNAVAILABLE`; enabling the API alone never makes files available. Setting these variables is an operations-owned activation decision, not enabled by this repository change. Ephemeral or public directories must not be used.
 
-The import route rejects a declared `Content-Length` above `MEDIA_MAX_INPUT_BYTES + 1 MiB` before parsing, and independently counts streamed body bytes up to the same bound. The file itself is capped at `MEDIA_MAX_INPUT_BYTES`; the additional 1 MiB is bounded multipart overhead, not extra image capacity. Busboy accepts exactly two fields, one file and three parts, with its internal 2,000-header and 16 KiB-per-part bounds; the route counts file bytes itself so the exact file limit is accepted and one additional byte is rejected. The exact nginx `/api/media` location enforces `client_max_body_size 11m` by default, including chunked requests, and configures request timeouts. Import rate limits are 60 requests/minute/IP and `MEDIA_IMPORTS_PER_MINUTE` per authenticated user; reads are limited to 120 requests/minute/IP. Excess requests return 429 with `MEDIA_RATE_LIMITED`.
+The import route rejects a declared `Content-Length` above `MEDIA_MAX_INPUT_BYTES + 1 MiB` before parsing, and independently counts streamed body bytes up to the same bound. The file itself is capped at `MEDIA_MAX_INPUT_BYTES`; the additional 1 MiB is bounded multipart overhead, not extra image capacity. Busboy is configured with bounds of three fields, two files, four parts, and 20 header pairs per part; the route accepts only `deckId`, `operationKey`, and one `file`, rejecting duplicates or extras. An independent streaming guard caps each part at 20 headers and 64 KiB of header bytes. The route counts file bytes itself so the exact file limit is accepted and one additional byte is rejected. The exact nginx `/api/media` location enforces `client_max_body_size 11m` by default, including chunked requests, and configures request timeouts. Import rate limits are 60 requests/minute/IP and `MEDIA_IMPORTS_PER_MINUTE` per authenticated user; reads are limited to 120 requests/minute/IP. Excess requests return 429 with `MEDIA_RATE_LIMITED`.
 
 ## Collection methods
 
@@ -78,7 +78,7 @@ Stable error codes include `MEDIA_INVALID_INPUT` (400), `MEDIA_UNSUPPORTED_FORMA
 
 `GET /api/media/{assetId}` uses the same activation locks as import. An authenticated owner reads with the session cookie alone. Historical host access requires `host=1&sessionId=...` and verifies both `GameSession.hostId` and the exact session, so two sessions sharing a PIN are never confused. Public projection requires `pin` and `slideId`, optionally accompanied by an exact `sessionId`; the SQL grant also requires a running session, phase `show`, `locked`, or `reveal`, and `currentSlideIndex = SessionSlide.position`. A media id alone grants no access, and no query selects notes or another slide's data.
 
-`authorizeMediaRead` and `PrismaMediaAccessStore` accept a Prisma transaction client for D's transactional integration. Session launch deduplicates media IDs and uses one owner-scoped grouped query inside the existing deck/slide-lock transaction; an empty ID list performs no Media query. Single and grouped reads share pure ownership and descriptor validation, and frozen rows are checked against both source-slide identity and `imageId = mediaId`. Successful immutable bytes use `Cache-Control: private, max-age=3600, immutable` and `X-Content-Type-Options: nosniff`; errors use `no-store`. The response contains only the authorized MIME type and bytes, never the storage key or a filesystem path. Reads are rate-limited to 120 requests/minute/IP.
+`authorizeMediaRead` and `PrismaMediaAccessStore` accept a Prisma transaction client for the frozen-session integration. Session launch deduplicates media IDs and uses one owner-scoped grouped query inside the existing deck/slide-lock transaction; an empty ID list performs no Media query. Single and grouped reads share pure ownership and descriptor validation, and frozen rows are checked against both source-slide identity and `imageId = mediaId`. Successful immutable bytes use `Cache-Control: private, max-age=3600, immutable` and `X-Content-Type-Options: nosniff`; errors use `no-store`. The response contains only the authorized MIME type and bytes, never the storage key or a filesystem path. Reads are rate-limited to 120 requests/minute/IP.
 
 ### Personal library and static derivatives
 
@@ -92,7 +92,7 @@ No physical deletion endpoint is provided. `MediaStorage.inventory()` and `listO
 
 The application requests mode `0750` when creating the storage root and `0600` for new files. The operations owner must also verify existing directories and files after provisioning or restoration; creation modes do not repair pre-existing permissions. The storage root must be outside every public directory and on the persistent volume attested by `MEDIA_STORAGE_PERSISTENT=true`.
 
-The following is an operations runbook with placeholders, not a command executed by this branch. Set `APP_USER`, `APP_GROUP`, and `MEDIA_STORAGE_DIR` to the deployment's actual values:
+The following is an operations runbook with placeholders, not a command executed by this repository change. Set `APP_USER`, `APP_GROUP`, and `MEDIA_STORAGE_DIR` to the deployment's actual values:
 
 ```bash
 sudo install -d -m 0750 -o "$APP_USER" -g "$APP_GROUP" "$MEDIA_STORAGE_DIR"
@@ -143,4 +143,4 @@ find "$MEDIA_STORAGE_DIR" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
 
 The smoke command requires a migrated test database, creates its own temporary storage directory, and removes its test rows and files. It never enables the HTTP routes. Use the orphan SQL report above for read-only reconciliation; no automatic purge or physical deletion command is provided.
 
-See `docs/media-storage-verification.md` for the executed empty-database, historical-fixture, migration-drift, and persistent-read results. See [the image-picker acceptance report](recette/image-picker-library-acceptance.md) for animated-GIF browser proofs, personal-library measurements, repeated-import memory samples, read-only behavior, and the executed coordinated derivative-restore smoke.
+See `docs/media-storage-verification.md` for the executed empty-database, historical-fixture, migration-drift, and persistent-read results. See [the image-picker acceptance report](acceptance/image-picker-library-acceptance.md) for animated-GIF browser proofs, personal-library measurements, repeated-import memory samples, read-only behavior, and the executed coordinated derivative-restore smoke.

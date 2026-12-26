@@ -8,19 +8,21 @@ zero calls to blocked/external services.
 
 - Ubuntu/Debian VM, 2 vCPU / 4 GB for the MVP target (200 concurrent players).
 - Node.js 24 LTS (NodeSource or nvm), pnpm 12 (`corepack enable`).
-- PostgreSQL and Redis installed natively (`apt install postgresql redis-server`),
-  or managed services (Alibaba RDS / Tair) — only the connection strings change.
+- PostgreSQL installed natively (`apt install postgresql`) or as a managed service
+  (for example Alibaba RDS). Redis is optional for shared rate limiting; without
+  it, the application uses its in-memory fallback for a single-process deployment.
 - nginx + certbot for TLS.
 - Registry for China builds: `pnpm config set registry https://registry.npmmirror.com`
   (deploy.sh sets it automatically).
 
 ```bash
-sudo apt update && sudo apt install -y postgresql redis-server nginx certbot python3-certbot-nginx git
+sudo apt update && sudo apt install -y postgresql nginx certbot python3-certbot-nginx git
+# Optional shared rate limiting: sudo apt install -y redis-server
 sudo -u postgres psql -c "CREATE DATABASE \"slide-solution\";"
 # create the app user, clone the repo:
 sudo useradd -m slide && sudo mkdir -p /srv/slide-solution && sudo chown slide /srv/slide-solution
 git clone <repo> /srv/slide-solution   # as slide; use branch dev on test VMs, main on prod
-cp /srv/slide-solution/.env.example /srv/slide-solution/.env   # fill DATABASE_URL, REDIS_URL, SESSION_SECRET, NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_APP_NAME
+cp /srv/slide-solution/.env.example /srv/slide-solution/.env   # fill DATABASE_URL, SESSION_SECRET, NEXT_PUBLIC_APP_URL, NEXT_PUBLIC_APP_NAME; set REDIS_URL only when using Redis
 ```
 
 Notes for VM images with preinstalled app stacks (one-click marketplace images):
@@ -57,8 +59,10 @@ sudo visudo -c   # sanity-check the sudoers syntax
 
 The deploy workflow (`.github/workflows/deploy.yml`) runs the same script over
 SSH unattended and relies on this rule. On a push to `dev`, CI calls it only
-when check, integration, e2e and load-test all pass. Pull requests and other
-branches never deploy. To request a manual deployment, run **Actions → CI →
+when `changes`, `check`, and `integration` succeed and `e2e`, `e2e_merge`, and
+`load-test` either succeed or skip legitimately because the cumulative path
+filter reports no application change. Failure, cancellation, or a missing
+required report blocks deployment. Pull requests and other branches never deploy. To request a manual deployment, run **Actions → CI →
 Run workflow** on `dev` and enable **Deploy dev after all checks pass**.
 Leaving the option off runs checks only.
 

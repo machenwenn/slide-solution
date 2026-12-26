@@ -1,8 +1,8 @@
-# Projector audio — Funk V2
+# Projector audio
 
 ## Scope
 
-Funk V2 replaces the session soundtrack on the projector only. Host and player surfaces remain silent. Every resource is served from the application origin; no external media service, ZIP, or demonstration MP3 is used.
+The projector soundtrack is isolated to the projector surface. Host and player surfaces remain silent. Every resource is served from the application origin; no external media service, ZIP, or demonstration MP3 is used.
 
 | File | Decoded duration | Use |
 |---|---:|---|
@@ -48,7 +48,9 @@ Cleanup calls `pause()` and removes the `src` attribute. It deliberately does no
 
 ## Verification
 
-### Automated checks
+### Automated checks — historical implementation snapshot
+
+At the recorded implementation SHA:
 
 - `pnpm test` — 232 unit tests passed, including phase boundaries, 5001/5000/4999/2300/1/0/−1 ms, late metadata and play promises, autoplay retry, drift, successive questions, reconnect silence, and cleanup.
 - `pnpm typecheck` — passed.
@@ -57,6 +59,8 @@ Cleanup calls `pause()` and removes the `src` attribute. It deliberately does no
 - All five production URLs returned HTTP 200 with `audio/wav` from a loopback production server.
 - `E2E_BASE_URL=http://127.0.0.1:3001 E2E_NO_WEBSERVER=1 pnpm exec playwright test e2e/session/projector-audio.spec.ts --project=chromium` — 5 tests passed against the production build.
 - `E2E_BASE_URL=http://127.0.0.1:3001 E2E_NO_WEBSERVER=1 pnpm e2e` — all 102 Playwright tests passed against the production build, including mobile and visual suites.
+
+These counts are historical, not current totals; see [CI reliability](ci.md) for the current baseline.
 
 The Playwright scenarios observe actual `HTMLMediaElement` `playing`, `pause`, and `ended` events, currentTime, and source. They cover autoplay rejection and unlock, slide-to-countdown transition, expiry, early lock before and during countdown, disconnected participants, late projector opening, one-shot reveal, intermediate and final leaderboards, content silence, session end, and silence on host/player surfaces.
 

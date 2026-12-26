@@ -1,10 +1,13 @@
 # Media storage verification
 
+> Historical acceptance evidence. Counts and results describe the recorded
+> baseline; current totals are maintained in [CI reliability](ci.md).
+
 ## Environment and scope
 
-Verification used the branch base `b75fb4bc42594f5ec970b31b4e2e070e13f7dc3b`, native PostgreSQL 17 on loopback, isolated test databases, and temporary storage directories. No Docker, production system, manual VPS change, public demo route, or external media service was used.
+Historical verification used the baseline `b75fb4bc42594f5ec970b31b4e2e070e13f7dc3b`, native PostgreSQL 17 on loopback, isolated test databases, and temporary storage directories. No Docker, production system, manual VPS change, public demo route, or external media service was used.
 
-The smoke test calls the real import, storage, lifecycle, and authorization services with Prisma. It simulates the launch association through the existing session-capture trigger; it does not depend on D. HTTP routes remain disabled by default.
+The smoke test calls the real import, storage, lifecycle, and authorization services with Prisma. It simulates the launch association through the existing session-capture trigger and calls the real services directly. HTTP routes remain disabled by default.
 
 ## Reproduce
 
@@ -22,9 +25,9 @@ The smoke script creates and removes its own temporary media directory and clean
 
 ## Executed results
 
-### Empty database and schema drift
+### Empty database and schema drift — historical snapshot
 
-- All 19 migrations applied successfully to an empty PostgreSQL database.
+At the recorded baseline, all 19 migrations applied successfully to an empty PostgreSQL database.
 - `pnpm exec prisma migrate status` reported `Database schema is up to date!`
 - `pnpm exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code` reported `No difference detected.`
 - `pnpm exec prisma format --check` and `pnpm exec prisma validate` passed.
@@ -77,7 +80,9 @@ The executed script ended with `Media smoke passed` after these 23 checks:
 
 Animated WebP rejection, output resizing without enlargement, PNG alpha preservation, decode-concurrency bounds, atomic no-overwrite writes, traversal rejection, retry cleanup, quota checks, exact-session authorization, and phase/slide authorization are covered by the dedicated Vitest suites. The real smoke test complements those tests; it does not claim to replace them.
 
-### Final local validation
+### Final local validation — historical snapshot
+
+At the recorded baseline:
 
 - `pnpm typecheck` — passed.
 - `pnpm lint` — passed, including `scripts/smoke-media.mjs`.
@@ -85,10 +90,24 @@ Animated WebP rejection, output resizing without enlargement, PNG alpha preserva
 - `pnpm build` — passed; both dedicated media routes compiled as dynamic Node.js routes.
 - Targeted image-pipeline suite — 5 tests passed.
 
-CI results for each pushed SHA are recorded in PR #52. The B3 SHA `7c15cf00478c5b3a33e99a57fba45455b14f7eeb` initially failed only the existing editor undo/redo E2E scenario. A rerun of run `51387010331` completed successfully: `changes`, `check`, `integration`, `e2e`, and `load-test` all pass, with `deploy` skipped as configured. B4 was pushed only after that green result; its own final CI result is recorded in PR #52.
+CI results for each pushed SHA are recorded in PR #52. The private/session-media authorization revision `7c15cf00478c5b3a33e99a57fba45455b14f7eeb` initially failed only the existing editor Undo/Redo E2E scenario. A rerun of run `51387010331` completed successfully: `changes`, `check`, `integration`, `e2e`, and `load-test` all passed, with `deploy` skipped as configured. The following media revision was pushed only after that green result; its own final CI result is recorded in PR #52. These are historical results; current totals and status are maintained in [CI reliability](ci.md).
 
-## Production activation checks still required
+## Implemented integration evidence
 
-- Application wiring, transactional authorization, the two-tab picker, personal library, animated GIF, static derivatives, and cross-surface browser checks are now implemented and recorded in [the image-picker acceptance report](recette/image-picker-library-acceptance.md). The historical service-smoke results above remain useful lower-level evidence rather than a description of the current UI.
-- The operations owner must attest a persistent volume, provision permissions, configure reverse-proxy request-body limits and timeouts, and test a coordinated backup/restore in the intended environment before setting `MEDIA_API_ENABLED=true`. The branch executed this restore only against disposable local PostgreSQL and filesystem targets.
-- Automatic physical purge remains disabled. Orphan inventory and retention cost must be reviewed before any future deletion policy is added.
+Application wiring, transactional authorization, the two-tab picker, personal
+library, animated GIF, static derivatives, and cross-surface browser checks are
+implemented and recorded in [the image-picker acceptance report](acceptance/image-picker-library-acceptance.md).
+The historical service-smoke results above remain useful lower-level evidence,
+not a description of current totals or the current UI.
+
+## Operations-owned activation checks still required
+
+- The operations owner must attest a persistent volume, provision permissions,
+  configure reverse-proxy request-body limits and timeouts, and test a
+  coordinated backup/restore in the intended environment before setting
+  `MEDIA_API_ENABLED=true`. The recorded restore executed only against
+  disposable local PostgreSQL and filesystem targets.
+- Automatic physical purge remains disabled. Orphan inventory and retention cost
+  must be reviewed before any future deletion policy is added.
+- Production activation and reverse-proxy certification remain outside the
+  recorded local acceptance scope.

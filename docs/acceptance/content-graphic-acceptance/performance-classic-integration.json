@@ -1,6 +1,6 @@
 [
   {
-    "label": "d-01a155f-responsive-fix",
+    "label": "classic-integration-01a155f-responsive-fix",
     "count": 100,
     "loadMs": [
       86.70950900000003,
@@ -14,7 +14,7 @@
     "selectionResizeSaveRequests": 0
   },
   {
-    "label": "d-01a155f-responsive-fix",
+    "label": "classic-integration-01a155f-responsive-fix",
     "count": 500,
     "loadMs": [
       238.1198460000005,
