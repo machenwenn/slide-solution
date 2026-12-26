@@ -18,7 +18,7 @@ Exact base SHAs and delivery evidence are preserved in [the integrated acceptanc
 - `convertGraphicV1ToV2` copies IDs, rectangles, rich text, styles, fit, focal values, background and asset IDs without mutation. It initializes rotation to zero, uses the actual V1 paint order for `elementOrder`, preserves the historical order in `readingOrder`, and records `originPreset`. Converted quotes receive an explicit two-ID link; constraints use that link instead of applying it to newly added text.
 - V2 derives `title` from the first title-role text in `readingOrder`, or preserves the historical quote attribution when `originPreset` is `quote`. Other texts form `body` in reading order. The existing 200/5000 bounds are enforced without truncation. `graphicMediaReferences` returns every non-null `(elementId, assetId)` pair in paint order, including repeated assets and excluding empty zones.
 - Opaque versions are restricted to integers from 3 through 1000 and retain the existing depth, node and string bounds. They remain preserved but unsupported by current editors and presentation.
-- `CONTENT_GRAPHIC_V2_WRITES_ENABLED` is false by default and is subordinate to `GRAPHIC_WRITES_ENABLED`, `MEDIA_API_ENABLED`, `MEDIA_STORAGE_PERSISTENT` and an absolute `MEDIA_STORAGE_DIR`. This read-contract delivery refuses V2 writes, V2 history restoration and V2 presentation until compatible surface readers and frozen multi-media snapshots are deployed. It creates no V2 production document and requires no migration.
+- `CONTENT_GRAPHIC_V2_WRITES_ENABLED` is false by default and is subordinate to `GRAPHIC_WRITES_ENABLED`, `MEDIA_API_ENABLED`, `MEDIA_STORAGE_PERSISTENT` and an absolute `MEDIA_STORAGE_DIR`. Valid V2 documents are readable on every surface. V2 writes, V2 history restoration and V2 presentation remain refused until frozen multi-media snapshots and the write/history prerequisites are deployed. This delivery creates no V2 production document and requires no migration.
 
 ## Interface adaptations
 
@@ -31,7 +31,7 @@ Exact base SHAs and delivery evidence are preserved in [the integrated acceptanc
 
 Current graphics are validated by the structured graphic validator. `title` and `body` are derived deterministically from structured text and must agree with it; over-bound derivations are refused rather than truncated. A current graphic image asset and `Slide.imageId` must match. A legacy `imageId` without `graphic` remains valid.
 
-A future numeric graphic version above 2 is preserved for reading and receives a localized unsupported-format message. Server transitions refuse to rewrite it or present it. V2 is recognized by the shared reader but remains non-writable and non-presentable until its surface and media prerequisites are active. Existing graphics also refuse removal except for the explicit `graphicConversionUndo` transition sent by the draft store while graphic writes are enabled; old clients cannot strip the field through an ordinary update. Disabling `GRAPHIC_WRITES_ENABLED` preserves existing readers and legacy editing. Rollback must not strip `graphic` or restore a parser that silently removes unknown fields.
+A future numeric graphic version above 2 is preserved for reading and receives a localized unsupported-format message. Server transitions refuse to rewrite it or present it. V2 is readable on every surface but remains non-writable and non-presentable until its frozen media and write/history prerequisites are active. Existing graphics also refuse removal except for the explicit `graphicConversionUndo` transition sent by the draft store while graphic writes are enabled; old clients cannot strip the field through an ordinary update. Disabling `GRAPHIC_WRITES_ENABLED` preserves existing readers and legacy editing. Rollback must not strip `graphic` or restore a parser that silently removes unknown fields.
 
 ## Creation and voluntary conversion
 
@@ -48,6 +48,14 @@ A future numeric graphic version above 2 is preserved for reading and receives a
 - The loader scopes resolution to the active `slideId` and invalidates late completions. Localized loading and failure messages are available in all four catalogs; Retry reloads the failed author module without changing the draft. Browser evidence covers delayed resolution, rapid slide changes, failure, and Retry.
 - The graphic renderer retains the single logical 1600×900 scale and plan clipping. Classic content retains its independent 1280×720 composition. Surface media URLs still come only from the authorized resolver.
 - Existing question modules still reach the draft store through their editors. This is residual scope, not a claim that every slide registry has been split. The repeatable AST guard and exact-path inventory are preserved in [the rendering-boundary acceptance report](acceptance/content-rendering-boundaries-85899ca.md).
+
+## Versioned surface reading
+
+- `GraphicContentView` and slide-tile classification use `currentGraphicDocument`, so valid V1 and V2 documents render on editor, projector, player, and thumbnail surfaces. Malformed and opaque future documents retain the localized unsupported fallback. The editor's draft-stage fallback also recognizes the union instead of replacing a valid V2 with an older V1 snapshot.
+- V2 DOM order follows `readingOrder` for accessible reading. Computed CSS `z-index` values follow `elementOrder` and are the only visual-depth authority; no `zIndex` is stored. V1 retains its historical family paint order.
+- Stored V2 rotation is applied to text and image wrappers around the center of the unrotated rectangle. The logical 1600×900 scale, media cropping, and single plan clip are unchanged. Server-rendered tests cover all four surfaces and both 16:9 and 4:3 viewports.
+- A valid V2 is read-only in the deck editor: the stage and thumbnails render it, while the properties panel keeps the localized unsupported-editing message and no gesture overlay or object editor is mounted. Opening, grid navigation, and thumbnail reading produce no draft mutation and preserve speaker notes.
+- V2 writing, conversion history, and presentation remain guarded until frozen multi-media relations are delivered. The browser proof injects a no-media V2 only in the isolated test database, verifies reading, and confirms that Present creates no session. No production flag is activated. See [the V2 surface-reader acceptance report](acceptance/graphic-v2-surface-readers-470317e.md).
 
 ## Direct editing and properties
 

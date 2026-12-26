@@ -70,6 +70,7 @@ deleted during consolidation. Current test totals and CI status live in
 | [Graphic selection handles](acceptance/graphic-selection-handles-604073c.md) | Eight-handle geometry, off-plan browser proof, grid invalidation, bundle comparison, repeated editor sanity measurements, and explicit device limits. |
 | [Graphic document contract](acceptance/graphic-document-contract-8f2bc1b.md) | Exclusive V1/V2 readers, JSON fixtures, conversion and compatibility proofs, closed write guards, and bundle comparison. |
 | [Content rendering boundaries](acceptance/content-rendering-boundaries-85899ca.md) | Content-only reading/author isolation, AST import inventory, delayed-chunk browser proofs, 33 Chromium scenarios, and exact-base bundle measurements. |
+| [Graphic V2 surface readers](acceptance/graphic-v2-surface-readers-470317e.md) | Four-surface V2 reading, accessible/paint orders, center rotation, read-only editor and thumbnails, 16:9/4:3 captures, and closed write/launch guards. |
 
 ## Writing and naming rules
 

@@ -1,0 +1,47 @@
+Integrated base: c5dc3626cbfbc1d0c5369e4601412533e7ccb9c2
+Candidate production code: 470317ea2aff64ed132102353248554b0253eba4
+Node: v22.24.0
+pnpm: 12.23.0
+Next.js: 15.5.29
+Playwright: 1.66.0
+
+Before implementation:
+- Four V2 renderer surface cases failed on reading order/depth/rotation.
+- Valid V2 tile returned graphic-unsupported.
+- Four GraphicContentView surface cases returned the unsupported-format fallback after the JSX runtime setup was corrected.
+
+Passed on the integrated tree:
+- Targeted renderer/view/tile tests: 24/24 before the rebase; included in the integrated full suite
+- pnpm test: 37 script, 324 shared, 445 web
+- pnpm typecheck
+- pnpm lint
+- pnpm i18n:check
+- pnpm audit:external: 502 files, zero external runtime references
+- Semantic naming check
+- pnpm build on exact candidate code and exact integrated base, run sequentially
+- Final targeted Playwright Chromium: 34/34 in 1.2 minutes against the exact-code production server
+- Final capture-enhanced V2 scenario included in that 34/34 run
+
+Browser proof:
+- Valid no-media V2 injected only in isolated test PostgreSQL
+- Editor/thumbnail/grid reading produced zero decks.updateSlide requests
+- DOM reading order: title, text, image
+- Computed depth: title 2, text 0, image 1
+- Inline rotations: title 45 degrees, image 30 degrees
+- Rotated title bounds inside plan
+- Speaker note preserved
+- No gesture targets or object-properties editor
+- Present showed localized unsupported-launch message and created zero sessions
+
+Bundle:
+- /play gzip: 300089 -> 300232 bytes (+143, +0.05%)
+- /play raw: +405 bytes (+0.04%)
+- /play Brotli: +157 bytes (+0.06%)
+
+Build note:
+- An initial concurrent exact-base build was killed with SIGKILL.
+- The standalone exact-base retry passed without source changes; the exact-code build also passed.
+
+Limits:
+- No live V2 session because frozen multi-media relations remain out of scope
+- No V2 writing, conversion history, production flag, migration, physical device, Safari/WebKit, or production claim

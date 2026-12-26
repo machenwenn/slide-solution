@@ -1,0 +1,9 @@
+$ node scripts/i18n-gen.mjs --check
+i18n:check OK — generated.ts matches de, en, fr, zh-CN locale files.
+$ pnpm -r --if-present typecheck
+$ tsc --noEmit
+$ tsc --noEmit
+$ tsc --noEmit
+$ node scripts/audit-external-calls.mjs
+EXTERNAL-CALL AUDIT PASSED: scanned 502 files, zero external runtime references.
+Semantic naming check passed for the branch and all new changes.

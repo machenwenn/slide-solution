@@ -18,6 +18,8 @@ interface GraphicImageProps {
   readonly resolveMedia: GraphicMediaResolver;
   readonly surface: GraphicMediaSurface;
   readonly diagnostics?: boolean;
+  readonly rotation?: number;
+  readonly stackOrder?: number;
   readonly onMediaAvailabilityChange?: (assetId: string, available: boolean) => void;
 }
 
@@ -39,6 +41,8 @@ export function GraphicImage({
   resolveMedia,
   surface,
   diagnostics = true,
+  rotation = 0,
+  stackOrder,
   onMediaAvailabilityChange,
 }: GraphicImageProps) {
   const imageRef = useRef<HTMLImageElement>(null);
@@ -108,7 +112,15 @@ export function GraphicImage({
       role="img"
       aria-label={element.alt}
       className="absolute overflow-hidden"
-      style={{ left: rect.x, top: rect.y, width: rect.width, height: rect.height }}
+      style={{
+        zIndex: stackOrder,
+        left: rect.x,
+        top: rect.y,
+        width: rect.width,
+        height: rect.height,
+        transform: rotation === 0 ? undefined : `rotate(${rotation}deg)`,
+        transformOrigin: rotation === 0 ? undefined : "center",
+      }}
     >
       {source && layout && sourceUrl
         ? React.createElement("img", {

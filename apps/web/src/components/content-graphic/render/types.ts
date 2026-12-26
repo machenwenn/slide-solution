@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 import type { contentGraphic } from "@slide-solution/shared";
 
-export type GraphicContentDocument = contentGraphic.GraphicContentV1;
+export type GraphicContentDocument = contentGraphic.GraphicContentDocument;
 export type GraphicRect = contentGraphic.GraphicRect;
 
 export type GraphicMediaSurface = "editor" | "projector" | "player" | "thumbnail";

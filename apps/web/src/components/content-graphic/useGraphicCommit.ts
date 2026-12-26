@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import {
   contentDataFromGraphic,
   contentGraphic,
-  currentGraphic,
+  currentGraphicDocument,
   slideDataSchema,
   type ContentSlideData,
 } from "@slide-solution/shared";
@@ -48,6 +48,6 @@ export function useGraphicCommit(deckId: string, slide: EditorSlide) {
   }, [data, history, slide.id, slide.imageId, store]);
   const draft = store.getSnapshot().slides[slide.id];
   const lastValid = draft?.lastValidData.type === "content" ? draft.lastValidData : null;
-  const stageData = !currentGraphic(data.graphic) && lastValid?.graphic !== undefined ? lastValid : data;
+  const stageData = !currentGraphicDocument(data.graphic) && lastValid?.graphic !== undefined ? lastValid : data;
   return { data, stageData, editor, commit };
 }
