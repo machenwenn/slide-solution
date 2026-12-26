@@ -1,15 +1,15 @@
 import type { contentGraphic } from "@slide-solution/shared";
 
-type GraphicContentV1 = contentGraphic.GraphicContentV1;
+type GraphicContentDocument = contentGraphic.GraphicContentDocument;
 type GraphicImageElement = contentGraphic.GraphicImageElement;
 
 export type GraphicImagePatch = Partial<Pick<GraphicImageElement, "assetId" | "alt" | "fit" | "focal">>;
 
-export function patchGraphicImageElement(
-  graphic: GraphicContentV1,
+export function patchGraphicImageElement<T extends GraphicContentDocument>(
+  graphic: T,
   elementId: string,
   patch: GraphicImagePatch,
-): GraphicContentV1 {
+): T {
   const element = graphic.elements[elementId];
   if (element?.kind !== "image") throw new RangeError(`Unknown image element: ${elementId}`);
   return {
@@ -18,11 +18,11 @@ export function patchGraphicImageElement(
   };
 }
 
-export function associateGraphicImage(
-  graphic: GraphicContentV1,
+export function associateGraphicImage<T extends GraphicContentDocument>(
+  graphic: T,
   elementId: string,
   assetId: string,
-): GraphicContentV1 {
+): T {
   return patchGraphicImageElement(graphic, elementId, {
     assetId,
     focal: { x: 0.5, y: 0.5 },
@@ -30,10 +30,10 @@ export function associateGraphicImage(
   });
 }
 
-export function removeGraphicImage(
-  graphic: GraphicContentV1,
+export function removeGraphicImage<T extends GraphicContentDocument>(
+  graphic: T,
   elementId: string,
-): GraphicContentV1 {
+): T {
   return patchGraphicImageElement(graphic, elementId, { assetId: null });
 }
 

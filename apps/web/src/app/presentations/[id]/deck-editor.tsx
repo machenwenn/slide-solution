@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { APP_NAME, slideTypeName, t } from "@slide-solution/shared";
+import { APP_NAME, currentGraphicDocument, slideTypeName, t } from "@slide-solution/shared";
 import { GraphicEditorContext } from "@/lib/graphic-editor-context";
+import { GraphicObjectActions } from "@/components/content-graphic/GraphicObjectActions";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { EditorHeader } from "@/components/editor/editor-header";
 import { SpeakerNotesEditor } from "@/components/editor/speaker-notes-editor";
@@ -210,12 +211,20 @@ function DeckEditorInner({
     setMobileView("edit");
     lastWorkViewRef.current = "edit";
   }, []);
+  const selectedGraphic = selected?.data.type === "content"
+    ? currentGraphicDocument(selected.data.graphic)
+    : null;
+  const selectedGraphicVersion = selected?.data.type === "content"
+    ? selected.data.graphic?.schemaVersion
+    : null;
+  const graphicWritesEnabled = serverDeck.graphicWritesEnabled &&
+    (selectedGraphicVersion !== 2 || serverDeck.graphicV2WritesEnabled);
   const {
     context: graphicEditorContext,
     selectedGraphicElementId,
   } = useGraphicSelection({
     selectedSlideId,
-    writesEnabled: serverDeck.graphicWritesEnabled,
+    writesEnabled: graphicWritesEnabled,
     version2WritesEnabled: serverDeck.graphicV2WritesEnabled,
     trackOperation: trackStructural,
     onOpenProperties: openGraphicProperties,
@@ -635,6 +644,11 @@ function DeckEditorInner({
                 <div
                   className={`${mobileView === "notes" ? "hidden" : "flex"} relative min-h-0 min-w-0 flex-1 flex-col min-[900px]:flex`}
                 >
+                  {selectedGraphic?.schemaVersion === 2 && (
+                    <div className="hidden min-[900px]:flex">
+                      <GraphicObjectActions deckId={id} slide={selected} />
+                    </div>
+                  )}
                   <SlideStage
                     graphic={selected.data.type === "content" && selected.data.graphic !== undefined}
                     workspaceRef={stageWorkspaceRef}
@@ -769,6 +783,7 @@ function DeckEditorInner({
           addSlide={addSlide}
           id={id}
           graphicWritesEnabled={serverDeck.graphicWritesEnabled}
+          graphicV2WritesEnabled={serverDeck.graphicV2WritesEnabled}
         />
       )}
       {showExitDialog && (

@@ -10,7 +10,7 @@ function deckId(page: Page): string {
   return id;
 }
 
-test("V2 reads in editor and thumbnails without editing or mutation", async ({ browser }) => {
+test("V2 reads and selects in editor and thumbnails without mutation", async ({ browser }) => {
   test.setTimeout(120_000);
   const host = await registerHost(browser, "graphic-v2-readers", {
     viewport: { width: 1600, height: 900 },
@@ -77,9 +77,11 @@ test("V2 reads in editor and thumbnails without editing or mutation", async ({ b
       (elements) => elements.map((element) => element.getAttribute("data-element-id")),
     );
     expect(readingIds).toEqual(["title", "text", "image"]);
-    await expect(host.getByText("This graphic uses version 2. Reading and presenting are preserved; editing tools are not yet available.", { exact: true })).toBeVisible();
-    await expect(host.locator("[data-gesture-id]")).toHaveCount(0);
-    await expect(host.getByRole("combobox", { name: "Object to edit" })).toHaveCount(0);
+    const objectSelector = host.getByRole("combobox", { name: "Object to edit" });
+    await expect(objectSelector).toBeVisible();
+    await expect(host.locator("[data-gesture-id]").first()).toBeVisible();
+    await objectSelector.selectOption("title");
+    await expect(host.locator("[data-graphic-object-actions]:visible")).toHaveCount(1);
     await expect(host.locator("#speaker-note")).toHaveValue("V2 private note");
 
     const proofs = "test-results/content-graphic-acceptance/v2-readers";

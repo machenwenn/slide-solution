@@ -1,6 +1,6 @@
 import { contentGraphic } from "@slide-solution/shared";
 
-type GraphicContentV1 = contentGraphic.GraphicContentV1;
+type GraphicContentDocument = contentGraphic.GraphicContentDocument;
 type GraphicRect = contentGraphic.GraphicRect;
 type GraphicTextElement = contentGraphic.GraphicTextElement;
 
@@ -158,13 +158,13 @@ export function styleGraphicElementRange(
   };
 }
 
-export function patchGraphicTextRange(
-  graphic: GraphicContentV1,
+export function patchGraphicTextRange<T extends GraphicContentDocument>(
+  graphic: T,
   elementId: string,
   start: number,
   end: number,
   style: Pick<GraphicTextPatch, "bold" | "italic">,
-): GraphicContentV1 {
+): T {
   const element = graphic.elements[elementId];
   if (element?.kind !== "text") throw new RangeError(`Unknown text element: ${elementId}`);
   return {
@@ -176,11 +176,11 @@ export function patchGraphicTextRange(
   };
 }
 
-export function patchGraphicTextElement(
-  graphic: GraphicContentV1,
+export function patchGraphicTextElement<T extends GraphicContentDocument>(
+  graphic: T,
   elementId: string,
   patch: GraphicTextPatch,
-): GraphicContentV1 {
+): T {
   const element = graphic.elements[elementId];
   if (element?.kind !== "text") throw new RangeError(`Unknown text element: ${elementId}`);
   let next = patch.text === undefined ? element : replaceGraphicElementText(element, patch.text);
@@ -210,10 +210,10 @@ export function patchGraphicTextElement(
   };
 }
 
-export function patchGraphicRects(
-  graphic: GraphicContentV1,
+export function patchGraphicRects<T extends GraphicContentDocument>(
+  graphic: T,
   rectangles: Readonly<Record<string, GraphicRect>>,
-): GraphicContentV1 {
+): T {
   return {
     ...graphic,
     elements: Object.fromEntries(
@@ -225,11 +225,11 @@ export function patchGraphicRects(
   };
 }
 
-export function moveGraphicElementTo(
-  graphic: GraphicContentV1,
+export function moveGraphicElementTo<T extends GraphicContentDocument>(
+  graphic: T,
   elementId: string,
   rect: GraphicRect,
-): GraphicContentV1 {
+): T {
   const element = graphic.elements[elementId];
   if (!element) throw new RangeError(`Unknown graphic element: ${elementId}`);
   const constraints = contentGraphic.getElementConstraints(graphic, elementId);

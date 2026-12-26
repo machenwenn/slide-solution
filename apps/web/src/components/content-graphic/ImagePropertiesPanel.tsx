@@ -2,14 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { currentGraphic, t, type contentGraphic } from "@slide-solution/shared";
-import { Button, Input, useLocale } from "@slide-solution/ui";
+import { currentGraphicDocument, t, type contentGraphic } from "@slide-solution/shared";
+import { Button, Input } from "@slide-solution/ui";
 import { MediaPickerDialog, requestMediaLibraryPage } from "@/components/media-picker";
-import type {
-  MediaPickerDescriptor,
-  MediaPickerTexts,
-  MediaPickerUpload,
-} from "@/components/media-picker/types";
+import type { MediaPickerDescriptor } from "@/components/media-picker/types";
 import { useDeckDraft } from "@/lib/deck-draft-context";
 import { useGraphicEditor } from "@/lib/graphic-editor-context";
 import {
@@ -18,17 +14,12 @@ import {
   removeGraphicImage,
 } from "@/lib/graphic-import";
 import type { EditorSlide } from "@/components/slides/types";
-import { rememberGraphicMediaDescriptor } from "./media-resolver";
 import type { useGraphicCommit } from "./useGraphicCommit";
+import { useGraphicMediaPicker } from "./useGraphicMediaPicker";
 
-type GraphicContentV1 = contentGraphic.GraphicContentV1;
+type GraphicContentDocument = contentGraphic.GraphicContentDocument;
 type GraphicImageElement = contentGraphic.GraphicImageElement;
 type GraphicCommitState = ReturnType<typeof useGraphicCommit>;
-
-function sizeLabel(bytes: number, locale: string): string {
-  const value = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(bytes / 1024 / 1024);
-  return `${value} ${t("editor.media_picker_size_unit")}`;
-}
 
 export function ImagePropertiesPanel({
   deckId,
@@ -44,13 +35,19 @@ export function ImagePropertiesPanel({
   commit: GraphicCommitState["commit"];
 }) {
   const editor = useGraphicEditor();
-  const locale = useLocale();
   const { store, history } = useDeckDraft();
   const [pickerOpen, setPickerOpen] = useState(false);
   const targetKey = `${slide.id}:${element.id}`;
-  const capabilities = editor.mediaCapabilities;
   const registerImagePicker = editor.registerImagePicker;
   const openPicker = useCallback(() => setPickerOpen(true), []);
+  const {
+    capabilities,
+    texts,
+    upload,
+    getImageLabel,
+    getThumbnailUrl,
+    trackOperation,
+  } = useGraphicMediaPicker(deckId, slide.id);
 
   useEffect(() => registerImagePicker(element.id, openPicker), [
     element.id,
@@ -61,14 +58,14 @@ export function ImagePropertiesPanel({
   const latestImage = () => {
     const data = store.getSnapshot().slides[slide.id]?.data;
     if (data?.type !== "content") return null;
-    const current = currentGraphic(data.graphic);
+    const current = currentGraphicDocument(data.graphic);
     const image = current?.elements[element.id];
     return current && image?.kind === "image" ? { graphic: current, image } : null;
   };
   const commitPatch = (
     field: string,
     isolated: boolean,
-    update: (current: GraphicContentV1, image: GraphicImageElement) => GraphicContentV1,
+    update: (current: GraphicContentDocument, image: GraphicImageElement) => GraphicContentDocument,
     imageId?: string | null,
   ) => {
     const current = latestImage();
@@ -79,33 +76,6 @@ export function ImagePropertiesPanel({
       isolated,
       imageId,
     );
-  };
-
-  const upload = async ({ file, operationKey, signal }: MediaPickerUpload): Promise<MediaPickerDescriptor> => {
-    const form = new FormData();
-    form.set("deckId", deckId);
-    form.set("operationKey", operationKey);
-    form.set("file", file);
-    const response = await fetch("/api/media", {
-      method: "POST",
-      credentials: "same-origin",
-      body: form,
-      signal,
-    });
-    const body = await response.json() as MediaPickerDescriptor & {
-      readonly error?: { readonly code?: string };
-    };
-    if (!response.ok) throw new Error(body.error?.code ?? "MEDIA_IMPORT_FAILED");
-    const descriptor = {
-      assetId: body.assetId,
-      width: body.width,
-      height: body.height,
-      mime: body.mime,
-    };
-    if (!rememberGraphicMediaDescriptor(descriptor, { surface: "editor", slideId: slide.id })) {
-      throw new Error("MEDIA_IMPORT_FAILED");
-    }
-    return descriptor;
   };
 
   const associate = (descriptor: MediaPickerDescriptor): Promise<void> => {
@@ -119,45 +89,6 @@ export function ImagePropertiesPanel({
       descriptor.assetId,
     );
     return Promise.resolve();
-  };
-
-  const texts: MediaPickerTexts = {
-    dialogTitle: t("editor.media_picker_title"),
-    uploadTab: t("editor.media_picker_upload_tab"),
-    libraryTab: t("editor.media_picker_library_tab"),
-    close: t("editor.media_picker_close"),
-    dropTitle: t("editor.media_picker_drop_title"),
-    dropDescription: t("editor.media_picker_drop_description", {
-      formats: t("editor.media_picker_formats"),
-      size: sizeLabel(capabilities.maxInputBytes, locale),
-    }),
-    importing: t("editor.graphic_import_loading"),
-    associating: t("editor.media_picker_associating"),
-    cancel: t("editor.graphic_import_cancel"),
-    retry: t("editor.graphic_import_retry"),
-    uploadError: t("editor.graphic_import_error"),
-    quota: t("editor.graphic_import_quota"),
-    rateLimited: t("editor.graphic_import_rate_limited"),
-    importInProgress: t("editor.graphic_import_in_progress"),
-    unauthorized: t("editor.graphic_import_unauthorized"),
-    multipleFiles: t("editor.media_picker_multiple_files"),
-    invalidFile: t("editor.media_picker_invalid_file"),
-    unsupportedFormat: t("editor.graphic_import_unsupported"),
-    tooLarge: t("editor.graphic_import_too_large"),
-    tooManyFrames: t("editor.media_picker_too_many_frames", {
-      frames: capabilities.maxAnimationFrames,
-    }),
-    emptyLibrary: t("editor.media_picker_empty_library"),
-    emptyLibraryAction: t("editor.media_picker_empty_library_action"),
-    loadingLibrary: t("editor.media_picker_loading_library"),
-    libraryError: t("editor.media_picker_library_error"),
-    showMore: t("editor.media_picker_show_more"),
-    endOfLibrary: t("editor.media_picker_end_of_library"),
-    currentImage: t("editor.media_picker_current_image"),
-    gifBadge: t("editor.media_picker_gif_badge"),
-    imageUnavailable: t("editor.media_picker_image_unavailable"),
-    retryImage: t("editor.media_picker_retry_image"),
-    readOnlyNote: t("editor.media_picker_read_only"),
   };
 
   return (
@@ -234,21 +165,9 @@ export function ImagePropertiesPanel({
           onUpload={upload}
           onAssociate={associate}
           onLoadLibrary={(cursor, signal) => requestMediaLibraryPage(fetch, cursor, signal)}
-          getImageLabel={(image) => {
-            const date = new Intl.DateTimeFormat(locale, {
-              dateStyle: "medium",
-              timeStyle: "short",
-            }).format(new Date(image.createdAt));
-            return t("editor.media_picker_image_label", {
-              date,
-              width: image.width,
-              height: image.height,
-              mime: image.mime.replace("image/", "").toUpperCase(),
-            });
-          }}
-          getThumbnailUrl={(image, attempt) =>
-            `/api/media/${encodeURIComponent(image.assetId)}?thumbnail=320&retry=${attempt}`}
-          trackOperation={editor.trackOperation}
+          getImageLabel={getImageLabel}
+          getThumbnailUrl={getThumbnailUrl}
+          trackOperation={trackOperation}
         />,
         document.body,
       )}

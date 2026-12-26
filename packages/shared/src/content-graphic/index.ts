@@ -4,6 +4,7 @@ export * from "./document";
 export * from "./document-v2";
 export * from "./media";
 export * from "./order";
+export * from "./objects";
 export * from "./presets";
 export * from "./schema";
 export * from "./text";

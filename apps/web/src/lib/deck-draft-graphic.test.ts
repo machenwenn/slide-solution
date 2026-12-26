@@ -4,6 +4,7 @@ import {
   contentGraphic,
   convertLegacyContentToGraphic,
   currentGraphic,
+  currentGraphicDocument,
   type ContentSlideData,
   type SlideData,
 } from "@slide-solution/shared";
@@ -261,6 +262,66 @@ describe("graphic draft persistence", () => {
       paragraphs: [{ segments: [{ text: "Title" }] }],
     });
     expect(history.redoDepth).toBe(1);
+    unsubscribe();
+  });
+
+  it("keeps version 2 creation separate from one IME text action", async () => {
+    const blankGraphic = contentGraphic.createEmptyGraphicV2();
+    const blank = contentDataFromGraphic(blankGraphic);
+    const { store } = setup({
+      data: blank,
+      timerSeconds: null,
+      speakerNotes: null,
+      imageId: null,
+    });
+    const history = new CommandHistory(createStoreApplier(store));
+    const unsubscribe = store.onBusinessChange((change) => history.handle(change));
+    const created = contentGraphic.insertGraphicText(blankGraphic, "text-new");
+    store.setSlideData(
+      "slide",
+      contentDataFromGraphic(created.graphic),
+      null,
+      true,
+      "",
+      null,
+      ["graphic:text-new:create"],
+    );
+    history.closeGroup();
+    const edit = (text: string) => {
+      const data = store.getSnapshot().slides.slide?.data as ContentSlideData;
+      const graphic = currentGraphicDocument(data.graphic);
+      if (graphic?.schemaVersion !== 2) throw new Error("Missing version 2 graphic");
+      store.setSlideData(
+        "slide",
+        contentDataFromGraphic(patchGraphicTextElement(graphic, "text-new", { text })),
+        null,
+        true,
+        "",
+        null,
+        ["graphic:text-new:text"],
+      );
+    };
+    history.suspend();
+    edit("你");
+    edit("你好");
+    edit("你好世界");
+    history.resume();
+    expect(history.undoDepth).toBe(2);
+
+    await history.undo();
+    let data = store.getSnapshot().slides.slide?.data as ContentSlideData;
+    expect(currentGraphicDocument(data.graphic)?.elements["text-new"]).toMatchObject({
+      paragraphs: [{ segments: [] }],
+    });
+    await history.undo();
+    expect(store.getSnapshot().slides.slide?.data).toEqual(blank);
+    await history.redo();
+    await history.redo();
+    data = store.getSnapshot().slides.slide?.data as ContentSlideData;
+    expect(currentGraphicDocument(data.graphic)?.elements["text-new"]).toMatchObject({
+      id: "text-new",
+      paragraphs: [{ segments: [{ text: "你好世界", bold: false, italic: false }] }],
+    });
     unsubscribe();
   });
 

@@ -120,4 +120,25 @@ describe("graphic editing transformations", () => {
     expect(next.elements.text?.rect.x).toBe(contentGraphic.GRAPHIC_COLUMN_LAYOUT.rightX);
     expect(next.elementOrder).toEqual(graphic.elementOrder);
   });
+
+  it("preserves version 2 rotation and independent orders during structured edits", () => {
+    const graphic = contentGraphic.convertGraphicV1ToV2(preset("text-image"));
+    const title = graphic.elements.title;
+    if (title?.kind !== "text") throw new Error("Missing title");
+    const rotated = {
+      ...graphic,
+      elements: { ...graphic.elements, title: { ...title, rotation: 45 } },
+    };
+    const next = patchGraphicRects(
+      patchGraphicTextElement(rotated, "title", { text: "Updated" }),
+      { title: { x: 140, y: 80, width: 1200, height: 140 } },
+    );
+    expect(next.elements.title).toMatchObject({
+      rotation: 45,
+      rect: { x: 140, y: 80, width: 1200, height: 140 },
+    });
+    expect(next.elementOrder).toEqual(rotated.elementOrder);
+    expect(next.readingOrder).toEqual(rotated.readingOrder);
+    expect(() => contentGraphic.validateGraphicDocument(next)).not.toThrow();
+  });
 });

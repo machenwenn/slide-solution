@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   contentGraphic,
-  currentGraphic,
+  currentGraphicDocument,
   t,
 } from "@slide-solution/shared";
 import { Button, Input } from "@slide-solution/ui";
@@ -17,9 +17,10 @@ import {
 } from "@/lib/graphic-editing";
 import type { EditorSlide } from "@/components/slides/types";
 import { ImagePropertiesPanel } from "./ImagePropertiesPanel";
+import { GraphicObjectActions } from "./GraphicObjectActions";
 import type { useGraphicCommit } from "./useGraphicCommit";
 
-type GraphicContentV1 = contentGraphic.GraphicContentV1;
+type GraphicContentDocument = contentGraphic.GraphicContentDocument;
 type GraphicElement = contentGraphic.GraphicElement;
 type GraphicTextElement = contentGraphic.GraphicTextElement;
 type GraphicCommitState = ReturnType<typeof useGraphicCommit>;
@@ -82,7 +83,7 @@ function RectFields({
   disabled,
   commit,
 }: {
-  graphic: GraphicContentV1;
+  graphic: GraphicContentDocument;
   element: GraphicElement;
   disabled: boolean;
   commit: GraphicCommitState["commit"];
@@ -132,7 +133,7 @@ function TextProperties({
   editing,
   commit,
 }: {
-  graphic: GraphicContentV1;
+  graphic: GraphicContentDocument;
   element: GraphicTextElement;
   disabled: boolean;
   editing: boolean;
@@ -253,18 +254,23 @@ export function GraphicPropertiesPanel({
 }) {
   const editor = useGraphicEditor();
   const { data, commit } = state;
-  const graphic = data.graphic?.schemaVersion === 1 ? data.graphic as GraphicContentV1 : null;
+  const graphic = data.graphic?.schemaVersion === 1 || data.graphic?.schemaVersion === 2
+    ? data.graphic as GraphicContentDocument
+    : null;
   const selected = editor.selectedElementId ? graphic?.elements[editor.selectedElementId] : undefined;
   const disabled = !editor.writesEnabled;
-  if (data.graphic?.schemaVersion === 2) {
-    return <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_v2_readonly")}</p>;
-  }
   if (data.graphic !== undefined && !graphic) {
     return <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_unsupported")}</p>;
   }
   if (!graphic) return null;
   return (
     <div className="flex flex-col gap-4">
+      {graphic.schemaVersion === 2 && (
+        <div className="min-[900px]:hidden">
+          <GraphicObjectActions deckId={deckId} slide={slide} />
+        </div>
+      )}
+      {graphic.schemaVersion === 1 && (
       <div className="flex flex-col gap-2 border-b border-line pb-4">
         <Button
           type="button"
@@ -284,8 +290,9 @@ export function GraphicPropertiesPanel({
           <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_v2_activation_required")}</p>
         )}
       </div>
+      )}
       {disabled && <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_readonly")}</p>}
-      {!currentGraphic(data.graphic) && <p role="alert" className="text-sm text-danger">{t("editor.graphic_invalid")}</p>}
+      {!currentGraphicDocument(data.graphic) && <p role="alert" className="text-sm text-danger">{t("editor.graphic_invalid")}</p>}
       <label className="flex flex-col gap-1 text-sm">
         {t("editor.graphic_object_selector")}
         <select
