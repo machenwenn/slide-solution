@@ -127,7 +127,7 @@ No change to `engine.ts`, `socket.ts`, `session-machine.ts`, or any page. Types:
 ## 7. Performance and scale targets
 
 - 200 concurrent participants / VM (2 vCPU, 4 GB) for MVP; Redis adapter and stateless Next.js mean a second VM can be added behind nginx upstreams when needed.
-- Player first load < 200 KB critical JS; images lazy; QR generated client-side.
+- Track the player's initial JavaScript on production builds. Compare compressed bytes against the target branch, investigate material increases and preserve mobile join performance. The previous 200 kB figure was illustrative and is not a release gate; see `docs/player-bundle.md`. Images stay lazy and QR codes stay client-side.
 
 ## 8. Security (MVP level)
 

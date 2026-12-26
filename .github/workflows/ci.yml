@@ -24,6 +24,10 @@ concurrency:
 # Only the deployment job receives VM secrets.
 permissions:
   contents: read
+  actions: read
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
 
 jobs:
   # Path-based job gating: the expensive jobs (e2e, load-test) boot the full
@@ -105,6 +109,37 @@ jobs:
 
       - name: Production build
         run: pnpm build
+
+      - name: Fetch exact base player bundle report
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/fetch-player-bundle-baseline.mjs --repo "${{ github.repository }}" --sha "$BASE_SHA" --output artifacts/player-bundle-baseline
+
+      - name: Measure player bundle on long-lived branches
+        if: github.event_name != 'pull_request'
+        run: node scripts/player-bundle.mjs --route /play --sha "${{ github.sha }}" --output artifacts/player-bundle/report.json --summary artifacts/player-bundle/summary.md
+
+      - name: Compare player bundle with the exact PR base
+        if: github.event_name == 'pull_request'
+        run: |
+          baseline_args=()
+          if [ -f artifacts/player-bundle-baseline/baseline.json ]; then
+            baseline_args=(--baseline artifacts/player-bundle-baseline/baseline.json)
+          fi
+          node scripts/player-bundle.mjs --route /play --sha "${{ github.sha }}" --output artifacts/player-bundle/report.json --summary artifacts/player-bundle/summary.md "${baseline_args[@]}"
+
+      - name: Publish player bundle summary
+        run: cat artifacts/player-bundle/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload player bundle report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: player-bundle-report
+          path: artifacts/player-bundle/
+          if-no-files-found: error
+          retention-days: 30
 
   # Full-stack integration: real Postgres + Redis, migrations applied, server
   # booted, end-to-end realtime smoke test.

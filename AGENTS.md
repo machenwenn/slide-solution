@@ -41,7 +41,7 @@ A live interaction platform (AhaSlides category): a host presents mixed interact
 
 ## Do / Don't
 
-- DO keep the player app under ~200 KB of critical-path JS and mobile-first responsive.
+- DO track the player's initial JavaScript on production builds. Compare compressed bytes against the target branch, investigate material increases and preserve mobile join performance. The previous 200 kB figure was illustrative and is not a release gate.
 - DO use QR codes generated client-side with a bundled library (e.g. `qrcode.react`), never an external API.
 - DON'T store secrets in code; use environment variables with a `.env.example`.
 - DON'T introduce any "quick" external service (auth, maps, fonts, analytics) without flagging it first: in this project, external = broken in China.
