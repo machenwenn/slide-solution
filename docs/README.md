@@ -68,6 +68,7 @@ deleted during consolidation. Current test totals and CI status live in
 | [Media scale benchmark](media-scale-benchmark.md) | Five-repetition before/after measurements for grouped media reads, including mixed no-media results. |
 | [Player bundle measurements](acceptance/player-bundle/report.md) | Versioned local Node 22 snapshots with exact SHAs, route bytes, comparison thresholds, and explicit cold-mobile limits. |
 | [Graphic selection handles](acceptance/graphic-selection-handles-604073c.md) | Eight-handle geometry, off-plan browser proof, grid invalidation, bundle comparison, repeated editor sanity measurements, and explicit device limits. |
+| [Graphic document contract](acceptance/graphic-document-contract-8f2bc1b.md) | Exclusive V1/V2 readers, JSON fixtures, conversion and compatibility proofs, closed write guards, and bundle comparison. |
 
 ## Writing and naming rules
 
