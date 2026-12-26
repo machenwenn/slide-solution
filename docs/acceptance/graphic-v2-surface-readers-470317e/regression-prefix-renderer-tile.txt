@@ -1,0 +1,92 @@
+
+ RUN  v3.2.7 /workspace/slide-solution-worktrees/content-graphic-surface-readers/apps/web
+
+ ❯ src/components/editor/slide-tile-kind.test.ts (5 tests | 1 failed) 21ms
+   ✓ slideTileKind > classifies every quiz type through the shared registry 1ms
+   ✓ slideTileKind > does not classify non-quiz types by timer or name 0ms
+   × slideTileKind > distinguishes classic, graphic and unsupported content 19ms
+     → expected 'graphic-unsupported' to be 'graphic-content' // Object.is equality
+   ✓ slideTileKind > falls back to unknown for unregistered types 0ms
+   ✓ slideTileKind > shows a visible type name only for generic and unknown tiles 0ms
+ ❯ src/components/content-graphic/render/ContentGraphicRenderer.test.ts (14 tests | 4 failed) 87ms
+   ✓ ContentGraphicRenderer > renders rich React text and an explicit empty image at 16:9 scale 38ms
+   ✓ ContentGraphicRenderer > paints images before text on editor while preserving order within each family 3ms
+   ✓ ContentGraphicRenderer > paints images before text on projector while preserving order within each family 1ms
+   ✓ ContentGraphicRenderer > paints images before text on player while preserving order within each family 1ms
+   ✓ ContentGraphicRenderer > paints images before text on thumbnail while preserving order within each family 1ms
+   × ContentGraphicRenderer > uses V2 reading order for DOM and paint order for depth on editor 15ms
+     → expected 985 to be less than 472
+   × ContentGraphicRenderer > uses V2 reading order for DOM and paint order for depth on projector 2ms
+     → expected 985 to be less than 472
+   × ContentGraphicRenderer > uses V2 reading order for DOM and paint order for depth on player 1ms
+     → expected 985 to be less than 472
+   × ContentGraphicRenderer > uses V2 reading order for DOM and paint order for depth on thumbnail 4ms
+     → expected 985 to be less than 472
+   ✓ ContentGraphicRenderer > keeps loading media transparent while metadata is unresolved 2ms
+   ✓ ContentGraphicRenderer > centers the logical surface inside a 4:3 viewport 2ms
+   ✓ ContentGraphicRenderer > uses temporary rectangles without mutating the document 7ms
+   ✓ ContentGraphicRenderer > clips off-plan pixels at the logical viewport without moving the object 7ms
+   ✓ ContentGraphicRenderer > omits active diagnostic hooks for decorative rendering 1ms
+ ❯ src/components/content-graphic/GraphicContentView.test.ts (4 tests | 4 failed) 11ms
+   × GraphicContentView V2 reading > renders a valid V2 document on editor 8ms
+     → React is not defined
+   × GraphicContentView V2 reading > renders a valid V2 document on projector 0ms
+     → React is not defined
+   × GraphicContentView V2 reading > renders a valid V2 document on player 0ms
+     → React is not defined
+   × GraphicContentView V2 reading > renders a valid V2 document on thumbnail 0ms
+     → React is not defined
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 9 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/content-graphic/GraphicContentView.test.ts > GraphicContentView V2 reading > renders a valid V2 document on editor
+ FAIL  src/components/content-graphic/GraphicContentView.test.ts > GraphicContentView V2 reading > renders a valid V2 document on projector
+ FAIL  src/components/content-graphic/GraphicContentView.test.ts > GraphicContentView V2 reading > renders a valid V2 document on player
+ FAIL  src/components/content-graphic/GraphicContentView.test.ts > GraphicContentView V2 reading > renders a valid V2 document on thumbnail
+ReferenceError: React is not defined
+ ❯ src/components/content-graphic/GraphicContentView.test.ts:25:9
+     23|     (surface) => {
+     24|       const html = renderToStaticMarkup(
+     25|         React.createElement(GraphicContentView, {
+       |         ^
+     26|           data: v2Data(),
+     27|           surface,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/9]⎯
+
+ FAIL  src/components/editor/slide-tile-kind.test.ts > slideTileKind > distinguishes classic, graphic and unsupported content
+AssertionError: expected 'graphic-unsupported' to be 'graphic-content' // Object.is equality
+
+Expected: [32m"graphic-[7mcontent[27m"[39m
+Received: [31m"graphic-[7munsupported[27m"[39m
+
+ ❯ src/components/editor/slide-tile-kind.test.ts:39:58
+     37|     expect(slideTileKind("content", classicContent)).toBe("classic-con…
+     38|     expect(slideTileKind("content", graphicContent())).toBe("graphic-c…
+     39|     expect(slideTileKind("content", graphicV2Content())).toBe("graphic…
+       |                                                          ^
+     40|     const unsupported = {
+     41|       type: "content",
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/9]⎯
+
+ FAIL  src/components/content-graphic/render/ContentGraphicRenderer.test.ts > ContentGraphicRenderer > uses V2 reading order for DOM and paint order for depth on editor
+ FAIL  src/components/content-graphic/render/ContentGraphicRenderer.test.ts > ContentGraphicRenderer > uses V2 reading order for DOM and paint order for depth on projector
+ FAIL  src/components/content-graphic/render/ContentGraphicRenderer.test.ts > ContentGraphicRenderer > uses V2 reading order for DOM and paint order for depth on player
+ FAIL  src/components/content-graphic/render/ContentGraphicRenderer.test.ts > ContentGraphicRenderer > uses V2 reading order for DOM and paint order for depth on thumbnail
+AssertionError: expected 985 to be less than 472
+ ❯ src/components/content-graphic/render/ContentGraphicRenderer.test.ts:93:21
+     91|       const image = html.indexOf('data-element-id="image"');
+     92|       expect(title).toBeGreaterThanOrEqual(0);
+     93|       expect(title).toBeLessThan(text);
+       |                     ^
+     94|       expect(text).toBeLessThan(image);
+     95|       expect(html).toMatch(/data-element-id="title" style="[^"]*z-inde…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/9]⎯
+
+
+ Test Files  3 failed (3)
+      Tests  9 failed | 14 passed (23)
+   Start at  18:38:36
+   Duration  1.64s (transform 519ms, setup 0ms, collect 2.12s, tests 119ms, environment 1ms, prepare 620ms)

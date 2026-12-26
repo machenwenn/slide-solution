@@ -1,0 +1,39 @@
+
+ RUN  v3.2.7 /workspace/slide-solution-worktrees/content-graphic-surface-readers/apps/web
+
+ ❯ src/components/content-graphic/GraphicContentView.test.ts (4 tests | 4 failed) 25ms
+   × GraphicContentView V2 reading > renders a valid V2 document on editor 19ms
+     → expected '<p role="alert">This graphic uses a n…' to contain 'V2 title'
+   × GraphicContentView V2 reading > renders a valid V2 document on projector 2ms
+     → expected '<p role="alert">This graphic uses a n…' to contain 'V2 title'
+   × GraphicContentView V2 reading > renders a valid V2 document on player 2ms
+     → expected '<p role="alert">This graphic uses a n…' to contain 'V2 title'
+   × GraphicContentView V2 reading > renders a valid V2 document on thumbnail 2ms
+     → expected '<p role="alert">This graphic uses a n…' to contain 'V2 title'
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 4 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/components/content-graphic/GraphicContentView.test.ts > GraphicContentView V2 reading > renders a valid V2 document on editor
+ FAIL  src/components/content-graphic/GraphicContentView.test.ts > GraphicContentView V2 reading > renders a valid V2 document on projector
+ FAIL  src/components/content-graphic/GraphicContentView.test.ts > GraphicContentView V2 reading > renders a valid V2 document on player
+ FAIL  src/components/content-graphic/GraphicContentView.test.ts > GraphicContentView V2 reading > renders a valid V2 document on thumbnail
+AssertionError: expected '<p role="alert">This graphic uses a n…' to contain 'V2 title'
+
+Expected: [32m"V2 title"[39m
+Received: [31m"<p role="alert">This graphic uses a newer format. Reading is preserved, but editing and presenting are disabled.</p>"[39m
+
+ ❯ src/components/content-graphic/GraphicContentView.test.ts:32:20
+     30|         }),
+     31|       );
+     32|       expect(html).toContain("V2 title");
+       |                    ^
+     33|       expect(html).toContain("V2 body");
+     34|       expect(html).toContain("rotate(45deg)");
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/4]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  4 failed (4)
+   Start at  18:39:02
+   Duration  1.32s (transform 385ms, setup 0ms, collect 736ms, tests 25ms, environment 0ms, prepare 50ms)

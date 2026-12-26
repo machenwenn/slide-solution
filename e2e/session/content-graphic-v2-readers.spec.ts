@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
+import { mkdir } from "node:fs/promises";
 import { contentDataFromGraphic, contentGraphic } from "../../packages/shared/src/index.ts";
 import { createDeckWithSlide, registerHost } from "../support/test-utils";
 
@@ -12,7 +13,8 @@ function deckId(page: Page): string {
 test("V2 reads in editor and thumbnails without editing, mutation, or launch", async ({ browser }) => {
   test.setTimeout(120_000);
   const host = await registerHost(browser, "graphic-v2-readers", {
-    viewport: { width: 1440, height: 900 },
+    viewport: { width: 1600, height: 900 },
+    reducedMotion: "reduce",
   });
   await createDeckWithSlide(host, "content", "Graphic V2 readers");
   await expect(host.getByRole("dialog")).toHaveCount(0);
@@ -39,6 +41,7 @@ test("V2 reads in editor and thumbnails without editing, mutation, or launch", a
     const title = graphic.elements.title;
     const image = graphic.elements.image;
     if (title?.kind !== "text" || image?.kind !== "image") throw new Error("V2 elements missing");
+    title.rect = { x: 500, y: 350, width: 600, height: 120 };
     title.rotation = 45;
     image.rotation = 30;
     graphic.elementOrder = ["text", "image", "title"];
@@ -63,6 +66,13 @@ test("V2 reads in editor and thumbnails without editing, mutation, or launch", a
     await expect(titleElement).toHaveCSS("z-index", "2");
     await expect(imageElement).toHaveAttribute("style", /rotate\(30deg\)/);
     await expect(imageElement).toHaveCSS("z-index", "1");
+    const planBox = await host.locator("[data-graphic-viewport='true']").boundingBox();
+    const titleBox = await titleElement.boundingBox();
+    if (!planBox || !titleBox) throw new Error("V2 geometry missing");
+    expect(titleBox.x).toBeGreaterThanOrEqual(planBox.x - 2);
+    expect(titleBox.y).toBeGreaterThanOrEqual(planBox.y - 2);
+    expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(planBox.x + planBox.width + 2);
+    expect(titleBox.y + titleBox.height).toBeLessThanOrEqual(planBox.y + planBox.height + 2);
     const readingIds = await host.locator("[data-graphic-viewport='true'] [data-element-id]").evaluateAll(
       (elements) => elements.map((element) => element.getAttribute("data-element-id")),
     );
@@ -71,6 +81,18 @@ test("V2 reads in editor and thumbnails without editing, mutation, or launch", a
     await expect(host.locator("[data-gesture-id]")).toHaveCount(0);
     await expect(host.getByRole("combobox", { name: "Object to edit" })).toHaveCount(0);
     await expect(host.locator("#speaker-note")).toHaveValue("V2 private note");
+
+    const proofs = "test-results/content-graphic-acceptance/v2-readers";
+    await mkdir(proofs, { recursive: true });
+    await host.evaluate(() => document.fonts.ready.then(() => undefined));
+    await host.screenshot({ path: `${proofs}/editor-16x9.png`, animations: "disabled" });
+    await host.setViewportSize({ width: 1024, height: 768 });
+    await expect.poll(async () => {
+      const plan = await host.locator("[data-graphic-viewport='true']").boundingBox();
+      return plan ? Math.abs(plan.width / plan.height - 16 / 9) < 0.02 : false;
+    }).toBe(true);
+    await host.screenshot({ path: `${proofs}/editor-4x3.png`, animations: "disabled" });
+    await host.setViewportSize({ width: 1600, height: 900 });
 
     const row = host.locator(`[data-slide-row='${slide.id}']`).first();
     await expect(row).toContainText("V2 title");

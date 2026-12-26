@@ -1,0 +1,43 @@
+$ pnpm -r --if-present build
+$ next build
+   ▲ Next.js 15.5.29
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 4.3s
+   Linting and checking validity of types ...
+
+ ⚠ The Next.js plugin was not detected in your ESLint configuration. See https://nextjs.org/docs/app/api-reference/config/eslint#migrating-existing-config
+   Collecting page data ...
+   Generating static pages (0/5) ...
+   Generating static pages (1/5)
+   Generating static pages (2/5)
+   Generating static pages (3/5)
+ ✓ Generating static pages (5/5)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ƒ /                                    5.43 kB         270 kB
+├ ○ /_not-found                            137 B         102 kB
+├ ƒ /api/media                             137 B         102 kB
+├ ƒ /api/media/[assetId]                   137 B         102 kB
+├ ƒ /api/media/library                     137 B         102 kB
+├ ƒ /api/trpc/[trpc]                       137 B         102 kB
+├ ƒ /documentation                        3.8 kB         290 kB
+├ ƒ /host/[pin]                          4.66 kB         304 kB
+├ ○ /login                               1.14 kB         222 kB
+├ ƒ /play                                3.92 kB         300 kB
+├ ƒ /presentations                       3.78 kB         221 kB
+├ ƒ /presentations/[id]                  24.7 kB         311 kB
+├ ƒ /profile                             3.66 kB         221 kB
+├ ○ /register                              891 B         221 kB
+├ ƒ /s/[pin]                             11.6 kB         307 kB
+└ ƒ /settings                            4.02 kB         221 kB
++ First Load JS shared by all             102 kB
+  ├ chunks/2b74a774-22a8b5a0f149fdab.js  54.2 kB
+  ├ chunks/758-453545a5d7723a6c.js       46.1 kB
+  └ other shared chunks (total)          1.96 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand

@@ -1,0 +1,367 @@
+{
+  "schemaVersion": 1,
+  "sha": "470317ea2aff64ed132102353248554b0253eba4",
+  "generatedAt": "2026-12-26T18:56:49.620Z",
+  "environment": {
+    "node": "v22.24.0",
+    "nodeMajor": "22",
+    "next": "15.5.29",
+    "platform": "linux",
+    "arch": "x64"
+  },
+  "method": "Union of /layout and route manifest entries; deduplicated JavaScript only; gzip level 9; Brotli quality 11.",
+  "routes": [
+    {
+      "route": "/play",
+      "manifestKey": "/play/page",
+      "fileCount": 12,
+      "totals": {
+        "rawBytes": 1014913,
+        "gzipBytes": 300232,
+        "brotliBytes": 259532,
+        "fileCount": 12
+      },
+      "files": [
+        {
+          "path": "static/chunks/webpack-be4bf91f1f5eb840.js",
+          "rawBytes": 3443,
+          "gzipBytes": 1732,
+          "brotliBytes": 1531
+        },
+        {
+          "path": "static/chunks/2b74a774-22a8b5a0f149fdab.js",
+          "rawBytes": 173019,
+          "gzipBytes": 54240,
+          "brotliBytes": 46706
+        },
+        {
+          "path": "static/chunks/758-453545a5d7723a6c.js",
+          "rawBytes": 174110,
+          "gzipBytes": 46135,
+          "brotliBytes": 38180
+        },
+        {
+          "path": "static/chunks/main-app-1b8427db8d3b9318.js",
+          "rawBytes": 557,
+          "gzipBytes": 229,
+          "brotliBytes": 207
+        },
+        {
+          "path": "static/chunks/101-829b18340e44e8d3.js",
+          "rawBytes": 144835,
+          "gzipBytes": 42950,
+          "brotliBytes": 37999
+        },
+        {
+          "path": "static/chunks/575-62c31a3337ce7c2a.js",
+          "rawBytes": 90729,
+          "gzipBytes": 27129,
+          "brotliBytes": 23880
+        },
+        {
+          "path": "static/chunks/389-e6b76f7ecdd57e87.js",
+          "rawBytes": 142298,
+          "gzipBytes": 41058,
+          "brotliBytes": 34894
+        },
+        {
+          "path": "static/chunks/app/layout-e23abfe9a011a9e5.js",
+          "rawBytes": 968,
+          "gzipBytes": 476,
+          "brotliBytes": 427
+        },
+        {
+          "path": "static/chunks/342-849d5fd76ba2afb7.js",
+          "rawBytes": 143972,
+          "gzipBytes": 48081,
+          "brotliBytes": 42057
+        },
+        {
+          "path": "static/chunks/594-82b0fb6f127e4a96.js",
+          "rawBytes": 41429,
+          "gzipBytes": 12722,
+          "brotliBytes": 11532
+        },
+        {
+          "path": "static/chunks/930-fd7c820390b4b5eb.js",
+          "rawBytes": 89188,
+          "gzipBytes": 21556,
+          "brotliBytes": 18629
+        },
+        {
+          "path": "static/chunks/app/play/page-8903074a67e1467a.js",
+          "rawBytes": 10365,
+          "gzipBytes": 3924,
+          "brotliBytes": 3490
+        }
+      ]
+    },
+    {
+      "route": "/s/[pin]",
+      "manifestKey": "/s/[pin]/page",
+      "fileCount": 13,
+      "totals": {
+        "rawBytes": 1037892,
+        "gzipBytes": 307954,
+        "brotliBytes": 266435,
+        "fileCount": 13
+      },
+      "files": [
+        {
+          "path": "static/chunks/webpack-be4bf91f1f5eb840.js",
+          "rawBytes": 3443,
+          "gzipBytes": 1732,
+          "brotliBytes": 1531
+        },
+        {
+          "path": "static/chunks/2b74a774-22a8b5a0f149fdab.js",
+          "rawBytes": 173019,
+          "gzipBytes": 54240,
+          "brotliBytes": 46706
+        },
+        {
+          "path": "static/chunks/758-453545a5d7723a6c.js",
+          "rawBytes": 174110,
+          "gzipBytes": 46135,
+          "brotliBytes": 38180
+        },
+        {
+          "path": "static/chunks/main-app-1b8427db8d3b9318.js",
+          "rawBytes": 557,
+          "gzipBytes": 229,
+          "brotliBytes": 207
+        },
+        {
+          "path": "static/chunks/101-829b18340e44e8d3.js",
+          "rawBytes": 144835,
+          "gzipBytes": 42950,
+          "brotliBytes": 37999
+        },
+        {
+          "path": "static/chunks/575-62c31a3337ce7c2a.js",
+          "rawBytes": 90729,
+          "gzipBytes": 27129,
+          "brotliBytes": 23880
+        },
+        {
+          "path": "static/chunks/389-e6b76f7ecdd57e87.js",
+          "rawBytes": 142298,
+          "gzipBytes": 41058,
+          "brotliBytes": 34894
+        },
+        {
+          "path": "static/chunks/app/layout-e23abfe9a011a9e5.js",
+          "rawBytes": 968,
+          "gzipBytes": 476,
+          "brotliBytes": 427
+        },
+        {
+          "path": "static/chunks/342-849d5fd76ba2afb7.js",
+          "rawBytes": 143972,
+          "gzipBytes": 48081,
+          "brotliBytes": 42057
+        },
+        {
+          "path": "static/chunks/594-82b0fb6f127e4a96.js",
+          "rawBytes": 41429,
+          "gzipBytes": 12722,
+          "brotliBytes": 11532
+        },
+        {
+          "path": "static/chunks/750-eb82f401660a65de.js",
+          "rawBytes": 16196,
+          "gzipBytes": 5968,
+          "brotliBytes": 5335
+        },
+        {
+          "path": "static/chunks/930-fd7c820390b4b5eb.js",
+          "rawBytes": 89188,
+          "gzipBytes": 21556,
+          "brotliBytes": 18629
+        },
+        {
+          "path": "static/chunks/app/s/[pin]/page-6b3ad7c4353ddab1.js",
+          "rawBytes": 17148,
+          "gzipBytes": 5678,
+          "brotliBytes": 5058
+        }
+      ]
+    },
+    {
+      "route": "/host/[pin]",
+      "manifestKey": "/host/[pin]/page",
+      "fileCount": 13,
+      "totals": {
+        "rawBytes": 1027348,
+        "gzipBytes": 304334,
+        "brotliBytes": 263131,
+        "fileCount": 13
+      },
+      "files": [
+        {
+          "path": "static/chunks/webpack-be4bf91f1f5eb840.js",
+          "rawBytes": 3443,
+          "gzipBytes": 1732,
+          "brotliBytes": 1531
+        },
+        {
+          "path": "static/chunks/2b74a774-22a8b5a0f149fdab.js",
+          "rawBytes": 173019,
+          "gzipBytes": 54240,
+          "brotliBytes": 46706
+        },
+        {
+          "path": "static/chunks/758-453545a5d7723a6c.js",
+          "rawBytes": 174110,
+          "gzipBytes": 46135,
+          "brotliBytes": 38180
+        },
+        {
+          "path": "static/chunks/main-app-1b8427db8d3b9318.js",
+          "rawBytes": 557,
+          "gzipBytes": 229,
+          "brotliBytes": 207
+        },
+        {
+          "path": "static/chunks/101-829b18340e44e8d3.js",
+          "rawBytes": 144835,
+          "gzipBytes": 42950,
+          "brotliBytes": 37999
+        },
+        {
+          "path": "static/chunks/575-62c31a3337ce7c2a.js",
+          "rawBytes": 90729,
+          "gzipBytes": 27129,
+          "brotliBytes": 23880
+        },
+        {
+          "path": "static/chunks/389-e6b76f7ecdd57e87.js",
+          "rawBytes": 142298,
+          "gzipBytes": 41058,
+          "brotliBytes": 34894
+        },
+        {
+          "path": "static/chunks/app/layout-e23abfe9a011a9e5.js",
+          "rawBytes": 968,
+          "gzipBytes": 476,
+          "brotliBytes": 427
+        },
+        {
+          "path": "static/chunks/4-36a2e79885685fc8.js",
+          "rawBytes": 8535,
+          "gzipBytes": 3369,
+          "brotliBytes": 3003
+        },
+        {
+          "path": "static/chunks/342-849d5fd76ba2afb7.js",
+          "rawBytes": 143972,
+          "gzipBytes": 48081,
+          "brotliBytes": 42057
+        },
+        {
+          "path": "static/chunks/594-82b0fb6f127e4a96.js",
+          "rawBytes": 41429,
+          "gzipBytes": 12722,
+          "brotliBytes": 11532
+        },
+        {
+          "path": "static/chunks/930-fd7c820390b4b5eb.js",
+          "rawBytes": 89188,
+          "gzipBytes": 21556,
+          "brotliBytes": 18629
+        },
+        {
+          "path": "static/chunks/app/host/[pin]/page-7b44bfaaf4840ea5.js",
+          "rawBytes": 14265,
+          "gzipBytes": 4657,
+          "brotliBytes": 4086
+        }
+      ]
+    },
+    {
+      "route": "/presentations/[id]",
+      "manifestKey": "/presentations/[id]/page",
+      "fileCount": 12,
+      "totals": {
+        "rawBytes": 1065330,
+        "gzipBytes": 311675,
+        "brotliBytes": 268869,
+        "fileCount": 12
+      },
+      "files": [
+        {
+          "path": "static/chunks/webpack-be4bf91f1f5eb840.js",
+          "rawBytes": 3443,
+          "gzipBytes": 1732,
+          "brotliBytes": 1531
+        },
+        {
+          "path": "static/chunks/2b74a774-22a8b5a0f149fdab.js",
+          "rawBytes": 173019,
+          "gzipBytes": 54240,
+          "brotliBytes": 46706
+        },
+        {
+          "path": "static/chunks/758-453545a5d7723a6c.js",
+          "rawBytes": 174110,
+          "gzipBytes": 46135,
+          "brotliBytes": 38180
+        },
+        {
+          "path": "static/chunks/main-app-1b8427db8d3b9318.js",
+          "rawBytes": 557,
+          "gzipBytes": 229,
+          "brotliBytes": 207
+        },
+        {
+          "path": "static/chunks/101-829b18340e44e8d3.js",
+          "rawBytes": 144835,
+          "gzipBytes": 42950,
+          "brotliBytes": 37999
+        },
+        {
+          "path": "static/chunks/575-62c31a3337ce7c2a.js",
+          "rawBytes": 90729,
+          "gzipBytes": 27129,
+          "brotliBytes": 23880
+        },
+        {
+          "path": "static/chunks/389-e6b76f7ecdd57e87.js",
+          "rawBytes": 142298,
+          "gzipBytes": 41058,
+          "brotliBytes": 34894
+        },
+        {
+          "path": "static/chunks/app/layout-e23abfe9a011a9e5.js",
+          "rawBytes": 968,
+          "gzipBytes": 476,
+          "brotliBytes": 427
+        },
+        {
+          "path": "static/chunks/4-36a2e79885685fc8.js",
+          "rawBytes": 8535,
+          "gzipBytes": 3369,
+          "brotliBytes": 3003
+        },
+        {
+          "path": "static/chunks/342-849d5fd76ba2afb7.js",
+          "rawBytes": 143972,
+          "gzipBytes": 48081,
+          "brotliBytes": 42057
+        },
+        {
+          "path": "static/chunks/930-fd7c820390b4b5eb.js",
+          "rawBytes": 89188,
+          "gzipBytes": 21556,
+          "brotliBytes": 18629
+        },
+        {
+          "path": "static/chunks/app/presentations/[id]/page-4a6a0829b02dbd2a.js",
+          "rawBytes": 93676,
+          "gzipBytes": 24720,
+          "brotliBytes": 21356
+        }
+      ]
+    }
+  ]
+}

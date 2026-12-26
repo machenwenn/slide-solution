@@ -1,0 +1,16 @@
+Final integrated captures inspected:
+- test-results/content-graphic-acceptance/v2-readers/editor-16x9.png
+- test-results/content-graphic-acceptance/v2-readers/editor-4x3.png
+
+16:9 capture:
+- V2 title is visibly rotated 45 degrees inside the plan.
+- V2 body is readable.
+- No gesture handles or editable object-property controls are visible.
+- Speaker note remains visible only in the host editor.
+
+4:3 viewport capture:
+- The 16:9 plan is centered and undistorted; the scenario also asserts its rendered ratio.
+- The rotated V2 title remains visible inside the plan.
+- No gesture handles or editable object-property controls are visible.
+
+The first fixture used a very wide title whose rotated text left the plan. It was replaced with a centered 600x120 rectangle and a bounding-box containment assertion. The final captures above are from the corrected fixture and the passing final 34-scenario run. Captures remain in test-results/CI artifacts and are not committed to production documentation.
