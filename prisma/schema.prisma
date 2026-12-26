@@ -65,25 +65,29 @@ model Slide {
   // writes to the same slide serialize on one version.
   version      Int     @default(0)
 
+  mediaReferences SlideMediaReference[]
+
   @@unique([deckId, position])
 }
 
 model Media {
-  id            String         @id @default(cuid())
-  path          String
-  storageKey    String?
-  mime          String
-  size          Int
-  width         Int?
-  height        Int?
-  state         String         @default("ready")
-  createdAt     DateTime       @default(now())
-  ownerId       String?
-  owner         User?          @relation(fields: [ownerId], references: [id], onDelete: Restrict)
-  ownerDeckId   String?
-  ownerDeck     Deck?          @relation(fields: [ownerDeckId], references: [id], onDelete: SetNull)
-  slides        Slide[]
-  sessionSlides SessionSlide[]
+  id                          String                       @id @default(cuid())
+  path                        String
+  storageKey                  String?
+  mime                        String
+  size                        Int
+  width                       Int?
+  height                      Int?
+  state                       String                       @default("ready")
+  createdAt                   DateTime                     @default(now())
+  ownerId                     String?
+  owner                       User?                        @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  ownerDeckId                 String?
+  ownerDeck                   Deck?                        @relation(fields: [ownerDeckId], references: [id], onDelete: SetNull)
+  slides                      Slide[]
+  sessionSlides               SessionSlide[]
+  slideMediaReferences        SlideMediaReference[]
+  sessionSlideMediaReferences SessionSlideMediaReference[]
 
   @@index([ownerId])
   @@index([ownerDeckId])
@@ -92,7 +96,7 @@ model Media {
 // The original slide ID is stable on the wire and scoped to a single run.
 model SessionSlide {
   sessionId         String
-  session           GameSession        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  session           GameSession                  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   id                String
   position          Int
   type              String
@@ -100,15 +104,39 @@ model SessionSlide {
   timerSeconds      Int?
   imageId           String?
   mediaId           String?
-  media             Media?             @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+  media             Media?                       @relation(fields: [mediaId], references: [id], onDelete: Restrict)
   // Frozen copy of the slide's speaker note at launch time. Readable only by
   // the authenticated host through sessions.getSpeakerNote; never broadcast.
   speakerNotes      String?
   answers           Answer[]
   scoreAttributions ScoreAttribution[]
+  mediaReferences   SessionSlideMediaReference[]
 
   @@id([sessionId, id])
   @@unique([sessionId, position])
+  @@index([mediaId])
+}
+
+model SlideMediaReference {
+  slideId   String
+  elementId String
+  mediaId   String
+  slide     Slide  @relation(fields: [slideId], references: [id], onDelete: Cascade)
+  media     Media  @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@id([slideId, elementId])
+  @@index([mediaId])
+}
+
+model SessionSlideMediaReference {
+  sessionId    String
+  slideId      String
+  elementId    String
+  mediaId      String
+  sessionSlide SessionSlide @relation(fields: [sessionId, slideId], references: [sessionId, id], onDelete: Cascade)
+  media        Media        @relation(fields: [mediaId], references: [id], onDelete: Restrict)
+
+  @@id([sessionId, slideId, elementId])
   @@index([mediaId])
 }
 

@@ -208,6 +208,28 @@ describe("graphic media resolver", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("coalesces simultaneous reads for a repeated asset in one authorized context", async () => {
+    let release!: (response: Response) => void;
+    const response = new Promise<Response>((resolve) => { release = resolve; });
+    const fetchMock = vi.fn(() => response);
+    vi.stubGlobal("fetch", fetchMock);
+    const resolve = createGraphicMediaResolver({ surface: "projector", pin: "123456", slideId: "slide-1" });
+    const first = resolve("media-1", "projector");
+    const second = resolve("media-1", "projector");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    release(new Response(null, {
+      status: 200,
+      headers: {
+        "Content-Type": "image/png",
+        "X-Media-Width": "1600",
+        "X-Media-Height": "900",
+      },
+    }));
+    await expect(first).resolves.toMatchObject({ assetId: "media-1" });
+    await expect(second).resolves.toMatchObject({ assetId: "media-1" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("coalesces simultaneous editor and thumbnail reads for the same owner slide", async () => {
     const editor = { surface: "editor", slideId: "slide-1" } as const;
     const thumbnail = { surface: "thumbnail", slideId: "slide-1" } as const;

@@ -274,6 +274,9 @@ jobs:
       - name: Graphic content smoke test (creation, idempotency, conversion, launch guards)
         run: SMOKE_URL=http://localhost:3001 node --import tsx scripts/smoke-graphic-content.mjs
 
+      - name: Graphic V2 multi-media smoke test (relations, history, frozen authorization)
+        run: node --import tsx scripts/smoke-graphic-v2-media.mjs
+
       - name: Realtime smoke test (full session flow over Socket.IO)
         run: SMOKE_URL=http://localhost:3001 SMOKE_GRACE_MS=15000 node scripts/smoke-session.mjs
 
@@ -302,6 +305,7 @@ jobs:
       # Test-only budget: unique fixtures must not share the production limit.
       AUTH_RATE_LIMIT_MAX: "1000"
       GRAPHIC_WRITES_ENABLED: "true"
+      CONTENT_GRAPHIC_V2_WRITES_ENABLED: "true"
       MEDIA_API_ENABLED: "true"
       MEDIA_STORAGE_PERSISTENT: "true"
       MEDIA_STORAGE_DIR: /tmp/slide-solution-e2e-media-${{ matrix.shard }}

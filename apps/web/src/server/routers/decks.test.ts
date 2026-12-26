@@ -1,6 +1,12 @@
-import type { Prisma } from "@prisma/client";
-import { getSlideDefinition, type SlideData } from "@slide-solution/shared";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Prisma } from "@prisma/client";
+import {
+  contentDataFromGraphic,
+  contentGraphic,
+  getSlideDefinition,
+  type ContentSlideData,
+  type SlideData,
+} from "@slide-solution/shared";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../db", () => ({
   prisma: {
@@ -12,12 +18,13 @@ vi.mock("../db", () => ({
 vi.mock("../media/lifecycle", () => {
   class MediaServiceError extends Error {}
   return {
-    getOwnedMediaDescriptor: vi.fn().mockResolvedValue({ id: "media-new" }),
+    getOwnedMediaDescriptors: vi.fn().mockResolvedValue(new Map()),
     MediaServiceError,
   };
 });
 
 import { prisma } from "../db";
+import { getOwnedMediaDescriptors, MediaServiceError } from "../media/lifecycle";
 import { decksRouter } from "./decks";
 
 const pm = prisma as unknown as {
@@ -63,11 +70,18 @@ interface FrozenSlide {
   speakerNotes: string | null;
 }
 
+interface MediaReferenceRow {
+  slideId: string;
+  elementId: string;
+  mediaId: string;
+}
+
 interface FakeState {
   deck: DeckRow;
   slides: SlideRow[];
   operations: Map<string, OperationRow>;
   sessionSlides: FrozenSlide[];
+  mediaReferences: MediaReferenceRow[];
   nextSlideId: number;
   positionUpdates: { id: string; position: number }[];
   updateAttempts: number;
@@ -113,6 +127,7 @@ function businessSnapshot(state: FakeState) {
     slides: state.slides,
     operations: [...state.operations],
     sessionSlides: state.sessionSlides,
+    mediaReferences: state.mediaReferences,
   });
 }
 
@@ -140,6 +155,7 @@ function useFakeDatabase(initialSlides: SlideRow[], structureVersion = 0): FakeS
       data: clone(row.data),
       speakerNotes: row.speakerNotes,
     })),
+    mediaReferences: [],
     nextSlideId: 1,
     positionUpdates: [],
     updateAttempts: 0,
@@ -198,6 +214,11 @@ function useFakeDatabase(initialSlides: SlideRow[], structureVersion = 0): FakeS
         state.lockCount += 1;
         return Promise.resolve([clone(state.deck)]);
       }
+      if (sql.includes('FROM "Slide"') && sql.includes("FOR UPDATE")) {
+        const row = state.slides.find((candidate) =>
+          candidate.id === values[0] && candidate.deckId === values[1]);
+        return Promise.resolve(row ? [clone(row)] : []);
+      }
       return Promise.reject(new Error(`Unexpected raw query: ${sql}`));
     },
     deck: {
@@ -230,6 +251,22 @@ function useFakeDatabase(initialSlides: SlideRow[], structureVersion = 0): FakeS
         return Promise.resolve({});
       },
     },
+    slideMediaReference: {
+      findMany: ({ where }: { where: { slideId: string | { in: string[] } } }) => {
+        const ids = typeof where.slideId === "string" ? [where.slideId] : where.slideId.in;
+        return Promise.resolve(clone(state.mediaReferences.filter((row) => ids.includes(row.slideId))));
+      },
+      deleteMany: ({ where }: { where: { slideId: string; elementId: { in: string[] } } }) => {
+        const before = state.mediaReferences.length;
+        state.mediaReferences = state.mediaReferences.filter((row) =>
+          row.slideId !== where.slideId || !where.elementId.in.includes(row.elementId));
+        return Promise.resolve({ count: before - state.mediaReferences.length });
+      },
+      createMany: ({ data }: { data: MediaReferenceRow[] }) => {
+        state.mediaReferences.push(...clone(data));
+        return Promise.resolve({ count: data.length });
+      },
+    },
     slide: {
       findMany: findMany,
       findUnique: ({ where }: { where: { id: string; deckId?: string } }) =>
@@ -258,7 +295,13 @@ function useFakeDatabase(initialSlides: SlideRow[], structureVersion = 0): FakeS
         state.slides.push(row);
         return Promise.resolve(clone(row));
       },
-      update: ({ where, data }: { where: { id: string; deckId?: string }; data: Partial<SlideRow> }) => {
+      update: ({
+        where,
+        data,
+      }: {
+        where: { id: string; deckId?: string; version?: number };
+        data: Partial<Omit<SlideRow, "version">> & { version?: number | { increment: number } };
+      }) => {
         state.updateAttempts += 1;
         if (state.failOnUpdateAt === state.updateAttempts) {
           return Promise.reject(new Error("injected update failure"));
@@ -267,11 +310,20 @@ function useFakeDatabase(initialSlides: SlideRow[], structureVersion = 0): FakeS
           candidate.id === where.id && (where.deckId === undefined || candidate.deckId === where.deckId),
         );
         if (!row) return Promise.reject(new Error("Slide not found"));
+        if (where.version !== undefined && row.version !== where.version) {
+          return Promise.reject(new Prisma.PrismaClientKnownRequestError("Stale slide", {
+            code: "P2025",
+            clientVersion: "test",
+          }));
+        }
         if (data.position !== undefined) {
           assertPositionAvailable(row.deckId, data.position, row.id);
           state.positionUpdates.push({ id: row.id, position: data.position });
         }
-        Object.assign(row, clone(data));
+        const { version, ...values } = data;
+        Object.assign(row, clone(values));
+        if (typeof version === "object") row.version += version.increment;
+        else if (version !== undefined) row.version = version;
         return Promise.resolve(clone(row));
       },
       delete: ({ where }: { where: { id: string } }) => {
@@ -302,6 +354,7 @@ function useFakeDatabase(initialSlides: SlideRow[], structureVersion = 0): FakeS
         state.slides = snapshot.slides;
         state.operations = new Map(snapshot.operations);
         state.sessionSlides = snapshot.sessionSlides;
+        state.mediaReferences = snapshot.mediaReferences;
         throw error;
       }
     });
@@ -309,6 +362,55 @@ function useFakeDatabase(initialSlides: SlideRow[], structureVersion = 0): FakeS
     return run;
   });
   return state;
+}
+
+function graphicV1(assetId: string | null): ContentSlideData {
+  const preset = contentGraphic.createGraphicPreset("text-image", {
+    labels: { title: "Title", text: "Body", imageAlt: "Image" },
+    createId: (role) => role,
+  });
+  const image = preset.elements.image;
+  if (image?.kind !== "image") throw new Error("Missing image fixture");
+  return contentDataFromGraphic(contentGraphic.validateGraphic({
+    ...preset,
+    elements: { ...preset.elements, image: { ...image, assetId } },
+  }));
+}
+
+function graphicV2Media(
+  entries: readonly (readonly [string, string | null])[],
+): ContentSlideData {
+  const base = contentGraphic.convertGraphicV1ToV2(contentGraphic.createGraphicPreset("title", {
+    labels: { title: "Title", subtitle: "Body" },
+    createId: (role) => role,
+  }));
+  const image = contentGraphic.convertGraphicV1ToV2(contentGraphic.createGraphicPreset("text-image", {
+    labels: { imageAlt: "Image" },
+    createId: (role) => role,
+  })).elements.image;
+  if (image?.kind !== "image") throw new Error("Missing V2 image fixture");
+  const elements: contentGraphic.GraphicContentV2["elements"] = { ...base.elements };
+  const elementOrder = [...base.elementOrder];
+  const readingOrder = [...base.readingOrder];
+  entries.forEach(([id, assetId], index) => {
+    elements[id] = {
+      ...image,
+      id,
+      assetId,
+      rect: { x: index * 24, y: 120, width: 320, height: 180 },
+    };
+    elementOrder.push(id);
+    readingOrder.push(id);
+  });
+  return contentDataFromGraphic({ ...base, elements, elementOrder, readingOrder });
+}
+
+function enableV2Writes(): void {
+  vi.stubEnv("GRAPHIC_WRITES_ENABLED", "true");
+  vi.stubEnv("MEDIA_API_ENABLED", "true");
+  vi.stubEnv("MEDIA_STORAGE_PERSISTENT", "true");
+  vi.stubEnv("MEDIA_STORAGE_DIR", "/tmp/graphic-v2-test-media");
+  vi.stubEnv("CONTENT_GRAPHIC_V2_WRITES_ENABLED", "true");
 }
 
 function caller() {
@@ -325,6 +427,10 @@ function caller() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe("deck structural operation contracts", () => {
@@ -580,5 +686,187 @@ describe("deck structural operation contracts", () => {
     expect(orderedSlides(state).map((row) => row.position)).toEqual([0, 1]);
     expect(state.deck.structureVersion).toBe(1);
     expect(state.sessionSlides).toEqual(frozen);
+  });
+});
+
+describe("graphic V2 media write contracts", () => {
+  it("creates one reference per image zone, deduplicates media reads, and replays without effects", async () => {
+    enableV2Writes();
+    const state = useFakeDatabase([]);
+    const input = {
+      id: "deck1",
+      type: "content" as const,
+      data: graphicV2Media([
+        ["a", "media-x"],
+        ["b", "media-x"],
+        ["c", "media-y"],
+        ["empty", null],
+      ]),
+      imageId: null,
+      structureVersion: 0,
+      operationKey: "op-v2-add",
+    };
+    const created = await caller().addSlide(input);
+    expect(created.imageId).toBeNull();
+    expect(state.mediaReferences).toEqual([
+      { slideId: created.id, elementId: "a", mediaId: "media-x" },
+      { slideId: created.id, elementId: "b", mediaId: "media-x" },
+      { slideId: created.id, elementId: "c", mediaId: "media-y" },
+    ]);
+    expect(getOwnedMediaDescriptors).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(getOwnedMediaDescriptors).mock.calls[0]?.[2]).toEqual(["media-x", "media-y"]);
+    expect(vi.mocked(getOwnedMediaDescriptors).mock.calls[0]?.[3]).toEqual({ lock: "key-share" });
+
+    const replayed = await caller().addSlide(input);
+    expect(replayed.id).toBe(created.id);
+    expect(state.mediaReferences).toHaveLength(3);
+    expect(getOwnedMediaDescriptors).toHaveBeenCalledTimes(1);
+  });
+
+  it("shares conversion, undo, redo, and stale-version checks across singular and relational media", async () => {
+    enableV2Writes();
+    const v1 = graphicV1("media-x");
+    const v2 = graphicV2Media([
+      ["a", "media-x"],
+      ["b", "media-x"],
+      ["c", "media-y"],
+      ["empty", null],
+    ]);
+    const state = useFakeDatabase([slide("a", 0, {
+      type: "content",
+      data: v1,
+      imageId: "media-x",
+      timerSeconds: null,
+    })]);
+    await caller().updateSlide({
+      deckId: "deck1",
+      slideId: "a",
+      data: v2,
+      timerSeconds: null,
+      imageId: null,
+      version: 0,
+    });
+    expect(state.slides[0]).toMatchObject({ data: v2, imageId: null, version: 1 });
+    expect(state.mediaReferences).toEqual([
+      { slideId: "a", elementId: "a", mediaId: "media-x" },
+      { slideId: "a", elementId: "b", mediaId: "media-x" },
+      { slideId: "a", elementId: "c", mediaId: "media-y" },
+    ]);
+
+    await caller().updateSlide({
+      deckId: "deck1",
+      slideId: "a",
+      data: v1,
+      timerSeconds: null,
+      imageId: "media-x",
+      graphicConversionUndo: true,
+      version: 1,
+    });
+    expect(state.slides[0]).toMatchObject({ data: v1, imageId: "media-x", version: 2 });
+    expect(state.mediaReferences).toEqual([]);
+
+    await caller().updateSlide({
+      deckId: "deck1",
+      slideId: "a",
+      data: v2,
+      timerSeconds: null,
+      imageId: null,
+      version: 2,
+    });
+    expect(state.slides[0]).toMatchObject({ data: v2, imageId: null, version: 3 });
+    expect(state.mediaReferences).toEqual([
+      { slideId: "a", elementId: "a", mediaId: "media-x" },
+      { slideId: "a", elementId: "b", mediaId: "media-x" },
+      { slideId: "a", elementId: "c", mediaId: "media-y" },
+    ]);
+
+    const beforeStale = businessSnapshot(state);
+    await expect(caller().updateSlide({
+      deckId: "deck1",
+      slideId: "a",
+      data: v2,
+      timerSeconds: null,
+      imageId: null,
+      version: 2,
+    })).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(businessSnapshot(state)).toEqual(beforeStale);
+  });
+
+  it("restores V2 references through single and grouped idempotent paths", async () => {
+    enableV2Writes();
+    const state = useFakeDatabase([]);
+    const data = graphicV2Media([["a", "media-x"], ["b", "media-x"], ["c", "media-y"]]);
+    const input = {
+      deckId: "deck1",
+      structureVersion: 0,
+      position: 0,
+      type: "content" as const,
+      data,
+      timerSeconds: null,
+      speakerNotes: "Private note",
+      imageId: null,
+      operationKey: "op-v2-restore",
+    };
+    const restored = await caller().restoreSlide(input);
+    expect(state.mediaReferences).toEqual([
+      { slideId: restored.id, elementId: "a", mediaId: "media-x" },
+      { slideId: restored.id, elementId: "b", mediaId: "media-x" },
+      { slideId: restored.id, elementId: "c", mediaId: "media-y" },
+    ]);
+    await caller().restoreSlide(input);
+    expect(state.mediaReferences).toHaveLength(3);
+
+    vi.mocked(getOwnedMediaDescriptors).mockClear();
+    const group = await caller().restoreSlides({
+      deckId: "deck1",
+      structureVersion: 1,
+      operationKey: "op-v2-restore-group",
+      slides: [
+        {
+          position: 0,
+          type: "content",
+          data,
+          timerSeconds: null,
+          speakerNotes: null,
+          imageId: null,
+        },
+        {
+          position: 1,
+          type: "content",
+          data,
+          timerSeconds: null,
+          speakerNotes: null,
+          imageId: null,
+        },
+      ],
+    });
+    expect(group.createdSlides.every((row) => row.imageId === null)).toBe(true);
+    expect(state.mediaReferences).toHaveLength(9);
+    expect(getOwnedMediaDescriptors).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(getOwnedMediaDescriptors).mock.calls[0]?.[2]).toEqual(["media-x", "media-y"]);
+  });
+
+  it("rolls back the entire write when any referenced medium is unavailable", async () => {
+    enableV2Writes();
+    const v1 = graphicV1("media-x");
+    const state = useFakeDatabase([slide("a", 0, {
+      type: "content",
+      data: v1,
+      imageId: "media-x",
+      timerSeconds: null,
+    })]);
+    const before = businessSnapshot(state);
+    vi.mocked(getOwnedMediaDescriptors).mockRejectedValueOnce(
+      new MediaServiceError("MEDIA_NOT_FOUND", "Media not found"),
+    );
+    await expect(caller().updateSlide({
+      deckId: "deck1",
+      slideId: "a",
+      data: graphicV2Media([["a", "media-x"], ["b", "media-y"]]),
+      timerSeconds: null,
+      imageId: null,
+      version: 0,
+    })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(businessSnapshot(state)).toEqual(before);
   });
 });

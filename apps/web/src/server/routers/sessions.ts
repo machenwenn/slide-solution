@@ -9,6 +9,13 @@ import {
 } from "@slide-solution/shared";
 import { parseHistoricalSlideRow } from "../../lib/document-v1-adapter";
 import { prisma } from "../db";
+import {
+  readSessionSlideMediaReferences,
+  readSlideMediaReferences,
+  sameSlideMediaReferences,
+  slideMediaAssetIds,
+  slideMediaReferences,
+} from "../graphic-media";
 import { assertGraphicLaunchReady } from "../graphic-writes";
 import { getOwnedMediaDescriptors, MediaServiceError } from "../media/lifecycle";
 import { protectedProcedure, router } from "../trpc";
@@ -77,12 +84,27 @@ export const sessionsRouter = router({
         if (!coherent) {
           throw new TRPCError({ code: "CONFLICT", message: "Slides modified in another tab" });
         }
-        for (const slide of slides) {
-          assertGraphicLaunchReady(parseSlideData(slide.data), slide.imageId);
+        const parsedSlides = slides.map((slide) => ({
+          ...slide,
+          data: parseSlideData(slide.data),
+        }));
+        for (const slide of parsedSlides) {
+          assertGraphicLaunchReady(slide.data, slide.imageId);
         }
-        const imageIds = [...new Set(slides.flatMap((slide) => slide.imageId ? [slide.imageId] : []))];
+        const sourceReferences = await readSlideMediaReferences(
+          tx,
+          parsedSlides.map((slide) => slide.id),
+        );
+        if (parsedSlides.some((slide) => !sameSlideMediaReferences(
+          slideMediaReferences(slide.data),
+          sourceReferences.get(slide.id) ?? [],
+        ))) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "MEDIA_LAUNCH_UNAVAILABLE" });
+        }
+        const imageIds = [...new Set(parsedSlides.flatMap((slide) =>
+          slideMediaAssetIds(slide.data, slide.imageId)))];
         try {
-          await getOwnedMediaDescriptors(tx, ctx.user.id, imageIds);
+          await getOwnedMediaDescriptors(tx, ctx.user.id, imageIds, { lock: "key-share" });
         } catch (error) {
           if (error instanceof MediaServiceError) {
             throw new TRPCError({ code: "BAD_REQUEST", message: "MEDIA_LAUNCH_UNAVAILABLE" });
@@ -113,13 +135,22 @@ export const sessionsRouter = router({
         });
         const captured = await tx.sessionSlide.findMany({
           where: { sessionId: session.id },
-          select: { id: true, imageId: true, mediaId: true },
+          select: { id: true, imageId: true, mediaId: true, data: true },
         });
-        const sourceMediaBySlide = new Map(slides.map((slide) => [slide.id, slide.imageId]));
+        const capturedReferences = await readSessionSlideMediaReferences(tx, session.id);
+        const sourceById = new Map(parsedSlides.map((slide) => [slide.id, slide]));
         if (
-          captured.length !== slides.length ||
-          captured.some((slide) =>
-            slide.imageId !== slide.mediaId || slide.imageId !== sourceMediaBySlide.get(slide.id))
+          captured.length !== parsedSlides.length ||
+          captured.some((slide) => {
+            const source = sourceById.get(slide.id);
+            if (!source || slide.imageId !== slide.mediaId || slide.imageId !== source.imageId) {
+              return true;
+            }
+            const expected = slideMediaReferences(parseSlideData(slide.data));
+            const actual = capturedReferences.get(slide.id) ?? [];
+            return !sameSlideMediaReferences(expected, actual) ||
+              !sameSlideMediaReferences(slideMediaReferences(source.data), actual);
+          })
         ) {
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "MEDIA_SNAPSHOT_INCOMPLETE" });
         }

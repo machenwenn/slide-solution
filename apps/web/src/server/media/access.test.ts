@@ -67,6 +67,9 @@ describe("media read authorization", () => {
     expect(sql).toContain("g.\"currentSlideIndex\" = ss.position");
     expect(sql).toContain("g.phase IN ('show', 'locked', 'reveal')");
     expect(sql).toContain("g.\"hostId\" = ${userId}");
+    expect(sql).toContain("\"SessionSlideMediaReference\" r");
+    expect(sql).toContain("ss.\"sessionId\" = r.\"sessionId\" AND ss.id = r.\"slideId\"");
+    expect(sql.match(/UNION/g)).toHaveLength(2);
     expect(sql).not.toContain("speakerNotes");
   });
 });

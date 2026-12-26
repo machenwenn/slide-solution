@@ -10,12 +10,14 @@ type GraphicTarget = { slideId: string; elementId: string };
 export function useGraphicSelection({
   selectedSlideId,
   writesEnabled,
+  version2WritesEnabled,
   trackOperation,
   onOpenProperties,
   mediaCapabilities,
 }: {
   selectedSlideId: string | null;
   writesEnabled: boolean;
+  version2WritesEnabled: boolean;
   trackOperation: <T>(promise: Promise<T>) => Promise<T | null>;
   onOpenProperties: () => void;
   mediaCapabilities: MediaPickerCapabilities;
@@ -94,6 +96,7 @@ export function useGraphicSelection({
   const context = useMemo<GraphicEditorContextValue>(() => ({
     slideId: selectedSlideId,
     writesEnabled,
+    version2WritesEnabled,
     selectedElementId: selectedGraphicElementId,
     editingElementId: selectedGraphicEditingId,
     selectElement: selectGraphicElement,
@@ -114,6 +117,7 @@ export function useGraphicSelection({
     selectedSlideId,
     selectGraphicElement,
     trackOperation,
+    version2WritesEnabled,
     writesEnabled,
   ]);
 

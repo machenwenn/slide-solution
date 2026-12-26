@@ -10,7 +10,7 @@ function deckId(page: Page): string {
   return id;
 }
 
-test("V2 reads in editor and thumbnails without editing, mutation, or launch", async ({ browser }) => {
+test("V2 reads in editor and thumbnails without editing or mutation", async ({ browser }) => {
   test.setTimeout(120_000);
   const host = await registerHost(browser, "graphic-v2-readers", {
     viewport: { width: 1600, height: 900 },
@@ -77,7 +77,7 @@ test("V2 reads in editor and thumbnails without editing, mutation, or launch", a
       (elements) => elements.map((element) => element.getAttribute("data-element-id")),
     );
     expect(readingIds).toEqual(["title", "text", "image"]);
-    await expect(host.getByText("This graphic uses a newer format. Reading is preserved, but editing and presenting are disabled.", { exact: true })).toBeVisible();
+    await expect(host.getByText("This graphic uses version 2. Reading and presenting are preserved; editing tools are not yet available.", { exact: true })).toBeVisible();
     await expect(host.locator("[data-gesture-id]")).toHaveCount(0);
     await expect(host.getByRole("combobox", { name: "Object to edit" })).toHaveCount(0);
     await expect(host.locator("#speaker-note")).toHaveValue("V2 private note");
@@ -106,9 +106,15 @@ test("V2 reads in editor and thumbnails without editing, mutation, or launch", a
     expect(writes).toEqual([]);
 
     await host.getByRole("button", { name: "Present", exact: true }).click();
-    await expect(host.getByText("This graphic cannot be presented with the current media or format.", { exact: true })).toBeVisible();
-    await expect(host).toHaveURL(new RegExp(`/presentations/${id}$`));
-    expect(await prisma.gameSession.count({ where: { deckId: id } })).toBe(0);
+    await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
+    expect(await prisma.gameSession.count({ where: { deckId: id } })).toBe(1);
+    const session = await prisma.gameSession.findFirstOrThrow({ where: { deckId: id } });
+    const frozen = await prisma.sessionSlide.findUniqueOrThrow({
+      where: { sessionId_id: { sessionId: session.id, id: slide.id } },
+    });
+    expect(frozen.imageId).toBeNull();
+    expect(frozen.mediaId).toBeNull();
+    expect(await prisma.sessionSlideMediaReference.count({ where: { sessionId: session.id } })).toBe(0);
   } finally {
     await prisma.$disconnect();
     await host.context().close();

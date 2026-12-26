@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { convertGraphicV1ToV2 } from "../content-graphic/conversion";
 import { createGraphicPreset } from "../content-graphic/presets";
 import { validateGraphic } from "../content-graphic/schema";
 import { slideDocumentV1Schema } from "../document-v1";
@@ -105,6 +106,32 @@ describe("content graphic integration", () => {
       timerSeconds: 30,
       speakerNotes: null,
       imageId: "legacy-media",
+    }).success).toBe(true);
+  });
+
+  it("launches V2 only with null singular aliases and preserves relational media in the document", () => {
+    const initial = preset("text-image");
+    const image = initial.elements.image;
+    if (image?.kind !== "image") throw new Error("Missing image");
+    const v1 = validateGraphic({
+      ...initial,
+      elements: { ...initial.elements, image: { ...image, assetId: "media-1" } },
+    });
+    const data = contentDataFromGraphic(convertGraphicV1ToV2(v1));
+    expect(data.graphic).toMatchObject({
+      schemaVersion: 2,
+      elements: { image: { assetId: "media-1" } },
+    });
+    expect(contentMediaConcordanceError(data, null)).toBeNull();
+    expect(contentMediaConcordanceError(data, "media-1")).toMatch(/requires Slide.imageId to be null/);
+    expect(contentLaunchError(data, null)).toBeNull();
+    expect(contentLaunchError(data, "media-1")).toBe("media-mismatch");
+    expect(slideDocumentV1Schema.safeParse({
+      id: "slide-v2",
+      data,
+      timerSeconds: null,
+      speakerNotes: null,
+      imageId: null,
     }).success).toBe(true);
   });
 

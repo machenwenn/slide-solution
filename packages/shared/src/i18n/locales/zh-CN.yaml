@@ -95,6 +95,9 @@ editor.graphic_label_image_alt: 本地图片
 editor.graphic_empty_image_allowed: 现在即可创建，之后可按需添加图片。
 editor.graphic_back: 返回
 editor.graphic_convert: 转换为图形
+editor.graphic_convert_v2: 转换为版本 2
+editor.graphic_v2_readonly: 此图形使用版本 2。读取和演示功能保留；编辑工具尚不可用。
+editor.graphic_v2_activation_required: 启用版本 2 图形写入后才能转换此图形。
 editor.graphic_conversion_note: 预览自愿转换。返回不会更改原始内容。
 editor.graphic_conversion_image_incompatible: 现有图片只能通过“图文”模型保留。
 editor.graphic_activation_required: 启用持久媒体存储和图形写入后，才能创建或转换图形幻灯片。

@@ -122,10 +122,14 @@ describe("graphic write activation", () => {
     expect(() => assertGraphicDataWritable(version2, true, true)).not.toThrow();
   });
 
-  it("does not rewrite or present V2 before compatible readers are activated", () => {
+  it("keeps V2 writes closed while allowing compatible reading and explicit conversion undo", () => {
     expect(errorCode(() => assertGraphicTransitionWritable(version2, version2, true, false, false))).toBe("FORBIDDEN");
-    expect(errorCode(() => assertGraphicTransitionWritable(version2, current, true, true, true))).toBe("BAD_REQUEST");
-    expect(errorCode(() => assertGraphicLaunchReadable(version2))).toBe("BAD_REQUEST");
-    expect(errorCode(() => assertGraphicLaunchReady(version2, null))).toBe("BAD_REQUEST");
+    expect(errorCode(() => assertGraphicTransitionWritable(version2, current, true, false, true))).toBe("BAD_REQUEST");
+    expect(() => assertGraphicTransitionWritable(version2, current, true, true, true)).not.toThrow();
+    expect(errorCode(() => assertGraphicTransitionWritable(version2, current, true, true, false))).toBe("FORBIDDEN");
+    expect(errorCode(() => assertGraphicTransitionWritable(version2, legacy, true, true, true))).toBe("BAD_REQUEST");
+    expect(() => assertGraphicLaunchReadable(version2)).not.toThrow();
+    expect(() => assertGraphicLaunchReady(version2, null)).not.toThrow();
+    expect(errorCode(() => assertGraphicLaunchReady(version2, "media-1"))).toBe("BAD_REQUEST");
   });
 });
