@@ -1,0 +1,146 @@
+TAP version 13
+# Subtest: type-only imports are excluded from the runtime graph
+ok 1 - type-only imports are excluded from the runtime graph
+  ---
+  duration_ms: 5.971577
+  type: 'test'
+  ...
+# Subtest: public surfaces never reach Content author modules statically or dynamically
+not ok 2 - public surfaces never reach Content author modules statically or dynamically
+  ---
+  duration_ms: 123.582803
+  type: 'test'
+  location: '/workspace/slide-solution-worktrees/content-rendering-boundaries/scripts/content-rendering-boundaries.test.mjs:131:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    player reaches Content author modules
+    + actual - expected
+
+    + [
+    +   'apps/web/src/components/content-graphic/GraphicPresetPicker.tsx',
+    +   'apps/web/src/components/content-graphic/GraphicPropertiesPanel.tsx',
+    +   'apps/web/src/components/content-graphic/ImagePropertiesPanel.tsx',
+    +   'apps/web/src/components/content-graphic/useGraphicCommit.ts',
+    +   'apps/web/src/components/media-picker/index.ts',
+    +   'apps/web/src/components/media-picker/library-api.ts',
+    +   'apps/web/src/components/media-picker/media-library-grid.tsx',
+    +   'apps/web/src/components/media-picker/media-picker-dialog.tsx',
+    +   'apps/web/src/components/media-picker/utils.ts',
+    +   'apps/web/src/lib/graphic-editing.ts'
+    + ]
+    - []
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+    0: 'apps/web/src/components/content-graphic/GraphicPresetPicker.tsx'
+    1: 'apps/web/src/components/content-graphic/GraphicPropertiesPanel.tsx'
+    2: 'apps/web/src/components/content-graphic/ImagePropertiesPanel.tsx'
+    3: 'apps/web/src/components/content-graphic/useGraphicCommit.ts'
+    4: 'apps/web/src/components/media-picker/index.ts'
+    5: 'apps/web/src/components/media-picker/library-api.ts'
+    6: 'apps/web/src/components/media-picker/media-library-grid.tsx'
+    7: 'apps/web/src/components/media-picker/media-picker-dialog.tsx'
+    8: 'apps/web/src/components/media-picker/utils.ts'
+    9: 'apps/web/src/lib/graphic-editing.ts'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/slide-solution-worktrees/content-rendering-boundaries/scripts/content-rendering-boundaries.test.mjs:135:12)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: the Content reading closure has no draft, properties, media library, overlays, or commands
+not ok 3 - the Content reading closure has no draft, properties, media library, overlays, or commands
+  ---
+  duration_ms: 50.957207
+  type: 'test'
+  location: '/workspace/slide-solution-worktrees/content-rendering-boundaries/scripts/content-rendering-boundaries.test.mjs:139:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+
+    + [
+    +   'apps/web/src/components/content-graphic/GraphicPresetPicker.tsx',
+    +   'apps/web/src/components/content-graphic/GraphicPropertiesPanel.tsx',
+    +   'apps/web/src/components/content-graphic/ImagePropertiesPanel.tsx',
+    +   'apps/web/src/components/content-graphic/useGraphicCommit.ts',
+    +   'apps/web/src/components/media-picker/index.ts',
+    +   'apps/web/src/components/media-picker/library-api.ts',
+    +   'apps/web/src/components/media-picker/media-library-grid.tsx',
+    +   'apps/web/src/components/media-picker/media-picker-dialog.tsx',
+    +   'apps/web/src/components/media-picker/utils.ts',
+    +   'apps/web/src/lib/deck-draft-context.tsx',
+    +   'apps/web/src/lib/deck-draft-store.ts',
+    +   'apps/web/src/lib/editor-commands.ts',
+    +   'apps/web/src/lib/graphic-editing.ts'
+    + ]
+    - []
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual:
+    0: 'apps/web/src/components/content-graphic/GraphicPresetPicker.tsx'
+    1: 'apps/web/src/components/content-graphic/GraphicPropertiesPanel.tsx'
+    2: 'apps/web/src/components/content-graphic/ImagePropertiesPanel.tsx'
+    3: 'apps/web/src/components/content-graphic/useGraphicCommit.ts'
+    4: 'apps/web/src/components/media-picker/index.ts'
+    5: 'apps/web/src/components/media-picker/library-api.ts'
+    6: 'apps/web/src/components/media-picker/media-library-grid.tsx'
+    7: 'apps/web/src/components/media-picker/media-picker-dialog.tsx'
+    8: 'apps/web/src/components/media-picker/utils.ts'
+    9: 'apps/web/src/lib/deck-draft-context.tsx'
+    10: 'apps/web/src/lib/deck-draft-store.ts'
+    11: 'apps/web/src/lib/editor-commands.ts'
+    12: 'apps/web/src/lib/graphic-editing.ts'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/slide-solution-worktrees/content-rendering-boundaries/scripts/content-rendering-boundaries.test.mjs:147:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: the dedicated author entry loads Content editor on demand
+not ok 4 - the dedicated author entry loads Content editor on demand
+  ---
+  duration_ms: 61.911404
+  type: 'test'
+  location: '/workspace/slide-solution-worktrees/content-rendering-boundaries/scripts/content-rendering-boundaries.test.mjs:150:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The expression evaluated to a falsy value:
+
+      assert.ok(graph.modules.includes("apps/web/src/components/slides/content-editor-loader.tsx"))
+
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///workspace/slide-solution-worktrees/content-rendering-boundaries/scripts/content-rendering-boundaries.test.mjs:152:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 1
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 719.787527

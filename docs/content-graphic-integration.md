@@ -41,6 +41,14 @@ A future numeric graphic version above 2 is preserved for reading and receives a
 - Conversion Undo and Redo each restore one complete business snapshot with a null content duration. The store tracks the confirmed graphic state and marks only graphic-to-legacy conversion Undo for the server guard. Data, image identity, notes, and the slide version remain in their existing transactional channels.
 - CI integration and Playwright servers opt into graphic writes with isolated absolute `/tmp` media directories. This is test-only activation; production and local defaults remain disabled.
 
+## Reading and author boundaries
+
+- `components/slides/content.tsx` contains only reading adapters and shared static content. Its import closure excludes the draft store, properties, media library, gesture overlays, and editor commands. Player, projector, host, and thumbnails share this reading path without mounting an editor per surface or tile.
+- `components/slides/editor-index.ts` is an author-only adapter used by the deck editor. Content editor code lives in `content-editor.tsx` and is dynamically imported by `ContentEditorLoader` only when mounted. Question plugins retain their required editor contracts and existing implementations.
+- The loader scopes resolution to the active `slideId` and invalidates late completions. Localized loading and failure messages are available in all four catalogs; Retry reloads the failed author module without changing the draft. Browser evidence covers delayed resolution, rapid slide changes, failure, and Retry.
+- The graphic renderer retains the single logical 1600×900 scale and plan clipping. Classic content retains its independent 1280×720 composition. Surface media URLs still come only from the authorized resolver.
+- Existing question modules still reach the draft store through their editors. This is residual scope, not a claim that every slide registry has been split. The repeatable AST guard and exact-path inventory are preserved in [the rendering-boundary acceptance report](acceptance/content-rendering-boundaries-85899ca.md).
+
 ## Direct editing and properties
 
 - The gesture overlay is mounted only in the deck editor. A fixed portal is clipped to the measured central workspace, while a separate plan layer limits background and unselected targets to the renderer's real displayed rectangle. The active outline and eight resize handles remain usable outside the plan without exposing artwork outside it. Horizontal and vertical scales are converted independently, and resize deltas start at `pointerdown` so off-center grabs do not jump. Pointer and keyboard previews stay in temporary rectangles and reach the store only once on commit. Projector and player never mount the overlay.

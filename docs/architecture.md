@@ -97,21 +97,24 @@ The engine only delegates: `emitResults` → `getSlideHandler(slide.type).buildR
 **Layer 3 — UI components (`apps/web/src/components/slides/<type>.tsx`, registered in its `index.tsx`):**
 
 ```ts
-interface SlideComponents {
-  editor:    ComponentType<{ deckId, slide }>;   // deck editor form
+interface SlideReadingComponents {
   projector: ComponentType<SlideViewProps>;       // big screen
   player:    ComponentType<SlideViewProps>;       // phone (onAnswer)
   host:      ComponentType<SlideViewProps>;       // host console (onAction)
 }
+
+interface SlideComponents extends SlideReadingComponents {
+  editor: ComponentType<{ deckId, slide }>;       // deck editor form
+}
 ```
 
-Slide surfaces (`/presentations/[id]`, `/s/[pin]`, `/play`, `/host/[pin]`) only look up `getSlideComponents(slide.type)` / `getSlideHandler(...)` and render; they contain zero per-type branches.
+Public surfaces look up `getSlideComponents(slide.type)` / `getSlideHandler(...)` and render reading components. The deck editor resolves author components through `components/slides/editor-index.ts`. Content registers only `SlideReadingComponents`; its author entry dynamically imports `content-editor.tsx` when mounted. Other question plugins retain their four-component contracts and existing modules. A complete reading/author split of those question modules is not claimed.
 
 **Adding a slide type (checklist):**
 
 1. `packages/shared/src/slides/<type>.ts` — schemas, payload, pure aggregate, flags, `defaultData`, optional `mask` + action payload schemas; register in `slides/index.ts` (adds it to `SLIDE_TYPES`).
 2. `apps/web/src/server/realtime/slide-handlers/<type>.ts` — `buildResults` (+ optional `hostActions`); register in the handler `index.ts`.
-3. `apps/web/src/components/slides/<type>.tsx` — the four components; register in the component `index.tsx`.
+3. `apps/web/src/components/slides/<type>.tsx` — reading components and the required editor for editable plugins; register in `index.tsx`. Content-style reading-only plugins register their author adapter separately in `editor-index.ts`.
 4. Unit tests for the aggregate / scoring rules and the state-machine flags (Vitest).
 
 No change to `engine.ts`, `socket.ts`, `session-machine.ts`, or any page. The registry contains 11 types: pickanswer, leaderboard, content, poll, wordcloud, opentext, spinner, truefalse, shortanswer, correctorder and matchpairs. Each definition also declares a `category` ("quiz" | "content" | "interactive") used for the deck-editor grouping; quiz-category slides auto-insert a leaderboard after them and are scored with the quiz formula at reveal time (`revealsAnswer` + `revealOnAdvance`).

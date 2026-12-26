@@ -1,0 +1,31 @@
+Base: c8a477b352a7180d2947e4551fbf17a5d5a6f995
+Candidate code: 85899cac3455c596da95c464a399d2ac3ae198ed
+Node: v22.24.0
+pnpm: 12.23.0
+Next.js: 15.5.29
+Playwright: 1.66.0
+
+Passed on the integrated candidate:
+- node --test scripts/content-rendering-boundaries.test.mjs: 4/4
+- pnpm typecheck
+- pnpm i18n:check
+- pnpm lint (standalone final run)
+- pnpm audit:external: 489 files, zero external runtime references
+- semantic naming check against origin/dev
+- pnpm test: 37 script, 324 shared, 436 web
+- pnpm build on exact candidate and exact base
+- Targeted Playwright Chromium: 33/33 in 2.4 minutes
+
+One lint invocation running concurrently with two builds and the full test suite was killed by the operating system with exit 137. The standalone rerun passed without diagnostics.
+
+Browser observation on the integrated candidate:
+- Join to first visible graphic: 108 ms (single local run)
+- JavaScript resources before/after: 14/14
+- Transfer bytes before/after: 311263/311263
+- Last JavaScript response end: 58.7 ms
+- First graphic sample: 277.6 ms, containing Presentation titleSupporting subtitle
+- Player/projector Content author chunks: none
+- Editor delayed-chunk stale-render protection, localized failure, and Retry: passed
+
+/play gzip: 309966 -> 300088 bytes (-9878, -3.19%)
+Raw evidence is preserved beside this summary in JSON, Markdown, and TXT files.
