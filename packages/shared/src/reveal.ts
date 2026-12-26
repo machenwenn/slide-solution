@@ -14,12 +14,13 @@ import {
 // partial or excessive answer scores 0. Legacy single payloads (optionIndex)
 // are normalized through selectedIndexesOf, so old answers score as before.
 
-export interface PickAnswerAnswerRecord {
-  participantId: string;
-  /** Legacy single selection; see selectedIndexesOf(). */
+export interface PickAnswerSelection {
   optionIndex?: number;
-  /** Multi-selection chosen by the player. */
   optionIndexes?: number[];
+}
+
+export interface PickAnswerAnswerRecord extends PickAnswerSelection {
+  participantId: string;
   receivedAt: number;
 }
 
@@ -36,17 +37,23 @@ function sameIndexSet(a: number[], b: number[]): boolean {
   return uniqueA.length === setB.size && uniqueA.every((x) => setB.has(x));
 }
 
+export function isPickAnswerCorrect(
+  answer: PickAnswerSelection,
+  data: PickAnswerSlideData,
+): boolean {
+  return sameIndexSet(selectedIndexesOf(answer), correctIndexesOf(data));
+}
+
 export function computePickAnswerReveal(args: {
   answers: PickAnswerAnswerRecord[];
   data: PickAnswerSlideData;
   slideShownAt: number;
   timerSeconds: number | null;
 }): PickAnswerReveal {
-  const correct = correctIndexesOf(args.data);
   const points: Record<string, number> = {};
   for (const a of args.answers) {
     points[a.participantId] = computeQuizScore({
-      isCorrect: sameIndexSet(selectedIndexesOf(a), correct),
+      isCorrect: isPickAnswerCorrect(a, args.data),
       answeredAt: a.receivedAt,
       slideShownAt: args.slideShownAt,
       timerSeconds: args.timerSeconds,

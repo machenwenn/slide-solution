@@ -172,6 +172,20 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
   const phase = PHASES.includes(session.phase as SessionPhase)
     ? (session.phase as SessionPhase)
     : "lobby";
+  const currentSlide = session.currentSlideIndex === null ? null : slides[session.currentSlideIndex] ?? null;
+  const persistedSlideShownAt = session.slideShownAt?.getTime() ?? null;
+  const slideShownAt = persistedSlideShownAt ?? (
+    session.phaseEndsAt && currentSlide?.timerSeconds
+      ? session.phaseEndsAt.getTime() - currentSlide.timerSeconds * 1000
+      : null
+  );
+  if (
+    currentSlide?.timerSeconds &&
+    slideShownAt === null &&
+    (phase === "show" || phase === "locked" || phase === "reveal")
+  ) {
+    console.warn(`[realtime] scoring time origin is uncertain for session ${session.id}`);
+  }
   const room: RoomRuntime = {
     pin: session.pin,
     sessionId: session.id,
@@ -187,7 +201,7 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     startedAt: session.startedAt ? session.startedAt.getTime() : null,
     participants: new Map(),
     answers: new Map(),
-    slideShownAt: null,
+    slideShownAt,
     timerHandle: null,
     slideState: {},
     reactions: emptyReactionCounts(),

@@ -97,6 +97,7 @@ async function makeRoom(): Promise<RoomRuntime> {
     phase: "show",
     currentSlideIndex: 0,
     phaseEndsAt: null,
+    slideShownAt: new Date(),
     startedAt: new Date(),
     endedAt: null,
     hostId: "user1",
