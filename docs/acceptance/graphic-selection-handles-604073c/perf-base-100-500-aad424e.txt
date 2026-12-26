@@ -1,0 +1,32 @@
+
+== 100 slides ==
+  editor load:        266 ms
+  typing -> input:    72 ms
+  typing -> preview:  6 ms
+  20-keystroke burst: 572 ms, 1 write request(s)
+  move round-trip:    62 ms
+  undo round-trip:    114 ms
+  JS heap:            23 MiB
+  long tasks:         0 (0 ms total)
+PASS  100 slides: editor loads  -> 266 ms
+PASS  100 slides: typing stays interactive  -> 72 ms
+PASS  100 slides: burst writes are debounced  -> 1
+PASS  100 slides: move completes  -> 62 ms
+PASS  100 slides: undo completes  -> 114 ms
+
+== 500 slides ==
+  editor load:        354 ms
+  typing -> input:    110 ms
+  typing -> preview:  8 ms
+  20-keystroke burst: 814 ms, 1 write request(s)
+  move round-trip:    126 ms
+  undo round-trip:    214 ms
+  JS heap:            43 MiB
+  long tasks:         0 (0 ms total)
+PASS  500 slides: editor loads  -> 354 ms
+PASS  500 slides: typing stays interactive  -> 110 ms
+PASS  500 slides: burst writes are debounced  -> 1
+PASS  500 slides: move completes  -> 126 ms
+PASS  500 slides: undo completes  -> 214 ms
+
+10/10 checks passed
