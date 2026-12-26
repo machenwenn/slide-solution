@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import {
   contentDataFromGraphic,
-  contentGraphic,
+  type contentGraphic,
   currentGraphicDocument,
   slideDataSchema,
   type ContentSlideData,
@@ -10,14 +10,14 @@ import { useDeckDraft } from "@/lib/deck-draft-context";
 import { useSlideEditor } from "@/components/slides/editor";
 import type { EditorSlide } from "@/components/slides/types";
 
-type GraphicContentV1 = contentGraphic.GraphicContentV1;
+type GraphicContentDocument = contentGraphic.GraphicContentDocument;
 
 export function useGraphicCommit(deckId: string, slide: EditorSlide) {
   const editor = useSlideEditor(deckId, slide);
   const { store, history } = useDeckDraft();
   const data = editor.data as ContentSlideData;
   const commit = useCallback((
-    next: GraphicContentV1,
+    next: GraphicContentDocument,
     historyFields: readonly string[],
     isolated = true,
     imageId?: string | null,
@@ -27,13 +27,15 @@ export function useGraphicCommit(deckId: string, slide: EditorSlide) {
     let nextData: ContentSlideData;
     let graphicValid = true;
     try {
-      nextData = contentDataFromGraphic(contentGraphic.validateGraphic(next));
+      nextData = contentDataFromGraphic(next);
     } catch {
       nextData = { ...base, graphic: next } as ContentSlideData;
       graphicValid = false;
     }
     const valid = graphicValid && slideDataSchema.safeParse(nextData).success;
-    const nextImageId = imageId === undefined ? current?.imageId ?? slide.imageId : imageId;
+    const nextImageId = next.schemaVersion === 2
+      ? null
+      : imageId === undefined ? current?.imageId ?? slide.imageId : imageId;
     if (isolated) history.closeGroup();
     store.setSlideData(
       slide.id,

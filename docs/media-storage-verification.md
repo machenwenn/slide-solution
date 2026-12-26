@@ -100,6 +100,14 @@ implemented and recorded in [the image-picker acceptance report](acceptance/imag
 The historical service-smoke results above remain useful lower-level evidence,
 not a description of current totals or the current UI.
 
+## Graphic V2 frozen relations — local candidate evidence
+
+Candidate production code `afb7564836b11b3e80b4d21ce46104dfe290b326` was verified on native PostgreSQL with disposable databases and temporary storage. All 23 migrations applied to an empty database, the schema diff reported `No difference detected`, and the real V2 smoke completed 37 checks with `Graphic V2 media smoke passed`. The post-smoke concordance report returned zero for every count. Raw logs are preserved beside [the V2 frozen-media acceptance report](acceptance/graphic-v2-media-history-afb7564.md).
+
+The same candidate passed `pnpm typecheck`, `pnpm lint`, `pnpm i18n:check`, `pnpm audit:external`, `pnpm build`, and `pnpm test` with 37 script, 325 shared, and 455 web tests. Two targeted Chromium specs passed against the exact-code production build. They covered V1→V2 conversion, exact Undo/Redo identities and aliases, three references over two distinct media, one empty zone, grouped metadata reads, projector rendering, and frozen reads after deck deletion. The final capture was visually inspected at `test-results/content-graphic-acceptance/v2-media/projector-multi.png`; it shows three large photo zones, with the left and middle sharing one image and the right using the other.
+
+The exact-base bundle comparison against `470317ea2aff64ed132102353248554b0253eba4` measured `/play` gzip at 300,232 → 300,603 bytes (+371 B, +0.12%), below the experimental warning threshold. These are local candidate results, not a GitHub Actions, production, physical-device, or operations-activation claim.
+
 ## Operations-owned activation checks still required
 
 - The operations owner must attest a persistent volume, provision permissions,

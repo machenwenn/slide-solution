@@ -5,6 +5,7 @@ import type { MediaPickerCapabilities } from "@/components/media-picker/types";
 export interface GraphicEditorContextValue {
   readonly slideId: string | null;
   readonly writesEnabled: boolean;
+  readonly version2WritesEnabled: boolean;
   readonly selectedElementId: string | null;
   readonly editingElementId: string | null;
   readonly selectElement: (id: string | null) => void;

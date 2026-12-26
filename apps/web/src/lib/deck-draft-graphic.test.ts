@@ -263,4 +263,59 @@ describe("graphic draft persistence", () => {
     expect(history.redoDepth).toBe(1);
     unsubscribe();
   });
+
+  it("undoes and redoes V1 to V2 conversion with exact IDs and media aliases", async () => {
+    const initialData = withAsset("media-1");
+    const { store, updateSlide } = setup({
+      data: initialData,
+      timerSeconds: 45,
+      speakerNotes: "Private note",
+      imageId: "media-1",
+    });
+    const history = new CommandHistory(createStoreApplier(store));
+    const unsubscribe = store.onBusinessChange((change) => history.handle(change));
+    const current = currentGraphic(initialData.graphic);
+    if (!current) throw new Error("Missing V1 fixture");
+    const converted = contentGraphic.convertGraphicV1ToV2(current);
+    const convertedData = contentDataFromGraphic(converted);
+
+    history.closeGroup();
+    store.setSlideData("slide", convertedData, null, true, "", null, ["graphic:conversion"]);
+    history.closeGroup();
+    await store.flushAll();
+    expect(updateSlide.mock.calls[0]?.[0]).toMatchObject({
+      data: convertedData,
+      imageId: null,
+      graphicConversionUndo: false,
+    });
+
+    await history.undo();
+    await store.flushAll();
+    expect(store.getSnapshot().slides.slide).toMatchObject({
+      data: initialData,
+      imageId: "media-1",
+      speakerNotes: "Private note",
+      timerSeconds: null,
+    });
+    expect(updateSlide.mock.calls[1]?.[0]).toMatchObject({
+      data: initialData,
+      imageId: "media-1",
+      graphicConversionUndo: true,
+    });
+
+    await history.redo();
+    await store.flushAll();
+    expect(store.getSnapshot().slides.slide).toMatchObject({
+      data: convertedData,
+      imageId: null,
+      speakerNotes: "Private note",
+    });
+    expect(updateSlide.mock.calls[2]?.[0]).toMatchObject({
+      data: convertedData,
+      imageId: null,
+      graphicConversionUndo: false,
+    });
+    expect(Object.keys(converted.elements)).toEqual(Object.keys(current.elements));
+    unsubscribe();
+  });
 });

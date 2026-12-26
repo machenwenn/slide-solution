@@ -71,6 +71,7 @@ deleted during consolidation. Current test totals and CI status live in
 | [Graphic document contract](acceptance/graphic-document-contract-8f2bc1b.md) | Exclusive V1/V2 readers, JSON fixtures, conversion and compatibility proofs, closed write guards, and bundle comparison. |
 | [Content rendering boundaries](acceptance/content-rendering-boundaries-85899ca.md) | Content-only reading/author isolation, AST import inventory, delayed-chunk browser proofs, 33 Chromium scenarios, and exact-base bundle measurements. |
 | [Graphic V2 surface readers](acceptance/graphic-v2-surface-readers-470317e.md) | Four-surface V2 reading, accessible/paint orders, center rotation, read-only editor and thumbnails, 16:9/4:3 captures, and closed write/launch guards. |
+| [Graphic V2 frozen media and history](acceptance/graphic-v2-media-history-afb7564.md) | Additive per-element relations, exact conversion Undo/Redo, grouped launch reads, session-scoped authorization, real PostgreSQL smoke, fresh Chromium, and exact-base bundle evidence. |
 
 ## Writing and naming rules
 

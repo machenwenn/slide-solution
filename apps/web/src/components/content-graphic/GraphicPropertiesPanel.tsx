@@ -256,12 +256,34 @@ export function GraphicPropertiesPanel({
   const graphic = data.graphic?.schemaVersion === 1 ? data.graphic as GraphicContentV1 : null;
   const selected = editor.selectedElementId ? graphic?.elements[editor.selectedElementId] : undefined;
   const disabled = !editor.writesEnabled;
+  if (data.graphic?.schemaVersion === 2) {
+    return <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_v2_readonly")}</p>;
+  }
   if (data.graphic !== undefined && !graphic) {
     return <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_unsupported")}</p>;
   }
   if (!graphic) return null;
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2 border-b border-line pb-4">
+        <Button
+          type="button"
+          variant="outline"
+          data-convert-graphic-v2
+          disabled={!editor.version2WritesEnabled}
+          onClick={() => commit(
+            contentGraphic.convertGraphicV1ToV2(graphic),
+            ["graphic:conversion"],
+            true,
+            null,
+          )}
+        >
+          {t("editor.graphic_convert_v2")}
+        </Button>
+        {!editor.version2WritesEnabled && (
+          <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_v2_activation_required")}</p>
+        )}
+      </div>
       {disabled && <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_readonly")}</p>}
       {!currentGraphic(data.graphic) && <p role="alert" className="text-sm text-danger">{t("editor.graphic_invalid")}</p>}
       <label className="flex flex-col gap-1 text-sm">

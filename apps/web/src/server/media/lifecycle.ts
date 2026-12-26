@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 
 export interface MediaDescriptor {
   readonly assetId: string;
@@ -128,13 +128,21 @@ export async function getOwnedMediaDescriptors(
   tx: Prisma.TransactionClient,
   ownerId: string,
   assetIds: readonly string[],
+  options: { readonly lock?: "key-share" } = {},
 ): Promise<Map<string, MediaDescriptor>> {
   const uniqueIds = [...new Set(assetIds)];
   if (uniqueIds.length === 0) return new Map();
-  const records = await tx.media.findMany({
-    where: { id: { in: uniqueIds }, ownerId },
-    select: mediaRecordSelect,
-  });
+  const records = options.lock === "key-share"
+    ? await tx.$queryRaw<MediaRecord[]>`
+        SELECT m.id, m."ownerId", m."storageKey", m.width, m.height, m.mime, m.size, m.state
+        FROM "Media" m
+        WHERE m."ownerId" = ${ownerId} AND m.id IN (${Prisma.join(uniqueIds)})
+        FOR KEY SHARE
+      `
+    : await tx.media.findMany({
+        where: { id: { in: uniqueIds }, ownerId },
+        select: mediaRecordSelect,
+      });
   return toOwnedMediaDescriptors(records, ownerId, uniqueIds);
 }
 
@@ -142,17 +150,23 @@ export interface OrphanedSessionMediaReference {
   readonly sessionId: string;
   readonly slideId: string;
   readonly imageId: string;
+  readonly elementId: string | null;
 }
 
 export async function listOrphanedSessionMediaReferences(
   tx: Prisma.TransactionClient,
 ): Promise<OrphanedSessionMediaReference[]> {
   return tx.$queryRaw<OrphanedSessionMediaReference[]>`
-    SELECT ss."sessionId", ss.id AS "slideId", ss."imageId"
+    SELECT ss."sessionId", ss.id AS "slideId", ss."imageId", NULL::text AS "elementId"
     FROM "SessionSlide" ss
     LEFT JOIN "Media" m ON m.id = ss."mediaId"
     WHERE ss."imageId" IS NOT NULL AND m.id IS NULL
-    ORDER BY ss."sessionId", ss.position, ss.id
+    UNION
+    SELECT r."sessionId", r."slideId", r."mediaId" AS "imageId", r."elementId"
+    FROM "SessionSlideMediaReference" r
+    LEFT JOIN "Media" m ON m.id = r."mediaId"
+    WHERE m.id IS NULL
+    ORDER BY "sessionId", "slideId", "elementId"
   `;
 }
 
@@ -182,8 +196,14 @@ export async function listMediaMetadataInventory(
       m.size,
       m.state,
       (m."storageKey" IS NOT NULL AND btrim(m."storageKey") <> '') AS "hasStorageKey",
-      (SELECT COUNT(*)::int FROM "Slide" s WHERE s."imageId" = m.id) AS "slideReferences",
-      (SELECT COUNT(*)::int FROM "SessionSlide" ss WHERE ss."mediaId" = m.id) AS "sessionReferences"
+      (
+        (SELECT COUNT(*)::int FROM "Slide" s WHERE s."imageId" = m.id) +
+        (SELECT COUNT(*)::int FROM "SlideMediaReference" r WHERE r."mediaId" = m.id)
+      ) AS "slideReferences",
+      (
+        (SELECT COUNT(*)::int FROM "SessionSlide" ss WHERE ss."mediaId" = m.id) +
+        (SELECT COUNT(*)::int FROM "SessionSlideMediaReference" r WHERE r."mediaId" = m.id)
+      ) AS "sessionReferences"
     FROM "Media" m
     ORDER BY m.id
   `;

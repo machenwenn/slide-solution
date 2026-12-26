@@ -34,11 +34,16 @@ import { persistSlideOrder } from "../deck-order-persistence";
 import {
   assertGraphicDataWritable,
   assertGraphicTransitionWritable,
+  contentGraphicV2WritesEnabled,
   graphicWritesEnabled,
 } from "../graphic-writes";
+import {
+  slideMediaAssetIds,
+  syncSlideMediaReferences,
+} from "../graphic-media";
 import { getMediaConfig } from "../media/config";
 import { getMediaLibraryCapabilities } from "../media/library/capabilities";
-import { getOwnedMediaDescriptor, MediaServiceError } from "../media/lifecycle";
+import { getOwnedMediaDescriptors, MediaServiceError } from "../media/lifecycle";
 import { protectedProcedure, router } from "../trpc";
 
 const idSchema = z.object({ id: opaqueIdSchema });
@@ -212,19 +217,30 @@ async function claimStructureVersion(
   return expected + 1;
 }
 
-async function assertMediaRights(
+async function assertMediaRightsForSlides(
   tx: Prisma.TransactionClient,
   ownerId: string,
-  imageId: string,
+  slides: readonly { readonly data: SlideData; readonly imageId: string | null }[],
 ): Promise<void> {
+  const assetIds = [...new Set(slides.flatMap((slide) =>
+    slideMediaAssetIds(slide.data, slide.imageId)))];
   try {
-    await getOwnedMediaDescriptor(tx, ownerId, imageId);
+    await getOwnedMediaDescriptors(tx, ownerId, assetIds, { lock: "key-share" });
   } catch (error) {
     if (error instanceof MediaServiceError) {
       throw new TRPCError({ code: "FORBIDDEN", message: "Media is not available to this owner" });
     }
     throw error;
   }
+}
+
+async function assertMediaRights(
+  tx: Prisma.TransactionClient,
+  ownerId: string,
+  data: SlideData,
+  imageId: string | null,
+): Promise<void> {
+  return assertMediaRightsForSlides(tx, ownerId, [{ data, imageId }]);
 }
 
 function assertMediaConcordance(data: SlideData, imageId: string | null): void {
@@ -271,6 +287,7 @@ export const decksRouter = router({
     return {
       ...deck,
       graphicWritesEnabled: graphicWritesEnabled(),
+      graphicV2WritesEnabled: contentGraphicV2WritesEnabled(),
       mediaCapabilities: getMediaLibraryCapabilities(getMediaConfig()),
       slides: deck.slides.map((s) => ({ ...s, data: parseSlideData(s.data) })),
     };
@@ -348,7 +365,7 @@ export const decksRouter = router({
         );
         const count = await tx.slide.count({ where: { deckId: deck.id } });
         const timerSeconds = effectiveSlideTimer(input.type, null);
-        if (input.imageId) await assertMediaRights(tx, ctx.user.id, input.imageId);
+        await assertMediaRights(tx, ctx.user.id, initialData, input.imageId ?? null);
         const slide = await tx.slide.create({
           data: {
             deckId: deck.id,
@@ -359,6 +376,7 @@ export const decksRouter = router({
             timerSeconds,
           },
         });
+        await syncSlideMediaReferences(tx, slide.id, initialData);
         // Every quiz-category slide (scored question type) automatically gets a
         // leaderboard slide right after it in the panel (the user can freely
         // delete it or add more).
@@ -409,10 +427,22 @@ export const decksRouter = router({
     .mutation(async ({ ctx, input }) => {
       const deck = await ownedDeck(ctx.user.id, input.deckId);
       return prisma.$transaction(async (tx) => {
-        const slide = await tx.slide.findUnique({
-          where: { id: input.slideId },
-        });
-        if (!slide || slide.deckId !== deck.id) {
+        const rows = await tx.$queryRaw<{
+          id: string;
+          deckId: string;
+          type: string;
+          data: unknown;
+          imageId: string | null;
+          timerSeconds: number | null;
+          version: number;
+        }[]>`
+          SELECT id, "deckId", type, data, "imageId", "timerSeconds", version
+          FROM "Slide"
+          WHERE id = ${input.slideId} AND "deckId" = ${deck.id}
+          FOR UPDATE
+        `;
+        const slide = rows[0];
+        if (!slide) {
           throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
         }
         if (slide.type !== input.data.type) {
@@ -429,13 +459,13 @@ export const decksRouter = router({
         );
         const imageId = input.imageId === undefined ? slide.imageId : input.imageId;
         assertMediaConcordance(input.data, imageId);
-        if (imageId) await assertMediaRights(tx, ctx.user.id, imageId);
+        await assertMediaRights(tx, ctx.user.id, input.data, imageId);
         if (hasSlideTimer(slide.type) && input.timerSeconds == null) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
         }
         const timerSeconds = effectiveSlideTimer(slide.type, input.timerSeconds ?? null);
         try {
-          return await tx.slide.update({
+          const updated = await tx.slide.update({
             where: { id: slide.id, deckId: deck.id, version: input.version },
             data: {
               data: input.data,
@@ -444,6 +474,8 @@ export const decksRouter = router({
               version: { increment: 1 },
             },
           });
+          await syncSlideMediaReferences(tx, slide.id, input.data);
+          return updated;
         } catch (error) {
           conflictOnStaleWrite(error);
         }
@@ -538,13 +570,13 @@ export const decksRouter = router({
           if (!first) throw new TRPCError({ code: "CONFLICT", message: "Replayed restore is gone" });
           return first;
         }
-        if (input.imageId) await assertMediaRights(tx, ctx.user.id, input.imageId);
         const newVersion = await claimStructureVersion(
           tx,
           deck.id,
           ctx.user.id,
           input.structureVersion,
         );
+        await assertMediaRights(tx, ctx.user.id, input.data, input.imageId ?? null);
         const existing = await tx.slide.findMany({
           where: { deckId: deck.id },
           orderBy: { position: "asc" },
@@ -561,6 +593,7 @@ export const decksRouter = router({
             imageId: input.imageId ?? null,
           },
         });
+        await syncSlideMediaReferences(tx, created.id, input.data);
         const order = insertSlideOrder(
           existing.map((slide) => slide.id),
           created.id,
@@ -690,14 +723,19 @@ export const decksRouter = router({
             structureVersion: claim.replayed.structureVersion,
           };
         }
-        for (const member of input.slides) {
-          if (member.imageId) await assertMediaRights(tx, ctx.user.id, member.imageId);
-        }
         const newVersion = await claimStructureVersion(
           tx,
           deck.id,
           ctx.user.id,
           input.structureVersion,
+        );
+        await assertMediaRightsForSlides(
+          tx,
+          ctx.user.id,
+          input.slides.map((member) => ({
+            data: member.data,
+            imageId: member.imageId ?? null,
+          })),
         );
         const existing = await tx.slide.findMany({
           where: { deckId: deck.id },
@@ -721,6 +759,7 @@ export const decksRouter = router({
               imageId: m.imageId ?? null,
             },
           });
+          await syncSlideMediaReferences(tx, created.id, m.data);
           createdIds[index] = created.id;
           createdRows.push({ id: created.id, position: created.position });
         }

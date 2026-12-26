@@ -95,6 +95,9 @@ editor.graphic_label_image_alt: Image locale
 editor.graphic_empty_image_allowed: Créez maintenant et ajoutez une image plus tard si nécessaire.
 editor.graphic_back: Retour
 editor.graphic_convert: Convertir en graphique
+editor.graphic_convert_v2: Convertir en version 2
+editor.graphic_v2_readonly: Ce graphique utilise la version 2. La lecture et la présentation sont conservées ; les outils d’édition ne sont pas encore disponibles.
+editor.graphic_v2_activation_required: Activez les écritures graphiques version 2 pour convertir ce graphique.
 editor.graphic_conversion_note: Prévisualisez une conversion volontaire. Retour laisse l’original inchangé.
 editor.graphic_conversion_image_incompatible: Une image existante ne peut être conservée qu’avec Texte et image.
 editor.graphic_activation_required: Activez le stockage persistant et les écritures graphiques pour créer ou convertir des diapositives.

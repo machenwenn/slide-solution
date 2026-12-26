@@ -81,6 +81,7 @@ function DeckEditorInner({
     version: number;
     structureVersion: number;
     graphicWritesEnabled: boolean;
+    graphicV2WritesEnabled: boolean;
     mediaCapabilities: MediaPickerCapabilities;
     slides: unknown[];
   };
@@ -215,6 +216,7 @@ function DeckEditorInner({
   } = useGraphicSelection({
     selectedSlideId,
     writesEnabled: serverDeck.graphicWritesEnabled,
+    version2WritesEnabled: serverDeck.graphicV2WritesEnabled,
     trackOperation: trackStructural,
     onOpenProperties: openGraphicProperties,
     mediaCapabilities: serverDeck.mediaCapabilities,

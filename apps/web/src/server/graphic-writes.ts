@@ -2,7 +2,6 @@ import { isAbsolute } from "node:path";
 import { TRPCError } from "@trpc/server";
 import {
   contentLaunchError,
-  currentGraphic,
   currentGraphicDocument,
   parseSlideData,
   type SlideData,
@@ -63,7 +62,8 @@ export function assertGraphicTransitionWritable(
       const nextGraphic = next.type === "content" && next.graphic !== undefined
         ? currentGraphicDocument(next.graphic)
         : null;
-      if (nextGraphic?.schemaVersion !== 2) {
+      const conversionUndo = graphicConversionUndo && nextGraphic?.schemaVersion === 1;
+      if (nextGraphic?.schemaVersion !== 2 && !conversionUndo) {
         throw new TRPCError({
           code: "BAD_REQUEST",
           message: "GraphicContentV2 history restoration is not active",
@@ -86,7 +86,7 @@ export function assertGraphicTransitionWritable(
 }
 
 export function assertGraphicLaunchReadable(data: SlideData): void {
-  if (data.type === "content" && data.graphic !== undefined && !currentGraphic(data.graphic)) {
+  if (data.type === "content" && data.graphic !== undefined && !currentGraphicDocument(data.graphic)) {
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: "Unsupported graphic schema versions cannot be presented",

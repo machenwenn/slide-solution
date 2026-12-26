@@ -229,7 +229,10 @@ export function contentLaunchError(
 ): "media-mismatch" | "unsupported" | null {
   if (data.graphic === undefined) return null;
   const graphic = currentGraphicDocument(data.graphic);
-  if (!graphic || graphic.schemaVersion === 2) return "unsupported";
+  if (!graphic) return "unsupported";
+  if (graphic.schemaVersion === 2) {
+    return imageId === null ? null : "media-mismatch";
+  }
   const assetId = graphicAssetId(graphic);
   return assetId === imageId ? null : "media-mismatch";
 }

@@ -1,0 +1,83 @@
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Prisma schema loaded from prisma/schema.prisma
+Datasource "db": PostgreSQL database "slide_solution_v2_acceptance", schema "public" at "127.0.0.1:5432"
+
+23 migrations found in prisma/migrations
+
+Applying migration `20261129172524_init`
+Applying migration `20261129202810_add_game_session_phase_columns`
+Applying migration `20261208170000_pin_active_partial_unique_and_session_ban`
+Applying migration `20261209190000_drop_session_ban`
+Applying migration `20261210120000_session_staleness_and_phase_ends_at`
+Applying migration `20261212001010_participant_kicked_at`
+Applying migration `20261213000000_participant_rejoin_audit`
+Applying migration `20261215000000_game_session_host_id`
+Applying migration `20261218000000_reaction`
+Applying migration `20261220000000_session_slides`
+Applying migration `20261220010000_slide_duration`
+Applying migration `20261221000000_rename_quiz_to_pickanswer`
+Applying migration `20261222000000_user_display_name`
+Applying migration `20261223000000_speaker_notes`
+Applying migration `20261223010000_entity_versions`
+Applying migration `20261223020000_deck_structure_version`
+Applying migration `20261223030000_structural_operation_registry`
+Applying migration `20261223040000_media_ownership_and_session_retention`
+Applying migration `20261223050000_media_import_operations`
+Applying migration `20261225220000_recoverable_scoring`
+Applying migration `20261225230000_media_import_reservations`
+Applying migration `20261226000000_host_auth_revocation`
+Applying migration `20261226190000_graphic_v2_media_references`
+
+The following migration(s) have been applied:
+
+migrations/
+  └─ 20261129172524_init/
+    └─ migration.sql
+  └─ 20261129202810_add_game_session_phase_columns/
+    └─ migration.sql
+  └─ 20261208170000_pin_active_partial_unique_and_session_ban/
+    └─ migration.sql
+  └─ 20261209190000_drop_session_ban/
+    └─ migration.sql
+  └─ 20261210120000_session_staleness_and_phase_ends_at/
+    └─ migration.sql
+  └─ 20261212001010_participant_kicked_at/
+    └─ migration.sql
+  └─ 20261213000000_participant_rejoin_audit/
+    └─ migration.sql
+  └─ 20261215000000_game_session_host_id/
+    └─ migration.sql
+  └─ 20261218000000_reaction/
+    └─ migration.sql
+  └─ 20261220000000_session_slides/
+    └─ migration.sql
+  └─ 20261220010000_slide_duration/
+    └─ migration.sql
+  └─ 20261221000000_rename_quiz_to_pickanswer/
+    └─ migration.sql
+  └─ 20261222000000_user_display_name/
+    └─ migration.sql
+  └─ 20261223000000_speaker_notes/
+    └─ migration.sql
+  └─ 20261223010000_entity_versions/
+    └─ migration.sql
+  └─ 20261223020000_deck_structure_version/
+    └─ migration.sql
+  └─ 20261223030000_structural_operation_registry/
+    └─ migration.sql
+  └─ 20261223040000_media_ownership_and_session_retention/
+    └─ migration.sql
+  └─ 20261223050000_media_import_operations/
+    └─ migration.sql
+  └─ 20261225220000_recoverable_scoring/
+    └─ migration.sql
+  └─ 20261225230000_media_import_reservations/
+    └─ migration.sql
+  └─ 20261226000000_host_auth_revocation/
+    └─ migration.sql
+  └─ 20261226190000_graphic_v2_media_references/
+    └─ migration.sql
+
+All migrations have been successfully applied.

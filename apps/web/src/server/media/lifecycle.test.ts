@@ -14,6 +14,13 @@ const migration = readFileSync(
   ),
   "utf8",
 );
+const graphicMediaMigration = readFileSync(
+  new URL(
+    "../../../../../prisma/migrations/20261226190000_graphic_v2_media_references/migration.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
 
 function expectMediaCode(action: () => unknown, code: string): void {
   try {
@@ -55,6 +62,21 @@ describe("media ownership migration", () => {
     expect(migration).toContain("Media content and ownership are immutable");
     expect(migration).toContain('OR NEW."storageKey" IS DISTINCT FROM OLD."storageKey"');
     expect(migration).toContain('OR NEW."ownerId" IS DISTINCT FROM OLD."ownerId"');
+  });
+});
+
+describe("graphic multi-media migration", () => {
+  it("adds compound references with restricted media deletion and frozen copies", () => {
+    expect(graphicMediaMigration).toContain('CREATE TABLE "SlideMediaReference"');
+    expect(graphicMediaMigration).toContain('CREATE TABLE "SessionSlideMediaReference"');
+    expect(graphicMediaMigration).toContain('PRIMARY KEY ("slideId", "elementId")');
+    expect(graphicMediaMigration).toContain('PRIMARY KEY ("sessionId", "slideId", "elementId")');
+    expect(graphicMediaMigration).toMatch(/"SlideMediaReference_mediaId_fkey"[\s\S]*?ON DELETE RESTRICT/);
+    expect(graphicMediaMigration).toMatch(/"SessionSlideMediaReference_mediaId_fkey"[\s\S]*?ON DELETE RESTRICT/);
+    expect(graphicMediaMigration).toContain('INSERT INTO "SessionSlideMediaReference"');
+    expect(graphicMediaMigration).toContain('JOIN "Slide" s ON s.id = r."slideId"');
+    expect(graphicMediaMigration).not.toMatch(/UPDATE\s+"Slide"[\s\S]*?schemaVersion/i);
+    expect(graphicMediaMigration).not.toMatch(/DELETE\s+FROM\s+"(Media|SessionSlide|Slide|GameSession)"/i);
   });
 });
 
@@ -135,5 +157,28 @@ describe("media descriptors", () => {
     }));
     await expect(getOwnedMediaDescriptors(tx, "user-1", [])).resolves.toEqual(new Map());
     expect(findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses one grouped key-share read when a write must exclude media deletion", async () => {
+    const findMany = vi.fn();
+    let sql = "";
+    const queryRaw = vi.fn((strings: TemplateStringsArray) => {
+      sql = strings.join(" ");
+      return Promise.resolve([readyMedia]);
+    });
+    const tx = {
+      media: { findMany },
+      $queryRaw: queryRaw,
+    } as unknown as Parameters<typeof getOwnedMediaDescriptors>[0];
+    const descriptors = await getOwnedMediaDescriptors(
+      tx,
+      "user-1",
+      ["media-1", "media-1"],
+      { lock: "key-share" },
+    );
+    expect(descriptors.get("media-1")?.assetId).toBe("media-1");
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    expect(sql).toContain("FOR KEY SHARE");
+    expect(findMany).not.toHaveBeenCalled();
   });
 });

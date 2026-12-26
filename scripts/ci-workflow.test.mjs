@@ -14,6 +14,7 @@ test("E2E uses three isolated shards without fail-fast or worktrees", () => {
   assert.match(e2e.env.DATABASE_URL, /slide_solution_shard_\$\{\{ matrix\.shard \}\}/);
   assert.match(e2e.env.REDIS_URL, /6379\/\$\{\{ matrix\.shard \}\}/);
   assert.match(e2e.env.MEDIA_STORAGE_DIR, /e2e-media-\$\{\{ matrix\.shard \}\}/);
+  assert.equal(e2e.env.CONTENT_GRAPHIC_V2_WRITES_ENABLED, "true");
   assert.match(stepNamed(e2e, "Run E2E shard").run, /--shard=\$\{\{ matrix\.shard \}\}\/3 --workers=1/);
   assert.equal(stepNamed(e2e, "Upload Playwright blob report").with.name, "playwright-blob-${{ matrix.shard }}");
   assert.ok(!JSON.stringify(e2e).includes("git worktree"));

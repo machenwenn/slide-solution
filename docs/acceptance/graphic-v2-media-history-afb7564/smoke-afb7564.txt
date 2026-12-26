@@ -1,0 +1,38 @@
+ok - classic and empty V2 aliases remain null
+ok - conversion writes V2 with a null singular alias
+ok - A/X, B/X and C/Y produce three references
+ok - repeated X uses one medium and two zones
+ok - an empty zone produces no reference
+ok - the first session freezes all three references
+ok - frozen V2 singular aliases remain null
+ok - the frozen speaker note is preserved
+ok - the live V2 replacement commits one new version
+ok - the second session freezes Z and Y only
+ok - the second snapshot contains the replacement and retained medium
+ok - the second snapshot cannot authorize X
+ok - launch queries stay grouped (8 vs 8)
+ok - the first snapshot remains unchanged after replacement
+ok - the source V2 slide can be deleted without touching snapshots
+ok - restoration creates a new identity and preserves the note
+ok - restoration rebuilds references from the document
+ok - a lost restore response replays the same identity
+ok - restore replay adds no duplicate reference
+ok - a third-party medium refuses the whole association
+ok - third-party refusal leaves version and alias unchanged
+ok - third-party refusal leaves relations unchanged
+ok - the concordance report counts excess and ownership mismatches without private payloads
+ok - the concordance report returns to its baseline after repair
+ok - historical singular orphans retain their existing report path
+ok - deck deletion removes only live-slide projections
+ok - deck deletion retains the first frozen references
+ok - deck deletion retains the second frozen references
+ok - deck deletion retains media ownership and clears provenance
+ok - physical deletion of referenced media is blocked
+ok - the first public session reads its original X bytes
+ok - the second public session cannot read X through the same slide id
+ok - the second public session reads replacement Z bytes
+ok - the first public session cannot read replacement Z
+ok - the host reads historical X after deck deletion
+ok - historical host rights remain session-scoped
+ok - another host cannot read frozen bytes
+Graphic V2 media smoke passed

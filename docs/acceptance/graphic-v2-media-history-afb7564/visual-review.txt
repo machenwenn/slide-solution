@@ -1,0 +1,14 @@
+Candidate: afb7564836b11b3e80b4d21ce46104dfe290b326
+Capture: test-results/content-graphic-acceptance/v2-media/projector-multi.png
+Viewport: 1600 x 900, fresh Chromium context, exact-code production build
+
+The first capture used portrait fixtures and made the contained images too small to serve as clear acceptance evidence. The scenario was corrected to use landscape 16:9 fixtures, three explicit photo zones, and assertions that each displayed image exceeds 400 x 200 CSS pixels. The final exact-code run passed both targeted specs.
+
+Final visual inspection confirmed:
+- Three large landscape photo zones are visible in one row.
+- The left and middle zones show the same registration image, proving two zones share one medium.
+- The right zone shows a different login image, proving the second distinct medium.
+- The separate empty zone has no image or error placeholder.
+- No error page, missing image, or editing control is visible.
+
+The PNG remains in test-results and the CI content-graphic-acceptance artifact rather than being copied into production documentation.

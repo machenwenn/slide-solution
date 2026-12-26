@@ -96,6 +96,9 @@ editor.graphic_label_image_alt: Local image
 editor.graphic_empty_image_allowed: Create now and add an image later if needed.
 editor.graphic_back: Back
 editor.graphic_convert: Convert to graphic
+editor.graphic_convert_v2: Convert to version 2
+editor.graphic_v2_readonly: This graphic uses version 2. Reading and presenting are preserved; editing tools are not yet available.
+editor.graphic_v2_activation_required: Activate version 2 graphic writes to convert this graphic.
 editor.graphic_conversion_note: Preview a voluntary conversion. Back leaves the original unchanged.
 editor.graphic_conversion_image_incompatible: An existing image can only be preserved with Text and image.
 editor.graphic_activation_required: Activate persistent media and graphic writes to create or convert graphic slides.
