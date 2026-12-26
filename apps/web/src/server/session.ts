@@ -15,9 +15,9 @@ export function getSessionSecret(): string {
   return secret;
 }
 
-export async function setSessionCookie(userId: string): Promise<void> {
+export async function setSessionCookie(userId: string, authVersion: number = 0): Promise<void> {
   const store = await cookies();
-  store.set(SESSION_COOKIE, signSessionToken(userId, getSessionSecret()), {
+  store.set(SESSION_COOKIE, signSessionToken(userId, getSessionSecret(), Date.now(), authVersion), {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -35,15 +35,22 @@ export async function getSessionUser() {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
   if (!token) return null;
-  let session: { userId: string } | null = null;
+  let session: { userId: string; authVersion: number } | null = null;
   try {
     session = verifySessionToken(token, getSessionSecret());
   } catch {
     return null;
   }
   if (!session) return null;
-  return prisma.user.findUnique({
+  const user = await prisma.user.findUnique({
     where: { id: session.userId },
-    select: { id: true, email: true, displayName: true, createdAt: true },
+    select: { id: true, email: true, displayName: true, createdAt: true, authVersion: true },
   });
+  if (!user || user.authVersion !== session.authVersion) return null;
+  return {
+    id: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    createdAt: user.createdAt,
+  };
 }

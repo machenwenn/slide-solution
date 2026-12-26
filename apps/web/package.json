@@ -21,6 +21,7 @@
     "@trpc/react-query": "11.32.2",
     "@trpc/server": "11.32.2",
     "argon2": "^0.43.0",
+    "busboy": "1.6.0",
     "ioredis": "^5.6.1",
     "motion": "^12.43.0",
     "next": "^15.3.0",
@@ -34,6 +35,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@types/busboy": "1.5.4",
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

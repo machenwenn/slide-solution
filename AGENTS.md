@@ -17,7 +17,7 @@ A live interaction platform (AhaSlides category): a host presents mixed interact
 
 - **Language:** TypeScript everywhere, `strict` mode, no `any` unless justified in a comment.
 - **Frontend:** Next.js (App Router) only — one app (`apps/web`) hosting host console, player, API routes and the Socket.IO server (settled in `docs/architecture.md`); Tailwind CSS; self-hosted fonts (woff2 files in `public/fonts/`, loaded via CSS, never a remote stylesheet).
-- **Realtime:** Socket.IO (server + clients), rooms keyed by game PIN. Redis adapter for horizontal scale later.
+- **Realtime:** Socket.IO (server + clients), rooms keyed by `GameSession.id`; a PIN resolves only the open session on entry. Redis adapter for horizontal scale later.
 - **API:** tRPC, colocated in the Next.js app — one choice, used consistently (settled in `docs/architecture.md`).
 - **Database:** PostgreSQL via Prisma. Migrations are files, reviewed like code.
 - **Cache / rooms / rate limits:** Redis.

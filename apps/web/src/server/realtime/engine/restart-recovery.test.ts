@@ -29,6 +29,7 @@ const fake = vi.hoisted(() => {
     phase: string;
     currentSlideIndex: number;
     phaseEndsAt: Date | null;
+    slideShownAt: Date | null;
     startedAt: Date | null;
     endedAt: Date | null;
     hostId: string;
@@ -47,6 +48,7 @@ const fake = vi.hoisted(() => {
     lastRejoinAt: Date | null;
   }
   interface AnswerRow {
+    id: string;
     participantId: string;
     slideId: string;
     payload: unknown;
@@ -54,10 +56,19 @@ const fake = vi.hoisted(() => {
     points: number;
   }
 
+  interface ScoreAttributionRow {
+    sessionId: string;
+    slideId: string;
+    participantId: string;
+    points: number;
+    total: number;
+  }
+
   const state = {
     sessions: [] as SessionRow[],
     participants: [] as ParticipantRow[],
     answers: [] as AnswerRow[],
+    scoreAttributions: [] as ScoreAttributionRow[],
     seq: 0,
   };
 
@@ -83,8 +94,14 @@ const fake = vi.hoisted(() => {
         }
         return Promise.resolve({ ...s });
       },
-      findFirst: (args: { where: { pin: string } }) => {
-        const matches = state.sessions.filter((x) => x.pin === args.where.pin);
+      findFirst: (args: {
+        where: { pin: string; status?: { not?: string } | string };
+      }) => {
+        const status = args.where.status;
+        const matches = state.sessions.filter((x) =>
+          x.pin === args.where.pin &&
+          (typeof status === "string" ? x.status === status : !status?.not || x.status !== status.not),
+        );
         matches.sort((a, b) => (a.id < b.id ? 1 : -1));
         return Promise.resolve(matches[0] ? { id: matches[0].id } : null);
       },
@@ -98,9 +115,44 @@ const fake = vi.hoisted(() => {
         return Promise.resolve({});
       },
     },
+    sessionSlide: {
+      findFirst: (args: { where: { sessionId: string; position: number } }) => {
+        const session = state.sessions.find((s) => s.id === args.where.sessionId);
+        const slide = session?.slides.find((s) => s.position === args.where.position);
+        return Promise.resolve(slide ? { id: slide.id } : null);
+      },
+    },
+    scoreAttribution: {
+      findMany: (args: { where: { sessionId: string; slideId: string } }) =>
+        Promise.resolve(state.scoreAttributions.filter((a) =>
+          a.sessionId === args.where.sessionId && a.slideId === args.where.slideId,
+        )),
+      createMany: (args: { data: ScoreAttributionRow[] }) => {
+        for (const row of args.data) {
+          if (!state.scoreAttributions.some((a) =>
+            a.sessionId === row.sessionId &&
+            a.slideId === row.slideId &&
+            a.participantId === row.participantId
+          )) {
+            state.scoreAttributions.push({ ...row });
+          }
+        }
+        return Promise.resolve({ count: args.data.length });
+      },
+    },
     participant: {
-      findMany: (args: { where: { sessionId: string } }) =>
-        Promise.resolve(state.participants.filter((p) => p.sessionId === args.where.sessionId)),
+      findMany: (args: {
+        where: { sessionId: string };
+        include?: { answers?: { where: { slideId: string } } };
+      }) => {
+        const participants = state.participants.filter((p) => p.sessionId === args.where.sessionId);
+        if (!args.include?.answers) return Promise.resolve(participants);
+        const slideId = args.include.answers.where.slideId;
+        return Promise.resolve(participants.map((p) => ({
+          ...p,
+          answers: state.answers.filter((a) => a.participantId === p.id && a.slideId === slideId),
+        })));
+      },
       findUnique: (args: {
         where: { id?: string; reconnectToken?: string };
         include?: { session?: unknown };
@@ -113,7 +165,7 @@ const fake = vi.hoisted(() => {
           const s = state.sessions.find((x) => x.id === p.sessionId);
           return Promise.resolve({
             ...p,
-            session: s ? { pin: s.pin, status: s.status, endedAt: s.endedAt } : null,
+            session: s ? { id: s.id, pin: s.pin, status: s.status, endedAt: s.endedAt } : null,
           });
         }
         return Promise.resolve({ ...p });
@@ -138,6 +190,26 @@ const fake = vi.hoisted(() => {
         if (p) applyData(p as unknown as Record<string, unknown>, args.data);
         return Promise.resolve({});
       },
+      updateMany: (args: {
+        where: { id: string; sessionId: string; reconnectToken: string };
+        data: Record<string, unknown>;
+      }) => {
+        const p = state.participants.find((x) =>
+          x.id === args.where.id &&
+          x.sessionId === args.where.sessionId &&
+          x.reconnectToken === args.where.reconnectToken,
+        );
+        if (p) applyData(p as unknown as Record<string, unknown>, args.data);
+        return Promise.resolve({ count: p ? 1 : 0 });
+      },
+      count: (args: { where: { sessionId: string } }) => Promise.resolve(
+        state.participants.filter((p) => p.sessionId === args.where.sessionId).length,
+      ),
+      delete: (args: { where: { id: string } }) => {
+        const index = state.participants.findIndex((p) => p.id === args.where.id);
+        if (index >= 0) state.participants.splice(index, 1);
+        return Promise.resolve({});
+      },
     },
     answer: {
       findMany: (args: { where: { participant: { sessionId: string } } }) => {
@@ -147,18 +219,26 @@ const fake = vi.hoisted(() => {
         );
         return Promise.resolve(state.answers.filter((a) => pids.has(a.participantId)));
       },
-      create: (args: { data: Omit<AnswerRow, "points"> }) => {
-        const row: AnswerRow = { points: 0, ...args.data };
+      create: (args: { data: Omit<AnswerRow, "id" | "points"> }) => {
+        const row: AnswerRow = {
+          id: `a${++state.seq}`,
+          points: 0,
+          ...args.data,
+        };
         state.answers.push(row);
         return Promise.resolve({ ...row });
       },
       update: (args: {
-        where: { participantId_slideId: { participantId: string; slideId: string } };
+        where: {
+          id?: string;
+          participantId_slideId?: { participantId: string; slideId: string };
+        };
         data: Record<string, unknown>;
       }) => {
-        const { participantId, slideId } = args.where.participantId_slideId;
-        const a = state.answers.find(
-          (x) => x.participantId === participantId && x.slideId === slideId,
+        const compound = args.where.participantId_slideId;
+        const a = state.answers.find((x) => args.where.id
+          ? x.id === args.where.id
+          : x.participantId === compound?.participantId && x.slideId === compound?.slideId,
         );
         if (a) applyData(a as unknown as Record<string, unknown>, args.data);
         return Promise.resolve({});
@@ -166,7 +246,22 @@ const fake = vi.hoisted(() => {
     },
     reaction: { create: () => Promise.resolve({}) },
     user: { findUnique: () => Promise.resolve(null) },
-    $transaction: (ops: unknown) => Promise.resolve(Array.isArray(ops) ? Promise.all(ops) : ops),
+    $queryRaw: (...args: unknown[]) => {
+      const sessionId = args[1];
+      const session = state.sessions.find((s) => s.id === sessionId);
+      return Promise.resolve(session ? [{
+        id: session.id,
+        status: session.status,
+        phase: session.phase,
+        currentSlideIndex: session.currentSlideIndex,
+      }] : []);
+    },
+    $transaction: (ops: unknown) => {
+      if (typeof ops === "function") {
+        return Promise.resolve().then(() => (ops as (tx: unknown) => unknown)(prisma));
+      }
+      return Promise.resolve(Array.isArray(ops) ? Promise.all(ops) : ops);
+    },
   };
 
   return { state, prisma };
@@ -176,7 +271,7 @@ vi.mock("../../db", () => ({ prisma: fake.prisma }));
 
 import { SOCKET_EVENTS } from "@slide-solution/shared";
 import {
-  getOrLoadRoom,
+  getOrLoadOpenRoomByPin,
   getRoom,
   listRooms,
   recoverRooms,
@@ -247,6 +342,7 @@ function seedSession() {
     phase: "lobby",
     currentSlideIndex: 0,
     phaseEndsAt: null,
+    slideShownAt: null,
     startedAt: null,
     endedAt: null,
     hostId: "user1",
@@ -260,17 +356,17 @@ function seedSession() {
 
 /** The production boot sequence: rebuild rooms from Postgres, re-arm timers. */
 async function simulateRestart(): Promise<RoomRuntime> {
-  removeRoom(PIN); // process death: in-memory room (and its timer) is gone
+  removeRoom("sess1"); // process death: in-memory room (and its timer) is gone
   const recovered = await recoverRooms();
   expect(recovered).toBe(1);
-  const room = getRoom(PIN);
+  const room = getRoom("sess1");
   if (!room) throw new Error("room not recovered");
   resumeRoomTimers(fakeIo());
   return room;
 }
 
 async function loadRoom(): Promise<RoomRuntime> {
-  const room = await getOrLoadRoom(PIN);
+  const room = await getOrLoadOpenRoomByPin(PIN);
   if (!room) throw new Error("room not loaded");
   return room;
 }
@@ -314,7 +410,7 @@ async function rejoinPlayer(io: Server, room: RoomRuntime, socketId: string, par
   await handlePlayerRejoin(
     io,
     socket,
-    { reconnectToken: roomParticipant(room, participantId).reconnectToken },
+    { pin: PIN, reconnectToken: roomParticipant(room, participantId).reconnectToken },
     cb,
   );
   const ack = ackOf(cb);
@@ -326,18 +422,18 @@ function resultsEmits(io: IoSpy) {
   return io.emit.mock.calls.filter((c) => c[0] === SOCKET_EVENTS.RESULTS);
 }
 
-/** participant.update calls carrying a score increment (scoring writes). */
-function scoreIncrementCalls(spy: { mock: { calls: unknown[][] } }) {
+function scoreSetCalls(spy: { mock: { calls: unknown[][] } }) {
   return spy.mock.calls.filter(
-    (c) => (c[0] as { data?: { score?: { increment: number } } }).data?.score?.increment !== undefined,
+    (c) => typeof (c[0] as { data?: { score?: unknown } }).data?.score === "number",
   );
 }
 
 beforeEach(() => {
-  for (const room of listRooms()) removeRoom(room.pin);
+  for (const room of listRooms()) removeRoom(room.sessionId);
   fake.state.sessions.length = 0;
   fake.state.participants.length = 0;
   fake.state.answers.length = 0;
+  fake.state.scoreAttributions.length = 0;
   fake.state.seq = 0;
   vi.restoreAllMocks();
 });
@@ -390,8 +486,8 @@ describe("restart during the vote (phase show)", () => {
     // unchanged. The explicit vitest timeout must stay ABOVE the poll budget:
     // the default 5s killed this test on loaded runners before the poll could
     // finish (observed on the dev post-merge run of PR #45).
-    await waitFor(() => getRoom(PIN)?.phase === "locked", 10_000);
-    expect(getRoom(PIN)?.phase).toBe("locked");
+    await waitFor(() => getRoom("sess1")?.phase === "locked", 10_000);
+    expect(getRoom("sess1")?.phase).toBe("locked");
     expect(sessionRow().phase).toBe("locked"); // persisted by the tick effect
     expect(sessionRow().phaseEndsAt).toBeNull();
   }, 15_000);
@@ -438,7 +534,7 @@ describe("restart after lock (phase locked)", () => {
     seedSession();
     const room = await loadRoom();
     const j1 = await joinPlayer(io, "s1", "Alice");
-    await joinPlayer(io, "s2", "Bob"); // stays silent so the slide does not auto-lock
+    const j2 = await joinPlayer(io, "s2", "Bob"); // stays silent so the slide does not auto-lock
     await applyIntent(io, room, "start");
     const cbA = vi.fn();
     await handleAnswer(io, j1.socket, { slideId: "slide1", payload: { optionIndex: 1 } }, cbA);
@@ -468,13 +564,16 @@ describe("restart after lock (phase locked)", () => {
     expect(row.points).toBeGreaterThan(0); // optionIndex 1 is correct
     expect(participantRow(j1.participantId).score).toBe(row.points);
     expect(roomParticipant(room2, j1.participantId).score).toBe(row.points);
-    expect(scoreIncrementCalls(updateSpy)).toHaveLength(1);
+    expect(scoreSetCalls(updateSpy)).toHaveLength(1);
+    expect(fake.state.scoreAttributions).toHaveLength(2);
+    expect(fake.state.scoreAttributions.find((a) => a.participantId === j2.participantId)?.points).toBe(0);
     expect(resultsEmits(io)).toHaveLength(1);
 
     // A repeated reveal (e.g. host client retrying after the restart) is an
     // invalid transition and must NOT attribute points a second time.
     expect(await applyIntent(io, room2, "reveal")).toBe(false);
-    expect(scoreIncrementCalls(updateSpy)).toHaveLength(1);
+    expect(scoreSetCalls(updateSpy)).toHaveLength(1);
+    expect(fake.state.scoreAttributions).toHaveLength(2);
     expect(resultsEmits(io)).toHaveLength(1);
     expect(participantRow(j1.participantId).score).toBe(row.points);
   });
@@ -513,7 +612,7 @@ describe("restart after reveal (phase reveal)", () => {
     // Reveal is not applicable in phase reveal: no double attribution.
     expect(await applyIntent(io, room2, "reveal")).toBe(false);
     expect(resultsEmits(io)).toHaveLength(0); // nothing re-broadcast after restart
-    expect(scoreIncrementCalls(updateSpy)).toHaveLength(0);
+    expect(scoreSetCalls(updateSpy)).toHaveLength(0);
 
     // Advancing past the revealed slide goes straight to the next slide
     // WITHOUT re-emitting results for the revealed one.
@@ -522,8 +621,63 @@ describe("restart after reveal (phase reveal)", () => {
     expect(room2.slideIndex).toBe(1);
     expect(room2.phaseEndsAt).not.toBeNull(); // next slide's timer armed
     expect(resultsEmits(io)).toHaveLength(0);
-    expect(scoreIncrementCalls(updateSpy)).toHaveLength(0);
+    expect(scoreSetCalls(updateSpy)).toHaveLength(0);
     expect(participantRow(j1.participantId).score).toBe(scoreP1);
     expect(sessionRow().currentSlideIndex).toBe(1);
+  });
+});
+
+describe("recoverable score timing", () => {
+  it("keeps an answer at five seconds worth 875 after a restart at twelve seconds", async () => {
+    const shownAt = 1_800_000_000_000;
+    const now = vi.spyOn(Date, "now").mockReturnValue(shownAt);
+    seedSession();
+    const slide = sessionRow().slides[0];
+    if (!slide) throw new Error("Missing quiz fixture");
+    slide.timerSeconds = 20;
+    const io = fakeIo();
+    const room = await loadRoom();
+    const j1 = await joinPlayer(io, "s1", "Alice");
+    const j2 = await joinPlayer(io, "s2", "Bob");
+    expect(await applyIntent(io, room, "start")).toBe(true);
+    expect(room.slideShownAt).toBe(shownAt);
+
+    now.mockReturnValue(shownAt + 5_000);
+    const cb = vi.fn();
+    await handleAnswer(io, j1.socket, { slideId: "slide1", payload: { optionIndex: 1 } }, cb);
+    expect(ackOf(cb)?.ok).toBe(true);
+    expect(room.phase).toBe("show");
+
+    now.mockReturnValue(shownAt + 12_000);
+    const room2 = await simulateRestart();
+    expect(room2.slideShownAt).toBe(shownAt);
+    expect(room2.phase).toBe("show");
+    expect(await applyIntent(io, room2, "lock")).toBe(true);
+    expect(await applyIntent(io, room2, "reveal")).toBe(true);
+
+    expect(answerRow(j1.participantId).points).toBe(875);
+    expect(participantRow(j1.participantId).score).toBe(875);
+    expect(fake.state.scoreAttributions.find((a) => a.participantId === j2.participantId)?.points).toBe(0);
+    now.mockRestore();
+  });
+
+  it("blocks an old locked row whose score origin cannot be reconstructed", async () => {
+    seedSession();
+    const room = await loadRoom();
+    room.phase = "locked";
+    room.slideShownAt = null;
+    sessionRow().phase = "locked";
+    sessionRow().phaseEndsAt = null;
+    sessionRow().slideShownAt = null;
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const room2 = await simulateRestart();
+
+    expect(room2.slideShownAt).toBeNull();
+    expect(warning).toHaveBeenCalledWith(
+      "[realtime] scoring time origin is uncertain for session sess1",
+    );
+    expect(await applyIntent(fakeIo(), room2, "reveal")).toBe(false);
+    expect(fake.state.scoreAttributions).toHaveLength(0);
   });
 });

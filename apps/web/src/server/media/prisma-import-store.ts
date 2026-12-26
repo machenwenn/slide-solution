@@ -9,6 +9,8 @@ import type {
   CompleteMediaImportResult,
   MediaImportOperation,
   MediaImportStore,
+  ReserveMediaImport,
+  ReserveMediaImportResult,
 } from "./import-types";
 
 function toOperation(record: PrismaMediaImportOperation): MediaImportOperation {
@@ -22,11 +24,39 @@ function toOperation(record: PrismaMediaImportOperation): MediaImportOperation {
     payloadHash: record.payloadHash,
     assetId: record.assetId,
     storageKey: record.storageKey,
+    reservedBytes: record.reservedBytes,
     state: record.state,
     errorCode: record.errorCode,
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   };
+}
+
+async function lockOwner(tx: Prisma.TransactionClient, ownerId: string): Promise<void> {
+  const owners = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT "id" FROM "User" WHERE "id" = ${ownerId} FOR UPDATE
+  `;
+  if (!owners[0]) throw new MediaServiceError("MEDIA_NOT_FOUND", "Owner not found");
+}
+
+async function storedUsage(
+  tx: Prisma.TransactionClient,
+  ownerId: string,
+  excludedOperationKey?: string,
+): Promise<number> {
+  const media = await tx.media.aggregate({
+    where: { ownerId },
+    _sum: { size: true },
+  });
+  const reservations = await tx.mediaImportOperation.aggregate({
+    where: {
+      ownerId,
+      state: "processing",
+      ...(excludedOperationKey ? { key: { not: excludedOperationKey } } : {}),
+    },
+    _sum: { reservedBytes: true },
+  });
+  return (media._sum.size ?? 0) + (reservations._sum.reservedBytes ?? 0);
 }
 
 export class PrismaMediaImportStore implements MediaImportStore {
@@ -39,11 +69,22 @@ export class PrismaMediaImportStore implements MediaImportStore {
   }
 
   async getStorageUsage(ownerId: string): Promise<number> {
-    const result = await prisma.media.aggregate({
-      where: { ownerId },
-      _sum: { size: true },
+    return prisma.$transaction((tx) => storedUsage(tx, ownerId));
+  }
+
+  async reconcileStaleOperations(ownerId: string, staleBefore: number): Promise<void> {
+    await prisma.mediaImportOperation.updateMany({
+      where: {
+        ownerId,
+        state: "processing",
+        updatedAt: { lt: new Date(staleBefore) },
+      },
+      data: {
+        state: "failed",
+        errorCode: "MEDIA_IMPORT_FAILED",
+        reservedBytes: 0,
+      },
     });
-    return result._sum.size ?? 0;
   }
 
   async getOperation(ownerId: string, key: string): Promise<MediaImportOperation | null> {
@@ -83,6 +124,7 @@ export class PrismaMediaImportStore implements MediaImportStore {
             payloadHash: candidate.payloadHash,
             assetId: candidate.assetId,
             storageKey: candidate.storageKey,
+            reservedBytes: 0,
             state: "processing",
             errorCode: null,
           },
@@ -97,25 +139,58 @@ export class PrismaMediaImportStore implements MediaImportStore {
     }
   }
 
+  async reserveOperation(input: ReserveMediaImport): Promise<ReserveMediaImportResult> {
+    if (!Number.isSafeInteger(input.reservedBytes) || input.reservedBytes < 0) {
+      throw new MediaServiceError("MEDIA_INVALID_INPUT", "Invalid normalized media size");
+    }
+    return prisma.$transaction(async (tx) => {
+      await lockOwner(tx, input.ownerId);
+      const usage = await storedUsage(tx, input.ownerId, input.key);
+      if (usage + input.reservedBytes > input.maxOwnerBytes) {
+        throw new MediaServiceError("MEDIA_QUOTA_EXCEEDED", "Media storage quota exceeded");
+      }
+      const updated = await tx.mediaImportOperation.updateMany({
+        where: {
+          ownerId: input.ownerId,
+          key: input.key,
+          assetId: input.assetId,
+          state: "processing",
+          reservedBytes: 0,
+        },
+        data: { reservedBytes: input.reservedBytes },
+      });
+      return updated.count === 1 ? "reserved" : "superseded";
+    });
+  }
+
   async completeOperation(input: CompleteMediaImport): Promise<CompleteMediaImportResult> {
     return prisma.$transaction(async (tx) => {
-      const claimed = await tx.mediaImportOperation.updateMany({
+      await lockOwner(tx, input.ownerId);
+      const existing = await tx.mediaImportOperation.findFirst({
         where: {
           ownerId: input.ownerId,
           key: input.key,
           assetId: input.assetId,
           state: "processing",
         },
-        data: { state: "ready", errorCode: null },
+        select: { reservedBytes: true },
       });
-      if (claimed.count !== 1) return "superseded";
-      const usage = await tx.media.aggregate({
-        where: { ownerId: input.ownerId },
-        _sum: { size: true },
-      });
-      if ((usage._sum.size ?? 0) + input.image.size > input.maxOwnerBytes) {
+      if (!existing || existing.reservedBytes !== input.image.size) return "superseded";
+      const usage = await storedUsage(tx, input.ownerId, input.key);
+      if (usage + input.image.size > input.maxOwnerBytes) {
         throw new MediaServiceError("MEDIA_QUOTA_EXCEEDED", "Media storage quota exceeded");
       }
+      const claimed = await tx.mediaImportOperation.updateMany({
+        where: {
+          ownerId: input.ownerId,
+          key: input.key,
+          assetId: input.assetId,
+          state: "processing",
+          reservedBytes: input.image.size,
+        },
+        data: { state: "ready", reservedBytes: 0, errorCode: null },
+      });
+      if (claimed.count !== 1) return "superseded";
       await tx.media.create({
         data: {
           id: input.assetId,
@@ -142,7 +217,7 @@ export class PrismaMediaImportStore implements MediaImportStore {
   ): Promise<void> {
     await prisma.mediaImportOperation.updateMany({
       where: { ownerId, key, assetId, state: "processing" },
-      data: { state: "failed", errorCode },
+      data: { state: "failed", errorCode, reservedBytes: 0 },
     });
   }
 

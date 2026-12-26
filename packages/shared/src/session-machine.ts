@@ -34,7 +34,13 @@ export type HostIntent = "start" | "next" | "lock" | "reveal" | "end" | "tick";
 
 export type Effect =
   | { type: "state" }
-  | { type: "results"; slideIndex: number; /** Runtime-only: when the revealed slide was shown (speed bonus). Set by the engine. */ shownAt?: number }
+  | {
+      type: "results";
+      slideIndex: number;
+      fromPhase: SessionPhase;
+      fromSlideId: string;
+      shownAt?: number;
+    }
   | { type: "leaderboard" }
   | { type: "persist" }
   | { type: "timer"; endsAt: number }
@@ -68,10 +74,18 @@ function advance(
   emitResults: boolean,
 ): MachineResult {
   const nextIndex = (base.slideIndex ?? -1) + 1;
-  const effects: Effect[] = [{ type: "persist" }, { type: "state" }];
-  if (emitResults && base.slideIndex !== null) {
-    effects.push({ type: "results", slideIndex: base.slideIndex });
+  const effects: Effect[] = [];
+  const leavingSlide = base.slideIndex === null ? null : base.slides[base.slideIndex] ?? null;
+  if (emitResults && base.slideIndex !== null && leavingSlide) {
+    effects.push({
+      type: "results",
+      slideIndex: base.slideIndex,
+      fromPhase: base.phase,
+      fromSlideId: leavingSlide.id,
+    });
   }
+  if (effects.length === 0) effects.push({ type: "persist" });
+  effects.push({ type: "state" });
   const nextSlide = nextIndex < base.slides.length ? (base.slides[nextIndex] ?? null) : null;
   // Entering a leaderboard slide emits the current ranking.
   if (nextSlide?.type === "leaderboard") {
@@ -140,9 +154,13 @@ export function applyHostIntent(
         ok: true,
         state: { ...s, phase: "reveal", phaseEndsAt: null },
         effects: [
-          { type: "persist" },
+          {
+            type: "results",
+            slideIndex: s.slideIndex,
+            fromPhase: s.phase,
+            fromSlideId: slide.id,
+          },
           { type: "state" },
-          { type: "results", slideIndex: s.slideIndex },
           { type: "timer_clear" },
         ],
       };

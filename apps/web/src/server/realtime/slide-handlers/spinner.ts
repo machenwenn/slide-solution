@@ -6,7 +6,7 @@ import {
   spinRemoveActionSchema,
   type SpinResultPayload,
 } from "@slide-solution/shared";
-import type { RoomRuntime } from "../store";
+import { connectedParticipants, type RoomRuntime } from "../store";
 import type { SlideHandler } from "./types";
 
 // Spinner wheel: the server draws the winner uniformly at random among the
@@ -18,6 +18,15 @@ function excludedIds(room: RoomRuntime): string[] {
   return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
 }
 
+export function restoreSpinnerEligibility(room: RoomRuntime, participantId: string): void {
+  const excluded = excludedIds(room);
+  if (!excluded.includes(participantId)) return;
+  room.slideState = {
+    ...room.slideState,
+    [SPINNER_EXCLUDED_KEY]: excluded.filter((id) => id !== participantId),
+  };
+}
+
 export const spinnerHandler: SlideHandler = {
   buildResults({ slide }) {
     return Promise.resolve({ slideId: slide.id, aggregate: aggregateSpinner() });
@@ -26,9 +35,7 @@ export const spinnerHandler: SlideHandler = {
     spin: (_payload, { room, slide }) => {
       if (room.phase !== "show") return Promise.resolve({ ok: false, reason: "wrong_slide" } as const);
       const excluded = new Set(excludedIds(room));
-      const eligible = [...room.participants.values()].filter(
-        (p) => !excluded.has(p.id),
-      );
+      const eligible = connectedParticipants(room).filter((p) => !excluded.has(p.id));
       const winnerId = pickSpinnerWinner(
         eligible.map((p) => p.id),
         (min, max) => randomInt(min, max),

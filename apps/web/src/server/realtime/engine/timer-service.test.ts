@@ -24,7 +24,10 @@ import type { RoomRuntime } from "../store";
 function fakeRoom(overrides: Partial<RoomRuntime> = {}): RoomRuntime {
   return {
     pin: "424242",
+    sessionId: "sess1",
     phase: "show",
+    slideIndex: 0,
+    slides: [{ id: "slide1" }],
     phaseEndsAt: Date.now() + 50,
     timerHandle: null,
     ...overrides,
@@ -48,7 +51,7 @@ describe("armRoomTimer", () => {
     armRoomTimer({} as never, room, room.phaseEndsAt as number);
     await vi.advanceTimersByTimeAsync(500);
     expect(mocks.applyIntent).toHaveBeenCalledTimes(1);
-    expect(mocks.applyIntent).toHaveBeenCalledWith(expect.anything(), room, "tick");
+    expect(mocks.applyIntent).toHaveBeenCalledWith(expect.anything(), room, "tick", expect.any(Function));
   });
 
   it("re-arms when the tick is refused early and stops once applied", async () => {
@@ -93,5 +96,23 @@ describe("armRoomTimer", () => {
     armRoomTimer({} as never, room, Date.now() + 50);
     await vi.advanceTimersByTimeAsync(1000);
     expect(mocks.applyIntent).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a timer whose slide changed before execution", async () => {
+    const room = fakeRoom();
+    mocks.getRoom.mockReturnValue(room);
+    mocks.applyIntent.mockImplementation(
+      (_io: unknown, _room: unknown, _intent: unknown, guard: () => boolean) =>
+        Promise.resolve(guard()),
+    );
+    armRoomTimer({} as never, room, room.phaseEndsAt as number);
+    const slide = room.slides[0];
+    if (!slide) throw new Error("Missing slide fixture");
+    slide.id = "slide2";
+
+    await vi.advanceTimersByTimeAsync(50);
+
+    expect(mocks.applyIntent).toHaveBeenCalledTimes(1);
+    expect(room.timerHandle).toBeNull();
   });
 });

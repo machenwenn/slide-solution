@@ -1,5 +1,5 @@
 import type { Server, Socket } from "socket.io";
-import type { ResultsPayload } from "@slide-solution/shared";
+import type { ResultsPayload, SessionPhase, SessionStatus } from "@slide-solution/shared";
 import type { RoomRuntime, RuntimeSlide } from "../store";
 
 // Server-side slide-type handlers. One module per slide type (registered in
@@ -14,6 +14,17 @@ export interface AnswerRecord {
   receivedAt: number;
 }
 
+export interface ScoreTransition {
+  fromPhase: SessionPhase;
+  fromSlideId: string;
+  status: SessionStatus;
+  phase: SessionPhase;
+  slideIndex: number | null;
+  phaseEndsAt: number | null;
+  slideShownAt: number | null;
+  startedAt: number | null;
+}
+
 export interface ResultsContext {
   room: RoomRuntime;
   slide: RuntimeSlide;
@@ -21,6 +32,7 @@ export interface ResultsContext {
   answers: AnswerRecord[];
   /** When the revealed slide was shown (speed bonus); set by the engine for leaving-slide results. */
   shownAt?: number;
+  scoreTransition?: ScoreTransition;
 }
 
 export interface HostActionContext {

@@ -41,6 +41,22 @@ describe("unambiguous session page resolution", () => {
     );
   });
 
+  it("uses the ended grace fallback only when no open session exists", async () => {
+    pm.gameSession.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(endedSession);
+
+    await expect(findSessionPageView("123456")).resolves.toMatchObject({ id: "session-a" });
+    expect(pm.gameSession.findFirst).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not expose an open session to another host", async () => {
+    pm.gameSession.findFirst.mockResolvedValue(openSession);
+
+    await expect(findSessionPageView("123456", "host-a")).resolves.toBeNull();
+    expect(pm.gameSession.findFirst).toHaveBeenCalledTimes(1);
+  });
+
   it("resolves an explicit sessionId without consulting the reused PIN", async () => {
     pm.gameSession.findFirst.mockResolvedValue(endedSession);
     await expect(findSessionPageViewById("session-a")).resolves.toMatchObject({ id: "session-a" });
