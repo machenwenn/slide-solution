@@ -2,17 +2,16 @@
 
 ## Current verified status
 
-Local candidate production code `afb7564836b11b3e80b4d21ce46104dfe290b326`, based on `dev` at `8c4c63511334321eeeceb610f2aa690d21418a06`, passed:
+Local candidate production code `def12664fd2f2bd61cfae808825116519c0f42d0`, based on `dev` at `802d133b4dd58c601f0b21feaa99b2ec95c7c500`, passed:
 
-- 37 script, 325 shared-package, and 455 web-application tests.
-- Typecheck, lint, locale freshness, external-call audit, and production build.
-- All 23 migrations on an empty PostgreSQL database, zero schema drift, and 37 real V2 media smoke checks.
-- Two targeted Chromium specs against the exact-code production build.
-- Playwright list/shard verification: 178 test/project cases, distributed 60/59/59. This is a list-only count, not a claim that all 178 browsers ran locally.
+- 37 script, 333 shared-package, and 458 web-application tests.
+- Typecheck, lint, locale freshness, external-call audit, semantic naming, and production build.
+- Targeted Chromium runs against the production build and disposable PostgreSQL database: 22/22 combined graphic/editor scenarios, then 4/4 free-object scenarios after adding late-import coverage and the editor capture.
+- Playwright list/shard verification: 182 test/project cases, distributed 61/61/60. This is a list-only count, not a claim that all 182 browsers ran locally.
 
-GitHub Actions and deployment results for this candidate are pending; no CI, production, or VPS success is claimed here. See [the candidate acceptance report](acceptance/graphic-v2-media-history-afb7564.md) for raw local evidence.
+GitHub Actions and deployment results for this candidate are pending; no CI, production, or VPS success is claimed here. See [the candidate acceptance report](acceptance/graphic-free-objects-def1266.md) for raw local evidence.
 
-The last previously recorded GitHub `dev` baseline was `265cdaea65c021bc6e0ba0259776e082693eb634`, which passed [run 51948868053](https://github.com/machenwenn/slide-solution/actions/runs/51948868053), including all three E2E shards, the merged report, load tests, and deployment. That historical run recorded 311 shared, 424 web, and 172 Playwright tests (58/57/57). It is not evidence for the candidate above. Current counts and reproduction commands are maintained here rather than copied into feature-specific acceptance reports.
+The last previously recorded GitHub `dev` baseline was `802d133b4dd58c601f0b21feaa99b2ec95c7c500`, which passed [run 52004073811](https://github.com/machenwenn/slide-solution/actions/runs/52004073811), including all three E2E shards, the 178-test merged report, load tests, and deployment. It is not evidence for the candidate above. Current counts and reproduction commands are maintained here rather than copied into feature-specific acceptance reports.
 
 ## Cumulative path filter
 
@@ -53,8 +52,8 @@ production per-IP limit of 10; production configuration is unchanged.
 
 `scripts/verify-e2e-shards.mjs` lists the full suite and every shard using
 `spec.id + projectId`. It fails on an omission, unexpected test or duplicate.
-The candidate local list contains 178 test/project cases, distributed 60/59/59;
-the previously linked GitHub baseline contained 172, distributed 58/57/57. These
+The candidate local list contains 182 test/project cases, distributed 61/61/60;
+the previously linked GitHub baseline contained 178, distributed 60/59/59. These
 are list-only checks and do not by themselves claim that browsers ran; execution
 evidence must come from the identified local or GitHub run.
 
