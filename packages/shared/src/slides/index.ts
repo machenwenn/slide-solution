@@ -7,7 +7,7 @@ import { leaderboardDefinition, leaderboardSlideDataObject } from "./leaderboard
 import {
   contentDefinition,
   contentSlideDataObject,
-  currentGraphic,
+  currentGraphicDocument,
   deriveContentLegacyFields,
 } from "./content";
 import { openTextDefinition, openTextSlideDataObject } from "./opentext";
@@ -71,7 +71,7 @@ export const slideDataSchema = z
   ])
   .superRefine((data, ctx) => {
     if (data.type === "content") {
-      const graphic = currentGraphic(data.graphic);
+      const graphic = currentGraphicDocument(data.graphic);
       if (graphic) {
         try {
           const derived = deriveContentLegacyFields(graphic);

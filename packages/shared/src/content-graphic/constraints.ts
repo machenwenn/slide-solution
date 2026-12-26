@@ -1,9 +1,9 @@
 import {
   GRAPHIC_COORDINATE_LIMIT,
   GRAPHIC_DIMENSION_LIMIT,
-  type GraphicContentV1,
   type GraphicRect,
 } from "./schema";
+import type { GraphicContentDocument } from "./document";
 
 export const GRAPHIC_COLUMN_LAYOUT = {
   leftX: 80,
@@ -43,7 +43,7 @@ export interface GraphicElementConstraints {
 }
 
 export function getElementConstraints(
-  graphic: GraphicContentV1,
+  graphic: GraphicContentDocument,
   elementId: string,
 ): GraphicElementConstraints {
   const element = graphic.elements[elementId];
@@ -51,13 +51,26 @@ export function getElementConstraints(
     throw new RangeError(`Unknown graphic element: ${elementId}`);
   }
   const minimum = GRAPHIC_ROLE_MINIMUMS[element.role];
+  let groupId: string | null = null;
+  if (graphic.schemaVersion === 1) {
+    groupId = graphic.preset === "quote" ? "quote-group" : null;
+  } else {
+    for (const candidate of Object.values(graphic.elements)) {
+      if (candidate.kind !== "text" || !candidate.linkedQuote) continue;
+      const link = candidate.linkedQuote;
+      if (link.quoteId === elementId || link.attributionId === elementId) {
+        groupId = `quote:${link.quoteId}:${link.attributionId}`;
+        break;
+      }
+    }
+  }
 
   return {
     id: element.id,
     zone: { ...GRAPHIC_TECHNICAL_ZONE },
     minWidth: minimum.width,
     minHeight: minimum.height,
-    groupId: graphic.preset === "quote" ? "quote-group" : null,
+    groupId,
     operations: {
       move: true,
       resize: true,

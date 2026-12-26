@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "preset": "title",
+  "background": "#FFFFFF",
+  "elements": {
+    "title": {
+      "id": "title",
+      "kind": "text",
+      "role": "title",
+      "rect": { "x": 120, "y": 180, "width": 1360, "height": 140 },
+      "paragraphs": [
+        { "segments": [{ "text": "Historical title", "bold": true, "italic": false }] }
+      ],
+      "fontSize": 64,
+      "color": "#282E3E",
+      "align": "left",
+      "fontFamily": "dm-sans",
+      "lineHeight": 1.2
+    },
+    "subtitle": {
+      "id": "subtitle",
+      "kind": "text",
+      "role": "subtitle",
+      "rect": { "x": 120, "y": 360, "width": 1360, "height": 100 },
+      "paragraphs": [
+        { "segments": [{ "text": "Historical subtitle", "bold": false, "italic": false }] }
+      ],
+      "fontSize": 32,
+      "color": "#586380",
+      "align": "left",
+      "fontFamily": "dm-sans",
+      "lineHeight": 1.2
+    }
+  },
+  "elementOrder": ["title", "subtitle"]
+}

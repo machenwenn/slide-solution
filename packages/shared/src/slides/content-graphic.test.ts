@@ -67,11 +67,11 @@ describe("content graphic integration", () => {
   it("preserves a future graphic for reading but not as a current graphic", () => {
     const data = {
       ...contentDataFromGraphic(preset("title")),
-      graphic: { schemaVersion: 2, future: { nested: true } },
+      graphic: { schemaVersion: 3, future: { nested: true } },
     };
     const parsed = parseSlideData(data);
     expect(parsed).toEqual(data);
-    expect(parsed.type === "content" && parsed.graphic?.schemaVersion).toBe(2);
+    expect(parsed.type === "content" && parsed.graphic?.schemaVersion).toBe(3);
   });
 
   it("enforces graphic and Slide image identity while preserving legacy images", () => {

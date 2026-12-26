@@ -10,6 +10,16 @@ The implementation combines structured graphics, protected media, and editor-onl
 
 Exact base SHAs and delivery evidence are preserved in [the integrated acceptance report](acceptance/content-graphic-acceptance/VERIFICATION.md).
 
+## Versioned graphic documents
+
+- `validateGraphic` remains the strict GraphicContentV1 validator. `validateGraphicDocument` and `currentGraphicDocument` read the exclusive V1/V2 union; a malformed V2 document is rejected as V2 and never falls through to the opaque future reader.
+- GraphicContentV2 stores `rotation` on each text or image element, normalized to `[0, 360)`, with the unrotated `rect` and center pivot. It has no DOM, screen, matrix, temporary URL, selection or hover state. `elementOrder` is the paint authority from bottom to top; `readingOrder` independently stabilizes accessible reading and derived legacy fields.
+- V2 accepts empty compositions and repeated roles, with at most 32 elements and eight image zones, including empty zones and repeated asset IDs. Both orders contain every element key exactly once. Record keys match element IDs, geometry retains the V1 technical bounds, and older dimensions below manipulation minimums remain readable.
+- `convertGraphicV1ToV2` copies IDs, rectangles, rich text, styles, fit, focal values, background and asset IDs without mutation. It initializes rotation to zero, uses the actual V1 paint order for `elementOrder`, preserves the historical order in `readingOrder`, and records `originPreset`. Converted quotes receive an explicit two-ID link; constraints use that link instead of applying it to newly added text.
+- V2 derives `title` from the first title-role text in `readingOrder`, or preserves the historical quote attribution when `originPreset` is `quote`. Other texts form `body` in reading order. The existing 200/5000 bounds are enforced without truncation. `graphicMediaReferences` returns every non-null `(elementId, assetId)` pair in paint order, including repeated assets and excluding empty zones.
+- Opaque versions are restricted to integers from 3 through 1000 and retain the existing depth, node and string bounds. They remain preserved but unsupported by current editors and presentation.
+- `CONTENT_GRAPHIC_V2_WRITES_ENABLED` is false by default and is subordinate to `GRAPHIC_WRITES_ENABLED`, `MEDIA_API_ENABLED`, `MEDIA_STORAGE_PERSISTENT` and an absolute `MEDIA_STORAGE_DIR`. This read-contract delivery refuses V2 writes, V2 history restoration and V2 presentation until compatible surface readers and frozen multi-media snapshots are deployed. It creates no V2 production document and requires no migration.
+
 ## Interface adaptations
 
 - The structured graphic model imported `assetIdSchema` from `document-v1`. Using it directly from the content variant would create a module cycle. The schema now lives in `asset-id.ts` and is re-exported by `document-v1`; its public name and validation are unchanged.
@@ -21,7 +31,7 @@ Exact base SHAs and delivery evidence are preserved in [the integrated acceptanc
 
 Current graphics are validated by the structured graphic validator. `title` and `body` are derived deterministically from structured text and must agree with it; over-bound derivations are refused rather than truncated. A current graphic image asset and `Slide.imageId` must match. A legacy `imageId` without `graphic` remains valid.
 
-A future numeric graphic version is preserved for reading and receives a localized unsupported-format message. Server transitions refuse to rewrite it or present it. They also refuse to remove an existing graphic except for the explicit `graphicConversionUndo` transition sent by the draft store while graphic writes are enabled; old clients cannot strip the field through an ordinary update. Disabling `GRAPHIC_WRITES_ENABLED` preserves existing readers and legacy editing. Rollback must not strip `graphic` or restore a parser that silently removes unknown fields.
+A future numeric graphic version above 2 is preserved for reading and receives a localized unsupported-format message. Server transitions refuse to rewrite it or present it. V2 is recognized by the shared reader but remains non-writable and non-presentable until its surface and media prerequisites are active. Existing graphics also refuse removal except for the explicit `graphicConversionUndo` transition sent by the draft store while graphic writes are enabled; old clients cannot strip the field through an ordinary update. Disabling `GRAPHIC_WRITES_ENABLED` preserves existing readers and legacy editing. Rollback must not strip `graphic` or restore a parser that silently removes unknown fields.
 
 ## Creation and voluntary conversion
 
