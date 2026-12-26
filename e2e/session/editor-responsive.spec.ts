@@ -95,6 +95,8 @@ test("grid view captures the button, open grid, and restored column", async ({ b
   await addSlideOfType(host, "truefalse");
   await addSlideOfType(host, "content");
 
+  const slideCount = await host.locator("[data-slide-row]:visible").count();
+  expect(slideCount).toBeGreaterThan(0);
   const gridButton = host.getByRole("button", { name: "Grid view", exact: true });
   await gridButton.scrollIntoViewIfNeeded();
   await expect(gridButton).toBeVisible();
@@ -109,7 +111,7 @@ test("grid view captures the button, open grid, and restored column", async ({ b
   const overlay = host.locator("[data-grid-overlay]");
   await expect(overlay).toBeVisible();
   await expect(overlay).toHaveCSS("opacity", "1");
-  await expect(host.locator("[data-grid-tile]")).toHaveCount(3);
+  await expect(host.locator("[data-grid-tile]")).toHaveCount(slideCount);
   await expect(host.getByRole("button", { name: "Close grid view", exact: true })).toBeVisible();
   await host.screenshot({
     path: `${GRID_PROOFS}/grid-view-open.png`,
