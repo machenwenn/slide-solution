@@ -1,0 +1,52 @@
+Integrated dev base: 8c4c63511334321eeeceb610f2aa690d21418a06
+Candidate production code: afb7564836b11b3e80b4d21ce46104dfe290b326
+Exact bundle base: 470317ea2aff64ed132102353248554b0253eba4
+Node: v22.24.0
+pnpm: 12.23.0
+Next.js: 15.5.29
+Playwright: 1.66.0
+
+Passed locally:
+- pnpm test: 37 script, 325 shared, 455 web tests
+- pnpm typecheck
+- pnpm lint
+- pnpm i18n:check
+- pnpm audit:external: 502 files, zero external runtime references
+- Prisma validate and format --check
+- Semantic naming check
+- pnpm build on exact candidate code
+- 23 migrations on an empty PostgreSQL database
+- Prisma migrate diff: No difference detected
+- Real V2 PostgreSQL smoke: 37 checks, Graphic V2 media smoke passed
+- Post-smoke concordance: every count returned to zero
+- Targeted Chromium against the exact-code production build: 2/2 passed
+- Playwright list/shard union: 178 cases, 60/59/59 (list-only, not full browser execution)
+
+Cardinal and authorization proof:
+- A/X, B/X, C/Y and empty E produce three references over two media.
+- Repeated X uses one medium and independent zones; empty E produces no reference.
+- After A becomes Z and B is removed, session 1 retains X/X/Y and session 2 contains Z/Y.
+- Launch data queries stay grouped at 8 versus 8. Transaction-control events and only extra random PIN-collision retries are excluded; every media and snapshot query is counted.
+- Restoration rebuilds relations and replay preserves identity.
+- Third-party media rolls back the whole mutation.
+- Referenced media physical deletion is blocked.
+- The second public session cannot read X through the same slide id.
+- Historical host reads survive deck deletion and remain session-scoped.
+
+Browser proof:
+- V1 to V2 conversion preserves element IDs and notes and clears the singular alias.
+- Undo restores exact V1 IDs/content/notes/alias; Redo restores identical V2 IDs/content/relations.
+- Three ready projector zones and one empty zone render with one HEAD metadata request per distinct asset.
+- Frozen projector and host reads survive deck deletion.
+- Final 1600x900 capture visually inspected; three large photos are visible, left/middle shared and right distinct.
+
+Bundle:
+- /play gzip: 300232 -> 300603 bytes (+371, +0.12%)
+- /play raw: +1716 bytes (+0.17%)
+- /play Brotli: +207 bytes (+0.08%)
+- No experimental bundle warning threshold was crossed.
+
+Limits:
+- GitHub Actions, full three-shard browser execution, load tests, production, VPS activation, physical devices, and Safari/WebKit are not claimed for this candidate.
+- No production flag or production document was changed.
+- Automatic purge and physical-deletion endpoints remain absent.

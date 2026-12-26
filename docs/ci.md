@@ -2,19 +2,17 @@
 
 ## Current verified status
 
-The current `dev` baseline `265cdaea65c021bc6e0ba0259776e082693eb634` passed
-[GitHub Actions run 51948868053](https://github.com/machenwenn/slide-solution/actions/runs/51948868053).
-The run completed `changes`, `check`, `integration`, all three `e2e` shards,
-`e2e_merge`, `load-test`, and the deployment job successfully.
+Local candidate production code `afb7564836b11b3e80b4d21ce46104dfe290b326`, based on `dev` at `8c4c63511334321eeeceb610f2aa690d21418a06`, passed:
 
-- Shared package: 311 tests passed.
-- Web application: 424 tests passed.
-- Playwright: 172 tests passed, distributed 58/57/57 across the three shards.
-- The merged report was verified independently: 172 tests.
+- 37 script, 325 shared-package, and 455 web-application tests.
+- Typecheck, lint, locale freshness, external-call audit, and production build.
+- All 23 migrations on an empty PostgreSQL database, zero schema drift, and 37 real V2 media smoke checks.
+- Two targeted Chromium specs against the exact-code production build.
+- Playwright list/shard verification: 178 test/project cases, distributed 60/59/59. This is a list-only count, not a claim that all 178 browsers ran locally.
 
-These are results for that exact SHA, not a permanent guarantee for later
-changes. Current counts and reproduction commands are maintained here rather
-than copied into feature-specific acceptance reports.
+GitHub Actions and deployment results for this candidate are pending; no CI, production, or VPS success is claimed here. See [the candidate acceptance report](acceptance/graphic-v2-media-history-afb7564.md) for raw local evidence.
+
+The last previously recorded GitHub `dev` baseline was `265cdaea65c021bc6e0ba0259776e082693eb634`, which passed [run 51948868053](https://github.com/machenwenn/slide-solution/actions/runs/51948868053), including all three E2E shards, the merged report, load tests, and deployment. That historical run recorded 311 shared, 424 web, and 172 Playwright tests (58/57/57). It is not evidence for the candidate above. Current counts and reproduction commands are maintained here rather than copied into feature-specific acceptance reports.
 
 ## Cumulative path filter
 
@@ -55,9 +53,10 @@ production per-IP limit of 10; production configuration is unchanged.
 
 `scripts/verify-e2e-shards.mjs` lists the full suite and every shard using
 `spec.id + projectId`. It fails on an omission, unexpected test or duplicate.
-The suite at the verified baseline contains 172 test/project cases, distributed
-58/57/57. This is a list-only check and does not by itself claim that browsers
-ran; the linked GitHub run provides the execution evidence.
+The candidate local list contains 178 test/project cases, distributed 60/59/59;
+the previously linked GitHub baseline contained 172, distributed 58/57/57. These
+are list-only checks and do not by themselves claim that browsers ran; execution
+evidence must come from the identified local or GitHub run.
 
 ## Reports and failure gate
 

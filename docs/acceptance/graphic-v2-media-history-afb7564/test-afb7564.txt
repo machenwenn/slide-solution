@@ -1,0 +1,354 @@
+$ pnpm test:scripts && pnpm -r --if-present test
+$ node --test scripts/*.test.mjs
+TAP version 13
+# Subtest: detects opaque specification provenance in added content
+ok 1 - detects opaque specification provenance in added content
+  ---
+  duration_ms: 2.516641
+  type: 'test'
+  ...
+# Subtest: accepts semantic names and legitimate domain terminology
+ok 2 - accepts semantic names and legitimate domain terminology
+  ---
+  duration_ms: 1.285212
+  type: 'test'
+  ...
+# Subtest: still checks comments in locale source files
+ok 3 - still checks comments in locale source files
+  ---
+  duration_ms: 0.157744
+  type: 'test'
+  ...
+# Subtest: accepts semantic branch names and rejects opaque or unapproved ones
+ok 4 - accepts semantic branch names and rejects opaque or unapproved ones
+  ---
+  duration_ms: 0.808322
+  type: 'test'
+  ...
+# Subtest: checks only added lines and reports their new line numbers
+ok 5 - checks only added lines and reports their new line numbers
+  ---
+  duration_ms: 0.424388
+  type: 'test'
+  ...
+# Subtest: checks new and renamed paths without rejecting semantic renames
+ok 6 - checks new and renamed paths without rejecting semantic renames
+  ---
+  duration_ms: 0.746796
+  type: 'test'
+  ...
+# Subtest: checks non-merge commit subjects for opaque provenance
+ok 7 - checks non-merge commit subjects for opaque provenance
+  ---
+  duration_ms: 0.166994
+  type: 'test'
+  ...
+# Subtest: documentation-only and workflow-only PRs stay outside the heavy app filter
+ok 8 - documentation-only and workflow-only PRs stay outside the heavy app filter
+  ---
+  duration_ms: 2.264588
+  type: 'test'
+  ...
+# Subtest: an application change followed by documentation remains included cumulatively
+ok 9 - an application change followed by documentation remains included cumulatively
+  ---
+  duration_ms: 0.189387
+  type: 'test'
+  ...
+# Subtest: test configuration, E2E, packages and dependency files enable the app filter
+ok 10 - test configuration, E2E, packages and dependency files enable the app filter
+  ---
+  duration_ms: 0.273228
+  type: 'test'
+  ...
+# Subtest: glob matching does not confuse root files with nested paths
+ok 11 - glob matching does not confuse root files with nested paths
+  ---
+  duration_ms: 0.150775
+  type: 'test'
+  ...
+# Subtest: E2E uses three isolated shards without fail-fast or worktrees
+ok 12 - E2E uses three isolated shards without fail-fast or worktrees
+  ---
+  duration_ms: 2.812476
+  type: 'test'
+  ...
+# Subtest: merge downloads every blob, verifies the union and fails closed
+ok 13 - merge downloads every blob, verifies the union and fails closed
+  ---
+  duration_ms: 0.246382
+  type: 'test'
+  ...
+# Subtest: deploy requires explicit successful results and only legitimate path skips
+ok 14 - deploy requires explicit successful results and only legitimate path skips
+  ---
+  duration_ms: 0.109461
+  type: 'test'
+  ...
+# Subtest: semantic naming checks the exact head, new changes, and branch name
+ok 15 - semantic naming checks the exact head, new changes, and branch name
+  ---
+  duration_ms: 0.103476
+  type: 'test'
+  ...
+# Subtest: cumulative PR filter verification and independent bundle reporting remain present
+ok 16 - cumulative PR filter verification and independent bundle reporting remain present
+  ---
+  duration_ms: 0.248454
+  type: 'test'
+  ...
+# Subtest: type-only imports are excluded from the runtime graph
+ok 17 - type-only imports are excluded from the runtime graph
+  ---
+  duration_ms: 5.901288
+  type: 'test'
+  ...
+# Subtest: public surfaces never reach Content author modules statically or dynamically
+ok 18 - public surfaces never reach Content author modules statically or dynamically
+  ---
+  duration_ms: 215.269063
+  type: 'test'
+  ...
+# Subtest: the Content reading closure has no draft, properties, media library, overlays, or commands
+ok 19 - the Content reading closure has no draft, properties, media library, overlays, or commands
+  ---
+  duration_ms: 4.792695
+  type: 'test'
+  ...
+# Subtest: the dedicated author entry loads Content editor on demand
+ok 20 - the dedicated author entry loads Content editor on demand
+  ---
+  duration_ms: 50.943479
+  type: 'test'
+  ...
+# Subtest: parses one JSON artifact per line across paginated output
+ok 21 - parses one JSON artifact per line across paginated output
+  ---
+  duration_ms: 2.31815
+  type: 'test'
+  ...
+# Subtest: selects exactly one active artifact per shard in shard order
+ok 22 - selects exactly one active artifact per shard in shard order
+  ---
+  duration_ms: 0.253249
+  type: 'test'
+  ...
+# Subtest: extracts one root blob and rejects ambiguous artifact content
+ok 23 - extracts one root blob and rejects ambiguous artifact content
+  ---
+  duration_ms: 0.44596
+  type: 'test'
+  ...
+# Subtest: rejects missing, expired and duplicate shard artifacts
+ok 24 - rejects missing, expired and duplicate shard artifacts
+  ---
+  duration_ms: 0.159593
+  type: 'test'
+  ...
+# Subtest: collects deduplicated initial JS per route and excludes CSS and dynamic imports
+ok 25 - collects deduplicated initial JS per route and excludes CSS and dynamic imports
+  ---
+  duration_ms: 28.074151
+  type: 'test'
+  ...
+# Subtest: accepts changed chunk filenames without hardcoded hashes
+ok 26 - accepts changed chunk filenames without hardcoded hashes
+  ---
+  duration_ms: 18.958483
+  type: 'test'
+  ...
+# Subtest: fails visibly for a missing manifest, route or initial chunk
+ok 27 - fails visibly for a missing manifest, route or initial chunk
+  ---
+  duration_ms: 22.759779
+  type: 'test'
+  ...
+# Subtest: comparison requires both experimental warning thresholds and never creates a gate
+ok 28 - comparison requires both experimental warning thresholds and never creates a gate
+  ---
+  duration_ms: 4.982732
+  type: 'test'
+  ...
+# Subtest: missing or incompatible references are reported as unavailable
+ok 29 - missing or incompatible references are reported as unavailable
+  ---
+  duration_ms: 0.898908
+  type: 'test'
+  ...
+# Subtest: module analysis covers all build chunks but keeps source content private
+ok 30 - module analysis covers all build chunks but keeps source content private
+  ---
+  duration_ms: 39.388882
+  type: 'test'
+  ...
+# Subtest: CLI writes reports and returns a visible error without a zero report on failure
+ok 31 - CLI writes reports and returns a visible error without a zero report on failure
+  ---
+  duration_ms: 386.969176
+  type: 'test'
+  ...
+# Subtest: counts final test status once after retries and preserves failures
+ok 32 - counts final test status once after retries and preserves failures
+  ---
+  duration_ms: 1.693192
+  type: 'test'
+  ...
+# Subtest: blocks an empty report but accepts a passing report
+ok 33 - blocks an empty report but accepts a passing report
+  ---
+  duration_ms: 0.176925
+  type: 'test'
+  ...
+# Subtest: accepts an expected failure as a passed test
+ok 34 - accepts an expected failure as a passed test
+  ---
+  duration_ms: 1.113283
+  type: 'test'
+  ...
+# Subtest: reads stable spec and project identifiers from nested suites
+ok 35 - reads stable spec and project identifiers from nested suites
+  ---
+  duration_ms: 2.511228
+  type: 'test'
+  ...
+# Subtest: accepts an exact union with no omission or duplication
+ok 36 - accepts an exact union with no omission or duplication
+  ---
+  duration_ms: 0.452396
+  type: 'test'
+  ...
+# Subtest: rejects missing, unexpected and duplicate tests
+ok 37 - rejects missing, unexpected and duplicate tests
+  ---
+  duration_ms: 2.692945
+  type: 'test'
+  ...
+1..37
+# tests 37
+# suites 0
+# pass 37
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1117.25475
+Scope: 3 of 4 workspace projects
+$ vitest run --passWithNoTests
+
+ RUN  v3.2.7 /workspace/slide-solution-worktrees/graphic-v2-media-history/packages/shared
+
+ ✓ src/image-geometry/properties.test.ts (12 tests) 105ms
+ ✓ src/content-graphic/document-v2.test.ts (13 tests) 95ms
+ ✓ src/slides.test.ts (57 tests) 86ms
+ ✓ src/i18n.test.ts (13 tests) 34ms
+ ✓ src/zod-v4.test.ts (4 tests) 13ms
+ ✓ src/slides/content-graphic.test.ts (11 tests) 85ms
+ ✓ src/document-v1.test.ts (20 tests) 20ms
+ ✓ src/image-geometry/coordinates.test.ts (8 tests) 16ms
+ ✓ src/csv.test.ts (10 tests) 42ms
+ ✓ src/content-graphic/schema.test.ts (15 tests) 17ms
+ ✓ src/content-graphic/presets.test.ts (6 tests) 15ms
+ ✓ src/input-limits.test.ts (5 tests) 7ms
+ ✓ src/wheel.test.ts (17 tests) 8ms
+ ✓ src/slides/matchpairs.test.ts (4 tests) 9ms
+ ✓ src/deck.test.ts (7 tests) 3ms
+ ✓ src/image-geometry/placement.test.ts (19 tests) 9ms
+ ✓ src/content-graphic/order.test.ts (1 test) 7ms
+ ✓ src/session-machine.test.ts (19 tests) 25ms
+ ✓ src/session.test.ts (15 tests) 5ms
+ ✓ src/reactions.test.ts (6 tests) 9ms
+ ✓ src/audio.test.ts (15 tests) 14ms
+ ✓ src/image-geometry/cropping.test.ts (9 tests) 5ms
+ ✓ src/speaker-notes.test.ts (7 tests) 8ms
+ ✓ src/timer.test.ts (12 tests) 8ms
+ ✓ src/scoring.test.ts (8 tests) 3ms
+ ✓ src/reveal.test.ts (5 tests) 4ms
+ ✓ src/pin.test.ts (4 tests) 8ms
+ ✓ src/rate-limit.test.ts (3 tests) 3ms
+
+ Test Files  28 passed (28)
+      Tests  325 passed (325)
+   Start at  20:05:12
+   Duration  5.93s (transform 882ms, setup 0ms, collect 3.57s, tests 665ms, environment 4ms, prepare 2.23s)
+
+$ vitest run
+
+ RUN  v3.2.7 /workspace/slide-solution-worktrees/graphic-v2-media-history/apps/web
+
+ ✓ src/server/media/image-pipeline.test.ts (11 tests) 183ms
+ ✓ src/server/media/derivative-service.test.ts (3 tests) 301ms
+ ✓ src/server/media/import-service.test.ts (9 tests) 140ms
+ ✓ src/server/realtime/engine/restart-recovery.test.ts (7 tests) 133ms
+ ✓ src/server/routers/decks.test.ts (14 tests) 98ms
+ ✓ src/lib/deck-draft-store.test.ts (58 tests) 59ms
+ ✓ src/server/graphic-writes.test.ts (8 tests) 18ms
+ ✓ src/components/content-graphic/GraphicContentView.test.ts (4 tests) 26ms
+ ✓ src/components/content-graphic/render/ContentGraphicRenderer.test.ts (15 tests) 99ms
+ ✓ src/app/api/media/route.test.ts (6 tests) 12ms
+stderr | src/server/realtime/engine/concurrency.test.ts > reaction persistence (Reaction rows for past-session totals) > does not count, broadcast or acknowledge a reaction whose write fails
+Reaction persistence failed
+
+stderr | src/server/realtime/engine/concurrency.test.ts > answer persistence > does not cache a failed insert or reject a retry as duplicate
+Answer persistence failed Error: write failed
+    at [90m/workspace/slide-solution-worktrees/graphic-v2-media-history/apps/web/[39msrc/server/realtime/engine/concurrency.test.ts:644:44
+[90m    at processTicksAndRejections (node:internal/process/task_queues:103:5)[39m
+    at file:///workspace/slide-solution-worktrees/graphic-v2-media-history/node_modules/[4m.pnpm[24m/@vitest+runner@3.2.7/node_modules/[4m@vitest/runner[24m/dist/chunk-hooks.js:752:20
+
+ ✓ src/server/realtime/engine/concurrency.test.ts (25 tests) 48ms
+ ✓ src/server/media/storage.test.ts (2 tests) 31ms
+ ✓ src/lib/editor-commands.test.ts (28 tests) 3636ms
+   ✓ CommandHistory × DeckDraftStore integration > undo restores business values through the store without restoring versions  1411ms
+   ✓ CommandHistory × DeckDraftStore integration > Ctrl+Z during a lost send keeps the intent and adds no history entry  1504ms
+   ✓ CommandHistory × DeckDraftStore integration > groups real keystrokes into one entry and ignores server acknowledgements  704ms
+ ✓ src/server/media/multipart.test.ts (8 tests) 31ms
+ ✓ src/lib/graphic-editing.test.ts (6 tests) 48ms
+ ✓ src/lib/deck-draft-graphic.test.ts (7 tests) 35ms
+ ✓ src/lib/document-v1-graphic.test.ts (4 tests) 19ms
+ ✓ src/server/graphic-media.test.ts (2 tests) 27ms
+ ✓ src/server/deck-order.test.ts (10 tests) 12ms
+ ✓ src/lib/session-audio-controller.test.ts (11 tests) 11ms
+ ✓ src/components/media-picker/media-picker-dialog.test.ts (14 tests) 32ms
+ ✓ src/components/content-graphic/gestures/GraphicGestureOverlay.test.ts (5 tests) 14ms
+ ✓ src/server/realtime/engine/timer-service.test.ts (6 tests) 14ms
+ ✓ src/lib/document-v1-adapter.test.ts (21 tests) 27ms
+ ✓ src/components/editor/slide-tile-kind.test.ts (5 tests) 33ms
+ ✓ src/lib/graphic-import.test.ts (3 tests) 10ms
+ ✓ src/components/content-graphic/render/fixtures.test.ts (2 tests) 13ms
+ ✓ src/components/media-picker/media-library-grid.test.ts (2 tests) 19ms
+ ✓ src/server/routers/sessions.test.ts (3 tests) 13ms
+ ✓ src/components/content-graphic/media-resolver.test.ts (12 tests) 11ms
+ ✓ src/server/realtime/slide-handlers/score-attribution.test.ts (6 tests) 28ms
+ ✓ src/app/api/media/[assetId]/route.test.ts (5 tests) 11ms
+ ✓ src/components/content-graphic/render/image-layout.test.ts (5 tests) 26ms
+ ✓ src/server/realtime/host-sessions.test.ts (1 test) 11ms
+ ✓ src/server/media/lifecycle.test.ts (11 tests) 10ms
+ ✓ src/app/api/media/library/route.test.ts (6 tests) 17ms
+ ✓ src/server/realtime/store.test.ts (8 tests) 8ms
+ ✓ src/server/media/library/service.test.ts (14 tests) 12ms
+ ✓ src/server/http-input.test.ts (3 tests) 17ms
+ ✓ src/server/active-session.test.ts (5 tests) 7ms
+ ✓ src/components/media-picker/library-api.test.ts (5 tests) 30ms
+ ✓ src/server/routers/auth.test.ts (2 tests) 14ms
+ ✓ src/components/content-graphic/gestures/transformations.test.ts (14 tests) 7ms
+ ✓ src/server/session.test.ts (2 tests) 8ms
+ ✓ src/server/realtime/participant-admission.test.ts (4 tests) 10ms
+ ✓ src/server/media/access.test.ts (5 tests) 6ms
+ ✓ src/server/session-token.test.ts (7 tests) 23ms
+ ✓ src/components/editor/slide-stage-geometry.test.ts (7 tests) 3ms
+ ✓ src/server/realtime/engine/broadcast-service.test.ts (1 test) 5ms
+ ✓ src/server/realtime/engine/context.test.ts (2 tests) 11ms
+ ✓ src/lib/effective-slides.test.ts (5 tests) 10ms
+ ✓ src/components/content-graphic/render/playback.test.ts (2 tests) 3ms
+ ✓ src/server/media/library/prisma-store.test.ts (2 tests) 5ms
+ ✓ src/components/editor/grid-layout.test.ts (2 tests) 4ms
+ ✓ src/server/media/config.test.ts (4 tests) 4ms
+ ✓ src/lib/rejoin-token.test.ts (4 tests) 2ms
+ ✓ src/lib/server-countdown.test.ts (6 tests) 6ms
+ ✓ src/components/slides/shuffle.test.ts (2 tests) 4ms
+ ✓ src/components/slides/slide-module-loader.test.ts (3 tests) 3ms
+ ✓ src/components/content-graphic/gestures/fixtures.test.ts (1 test) 3ms
+
+ Test Files  60 passed (60)
+      Tests  455 passed (455)
+   Start at  20:05:19
+   Duration  15.47s (transform 1.99s, setup 0ms, collect 12.86s, tests 5.46s, environment 11ms, prepare 4.66s)

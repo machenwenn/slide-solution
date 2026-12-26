@@ -1,0 +1,9 @@
+{
+  "invalidDocuments": 0,
+  "slideMissingReferences": 0,
+  "slideExcessReferences": 0,
+  "sessionMissingReferences": 0,
+  "sessionExcessReferences": 0,
+  "orphanedMediaReferences": 0,
+  "ownershipMismatches": 0
+}

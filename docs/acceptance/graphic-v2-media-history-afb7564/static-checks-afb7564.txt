@@ -1,0 +1,31 @@
+
+===== typecheck =====
+$ pnpm -r --if-present typecheck
+$ tsc --noEmit
+$ tsc --noEmit
+$ tsc --noEmit
+
+===== lint =====
+$ eslint .
+
+===== i18n =====
+$ node scripts/i18n-gen.mjs --check
+i18n:check OK — generated.ts matches de, en, fr, zh-CN locale files.
+
+===== external-audit =====
+$ node scripts/audit-external-calls.mjs
+EXTERNAL-CALL AUDIT PASSED: scanned 502 files, zero external runtime references.
+
+===== prisma-validate =====
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Prisma schema loaded from prisma/schema.prisma
+The schema at prisma/schema.prisma is valid 🚀
+
+===== prisma-format =====
+warn The configuration property `package.json#prisma` is deprecated and will be removed in Prisma 7. Please migrate to a Prisma config file (e.g., `prisma.config.ts`).
+For more information, see: https://pris.ly/prisma-config
+
+Prisma schema loaded from prisma/schema.prisma
+All files are formatted correctly!

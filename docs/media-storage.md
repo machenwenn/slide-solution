@@ -1,12 +1,14 @@
 # Media storage and retention
 
-Status: schema, lifecycle, import, authorized reading, and frozen-session integration are implemented. Both dedicated endpoints and graphic writes are disabled by default; activation requires the explicit flags and an attested persistent volume documented in `content-graphic-integration.md`.
+Status: schema, lifecycle, import, authorized reading, frozen-session integration, and V2 per-element media relations are implemented. Both dedicated endpoints and graphic writes are disabled by default; activation requires the explicit flags and an attested persistent volume documented in `content-graphic-integration.md`.
 
 ## Ownership and compatibility
 
 Migration `20261223040000_media_ownership_and_session_retention` adds an independent `Media.ownerId`, an opaque `storageKey`, normalized dimensions, and a lifecycle state. Existing rows are backfilled from their deck owner and legacy path. `ownerDeckId` remains as optional provenance for compatibility with the currently deployed writer.
 
 Deleting a deck now sets `Media.ownerDeckId` to null instead of cascading to the media row. Source `Slide` rows keep their existing behavior. A frozen `SessionSlide.mediaId` references the media with `ON DELETE RESTRICT`; `imageId` remains the public stable asset identifier and must match `mediaId` whenever both are present. The session capture trigger copies data, notes, titles through the existing session row, and the media reference in the same insert transaction as before.
+
+Migration `20261226190000_graphic_v2_media_references` adds `SlideMediaReference(slideId, elementId, mediaId)` and `SessionSlideMediaReference(sessionId, slideId, elementId, mediaId)`. Their primary keys are respectively `(slideId, elementId)` and `(sessionId, slideId, elementId)`, with media indexes and `ON DELETE RESTRICT` media foreign keys. Slide and session-slide foreign keys cascade. The capture trigger copies source relations into the frozen session in the same transaction. V2 keeps `Slide.imageId` and frozen `SessionSlide.imageId`/`mediaId` null; classic content and V1 retain the singular path. The migration is additive and performs no JSON rewrite or backfill.
 
 New media content and ownership are immutable. Replacement requires a new media id. The legacy `path` column remains only so the previous application version can continue to run during a rolling deployment; new writers must use a server-generated opaque storage key outside the public directory.
 
@@ -15,20 +17,27 @@ New media content and ownership are immutable. Replacement requires a new media 
 Historical `SessionSlide.imageId` values that have no matching media row are preserved with `mediaId = null`. They are not deleted or replaced with placeholder assets. Report them with:
 
 ```sql
-SELECT ss."sessionId", ss.id AS "slideId", ss."imageId"
+SELECT ss."sessionId", ss.id AS "slideId", ss."imageId", NULL::text AS "elementId"
 FROM "SessionSlide" ss
 LEFT JOIN "Media" m ON m.id = ss."mediaId"
 WHERE ss."imageId" IS NOT NULL AND m.id IS NULL
-ORDER BY ss."sessionId", ss.position, ss.id;
+UNION
+SELECT r."sessionId", r."slideId", r."mediaId" AS "imageId", r."elementId"
+FROM "SessionSlideMediaReference" r
+LEFT JOIN "Media" m ON m.id = r."mediaId"
+WHERE m.id IS NULL
+ORDER BY "sessionId", "slideId", "elementId";
 ```
 
-The same report is available to server callers as `listOrphanedSessionMediaReferences`. Recovery requires a verified backup containing the exact original bytes and metadata. Restore the media with its original id in a transaction, verify its ownership and checksum, then set the matching `SessionSlide.mediaId`. If the bytes cannot be recovered, retain the historical reference and render an explicit unavailable-media fallback. Never erase the session or invent a substitute image.
+The same report is available to server callers as `listOrphanedSessionMediaReferences`. Recovery requires a verified backup containing the exact original bytes and metadata. Restore the media with its original id in a transaction and verify its ownership and checksum; then restore the matching singular `SessionSlide.mediaId` or per-element frozen relation from the same coordinated backup. If the bytes cannot be recovered, retain the historical reference and render an explicit unavailable-media fallback. Never erase the session, invent a substitute image, or remap one session's reference through another session with the same slide id.
 
 For legacy metadata completeness, `listMediaMetadataInventory` and `pnpm exec tsx scripts/inspect-media-inventory.mjs` report state, dimensions, MIME, size, storage-key presence, and source/session reference counts. This inventory is read-only, reads no image bytes, and never prints storage keys. Incomplete legacy rows remain unchanged and are refused at launch with `MEDIA_LAUNCH_UNAVAILABLE`; no dimensions are invented and no mass migration or mass file read is performed.
 
+`inspectGraphicMediaConcordance` and `pnpm exec tsx scripts/inspect-graphic-media.mjs` count invalid documents, missing/excess source and frozen relations, orphaned media references, and ownership mismatches. Session comparisons use compound `(sessionId, slideId)` identity. The report returns counts only, never private JSON, notes, text, storage keys, or file bytes.
+
 ## Rollback
 
-A rolling application rollback is safe: the previous writer can still use `path` and `ownerDeckId`, while the new columns, including `reservedBytes`, are nullable or have defaults. Do not roll back the database by restoring the deck cascade, because that can delete media still referenced by frozen sessions. Keep the additive schema and roll back only the application. A full database rollback requires restoring a coordinated backup into a separate environment, not reinstating the destructive foreign key in place.
+A rolling application rollback is safe for classic content and V1: the previous writer can still use `path` and `ownerDeckId`, while the new columns, including `reservedBytes`, are nullable or have defaults. Do not roll back the database by restoring the deck cascade, because that can delete media still referenced by frozen sessions. Keep the additive schema, V2 relations, capture trigger, compatible readers, and frozen media, and roll back only the application. Disable both graphic write flags so old instances cannot overwrite V2; valid existing V2 reading and launch remain independent of the V2 write flag. A full database rollback requires restoring a coordinated backup into a separate environment, not reinstating the destructive foreign key in place.
 
 ## Verification
 
@@ -77,9 +86,11 @@ Stable error codes include `MEDIA_INVALID_INPUT` (400), `MEDIA_UNSUPPORTED_FORMA
 
 ## Reading and authorization
 
-`GET /api/media/{assetId}` uses the same activation locks as import. An authenticated owner reads with the session cookie alone. Historical host access requires `host=1&sessionId=...` and verifies both `GameSession.hostId` and the exact session, so two sessions sharing a PIN are never confused. Public projection requires `pin` and `slideId`, optionally accompanied by an exact `sessionId`; the SQL grant also requires a running session, phase `show`, `locked`, or `reveal`, and `currentSlideIndex = SessionSlide.position`. A media id alone grants no access, and no query selects notes or another slide's data.
+`GET /api/media/{assetId}` uses the same activation locks as import. An authenticated owner reads with the session cookie alone. Historical host access requires `host=1&sessionId=...` and verifies both `GameSession.hostId` and the exact session, so two sessions sharing a PIN are never confused. Public projection requires `pin` and `slideId`, optionally accompanied by an exact `sessionId` that must match the resolved session; the SQL grant also requires a running session, phase `show`, `locked`, or `reveal`, and `currentSlideIndex = SessionSlide.position`. A media id alone grants no access, and no query selects notes or another slide's data.
 
-`authorizeMediaRead` and `PrismaMediaAccessStore` accept a Prisma transaction client for the frozen-session integration. Session launch deduplicates media IDs and uses one owner-scoped grouped query inside the existing deck/slide-lock transaction; an empty ID list performs no Media query. Single and grouped reads share pure ownership and descriptor validation, and frozen rows are checked against both source-slide identity and `imageId = mediaId`. Successful immutable bytes use `Cache-Control: private, max-age=3600, immutable` and `X-Content-Type-Options: nosniff`; errors use `no-store`. The response contains only the authorized MIME type and bytes, never the storage key or a filesystem path. Reads are rate-limited to 120 requests/minute/IP.
+`authorizeMediaRead` and `PrismaMediaAccessStore` accept a Prisma transaction client for the frozen-session integration. Frozen authorization uses a `UNION` of the legacy singular reference and V2 per-element relations, always scoped by the exact compound session/slide identity and current phase. Thumbnail and static GIF derivatives authorize against that same source grant. A second session using the same slide id cannot inherit media from another snapshot, and historical host reads survive source deck deletion.
+
+Session launch deduplicates singular and per-element media IDs and uses one owner-scoped `FOR KEY SHARE` query inside the existing deck/slide-lock transaction; an empty ID list performs no Media query. Single and grouped reads share pure ownership and descriptor validation. Before insertion, expected JSON references must equal source relations. After capture, copied JSON and frozen relations must equal both expected and source references, while legacy rows retain `imageId = mediaId` and V2 singular aliases remain null. Incomplete copies fail with `MEDIA_SNAPSHOT_INCOMPLETE`; unavailable launch media fails with `MEDIA_LAUNCH_UNAVAILABLE`. Successful immutable bytes use `Cache-Control: private, max-age=3600, immutable` and `X-Content-Type-Options: nosniff`; errors use `no-store`. The response contains only the authorized MIME type and bytes, never the storage key or a filesystem path. Reads are rate-limited to 120 requests/minute/IP.
 
 ### Personal library and static derivatives
 
@@ -139,9 +150,11 @@ pnpm exec prisma migrate status
 pnpm exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
 pnpm exec tsx scripts/smoke-media.mjs
 pnpm exec tsx scripts/inspect-media-inventory.mjs
+node --import tsx scripts/smoke-graphic-v2-media.mjs
+node --import tsx scripts/inspect-graphic-media.mjs
 find "$MEDIA_STORAGE_DIR" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
 ```
 
-The smoke command requires a migrated test database, creates its own temporary storage directory, and removes its test rows and files. It never enables the HTTP routes. Use the orphan SQL report above for read-only reconciliation; no automatic purge or physical deletion command is provided.
+Each smoke command requires a migrated test database, creates its own temporary storage directory, and removes its test rows and files. Neither enables the HTTP routes. Use the orphan SQL and concordance reports for read-only reconciliation; no automatic purge or physical deletion command is provided.
 
-See `docs/media-storage-verification.md` for the executed empty-database, historical-fixture, migration-drift, and persistent-read results. See [the image-picker acceptance report](acceptance/image-picker-library-acceptance.md) for animated-GIF browser proofs, personal-library measurements, repeated-import memory samples, read-only behavior, and the executed coordinated derivative-restore smoke.
+See `docs/media-storage-verification.md` for the executed empty-database, historical-fixture, migration-drift, persistent-read, and V2 frozen-relation results. See [the image-picker acceptance report](acceptance/image-picker-library-acceptance.md) for animated-GIF browser proofs, personal-library measurements, repeated-import memory samples, read-only behavior, and the executed coordinated derivative-restore smoke. See [the V2 frozen-media acceptance report](acceptance/graphic-v2-media-history-afb7564.md) for the cardinal, history, session-isolation, and fresh-Chromium evidence.
