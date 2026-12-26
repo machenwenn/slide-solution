@@ -4,7 +4,7 @@ import { INPUT_TRANSPORT_MAX_BYTES, SOCKET_EVENTS } from "@slide-solution/shared
 import * as engine from "./engine";
 
 // Attaches Socket.IO to the Next.js HTTP server. Single namespace; roles are
-// established by hello/join events and room membership is `session:{pin}`.
+// established by hello/join events and room membership is `session:{sessionId}`.
 export function attachRealtime(httpServer: HttpServer): Server {
   const io = new Server(httpServer, {
     // Same-origin only: the player/host apps are served by this app itself.
@@ -58,8 +58,6 @@ export function attachRealtime(httpServer: HttpServer): Server {
       void engine.handleHostIntent(io, socket, "reveal", ackOf(args)));
     socket.on(SOCKET_EVENTS.HOST_END, (...args) =>
       void engine.handleHostIntent(io, socket, "end", ackOf(args)));
-    socket.on(SOCKET_EVENTS.HOST_KICK, (...args) =>
-      void engine.handleHostKick(io, socket, args[0], ackOf(args)));
     socket.on(SOCKET_EVENTS.HOST_ACTION, (...args) =>
       void engine.handleHostAction(io, socket, args[0], ackOf(args)));
     socket.on("disconnect", () => engine.handleDisconnect(io, socket));

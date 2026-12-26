@@ -12,7 +12,9 @@ import {
 } from "@slide-solution/shared";
 import { projectPublicSlide } from "../../../lib/document-v1-adapter";
 import { getSlideHandler } from "../slide-handlers";
-import { roomName, type CachedAnswer, type RoomRuntime } from "../store";
+import { reloadRoomScores } from "../slide-handlers/score-attribution";
+import type { ScoreTransition } from "../slide-handlers/types";
+import { connectedParticipants, roomName, type CachedAnswer, type RoomRuntime } from "../store";
 
 // Everything that turns room state into socket payloads and pushes them out:
 // state snapshots (generic + per-player), lobby updates, results,
@@ -20,14 +22,13 @@ import { roomName, type CachedAnswer, type RoomRuntime } from "../store";
 // rules, no transitions (those live in session-engine.ts).
 
 /**
- * Display roster: only participants currently connected and not kicked.
- * Disconnected or kicked players disappear from the pseudo lists (host,
- * projector) but stay in room.participants / Postgres, so the leaderboard,
- * results and the CSV export keep everyone. A rejoin re-adds them here.
+ * Display roster: only participants currently connected. Disconnected players
+ * disappear from the pseudo lists (host, projector) but stay in
+ * room.participants / Postgres, so the leaderboard, results and CSV export
+ * keep everyone. A rejoin re-adds them here.
  */
 function listParticipants(room: RoomRuntime) {
-  return [...room.participants.values()]
-    .filter((p) => p.socketIds.size > 0 && p.kickedAt === null)
+  return connectedParticipants(room)
     .map((p) => ({
       id: p.id,
       displayName: p.displayName,
@@ -43,7 +44,7 @@ function listParticipants(room: RoomRuntime) {
 export function broadcastState(io: Server, room: RoomRuntime): void {
   const base = buildState(room);
   const playerSocketIds = [...room.participants.values()].flatMap((p) => [...p.socketIds]);
-  io.to(roomName(room.pin)).except(playerSocketIds).emit(SOCKET_EVENTS.STATE, base);
+  io.to(roomName(room.sessionId)).except(playerSocketIds).emit(SOCKET_EVENTS.STATE, base);
   for (const p of room.participants.values()) {
     // Every connected window/device of the participant gets its own snapshot.
     for (const sid of p.socketIds) {
@@ -54,7 +55,7 @@ export function broadcastState(io: Server, room: RoomRuntime): void {
 
 /** Membership change: lobby_update + full state so every screen stays live. */
 export function broadcastMembership(io: Server, room: RoomRuntime): void {
-  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.LOBBY_UPDATE, {
+  io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.LOBBY_UPDATE, {
     participants: listParticipants(room),
   });
   broadcastState(io, room);
@@ -143,6 +144,7 @@ export async function emitResults(
   room: RoomRuntime,
   slideIndex: number,
   shownAt?: number,
+  transition?: Pick<ScoreTransition, "fromPhase" | "fromSlideId">,
 ): Promise<void> {
   const slide = room.slides[slideIndex];
   if (!slide) return;
@@ -154,8 +156,28 @@ export async function emitResults(
     payload: a.payload,
     receivedAt: a.receivedAt,
   }));
-  const payload = await handler.buildResults({ room, slide, slideIndex, answers, shownAt });
-  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.RESULTS, payload);
+  const payload = await handler.buildResults({
+    room,
+    slide,
+    slideIndex,
+    answers,
+    shownAt,
+    scoreTransition: transition ? {
+      ...transition,
+      status: room.status,
+      phase: room.phase,
+      slideIndex: room.slideIndex,
+      phaseEndsAt: room.phaseEndsAt,
+      slideShownAt: room.slideShownAt,
+      startedAt: room.startedAt,
+    } : undefined,
+  });
+  try {
+    io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.RESULTS, payload);
+  } catch (error) {
+    await reloadRoomScores(room);
+    console.error("Results publication failed; scores reloaded from Postgres", error);
+  }
 }
 
 export function emitLeaderboard(io: Server, room: RoomRuntime): void {
@@ -168,24 +190,22 @@ export function emitLeaderboard(io: Server, room: RoomRuntime): void {
       displayName: p.displayName,
       score: p.score,
     }));
-  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.LEADERBOARD, { entries });
+  io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.LEADERBOARD, { entries });
 }
 
 /**
  * Wheel colors are server-authoritative: stored per slide in slideState and
  * broadcast with the state, so every screen renders the identical wheel.
- * Entering a spinner slide assigns them; every join/kick/disconnect while the
+ * Entering a spinner slide assigns them; every join/rejoin/disconnect while the
  * spinner slide is current reshuffles ALL colors (adjacency-safe, see wheel.ts).
- * Kicked or disconnected participants are excluded from the wheel (they stay
- * in the persisted roster, just not on screen).
+ * Disconnected participants are excluded from the wheel (they stay in the
+ * persisted roster, just not on screen).
  */
 export function refreshWheelColors(room: RoomRuntime, reshuffle: boolean): void {
   const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
   if (!slide || slide.type !== "spinner") return;
   if (!reshuffle && SPINNER_COLORS_KEY in room.slideState) return;
   room.slideState[SPINNER_COLORS_KEY] = assignWheelColors(
-    [...room.participants.values()]
-      .filter((p) => p.socketIds.size > 0 && p.kickedAt === null)
-      .map((p) => p.id),
+    connectedParticipants(room).map((p) => p.id),
   );
 }

@@ -225,7 +225,6 @@ host.export_csv: 导出 CSV
 host.highlight: 高亮
 host.highlighted: 已高亮
 host.join_url: 加入链接：
-host.kick: 移出
 host.participants_one: "参与者（{count}）"
 host.participants_other: "参与者（{count}）"
 host.search_participants: 搜索参与者…
@@ -282,7 +281,6 @@ play.answers: 答案
 play.change_vote: 在答案关闭前，你可以修改投票。
 play.join: 加入
 play.join_title: 加入活动
-play.kicked: 您已被主持人移出本次活动。
 play.session_full: 本次活动人数已满。
 play.session_not_found: 未找到活动——请检查 PIN。
 play.leaderboard: 排行榜

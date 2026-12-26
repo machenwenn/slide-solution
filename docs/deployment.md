@@ -100,6 +100,37 @@ sudo certbot --nginx -d YOUR_DOMAIN   # issues/renews the certificates reference
 
 nginx terminates TLS and proxies to `127.0.0.1:3001` with WebSocket upgrade
 headers and `X-Forwarded-For` (the app's rate limiter relies on it).
+Private media has no direct `/media/` alias. The exact `/api/media` upload
+location limits request bodies to 11 MiB by default; adjust it together with
+`MEDIA_MAX_INPUT_BYTES` and the 1 MiB multipart envelope when those defaults
+change.
+
+Before changing the active configuration, back it up and compare the real
+storage, derivative and public roots, including symbolic links:
+
+```bash
+sudo cp /etc/nginx/sites-available/slide-solution.conf \
+  "/etc/nginx/sites-available/slide-solution.conf.bak.$(date +%Y%m%d%H%M%S)"
+readlink -f "$MEDIA_STORAGE_DIR"
+find "$MEDIA_STORAGE_DIR" /srv/slide-solution/apps/web/public -type l -ls
+```
+
+Remove any active private-media alias and move historical public media outside
+every public root without changing its ownership or references. Validate and
+reload, then keep the backup for rollback:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+# Rollback, with BACKUP set to the saved configuration path:
+sudo cp "$BACKUP" /etc/nginx/sites-available/slide-solution.conf
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+With a known test image, verify that its former direct URL returns 404, the
+authorized `GET /api/media/{assetId}` route returns the expected bytes for the
+owner, and an authenticated third party receives no file bytes. Repeat for a
+thumbnail and a static derivative. These are runbook steps for an authorized
+server, not changes executed by this repository change.
 
 ## 4. Database migrations & first deploy
 
@@ -112,6 +143,42 @@ sudo -u slide APP_DIR=/srv/slide-solution BRANCH=main scripts/deploy.sh
 `deploy.sh` = pull → `pnpm install --frozen-lockfile` → `prisma migrate deploy`
 → `pnpm build` → `systemctl restart` → health check on
 `http://127.0.0.1:3001/login`.
+
+### Recoverable scoring migration (2026-12-25)
+
+Migration `20261225220000_recoverable_scoring` adds nullable
+`GameSession.slideShownAt` and the `ScoreAttribution` table. It does not alter
+or drop existing columns. Apply it during a window with no active game, after a
+`pg_dump` backup. Validate both an empty database and a copy containing existing
+sessions, answers and participants. Exercise concurrent reveal, timer/next and
+rejoin attempts with at least two PostgreSQL connections; exactly one
+attribution per participant and slide must commit, including zero-point rows.
+Old timed rows can be recovered only when `phaseEndsAt` and the frozen slide
+duration determine `slideShownAt`; other uncertain recalculations remain
+blocked and must be reported rather than guessed.
+
+To return to the previous application, stop the new artifact and restart the
+previous build. The previous code ignores the additive column and table, so
+leave them in place with their data and migration history; this also makes a
+later roll-forward safe. If the attribution data itself must be discarded,
+restore the pre-migration backup instead of dropping objects ad hoc. Never run
+the new scoring writer against a restored old snapshot without repeating the
+empty/existing-data and concurrency checks.
+
+### Host authentication revocation migration (2026-12-26)
+
+Migration `20261226000000_host_auth_revocation` adds `User.authVersion` as an
+integer with default `0`. It is additive and does not rewrite existing rows.
+Take a backup and validate the migration on both an empty database and a copy
+with existing users. Existing signed cookies without a version are treated as
+version `0`; changing a password increments the version, invalidates older
+cookies and disconnects that host's connected sockets. Anonymous participant
+reconnect tokens are unaffected.
+
+To roll back, restart the previous application and leave the additive column
+and migration history in place; the previous code ignores the column. Do not
+drop it during the transition. A roll-forward reuses the stored versions, so
+cookies issued before the most recent password change remain revoked.
 
 ## 5. Nightly backups
 

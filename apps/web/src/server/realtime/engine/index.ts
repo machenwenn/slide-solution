@@ -9,9 +9,9 @@
 //   session-engine.ts     — serialized state transitions (applyIntent)
 //   effect-runner.ts      — executes the effects of a transition
 //   timer-service.ts      — slide timer arming + restart recovery
-//   player-controller.ts  — join / rejoin / disconnect / kick
+//   player-controller.ts  — join / rejoin / disconnect
 //   answer-service.ts     — player answers (serialized write, auto-lock) + reactions
-//   host-controller.ts    — host & viewer hello, intents, actions, moderation
+//   host-controller.ts    — host & viewer hello, intents and actions
 
 export { buildPlayerSnapshot, buildState } from "./broadcast-service";
 export { applyIntent } from "./session-engine";
@@ -22,6 +22,5 @@ export {
   handleHostAction,
   handleHostHello,
   handleHostIntent,
-  handleHostKick,
   handleViewerHello,
 } from "./host-controller";

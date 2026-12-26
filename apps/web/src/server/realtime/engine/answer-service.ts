@@ -35,42 +35,38 @@ export async function handleAnswer(
     return;
   }
   const d = data(socket);
-  const room = d.pin ? getRoom(d.pin) : undefined;
+  const room = d.sessionId ? getRoom(d.sessionId) : undefined;
   if (!room || d.role !== "player" || !d.participantId) {
     cb?.({ ok: false, reason: "not_joined" });
     return;
   }
   const participantId = d.participantId;
-  if (!(await allow("answer", `${d.pin}:${participantId}`))) {
+  if (!(await allow("answer", `${room.sessionId}:${participantId}`))) {
     cb?.({ ok: false, reason: "rate_limited" });
     return;
   }
   // Check-then-write on the answer, serialized per session. ALL room-state-
   // dependent authorization checks run INSIDE the queue, at the moment the
-  // write actually executes: a host:lock or host:kick enqueued in between
-  // invalidates the answer instead of racing it. Two answers arriving almost
+  // write actually executes: a host:lock enqueued in between invalidates
+  // the answer instead of racing it. Two answers arriving almost
   // simultaneously also cannot both see "no existing answer" — the loser
   // cleanly gets a "duplicate" ack instead of crashing on the unique
   // (participantId, slideId) constraint without an ack.
   type AnswerResult =
     | { status: "ok"; pending: Promise<boolean>; once: boolean; liveResults: boolean; slideId: string }
-    | { status: "rejected"; reason: "not_joined" | "kicked" | "locked" | "wrong_slide" | "invalid" }
+    | { status: "rejected"; reason: "not_joined" | "locked" | "wrong_slide" | "invalid" }
     | { status: "duplicate" };
   // Reserve the write synchronously. Only published answers are visible to scoring.
   const decide = (): AnswerResult => {
+    if (getRoom(room.sessionId) !== room || data(socket).sessionId !== room.sessionId) {
+      return { status: "rejected", reason: "not_joined" };
+    }
     const participant = room.participants.get(participantId);
     if (!participant) {
       return { status: "rejected", reason: "not_joined" };
     }
-    // A kicked participant cannot answer until they rejoin (rejoin clears the mark).
-    if (participant.kickedAt !== null) {
-      return { status: "rejected", reason: "kicked" };
-    }
-    // The socket must still be attached to the participant: a kick detaches the
-    // old sockets (socketIds cleared) without disconnecting them, so after a
-    // rejoin from another window a stale socket could otherwise answer again.
     if (!participant.socketIds.has(socket.id)) {
-      return { status: "rejected", reason: "kicked" };
+      return { status: "rejected", reason: "not_joined" };
     }
     // Enforce the deadline even before a delayed timer callback reaches the queue.
     if (room.phaseEndsAt !== null && Date.now() >= room.phaseEndsAt) {
@@ -134,7 +130,8 @@ export async function handleAnswer(
     data: { lastSeenAt: new Date() },
   }).catch((error: unknown) => console.error("Participant heartbeat failed", error));
 
-  const current = () => room.phase === "show" && room.slideIndex !== null &&
+  const current = () => getRoom(room.sessionId) === room && data(socket).sessionId === room.sessionId &&
+    room.phase === "show" && room.slideIndex !== null &&
     room.slides[room.slideIndex]?.id === write.slideId;
   // A disconnect does not withdraw a participant. Answers are keyed by participant ID.
   const complete = () => current() && allParticipantsAnswered(
@@ -143,7 +140,7 @@ export async function handleAnswer(
   if (current()) {
     const answeredCount = room.answers.get(write.slideId)?.size ?? 0;
     room.slideState = { ...room.slideState, answeredCount };
-    io.to(roomName(room.pin)).emit(SOCKET_EVENTS.STATE_DIFF, {
+    io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.STATE_DIFF, {
       slideState: { ...room.slideState },
       serverNow: Date.now(),
     });
@@ -175,72 +172,76 @@ export async function handleReact(
     return;
   }
   const d = data(socket);
-  const room = d.pin ? getRoom(d.pin) : undefined;
+  const room = d.sessionId ? getRoom(d.sessionId) : undefined;
   if (!room || d.role !== "player" || !d.participantId) {
     cb?.({ ok: false, reason: "not_joined" });
     return;
   }
   const participantId = d.participantId;
-  if (!(await allow("react", `${d.pin}:${participantId}`))) {
+  if (!(await allow("react", `${room.sessionId}:${participantId}`))) {
     cb?.({ ok: false, reason: "rate_limited" });
     return;
   }
-  // As in handleAnswer, every room-state-dependent check runs INSIDE the
-  // session queue, at execution time (a kick/lock enqueued in between wins).
   type ReactResult =
     | { status: "ok" }
-    | { status: "rejected"; reason: "not_joined" | "session_ended" | "lobby" | "kicked" | "rate_limited" };
-  const check = (): ReactResult => {
-    if (room.status === "ended") {
-      return { status: "rejected", reason: "session_ended" };
-    }
-    // No reactions during the lobby: the UI hides them there, the server
-    // refuses them so tallies cannot accumulate invisibly.
-    if (room.phase === "lobby") {
-      return { status: "rejected", reason: "lobby" };
-    }
-    const participant = room.participants.get(participantId);
-    if (!participant) {
-      return { status: "rejected", reason: "not_joined" };
-    }
-    // A kicked participant cannot react until they rejoin (rejoin clears the mark).
-    if (participant.kickedAt !== null) {
-      return { status: "rejected", reason: "kicked" };
-    }
-    // Same stale-socket guard as handleAnswer: the socket must still be
-    // attached to the participant (a kick detaches old sockets, a rejoin from
-    // another window must not re-authorize them).
-    if (!participant.socketIds.has(socket.id)) {
-      return { status: "rejected", reason: "kicked" };
-    }
-    // Anti-flood: at most one reaction per 0.5s per participant.
-    const now = Date.now();
-    if (!canReact(participant.lastReactAt, now, REACTION_MIN_INTERVAL_MS)) {
-      return { status: "rejected", reason: "rate_limited" };
-    }
-    participant.lastReactAt = now;
-    room.reactions = applyReaction(room.reactions, parsed.data.type);
-    return { status: "ok" };
-  };
-  const result = await enqueue(room, () => Promise.resolve(check()));
+    | {
+        status: "rejected";
+        reason: "not_joined" | "session_ended" | "lobby" | "rate_limited" | "persistence_failed";
+      };
+  let result: ReactResult;
+  try {
+    result = await enqueue(room, async (): Promise<ReactResult> => {
+      const current = data(socket);
+      if (
+        getRoom(room.sessionId) !== room ||
+        current.sessionId !== room.sessionId ||
+        current.participantId !== participantId ||
+        current.role !== "player"
+      ) {
+        return { status: "rejected", reason: "not_joined" };
+      }
+      if (room.status === "ended" || room.phase === "ended") {
+        return { status: "rejected", reason: "session_ended" };
+      }
+      if (room.phase === "lobby") {
+        return { status: "rejected", reason: "lobby" };
+      }
+      const participant = room.participants.get(participantId);
+      if (!participant) return { status: "rejected", reason: "not_joined" };
+      if (!participant.socketIds.has(socket.id)) {
+        return { status: "rejected", reason: "not_joined" };
+      }
+      if (!canReact(participant.lastReactAt, Date.now(), REACTION_MIN_INTERVAL_MS)) {
+        return { status: "rejected", reason: "rate_limited" };
+      }
+      try {
+        await prisma.reaction.create({
+          data: { sessionId: room.sessionId, participantId, type: parsed.data.type },
+        });
+      } catch {
+        console.error("Reaction persistence failed");
+        return { status: "rejected", reason: "persistence_failed" };
+      }
+      participant.lastReactAt = Date.now();
+      room.reactions = applyReaction(room.reactions, parsed.data.type);
+      const payload: ReactionPayload = {
+        type: parsed.data.type,
+        counts: { ...room.reactions },
+      };
+      io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.REACTION, payload);
+      return { status: "ok" };
+    });
+  } catch {
+    console.error("Reaction delivery failed");
+    cb?.({ ok: false, reason: "persistence_failed" });
+    return;
+  }
   if (result.status === "rejected") {
     cb?.({ ok: false, reason: result.reason });
     return;
   }
   await prisma.participant
-    .update({ where: { id: participantId }, data: { lastSeenAt: new Date() } })
+    .updateMany({ where: { id: participantId, sessionId: room.sessionId }, data: { lastSeenAt: new Date() } })
     .catch(() => {});
-  // Persist the accepted reaction so past sessions can show per-emoji totals
-  // (see /profile). Best-effort: a failed write must not break the live tally.
-  await prisma.reaction
-    .create({
-      data: { sessionId: room.sessionId, participantId, type: parsed.data.type },
-    })
-    .catch(() => {});
-  const payload: ReactionPayload = {
-    type: parsed.data.type,
-    counts: { ...room.reactions },
-  };
-  io.to(roomName(room.pin)).emit(SOCKET_EVENTS.REACTION, payload);
   cb?.({ ok: true });
 }

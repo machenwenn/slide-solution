@@ -28,11 +28,7 @@ export interface PublicSlide {
 export interface LobbyParticipant {
   id: string;
   displayName: string;
-  /**
-   * ISO timestamp of the last host kick, or null when not currently kicked.
-   * Kicked participants stay in the list — the roster never shrinks during a
-   * session — and may rejoin, which clears this flag.
-   */
+  /** Legacy moderation timestamp retained for historical exports only. */
   kickedAt: string | null;
 }
 
