@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useState, type Ref } from "react";
-import { currentGraphic, t, type ContentSlideData } from "@slide-solution/shared";
+import React, { useCallback, useMemo, useState, type Ref } from "react";
+import { currentGraphicDocument, t, type ContentSlideData } from "@slide-solution/shared";
 import { Button } from "@slide-solution/ui";
 import {
   createGraphicMediaResolver,
@@ -29,7 +29,7 @@ export function GraphicContentView({
   resolveMedia,
   viewportRef,
 }: GraphicContentViewProps) {
-  const graphic = currentGraphic(data.graphic);
+  const graphic = currentGraphicDocument(data.graphic);
   const [unavailableAssetId, setUnavailableAssetId] = useState<string | null>(null);
   const [mediaRetry, setMediaRetry] = useState(0);
   const onMediaAvailabilityChange = useCallback((assetId: string, available: boolean) => {

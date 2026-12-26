@@ -18,6 +18,18 @@ function fixture() {
   return graphic;
 }
 
+function v2Fixture() {
+  const graphic = contentGraphic.convertGraphicV1ToV2(fixture());
+  const title = graphic.elements.title;
+  const image = graphic.elements.image;
+  if (title?.kind !== "text" || image?.kind !== "image") throw new Error("Missing V2 elements");
+  title.rotation = 45;
+  image.rotation = 30;
+  graphic.elementOrder = ["text", "image", "title"];
+  graphic.readingOrder = ["title", "text", "image"];
+  return graphic;
+}
+
 const resolveMedia = () => Promise.resolve(null);
 
 describe("ContentGraphicRenderer", () => {
@@ -62,6 +74,48 @@ describe("ContentGraphicRenderer", () => {
       expect(title).toBeLessThan(text);
     },
   );
+
+  it.each(["editor", "projector", "player", "thumbnail"] as const)(
+    "uses V2 reading order for DOM and paint order for depth on %s",
+    (surface) => {
+      const html = renderToStaticMarkup(
+        React.createElement(ContentGraphicRenderer, {
+          document: v2Fixture(),
+          resolveMedia,
+          surface,
+          viewport: { width: 1600, height: 900 },
+        }),
+      );
+      const title = html.indexOf('data-element-id="title"');
+      const text = html.indexOf('data-element-id="text"');
+      const image = html.indexOf('data-element-id="image"');
+      expect(title).toBeGreaterThanOrEqual(0);
+      expect(title).toBeLessThan(text);
+      expect(text).toBeLessThan(image);
+      expect(html).toMatch(/data-element-id="title"[^>]*style="[^"]*z-index:2/);
+      expect(html).toMatch(/data-element-id="text"[^>]*style="[^"]*z-index:0/);
+      expect(html).toMatch(/data-element-id="image"[^>]*style="[^"]*z-index:1/);
+      expect(html).toContain("rotate(45deg)");
+      expect(html).toContain("rotate(30deg)");
+      expect(html).toContain("transform-origin:center");
+    },
+  );
+
+  it("centers a rotated V2 composition inside a 4:3 viewport", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(ContentGraphicRenderer, {
+        document: v2Fixture(),
+        resolveMedia,
+        viewport: { width: 1024, height: 768 },
+      }),
+    );
+    expect(html).toContain("top:96px");
+    expect(html).toContain("width:1024px");
+    expect(html).toContain("height:576px");
+    expect(html).toContain("transform:scale(0.64)");
+    expect(html).toContain("rotate(45deg)");
+    expect(html).toContain("rotate(30deg)");
+  });
 
   it("keeps loading media transparent while metadata is unresolved", () => {
     const graphic = fixture();

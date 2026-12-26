@@ -1,5 +1,5 @@
 import {
-  currentGraphic,
+  currentGraphicDocument,
   isQuizCategory,
   SLIDE_TYPES,
   type SlideData,
@@ -24,7 +24,7 @@ export function slideTileKind(type: string, data: SlideData): SlideTileKind {
   if (isQuizCategory(type)) return "quiz";
   if (type === "content") {
     if (data.type === "content" && data.graphic !== undefined) {
-      return currentGraphic(data.graphic) ? "graphic-content" : "graphic-unsupported";
+      return currentGraphicDocument(data.graphic) ? "graphic-content" : "graphic-unsupported";
     }
     return "classic-content";
   }

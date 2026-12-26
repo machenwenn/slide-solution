@@ -28,6 +28,9 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
   const scale = Math.max(0, Math.min(available.width / logicalWidth, available.height / logicalHeight));
   const offsetX = (available.width - logicalWidth * scale) / 2;
   const offsetY = (available.height - logicalHeight * scale) / 2;
+  const paintOrder = contentGraphic.graphicPaintOrder(graphic);
+  const domOrder = graphic.schemaVersion === 2 ? graphic.readingOrder : paintOrder;
+  const depthById = new Map(paintOrder.map((id, index) => [id, index] as const));
 
   useEffect(() => {
     if (viewport || !containerRef.current) return;
@@ -79,10 +82,14 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
             fontFamily: GRAPHIC_FONT_FAMILY,
           }}
         >
-          {contentGraphic.graphicPaintOrder(graphic).map((id) => {
+          {domOrder.map((id) => {
             const element = graphic.elements[id];
             if (!element) return null;
             const rect = temporaryRects?.[id] ?? element.rect;
+            const rotation = "rotation" in element ? element.rotation : 0;
+            const stackOrder = graphic.schemaVersion === 2 ? depthById.get(id) : undefined;
+            const transform = rotation === 0 ? undefined : `rotate(${rotation}deg)`;
+            const transformOrigin = rotation === 0 ? undefined : "center";
             if (element.kind === "image") {
               return (
                 <GraphicImage
@@ -92,6 +99,8 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
                   resolveMedia={resolveMedia}
                   surface={surface}
                   diagnostics={diagnostics}
+                  rotation={rotation}
+                  stackOrder={stackOrder}
                   onMediaAvailabilityChange={onMediaAvailabilityChange}
                 />
               );
@@ -101,7 +110,10 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
                 key={id}
                 data-element-id={diagnostics ? id : undefined}
                 style={{
+                  zIndex: stackOrder,
                   position: "absolute",
+                  transform,
+                  transformOrigin,
                   left: rect.x,
                   top: rect.y,
                   width: rect.width,
