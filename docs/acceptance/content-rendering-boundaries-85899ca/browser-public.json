@@ -1,0 +1,255 @@
+{
+  "firstGraphicMs": 108,
+  "initialResources": {
+    "navigation": [
+      {
+        "domContentLoadedMs": 39.799999999813735,
+        "loadMs": 132.8999999994412
+      }
+    ],
+    "javascript": [
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/webpack-9233231450591154.js",
+        "startMs": 15.299999999813735,
+        "responseEndMs": 22.799999999813735,
+        "durationMs": 7.5,
+        "transferBytes": 2032,
+        "encodedBodyBytes": 1732
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/2b74a774-22a8b5a0f149fdab.js",
+        "startMs": 15.299999999813735,
+        "responseEndMs": 41,
+        "durationMs": 25.700000000186265,
+        "transferBytes": 54657,
+        "encodedBodyBytes": 54357
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/758-453545a5d7723a6c.js",
+        "startMs": 15.399999999441206,
+        "responseEndMs": 40.89999999944121,
+        "durationMs": 25.5,
+        "transferBytes": 46602,
+        "encodedBodyBytes": 46302
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/main-app-6e7e83a40b549008.js",
+        "startMs": 15.5,
+        "responseEndMs": 26.200000000186265,
+        "durationMs": 10.700000000186265,
+        "transferBytes": 857,
+        "encodedBodyBytes": 557
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/101-829b18340e44e8d3.js",
+        "startMs": 15.5,
+        "responseEndMs": 42.299999999813735,
+        "durationMs": 26.799999999813735,
+        "transferBytes": 43338,
+        "encodedBodyBytes": 43038
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/575-2b6dcb4425af9745.js",
+        "startMs": 15.5,
+        "responseEndMs": 41.700000000186265,
+        "durationMs": 26.200000000186265,
+        "transferBytes": 27472,
+        "encodedBodyBytes": 27172
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/app/layout-a201212bd83e0202.js",
+        "startMs": 15.599999999627471,
+        "responseEndMs": 41.09999999962747,
+        "durationMs": 25.5,
+        "transferBytes": 1268,
+        "encodedBodyBytes": 968
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/389-ec316a63e4562afe.js",
+        "startMs": 15.599999999627471,
+        "responseEndMs": 47.39999999944121,
+        "durationMs": 31.799999999813735,
+        "transferBytes": 41792,
+        "encodedBodyBytes": 41492
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/app/not-found-26e2eedfc249445b.js",
+        "startMs": 15.599999999627471,
+        "responseEndMs": 55.39999999944121,
+        "durationMs": 39.799999999813735,
+        "transferBytes": 1939,
+        "encodedBodyBytes": 1639
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/4-36a2e79885685fc8.js",
+        "startMs": 15.599999999627471,
+        "responseEndMs": 56,
+        "durationMs": 40.40000000037253,
+        "transferBytes": 3676,
+        "encodedBodyBytes": 3376
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/342-352527219acf1c2b.js",
+        "startMs": 15.599999999627471,
+        "responseEndMs": 58.700000000186265,
+        "durationMs": 43.10000000055879,
+        "transferBytes": 48492,
+        "encodedBodyBytes": 48192
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/app/play/page-65aac7cc25de45a3.js",
+        "startMs": 15.700000000186265,
+        "responseEndMs": 57.89999999944121,
+        "durationMs": 42.19999999925494,
+        "transferBytes": 4225,
+        "encodedBodyBytes": 3925
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/594-82b0fb6f127e4a96.js",
+        "startMs": 15.700000000186265,
+        "responseEndMs": 56.299999999813735,
+        "durationMs": 40.59999999962747,
+        "transferBytes": 13084,
+        "encodedBodyBytes": 12784
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/930-3caade0d7e77ce72.js",
+        "startMs": 15.700000000186265,
+        "responseEndMs": 57.200000000186265,
+        "durationMs": 41.5,
+        "transferBytes": 21829,
+        "encodedBodyBytes": 21529
+      }
+    ]
+  },
+  "displayedResources": {
+    "navigation": [
+      {
+        "domContentLoadedMs": 39.799999999813735,
+        "loadMs": 132.8999999994412
+      }
+    ],
+    "javascript": [
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/webpack-9233231450591154.js",
+        "startMs": 15.299999999813735,
+        "responseEndMs": 22.799999999813735,
+        "durationMs": 7.5,
+        "transferBytes": 2032,
+        "encodedBodyBytes": 1732
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/2b74a774-22a8b5a0f149fdab.js",
+        "startMs": 15.299999999813735,
+        "responseEndMs": 41,
+        "durationMs": 25.700000000186265,
+        "transferBytes": 54657,
+        "encodedBodyBytes": 54357
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/758-453545a5d7723a6c.js",
+        "startMs": 15.399999999441206,
+        "responseEndMs": 40.89999999944121,
+        "durationMs": 25.5,
+        "transferBytes": 46602,
+        "encodedBodyBytes": 46302
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/main-app-6e7e83a40b549008.js",
+        "startMs": 15.5,
+        "responseEndMs": 26.200000000186265,
+        "durationMs": 10.700000000186265,
+        "transferBytes": 857,
+        "encodedBodyBytes": 557
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/101-829b18340e44e8d3.js",
+        "startMs": 15.5,
+        "responseEndMs": 42.299999999813735,
+        "durationMs": 26.799999999813735,
+        "transferBytes": 43338,
+        "encodedBodyBytes": 43038
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/575-2b6dcb4425af9745.js",
+        "startMs": 15.5,
+        "responseEndMs": 41.700000000186265,
+        "durationMs": 26.200000000186265,
+        "transferBytes": 27472,
+        "encodedBodyBytes": 27172
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/app/layout-a201212bd83e0202.js",
+        "startMs": 15.599999999627471,
+        "responseEndMs": 41.09999999962747,
+        "durationMs": 25.5,
+        "transferBytes": 1268,
+        "encodedBodyBytes": 968
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/389-ec316a63e4562afe.js",
+        "startMs": 15.599999999627471,
+        "responseEndMs": 47.39999999944121,
+        "durationMs": 31.799999999813735,
+        "transferBytes": 41792,
+        "encodedBodyBytes": 41492
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/app/not-found-26e2eedfc249445b.js",
+        "startMs": 15.599999999627471,
+        "responseEndMs": 55.39999999944121,
+        "durationMs": 39.799999999813735,
+        "transferBytes": 1939,
+        "encodedBodyBytes": 1639
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/4-36a2e79885685fc8.js",
+        "startMs": 15.599999999627471,
+        "responseEndMs": 56,
+        "durationMs": 40.40000000037253,
+        "transferBytes": 3676,
+        "encodedBodyBytes": 3376
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/342-352527219acf1c2b.js",
+        "startMs": 15.599999999627471,
+        "responseEndMs": 58.700000000186265,
+        "durationMs": 43.10000000055879,
+        "transferBytes": 48492,
+        "encodedBodyBytes": 48192
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/app/play/page-65aac7cc25de45a3.js",
+        "startMs": 15.700000000186265,
+        "responseEndMs": 57.89999999944121,
+        "durationMs": 42.19999999925494,
+        "transferBytes": 4225,
+        "encodedBodyBytes": 3925
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/594-82b0fb6f127e4a96.js",
+        "startMs": 15.700000000186265,
+        "responseEndMs": 56.299999999813735,
+        "durationMs": 40.59999999962747,
+        "transferBytes": 13084,
+        "encodedBodyBytes": 12784
+      },
+      {
+        "name": "http://127.0.0.1:3003/_next/static/chunks/930-3caade0d7e77ce72.js",
+        "startMs": 15.700000000186265,
+        "responseEndMs": 57.200000000186265,
+        "durationMs": 41.5,
+        "transferBytes": 21829,
+        "encodedBodyBytes": 21529
+      }
+    ]
+  },
+  "firstGraphicSamples": [
+    {
+      "atMs": 277.59999999962747,
+      "text": "Presentation titleSupporting subtitle"
+    }
+  ],
+  "playerAuthorChunks": {},
+  "projectorAuthorChunks": {}
+}

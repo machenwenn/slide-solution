@@ -69,6 +69,7 @@ deleted during consolidation. Current test totals and CI status live in
 | [Player bundle measurements](acceptance/player-bundle/report.md) | Versioned local Node 22 snapshots with exact SHAs, route bytes, comparison thresholds, and explicit cold-mobile limits. |
 | [Graphic selection handles](acceptance/graphic-selection-handles-604073c.md) | Eight-handle geometry, off-plan browser proof, grid invalidation, bundle comparison, repeated editor sanity measurements, and explicit device limits. |
 | [Graphic document contract](acceptance/graphic-document-contract-8f2bc1b.md) | Exclusive V1/V2 readers, JSON fixtures, conversion and compatibility proofs, closed write guards, and bundle comparison. |
+| [Content rendering boundaries](acceptance/content-rendering-boundaries-85899ca.md) | Content-only reading/author isolation, AST import inventory, delayed-chunk browser proofs, 33 Chromium scenarios, and exact-base bundle measurements. |
 
 ## Writing and naming rules
 

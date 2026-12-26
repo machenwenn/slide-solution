@@ -53,9 +53,14 @@ export interface SlideViewProps {
   busy?: boolean;
 }
 
-export interface SlideComponents {
-  editor: ComponentType<SlideEditorProps>;
+export interface SlideReadingComponents {
   projector: ComponentType<SlideViewProps>;
   player: ComponentType<SlideViewProps>;
   host: ComponentType<SlideViewProps>;
 }
+
+export interface SlideComponents extends SlideReadingComponents {
+  editor: ComponentType<SlideEditorProps>;
+}
+
+export type RegisteredSlideComponents = SlideReadingComponents | SlideComponents;

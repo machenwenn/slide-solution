@@ -76,6 +76,8 @@ editor.redo: Wiederholen
 editor.unknown_document_format: Dieses Dokument verwendet ein neueres Format, das diese Version nicht lesen kann.
 editor.graphic_thumbnail_unavailable: Grafik nicht verfügbar
 editor.graphic_unsupported: Diese Grafik verwendet ein neueres Format. Das Lesen bleibt erhalten, Bearbeiten und Präsentieren sind deaktiviert.
+editor.content_editor_loading: Inhalt-Editor wird geladen…
+editor.content_editor_load_error: Der Inhalt-Editor konnte nicht geladen werden. Der Entwurf bleibt unverändert.
 editor.graphic_readonly: Die Grafikbearbeitung ist nicht aktiviert. Das vorhandene Layout bleibt schreibgeschützt.
 editor.media_unavailable: Dieses Bild ist nicht verfügbar. Der Rest der Folie kann weiterhin präsentiert werden.
 editor.media_launch_unavailable: Ein erforderliches Bild ist nicht verfügbar. Importieren Sie es vor dem Präsentieren erneut.

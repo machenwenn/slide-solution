@@ -77,6 +77,8 @@ editor.redo: Redo
 editor.unknown_document_format: This document uses a newer format that this version cannot read.
 editor.graphic_thumbnail_unavailable: Graphic unavailable
 editor.graphic_unsupported: This graphic uses a newer format. Reading is preserved, but editing and presenting are disabled.
+editor.content_editor_loading: Loading content editor…
+editor.content_editor_load_error: The content editor could not be loaded. Your draft is unchanged.
 editor.graphic_readonly: Graphic editing is not activated. The existing layout remains read-only.
 editor.media_unavailable: This image is unavailable. The rest of the slide can still be presented.
 editor.media_launch_unavailable: A required image is unavailable. Import it again before presenting.
