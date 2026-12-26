@@ -8,6 +8,7 @@ import type {
   PointerEvent as ReactPointerEvent,
 } from "react";
 import {
+  gestureHandleCenter,
   logicalRectToClient,
   moveGesture,
   moveItemsByLogicalDelta,
@@ -16,7 +17,7 @@ import {
   resizeGesture,
 } from "./transformations";
 import type {
-  GestureCorner,
+  GestureHandle,
   GestureCommit,
   GestureItem,
   GesturePoint,
@@ -28,7 +29,7 @@ export interface GraphicGestureLabels {
   readonly background: string;
   readonly element: (id: string) => string;
   readonly edit: (id: string) => string;
-  readonly resizeHandle: (corner: GestureCorner) => string;
+  readonly resizeHandle: (handle: GestureHandle) => string;
 }
 
 export interface GraphicGestureOverlayProps {
@@ -51,7 +52,7 @@ interface PointerGesture {
   readonly pointerId: number;
   readonly kind: "move" | "resize";
   readonly targetId: string;
-  readonly corner: GestureCorner | null;
+  readonly handle: GestureHandle | null;
   readonly startClient: GesturePoint;
   readonly startItems: readonly GestureItem[];
   readonly before: GestureRectangles;
@@ -69,13 +70,17 @@ interface KeyboardGesture {
   latest: GestureRectangles;
 }
 
-const corners: readonly GestureCorner[] = ["nw", "ne", "sw", "se"];
+const handles: readonly GestureHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 const arrows = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
-const handlePositions: Record<GestureCorner, CSSProperties> = {
-  nw: { left: -22, top: -22 },
-  ne: { right: -22, top: -22 },
-  sw: { left: -22, bottom: -22 },
-  se: { right: -22, bottom: -22 },
+const handleCursors: Record<GestureHandle, CSSProperties["cursor"]> = {
+  nw: "nwse-resize",
+  n: "ns-resize",
+  ne: "nesw-resize",
+  e: "ew-resize",
+  se: "nwse-resize",
+  s: "ns-resize",
+  sw: "nesw-resize",
+  w: "ew-resize",
 };
 
 function typingTarget(target: EventTarget | null): boolean {
@@ -197,7 +202,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
     event: ReactPointerEvent<HTMLElement>,
     item: GestureItem,
     kind: "move" | "resize",
-    corner: GestureCorner | null = null,
+    handle: GestureHandle | null = null,
   ) => {
     if (disabled || editingId || pointerRef.current || event.button !== 0 || !event.isPrimary) return;
     if (kind === "move" && !item.operations.move) return;
@@ -215,7 +220,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
       pointerId: event.pointerId,
       kind,
       targetId: item.id,
-      corner,
+      handle,
       startClient: { x: event.clientX, y: event.clientY },
       startItems,
       before,
@@ -246,7 +251,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
       : resizeGesture(
           active.startItems,
           active.targetId,
-          active.corner ?? "se",
+          active.handle ?? "se",
           active.startClient,
           current,
           viewport,
@@ -267,7 +272,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
         : resizeGesture(
             active.startItems,
             active.targetId,
-            active.corner ?? "se",
+            active.handle ?? "se",
             active.startClient,
             current,
             viewport,
@@ -347,10 +352,61 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
     }
   };
 
+  const resolveHandlePointer = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (disabled || editingId || pointerRef.current || event.button !== 0 || !event.isPrimary) return;
+    if (!(event.target instanceof HTMLElement)) return;
+    const element = event.target.closest<HTMLElement>("[data-resize-handle]");
+    const ownerId = element?.dataset.gestureOwner;
+    const handle = handles.find((candidate) => candidate === element?.dataset.resizeHandle);
+    if (!element || !ownerId || !handle) return;
+    const item = itemsRef.current.find((candidate) => candidate.id === ownerId);
+    if (!item || item.id !== selectedId || !item.operations.resize) return;
+    const rect = logicalRectToClient(viewport, preview?.[item.id] ?? item.rect);
+    const rectangleCenter = {
+      x: rect.x + rect.width / 2,
+      y: rect.y + rect.height / 2,
+    };
+    const inMoveCore = item.operations.move &&
+      Math.abs(event.clientX - rectangleCenter.x) <= rect.width / 4 &&
+      Math.abs(event.clientY - rectangleCenter.y) <= rect.height / 4;
+    if (inMoveCore) return;
+    const selected = handles.map((candidate, index) => {
+      const center = gestureHandleCenter(rect, candidate);
+      return {
+        handle: candidate,
+        index,
+        center,
+        distance: Math.hypot(event.clientX - center.x, event.clientY - center.y),
+      };
+    }).filter((candidate) =>
+      Math.abs(event.clientX - candidate.center.x) <= 22 &&
+      Math.abs(event.clientY - candidate.center.y) <= 22
+    ).sort((left, right) =>
+      left.distance - right.distance ||
+      Number(left.handle.length === 1) - Number(right.handle.length === 1) ||
+      left.index - right.index
+    );
+    const choice = selected[0];
+    if (!choice) return;
+    event.preventDefault();
+    event.stopPropagation();
+    startPointer(event, item, "resize", choice.handle);
+  };
+
+  const plan = viewport.content;
+  const selectedItem = items.find((item) => item.id === selectedId);
+  const selectedRect = selectedItem
+    ? logicalRectToClient(viewport, preview?.[selectedItem.id] ?? selectedItem.rect)
+    : null;
+  const selectedInteractive = selectedItem
+    ? !disabled && selectedItem.id !== editingId && selectedItem.hitTest !== false
+    : false;
+
   return (
     <div
       role="group"
       aria-label={labels.background}
+      onPointerDownCapture={resolveHandlePointer}
       onPointerMove={movePointer}
       onPointerUp={endPointer}
       onPointerCancel={(event) => {
@@ -368,80 +424,141 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
       style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
     >
       <div
-        aria-hidden="true"
-        data-gesture-background="true"
-        onClick={(event) => {
-          if (!disabled && !editingId && event.target === event.currentTarget) onSelect(null);
-        }}
+        data-gesture-plan-layer
         style={{
           position: "absolute",
-          inset: 0,
-          pointerEvents: disabled || editingId ? "none" : "auto",
-          touchAction: "pan-y",
+          left: plan.x,
+          top: plan.y,
+          width: plan.width,
+          height: plan.height,
+          overflow: "hidden",
+          pointerEvents: "none",
         }}
-      />
-      {items.map((item) => {
-        const rect = logicalRectToClient(viewport, preview?.[item.id] ?? item.rect);
-        const selected = item.id === selectedId;
-        const editing = item.id === editingId;
-        const interactive = !disabled && !editing && item.hitTest !== false;
-        return (
+      >
+        <div style={{ position: "absolute", left: -plan.x, top: -plan.y, pointerEvents: "none" }}>
           <div
-            key={item.id}
+            aria-hidden="true"
+            data-gesture-background="true"
+            onClick={(event) => {
+              if (!disabled && !editingId && event.target === event.currentTarget) onSelect(null);
+            }}
+            style={{
+              position: "absolute",
+              left: plan.x,
+              top: plan.y,
+              width: plan.width,
+              height: plan.height,
+              pointerEvents: disabled || editingId ? "none" : "auto",
+              touchAction: "pan-y",
+            }}
+          />
+          {items.filter((item) => item.id !== selectedId).map((item) => {
+            const rect = logicalRectToClient(viewport, preview?.[item.id] ?? item.rect);
+            const editing = item.id === editingId;
+            const interactive = !disabled && !editing && item.hitTest !== false;
+            return (
+              <div
+                key={item.id}
+                role="button"
+                tabIndex={interactive ? 0 : -1}
+                aria-label={labels.element(item.id)}
+                aria-description={labels.edit(item.id)}
+                aria-pressed={false}
+                aria-disabled={!interactive}
+                data-gesture-id={item.id}
+                onFocus={() => { if (interactive) onSelect(item.id); }}
+                onBlur={() => { if (keyboardRef.current?.targetId === item.id) cancelGestures(); }}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  if (interactive) onSelect(item.id);
+                }}
+                onDoubleClick={(event) => {
+                  event.stopPropagation();
+                  if (interactive) onEditRequest(item.id);
+                }}
+                onKeyDown={(event) => keyDown(event, item)}
+                onKeyUp={(event) => keyUp(event, item)}
+                onPointerDown={(event) => startPointer(event, item, "move")}
+                className="absolute box-border border border-transparent focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+                style={{
+                  left: rect.x,
+                  top: rect.y,
+                  width: rect.width,
+                  height: rect.height,
+                  pointerEvents: interactive ? "auto" : "none",
+                  touchAction: "none",
+                  userSelect: "none",
+                }}
+              />
+            );
+          })}
+        </div>
+      </div>
+      <div
+        data-gesture-selection-layer
+        style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+      >
+        {selectedItem && selectedRect ? (
+          <div
             role="button"
-            tabIndex={interactive ? 0 : -1}
-            aria-label={labels.element(item.id)}
-            aria-description={labels.edit(item.id)}
-            aria-pressed={selected}
-            aria-disabled={!interactive}
-            data-gesture-id={item.id}
-            onFocus={() => { if (interactive) onSelect(item.id); }}
-            onBlur={() => { if (keyboardRef.current?.targetId === item.id) cancelGestures(); }}
+            tabIndex={selectedInteractive ? 0 : -1}
+            aria-label={labels.element(selectedItem.id)}
+            aria-description={labels.edit(selectedItem.id)}
+            aria-pressed={true}
+            aria-disabled={!selectedInteractive}
+            data-gesture-id={selectedItem.id}
+            onFocus={() => { if (selectedInteractive) onSelect(selectedItem.id); }}
+            onBlur={() => { if (keyboardRef.current?.targetId === selectedItem.id) cancelGestures(); }}
             onClick={(event) => {
               event.stopPropagation();
-              if (interactive) onSelect(item.id);
+              if (selectedInteractive) onSelect(selectedItem.id);
             }}
             onDoubleClick={(event) => {
               event.stopPropagation();
-              if (interactive) onEditRequest(item.id);
+              if (selectedInteractive) onEditRequest(selectedItem.id);
             }}
-            onKeyDown={(event) => keyDown(event, item)}
-            onKeyUp={(event) => keyUp(event, item)}
-            onPointerDown={(event) => startPointer(event, item, "move")}
-            className={`absolute box-border border ${
-              selected ? "border-primary" : "border-transparent"
-            } focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary`}
+            onKeyDown={(event) => keyDown(event, selectedItem)}
+            onKeyUp={(event) => keyUp(event, selectedItem)}
+            onPointerDown={(event) => startPointer(event, selectedItem, "move")}
+            className="absolute box-border border border-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
             style={{
-              left: rect.x,
-              top: rect.y,
-              width: rect.width,
-              height: rect.height,
-              pointerEvents: interactive ? "auto" : "none",
+              left: selectedRect.x,
+              top: selectedRect.y,
+              width: selectedRect.width,
+              height: selectedRect.height,
+              pointerEvents: selectedInteractive ? "auto" : "none",
               touchAction: "none",
               userSelect: "none",
             }}
           >
-            {selected && interactive && item.operations.resize
-              ? corners.map((corner) => (
-                  <span
-                    key={corner}
-                    aria-hidden="true"
-                    data-resize-handle={corner}
-                    data-gesture-owner={item.id}
-                    onPointerDown={(event) => startPointer(event, item, "resize", corner)}
-                    onClick={(event) => event.stopPropagation()}
-                    className="absolute flex h-11 w-11 items-center justify-center"
-                    style={handlePositions[corner]}
-                  >
-                    {React.createElement("span", {
-                      className: "block h-3 w-3 border-2 border-primary bg-surface",
-                    })}
-                  </span>
-                ))
+            {selectedInteractive && selectedItem.operations.resize
+              ? handles.map((handle) => {
+                  const center = gestureHandleCenter(selectedRect, handle);
+                  return (
+                    <span
+                      key={handle}
+                      aria-hidden="true"
+                      title={labels.resizeHandle(handle)}
+                      data-resize-handle={handle}
+                      data-gesture-owner={selectedItem.id}
+                      onClick={(event) => event.stopPropagation()}
+                      className="absolute flex h-11 w-11 items-center justify-center"
+                      style={{
+                        left: center.x - selectedRect.x - 22,
+                        top: center.y - selectedRect.y - 22,
+                        cursor: handleCursors[handle],
+                      }}
+                    >
+                      {React.createElement("span", {
+                        className: "block box-border h-2.5 w-2.5 border-2 border-primary bg-surface",
+                      })}
+                    </span>
+                  );
+                })
               : null}
           </div>
-        );
-      })}
+        ) : null}
+      </div>
     </div>
   );
 }

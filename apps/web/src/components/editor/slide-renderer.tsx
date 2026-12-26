@@ -1,14 +1,25 @@
 "use client";
 
+import type { RefObject } from "react";
 import { t } from "@slide-solution/shared";
 import { GraphicEditorStage } from "@/components/content-graphic/GraphicEditorStage";
 import { getSlideComponents } from "@/components/slides";
 import { slidePreviewProps } from "@/components/slides/preview";
 import type { DeckSlide } from "./editor-types";
 
-export function StageProjection({ deckId, slide, position }: { deckId: string; slide: DeckSlide; position: number }) {
+export function StageProjection({
+  deckId,
+  slide,
+  position,
+  workspaceRef,
+}: {
+  deckId: string;
+  slide: DeckSlide;
+  position: number;
+  workspaceRef?: RefObject<HTMLDivElement | null>;
+}) {
   if (slide.data.type === "content" && slide.data.graphic !== undefined) {
-    return <GraphicEditorStage deckId={deckId} slide={slide} />;
+    return <GraphicEditorStage deckId={deckId} slide={slide} workspaceRef={workspaceRef} />;
   }
   const components = getSlideComponents(slide.type);
   if (!components) return null;

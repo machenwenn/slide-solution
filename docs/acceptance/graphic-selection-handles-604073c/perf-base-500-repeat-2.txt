@@ -1,0 +1,17 @@
+
+== 500 slides ==
+  editor load:        450 ms
+  typing -> input:    169 ms
+  typing -> preview:  15 ms
+  20-keystroke burst: 858 ms, 1 write request(s)
+  move round-trip:    107 ms
+  undo round-trip:    235 ms
+  JS heap:            45 MiB
+  long tasks:         1 (53 ms total)
+PASS  500 slides: editor loads  -> 450 ms
+PASS  500 slides: typing stays interactive  -> 169 ms
+PASS  500 slides: burst writes are debounced  -> 1
+PASS  500 slides: move completes  -> 107 ms
+PASS  500 slides: undo completes  -> 235 ms
+
+5/5 checks passed

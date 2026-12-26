@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { mkdir } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { contentDataFromGraphic, contentGraphic } from "../../packages/shared/src/index.ts";
 import { createDeckWithSlide, registerHost } from "../support/test-utils";
 
 const GRID_PROOFS = "test-results/content-graphic-acceptance";
@@ -10,6 +12,56 @@ async function addSlideOfType(host: Page, type: string): Promise<void> {
   const card = host.getByRole("dialog").locator(`button[data-slide-type="${type}"]`);
   await card.click();
   await expect(host.getByRole("dialog")).toHaveCount(0);
+}
+
+interface EditorDeck {
+  id: string;
+  structureVersion: number;
+  slides: Array<{ id: string }>;
+}
+
+async function readEditorDeck(host: Page): Promise<EditorDeck> {
+  const deckId = new URL(host.url()).pathname.split("/").pop();
+  const cookies = await host.context().cookies();
+  const cookie = cookies.map((entry) => `${entry.name}=${entry.value}`).join("; ");
+  const input = encodeURIComponent(JSON.stringify({ "0": { json: { id: deckId } } }));
+  const response = await host.request.get(`/api/trpc/decks.get?batch=1&input=${input}`, {
+    headers: { cookie },
+  });
+  const body = await response.json() as Array<{ result?: { data?: { json?: EditorDeck } } }>;
+  const deck = body[0]?.result?.data?.json;
+  if (!deck) throw new Error("Deck response missing");
+  return deck;
+}
+
+async function addSharedGraphic(host: Page): Promise<string> {
+  const deck = await readEditorDeck(host);
+  const graphic = contentGraphic.createGraphicPreset("title", {
+    labels: { title: "Shared title", subtitle: "Shared subtitle" },
+    createId: (role) => `shared-${role}`,
+  });
+  const cookies = await host.context().cookies();
+  const cookie = cookies.map((entry) => `${entry.name}=${entry.value}`).join("; ");
+  const response = await host.request.post("/api/trpc/decks.addSlide?batch=1", {
+    headers: { cookie, "content-type": "application/json" },
+    data: {
+      "0": {
+        json: {
+          id: deck.id,
+          type: "content",
+          data: contentDataFromGraphic(graphic),
+          imageId: null,
+          structureVersion: deck.structureVersion,
+          operationKey: randomUUID(),
+        },
+      },
+    },
+  });
+  expect(response.ok()).toBeTruthy();
+  const created = await readEditorDeck(host);
+  const slide = created.slides.at(-1);
+  if (!slide) throw new Error("Missing shared graphic");
+  return slide.id;
 }
 
 // Responsive editor acceptance: the header with the
@@ -125,4 +177,28 @@ test("grid view captures the button, open grid, and restored column", async ({ b
     path: `${GRID_PROOFS}/grid-view-column-restored.png`,
     animations: "disabled",
   });
+});
+
+test("grid navigation clears graphic gestures when slides reuse object ids", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-grid-shared-ids", { viewport: { width: 1440, height: 900 } });
+  await createDeckWithSlide(host, "content", "Graphic grid shared ids");
+  await expect(host.getByRole("dialog")).toHaveCount(0);
+  const firstId = await addSharedGraphic(host);
+  const secondId = await addSharedGraphic(host);
+  await host.reload();
+  await host.locator(`[data-slide-row='${firstId}']`).click();
+  const gesture = host.locator("[data-gesture-id='shared-title']");
+  await expect(gesture).toBeVisible();
+  await gesture.click();
+  await expect(host.locator("[data-resize-handle='e']")).toHaveCount(1);
+
+  await host.getByRole("button", { name: "Grid view", exact: true }).click();
+  const overlay = host.locator("[data-grid-overlay]");
+  await expect(overlay).toBeVisible();
+  await host.locator(`[data-grid-tile='${secondId}']`).click();
+  await expect(overlay).toHaveCount(0);
+  await expect(host.locator(`[data-slide-row='${secondId}']`)).toHaveAttribute("aria-current", "true");
+  await expect(host.locator("[data-resize-handle]")).toHaveCount(0);
+  await expect(host.getByRole("combobox", { name: "Object to edit" })).toHaveValue("");
+  expect(await host.evaluate(() => document.activeElement?.hasAttribute("data-gesture-id"))).toBe(false);
 });

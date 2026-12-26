@@ -37,7 +37,10 @@ export function useGraphicSelection({
   // document, even when both graphics reuse the same element IDs.
   useEffect(() => {
     pendingImagePicker.current = null;
-  }, [selectedSlideId]);
+    setGraphicSelection(null);
+    setGraphicEditing(null);
+    history.closeGroup();
+  }, [history, selectedSlideId]);
 
   const selectGraphicElement = useCallback((elementId: string | null) => {
     pendingImagePicker.current = null;
