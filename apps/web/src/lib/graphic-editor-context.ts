@@ -14,6 +14,9 @@ export interface GraphicEditorContextValue {
   readonly mediaCapabilities: MediaPickerCapabilities;
   readonly openImagePicker: (elementId: string) => void;
   readonly registerImagePicker: (elementId: string, open: () => void) => () => void;
+  /** True while a layer above the editor (grid view, higher dialog) owns
+   *  input: the fixed gesture portal must not capture clicks or focus. */
+  readonly suspended?: boolean;
 }
 
 export const GraphicEditorContext = createContext<GraphicEditorContextValue | null>(null);

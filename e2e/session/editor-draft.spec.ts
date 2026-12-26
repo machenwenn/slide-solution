@@ -214,7 +214,7 @@ test("an explicit conflict reload updates form, note and preview immediately", a
   await expect(otherBody).toHaveValue("From A");
   await expect(other.locator("#speaker-note")).toHaveValue("Note from A");
   // The stage preview (projector rendering) shows the reloaded value too.
-  await expect(other.locator("p.text-2xl").filter({ hasText: "From A" })).toBeVisible();
+  await expect(other.locator("[data-slide-stage-surface] p.text-2xl").filter({ hasText: "From A" })).toBeVisible();
   await expect(other.getByText("All changes saved")).toBeVisible();
 });
 
@@ -566,7 +566,7 @@ test("reference scenario: edit, move, undo both, present immediately launches th
   await host.keyboard.press("Control+z");
   await expect(body).toHaveValue("Original question");
   // The preview reflects the undone state too.
-  await expect(host.locator("p.text-2xl").filter({ hasText: "Original question" })).toBeVisible();
+  await expect(host.locator("[data-slide-stage-surface] p.text-2xl").filter({ hasText: "Original question" })).toBeVisible();
 
   // 4. Present IMMEDIATELY, without waiting for the debounce: the launch
   // must flush the undo's pending save and freeze the undone state.

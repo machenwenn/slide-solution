@@ -125,4 +125,19 @@ describe("ContentGraphicRenderer", () => {
     expect(Math.min(1600, rect.x + rect.width) - Math.max(0, rect.x)).toBe(280);
     expect(Math.min(900, rect.y + rect.height) - Math.max(0, rect.y)).toBe(240);
   });
+
+  it("omits active diagnostic hooks for decorative rendering", () => {
+    const html = renderToStaticMarkup(
+      React.createElement(ContentGraphicRenderer, {
+        document: fixture(),
+        resolveMedia,
+        surface: "thumbnail",
+        diagnostics: false,
+        viewport: { width: 1600, height: 900 },
+      }),
+    );
+    expect(html).not.toContain("data-graphic-viewport");
+    expect(html).not.toContain("data-element-id");
+    expect(html).not.toContain("data-media-state");
+  });
 });

@@ -17,6 +17,7 @@ interface GraphicImageProps {
   readonly rect: GraphicRect;
   readonly resolveMedia: GraphicMediaResolver;
   readonly surface: GraphicMediaSurface;
+  readonly diagnostics?: boolean;
   readonly onMediaAvailabilityChange?: (assetId: string, available: boolean) => void;
 }
 
@@ -37,6 +38,7 @@ export function GraphicImage({
   rect,
   resolveMedia,
   surface,
+  diagnostics = true,
   onMediaAvailabilityChange,
 }: GraphicImageProps) {
   const imageRef = useRef<HTMLImageElement>(null);
@@ -101,8 +103,8 @@ export function GraphicImage({
   const layout = source ? computeGraphicImageLayout(element, rect, source) : null;
   return (
     <div
-      data-element-id={element.id}
-      data-media-state={state}
+      data-element-id={diagnostics ? element.id : undefined}
+      data-media-state={diagnostics ? state : undefined}
       role="img"
       aria-label={element.alt}
       className="absolute overflow-hidden"
@@ -115,8 +117,8 @@ export function GraphicImage({
             src: sourceUrl,
             alt: element.alt,
             draggable: false,
-            "data-media-mime": source.mime,
-            "data-static-frame": source.mime === "image/gif" && reducedMotion ? "true" : undefined,
+            "data-media-mime": diagnostics ? source.mime : undefined,
+            "data-static-frame": diagnostics && source.mime === "image/gif" && reducedMotion ? "true" : undefined,
             onLoad: () => {
               setLoadedKey(sourceUrl);
               onMediaAvailabilityChange?.(source.assetId, true);

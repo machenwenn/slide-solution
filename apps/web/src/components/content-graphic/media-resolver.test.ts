@@ -185,4 +185,49 @@ describe("graphic media resolver", () => {
     await expect(resolve("media-2", "editor")).resolves.toMatchObject({ width: 200, mime: "image/webp" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("reuses owner descriptors in thumbnails without letting thumbnail cleanup evict them", async () => {
+    const editor = { surface: "editor", slideId: "slide-1" } as const;
+    const thumbnail = { surface: "thumbnail", slideId: "slide-1" } as const;
+    rememberGraphicMediaDescriptor({
+      assetId: "media-1",
+      width: 1600,
+      height: 900,
+      mime: "image/png",
+    }, editor);
+    clearGraphicMediaDescriptorCache(thumbnail);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(createGraphicMediaResolver(editor)("media-1", "editor")).resolves.toMatchObject({
+      assetId: "media-1",
+    });
+    await expect(createGraphicMediaResolver(thumbnail)("media-1", "thumbnail")).resolves.toMatchObject({
+      assetId: "media-1",
+      url: "/api/media/media-1",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("coalesces simultaneous editor and thumbnail reads for the same owner slide", async () => {
+    const editor = { surface: "editor", slideId: "slide-1" } as const;
+    const thumbnail = { surface: "thumbnail", slideId: "slide-1" } as const;
+    let release!: (response: Response) => void;
+    const response = new Promise<Response>((resolve) => { release = resolve; });
+    const fetchMock = vi.fn(() => response);
+    vi.stubGlobal("fetch", fetchMock);
+    const editorRead = createGraphicMediaResolver(editor)("media-1", "editor");
+    const thumbnailRead = createGraphicMediaResolver(thumbnail)("media-1", "thumbnail");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    release(new Response(null, {
+      status: 200,
+      headers: {
+        "Content-Type": "image/png",
+        "X-Media-Width": "1600",
+        "X-Media-Height": "900",
+      },
+    }));
+    await expect(editorRead).resolves.toMatchObject({ assetId: "media-1" });
+    await expect(thumbnailRead).resolves.toMatchObject({ assetId: "media-1" });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

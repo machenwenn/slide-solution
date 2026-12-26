@@ -80,6 +80,18 @@ function ContentEditor({ deckId, slide }: SlideEditorProps) {
   );
 }
 
+/** Static title/body presentation shared by the projector and the read-only
+ *  editor thumbnail: both compose the exact same nodes at the 1280×720
+ *  reference, so a miniature matches the main stage. */
+export function ContentStaticView({ title, body }: { title: string; body: string }) {
+  return (
+    <>
+      {title && <h1 className="text-3xl font-bold sm:text-5xl">{title}</h1>}
+      <p className="mt-6 whitespace-pre-wrap text-2xl">{body}</p>
+    </>
+  );
+}
+
 function ContentProjector({ slide, state }: SlideViewProps) {
   const data = slide.data as ContentSlideData;
   if (data.graphic !== undefined) {
@@ -93,12 +105,7 @@ function ContentProjector({ slide, state }: SlideViewProps) {
       />
     );
   }
-  return (
-    <>
-      {slide.title && <h1 className="text-3xl font-bold sm:text-5xl">{slide.title}</h1>}
-      <p className="mt-6 whitespace-pre-wrap text-2xl">{data.body}</p>
-    </>
-  );
+  return <ContentStaticView title={slide.title} body={data.body} />;
 }
 
 function ContentPlayer({ slide, state }: SlideViewProps) {

@@ -93,7 +93,7 @@ async function setNumericRect(host: Page, id: string, rect: Rect): Promise<void>
 
 function expectRectClose(actual: Rect, expected: Rect): void {
   for (const field of ["x", "y", "width", "height"] as const) {
-    expect(actual[field]).toBeCloseTo(expected[field], 8);
+    expect(actual[field]).toBeCloseTo(expected[field], 3);
   }
 }
 

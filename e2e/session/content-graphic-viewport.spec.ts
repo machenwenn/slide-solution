@@ -142,16 +142,17 @@ test("graphic editor and projector share edge-to-edge geometry and stable overla
 
   const surface = await host.locator("[data-slide-stage-surface]").boundingBox();
   if (!surface) throw new Error("Missing editor surface");
-  const editor = await geometry(host);
-  closeTo(editor.plan.x, surface.x);
-  closeTo(editor.plan.y, surface.y);
-  closeTo(editor.plan.width, surface.width);
-  closeTo(editor.plan.height, surface.height);
   const surfaceStyle = await host.locator("[data-slide-stage-surface]").evaluate((element) => {
     const style = getComputedStyle(element);
     return { border: style.borderTopWidth, padding: style.padding };
   });
-  expect(surfaceStyle).toEqual({ border: "0px", padding: "0px" });
+  expect(surfaceStyle).toEqual({ border: "1px", padding: "0px" });
+  const editor = await geometry(host);
+  const border = Number.parseFloat(surfaceStyle.border);
+  closeTo(editor.plan.x, surface.x + border);
+  closeTo(editor.plan.y, surface.y + border);
+  closeTo(editor.plan.width, surface.width - 2 * border);
+  closeTo(editor.plan.height, surface.height - 2 * border);
 
   await host.getByRole("button", { name: "Present", exact: true }).click();
   await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);

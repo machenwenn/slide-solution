@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, type PointerEventHandler, type RefObject } from "react";
 import { hasSlideTimer, slideDisplayTitle, slideTypeName, t } from "@slide-solution/shared";
-import { SlideTypeIcon } from "@/components/slides/icons";
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { DragEndEvent } from "@dnd-kit/core";
 import { Button, DndKit, DragOverlayCard, useLocale, useSlideListSensors } from "@slide-solution/ui";
-import type { DeckSlide } from "./editor-types";
+import { GRID_OVERLAY_ID, type DeckSlide } from "./editor-types";
+import { slideTileKind, tileShowsTypeName } from "./slide-tile-kind";
+import { SlideTileVisual } from "./slide-tile-visual";
 
 function SortableSlideItem({
   slide,
@@ -42,6 +43,7 @@ function SortableSlideItem({
           onPointerDown: listeners.onPointerDown as PointerEventHandler<HTMLLIElement>,
         }
       : {};
+  const showTypeName = tileShowsTypeName(slideTileKind(slide.type, slide.data));
   return (
     <li
       ref={(node) => {
@@ -93,12 +95,19 @@ function SortableSlideItem({
             position: index + 1,
             type: slideTypeName(slide.type),
           })}
+          aria-current={selected ? "true" : undefined}
           className="flex min-w-0 flex-1 items-center gap-2 rounded-control py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
         >
-          <SlideTypeIcon type={slide.type} className="h-9 w-9 shrink-0 text-ink-muted" />
-          <span className="min-w-0 flex-1 break-words text-sm font-medium leading-snug text-ink">
-            {slideTypeName(slide.type)}
+          <span className="aspect-video w-20 shrink-0 overflow-hidden rounded-control border border-line bg-white">
+            <SlideTileVisual slide={slide} className="h-full w-full" />
           </span>
+          {showTypeName ? (
+            <span className="min-w-0 flex-1 break-words text-sm font-medium leading-snug text-ink">
+              {slideTypeName(slide.type)}
+            </span>
+          ) : (
+            <span className="min-w-0 flex-1" />
+          )}
           {hasProblem && (
             <span className="shrink-0 text-danger" aria-hidden="true">
               ⚠
@@ -157,6 +166,9 @@ export function SlideNavList({
   onDragEnd,
   onAdd,
   addTriggerRef,
+  onOpenGrid,
+  gridToggleRef,
+  gridOpen = false,
 }: {
   slides: DeckSlide[];
   selectedId: string | null;
@@ -167,14 +179,17 @@ export function SlideNavList({
   onDragEnd: (e: DragEndEvent) => void;
   onAdd: () => void;
   addTriggerRef: RefObject<HTMLButtonElement | null>;
+  onOpenGrid: () => void;
+  gridToggleRef: RefObject<HTMLButtonElement | null>;
+  gridOpen?: boolean;
 }) {
   const sensors = useSlideListSensors();
   return (
-    // The whole column scrolls (add button included): the scrollbar sits at
-    // the right edge of the panel (replacing the old separator border) and
-    // the content keeps an equal margin on both sides of the column.
-    <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto min-[1200px]:pr-6">
-      <div className="flex gap-2">
+    // The list alone scrolls; the add row and the grid toggle stay reachable
+    // without scrolling to the last slide. The scrollbar sits at the right
+    // edge of the panel and the content keeps an equal margin on both sides.
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <div className="flex shrink-0 gap-2 min-[1200px]:pr-6">
         <Button
           type="button"
           ref={addTriggerRef}
@@ -202,49 +217,57 @@ export function SlideNavList({
           }
         />
       </div>
-      <DndKit
-        sensors={sensors}
-        onDragEnd={onDragEnd}
-        overlay={(activeId) => {
-          const s = slides.find((x) => x.id === activeId);
-          return <DragOverlayCard>{s ? slideTypeName(s.type) : ""}</DragOverlayCard>;
-        }}
-      >
-        <SortableContext items={slides.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-          <ul className="flex flex-col gap-1">
-            {slides.map((slide, index) => (
-              <SortableSlideItem
-                key={slide.id}
-                slide={slide}
-                index={index}
-                total={slides.length}
-                selected={selectedId === slide.id}
-                hasProblem={hasProblem(slide.id)}
-                onSelect={() => onSelect(slide.id)}
-                onMove={(toIndex) => onMove(slide.id, toIndex)}
-                onDelete={() => onDelete(slide)}
-              />
-            ))}
-            {slides.length === 0 && (
-              <li className="text-sm text-ink-muted">{t("editor.no_slides")}</li>
-            )}
-          </ul>
-        </SortableContext>
-      </DndKit>
-      <button
-        type="button"
-        disabled
-        aria-label={t("editor.grid_view")}
-        title={t("editor.grid_view")}
-        className="flex h-9 w-full items-center justify-center rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4" aria-hidden="true">
-          <rect x="3" y="3" width="7" height="7" rx="1" />
-          <rect x="14" y="3" width="7" height="7" rx="1" />
-          <rect x="3" y="14" width="7" height="7" rx="1" />
-          <rect x="14" y="14" width="7" height="7" rx="1" />
-        </svg>
-      </button>
+      <div className="min-h-0 flex-1 overflow-y-auto min-[1200px]:pr-6">
+        <DndKit
+          sensors={sensors}
+          onDragEnd={onDragEnd}
+          overlay={(activeId) => {
+            const s = slides.find((x) => x.id === activeId);
+            return <DragOverlayCard>{s ? slideTypeName(s.type) : ""}</DragOverlayCard>;
+          }}
+        >
+          <SortableContext items={slides.map((s) => s.id)} strategy={verticalListSortingStrategy}>
+            <ul className="flex flex-col gap-1">
+              {slides.map((slide, index) => (
+                <SortableSlideItem
+                  key={slide.id}
+                  slide={slide}
+                  index={index}
+                  total={slides.length}
+                  selected={selectedId === slide.id}
+                  hasProblem={hasProblem(slide.id)}
+                  onSelect={() => onSelect(slide.id)}
+                  onMove={(toIndex) => onMove(slide.id, toIndex)}
+                  onDelete={() => onDelete(slide)}
+                />
+              ))}
+              {slides.length === 0 && (
+                <li className="text-sm text-ink-muted">{t("editor.no_slides")}</li>
+              )}
+            </ul>
+          </SortableContext>
+        </DndKit>
+      </div>
+      <div className="shrink-0 min-[1200px]:pr-6">
+        <button
+          type="button"
+          ref={gridToggleRef}
+          onClick={onOpenGrid}
+          aria-label={t("editor.grid_view")}
+          title={t("editor.grid_view")}
+          aria-expanded={gridOpen}
+          aria-controls={GRID_OVERLAY_ID}
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4" aria-hidden="true">
+            <rect x="3" y="3" width="7" height="7" rx="1" />
+            <rect x="14" y="3" width="7" height="7" rx="1" />
+            <rect x="3" y="14" width="7" height="7" rx="1" />
+            <rect x="14" y="14" width="7" height="7" rx="1" />
+          </svg>
+          <span className="text-sm font-medium">{t("editor.grid_view")}</span>
+        </button>
+      </div>
     </div>
   );
 }

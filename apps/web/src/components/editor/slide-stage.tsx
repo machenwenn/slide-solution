@@ -1,13 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  computeStageGeometry,
+  STAGE_REFERENCE_HEIGHT,
+  STAGE_REFERENCE_WIDTH,
+} from "./slide-stage-geometry";
 
 // Reactive 16:9 preview fitted against both width and height, with notes
-// outside the observed box. Classic slides keep the 1280×720 reference and
-// padding; graphics fill the surface so their renderer owns the only scale.
-const REFERENCE_WIDTH = 1280;
-const REFERENCE_HEIGHT = 720;
-
+// outside the observed box. Every slide type shares one outer frame
+// (rounded-card, 1px line border, white background, card shadow): the border
+// wraps a 16:9 content box, so classic slides keep their 1280×720 reference
+// and graphics fill the same inner rectangle with their own fit.
 export function SlideStage({ children, graphic = false }: { children: ReactNode; graphic?: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
@@ -23,31 +27,28 @@ export function SlideStage({ children, graphic = false }: { children: ReactNode;
     return () => observer.disconnect();
   }, []);
 
-  const width = Math.max(0, Math.min(box.width, (box.height * 16) / 9));
-  const height = (width * 9) / 16;
-  const scale = width / REFERENCE_WIDTH;
+  const geometry = computeStageGeometry(box);
+  const { frameWidth, frameHeight, contentWidth, scale } = geometry;
 
   return (
     <div
       ref={containerRef}
       className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden"
     >
-      {width > 0 && height > 0 && (
+      {contentWidth > 0 && geometry.contentHeight > 0 && (
         <div
           data-slide-stage-surface
           data-slide-stage-graphic={graphic ? "true" : undefined}
-          className={graphic
-            ? "relative shrink-0 overflow-hidden rounded bg-white shadow-card"
-            : "relative shrink-0 overflow-hidden rounded-card border border-line bg-white shadow-card"}
-          style={{ width, height }}
+          className="relative shrink-0 overflow-hidden rounded-card border border-line bg-white shadow-card"
+          style={{ width: frameWidth, height: frameHeight }}
         >
           {graphic ? (
             <div className="absolute inset-0 text-ink">{children}</div>
           ) : (
             <div
               style={{
-                width: REFERENCE_WIDTH,
-                height: REFERENCE_HEIGHT,
+                width: STAGE_REFERENCE_WIDTH,
+                height: STAGE_REFERENCE_HEIGHT,
                 transform: `scale(${scale})`,
                 transformOrigin: "top left",
               }}

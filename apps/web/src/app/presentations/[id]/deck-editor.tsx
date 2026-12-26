@@ -13,6 +13,7 @@ import { ExitDialog } from "@/components/editor/exit-dialog";
 import { SlideDetails } from "@/components/editor/slide-details";
 import { SlideEditor, StageProjection } from "@/components/editor/slide-renderer";
 import { SlideNavList } from "@/components/editor/slide-nav-list";
+import { SlideGridOverlay } from "@/components/editor/slide-grid-overlay";
 import { useMediaQuery } from "@/components/editor/use-media-query";
 import { useSlideStructure } from "@/components/editor/useSlideStructure";
 import { useGraphicSelection } from "@/components/editor/useGraphicSelection";
@@ -97,6 +98,16 @@ function DeckEditorInner({
   const [slidesDrawerOpen, setSlidesDrawerOpen] = useState(false);
   const drawerTriggerRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
+  // Grid view is a local, ephemeral navigator mode: never persisted in the
+  // deck, the URL or the undo history, and reset on deck change (the
+  // provider below is keyed by deck id).
+  const [gridOpen, setGridOpen] = useState(false);
+  const gridOpenRef = useRef(gridOpen);
+  const gridToggleRef = useRef<HTMLButtonElement>(null);
+  const gridAddTriggerRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    gridOpenRef.current = gridOpen;
+  }, [gridOpen]);
   const isWide = useMediaQuery("(min-width: 1200px)");
   const isMedium = useMediaQuery("(min-width: 900px)");
   const [presenting, setPresenting] = useState(false);
@@ -181,6 +192,14 @@ function DeckEditorInner({
     closeAddModal: () => setShowAddModal(false),
     trackStructural,
     onHistoryChange: forceHistoryRender,
+    onSlideAdded: () => {
+      // A creation from the grid opens the new slide for editing; the
+      // existing flow is unchanged when the grid is not open.
+      if (!gridOpenRef.current) return;
+      setGridOpen(false);
+      setSlidesDrawerOpen(false);
+      setMobileView((current) => (current === "slides" ? lastWorkViewRef.current : current));
+    },
   });
 
   const selected = (selectedId ? slidesById.get(selectedId) : undefined) ?? slides[0] ?? null;
@@ -214,17 +233,58 @@ function DeckEditorInner({
   };
 
   // Focus the row of a slide (used to conduct the host to the entity that
-  // blocks a launch).
+  // blocks a launch). Tiles of the closing grid layer are skipped: they
+  // share the data-slide-row marker but never receive focus.
   const focusSlideRow = (slideId: string) => {
     setTimeout(() => {
-      document.querySelector<HTMLElement>(`[data-slide-row="${slideId}"]`)?.focus();
+      const rows = document.querySelectorAll<HTMLElement>(`[data-slide-row="${slideId}"]`);
+      const target = Array.from(rows).find((el) => !el.closest("[data-grid-overlay]"));
+      target?.focus();
     }, 0);
   };
 
   function followSlide(slideId: string) {
+    // A validation or launch flow that needs the editor exits the grid.
+    setGridOpen(false);
     selectSlide(slideId);
     focusSlideRow(slideId);
   }
+
+  // Explicit grid close (button or Escape): the regular navigator of the
+  // current breakpoint returns with the selection unchanged — left column
+  // at >=1200px, open Slides drawer at 900–1199px, Slides tab below 900px —
+  // and focus returns to the toggle without moving the document. The host
+  // follows the breakpoint in effect at close time, so crossing breakpoints
+  // while the grid is open never strands focus or leaves a second list.
+  const closeGrid = () => {
+    setGridOpen(false);
+    if (!isWide && isMedium) setSlidesDrawerOpen(true);
+    else if (!isMedium) setMobileView("slides");
+    setTimeout(() => gridToggleRef.current?.focus(), 0);
+  };
+
+  // One activation path for grid tiles: the existing selection path runs
+  // exactly once (even for the current slide), then the normal workspace
+  // shows the slide. Suppressed post-drag clicks and stale IDs keep the
+  // grid open.
+  const handleGridSelect = (slideId: string) => {
+    if (suppressSelectRef.current) return;
+    if (!slidesById.has(slideId)) return;
+    const wide = isWide;
+    const medium = isMedium;
+    selectSlide(slideId);
+    setGridOpen(false);
+    if (wide) {
+      focusSlideRow(slideId);
+    } else if (medium) {
+      setTimeout(() => drawerTriggerRef.current?.focus(), 0);
+    } else {
+      const view = lastWorkViewRef.current;
+      setTimeout(() => {
+        document.querySelector<HTMLElement>(`[data-mobile-view="${view}"]`)?.focus();
+      }, 0);
+    }
+  };
 
   const { onPresent, onBack, launchError, retryExit, discardExit, fixExit } = usePresentationLaunch({
     id,
@@ -256,7 +316,6 @@ function DeckEditorInner({
   // the dialog; the page behind is inert and cannot scroll while open.
   useEffect(() => {
     if (!showAddModal) return;
-    const trigger = addSlideTriggerRef.current;
     addModalRef.current?.focus();
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -286,25 +345,52 @@ function DeckEditorInner({
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = prevOverflow;
-      trigger?.focus();
     };
   }, [showAddModal]);
 
-  // Slides drawer (900-1199px): Escape closes and focus returns to the
-  // trigger; the dialog keeps focus while open.
+  // Focus restoration after the add modal closes: back to the Add button
+  // that opened it — the grid toolbar one when the grid is still open, the
+  // navigator one otherwise. Read from committed state so a creation that
+  // closes the modal and the grid in the same commit targets the navigator.
+  const addModalWasOpenRef = useRef(false);
   useEffect(() => {
-    if (!slidesDrawerOpen) return;
-    const trigger = drawerTriggerRef.current;
+    if (showAddModal) {
+      addModalWasOpenRef.current = true;
+      return;
+    }
+    if (!addModalWasOpenRef.current) return;
+    addModalWasOpenRef.current = false;
+    const target = gridOpen ? gridAddTriggerRef.current : addSlideTriggerRef.current;
+    target?.focus();
+  }, [showAddModal, gridOpen]);
+
+  // Slides drawer (900-1199px): Escape closes and focus returns to the
+  // trigger; the dialog keeps focus while open. While the grid owns focus,
+  // the drawer focus trap, Escape listener and focus restoration are
+  // suspended and re-enabled only when returning to the drawer.
+  useEffect(() => {
+    if (!slidesDrawerOpen || gridOpen) return;
     drawerRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setSlidesDrawerOpen(false);
     };
     document.addEventListener("keydown", onKey);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      trigger?.focus();
-    };
-  }, [slidesDrawerOpen]);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [slidesDrawerOpen, gridOpen]);
+
+  // Focus returns to the drawer trigger only when the drawer actually
+  // closes; while the grid opens or owns focus, the grid manages focus.
+  const drawerWasOpenRef = useRef(false);
+  useEffect(() => {
+    if (slidesDrawerOpen && !gridOpen) {
+      drawerWasOpenRef.current = true;
+      return;
+    }
+    if (!drawerWasOpenRef.current) return;
+    drawerWasOpenRef.current = false;
+    if (gridOpen) return;
+    drawerTriggerRef.current?.focus();
+  }, [slidesDrawerOpen, gridOpen]);
 
   // First slide with a save problem, for the contextual banner.
   const problemId =
@@ -342,8 +428,15 @@ function DeckEditorInner({
     setHistoryNotice(t("editor.history_invalidated"));
   };
 
+  // While the grid owns input, the fixed graphic gesture portal is
+  // suspended: no hit target stays live behind the layer.
+  const graphicContextValue = useMemo(
+    () => ({ ...graphicEditorContext, suspended: gridOpen }),
+    [graphicEditorContext, gridOpen],
+  );
+
   return (
-    <GraphicEditorContext.Provider value={graphicEditorContext}>
+    <GraphicEditorContext.Provider value={graphicContextValue}>
     <div
       className="flex h-screen min-h-0 flex-col overflow-hidden bg-canvas text-ink"
       style={{ height: "100dvh" }}
@@ -353,6 +446,10 @@ function DeckEditorInner({
       aria-busy={presenting}
       {...compositionHandlers}
     >
+      {/* While the grid is open, every background control is inert; the
+          grid layer itself and the higher dialogs stay operable. The
+          wrapper keeps the exact previous flex layout. */}
+      <div className="flex min-h-0 flex-1 flex-col" inert={gridOpen ? true : undefined}>
       <EditorHeader
         onBack={() => void onBack()}
         userLabel={userLabel}
@@ -443,6 +540,7 @@ function DeckEditorInner({
           <button
             key={view.id}
             type="button"
+            data-mobile-view={view.id}
             aria-pressed={mobileView === view.id}
             disabled={view.id !== "slides" && !selected}
             onClick={() => {
@@ -484,6 +582,9 @@ function DeckEditorInner({
                 onDragEnd={onSlidesDragEnd}
                 onAdd={() => setShowAddModal(true)}
                 addTriggerRef={addSlideTriggerRef}
+                onOpenGrid={() => setGridOpen(true)}
+                gridToggleRef={gridToggleRef}
+                gridOpen={gridOpen}
               />
             )}
           </aside>
@@ -503,6 +604,9 @@ function DeckEditorInner({
                 onDragEnd={onSlidesDragEnd}
                 onAdd={() => setShowAddModal(true)}
                 addTriggerRef={addSlideTriggerRef}
+                onOpenGrid={() => setGridOpen(true)}
+                gridToggleRef={gridToggleRef}
+                gridOpen={gridOpen}
               />
             )}
           </div>
@@ -581,11 +685,13 @@ function DeckEditorInner({
           </aside>
         </div>
       </main>
+      </div>
       {/* Slides drawer (900-1199px): focus kept inside, Escape closes and
-          restores focus to the trigger. */}
+          restores focus to the trigger. Inert while the grid covers it. */}
       {slidesDrawerOpen && isMedium && !isWide && (
         <div
           className="fixed inset-0 z-30 flex bg-black/40 min-[1200px]:hidden"
+          inert={gridOpen ? true : undefined}
           onClick={() => setSlidesDrawerOpen(false)}
         >
           <div
@@ -620,10 +726,32 @@ function DeckEditorInner({
               onDragEnd={onSlidesDragEnd}
               onAdd={() => setShowAddModal(true)}
               addTriggerRef={addSlideTriggerRef}
+              onOpenGrid={() => setGridOpen(true)}
+              gridToggleRef={gridToggleRef}
+              gridOpen={gridOpen}
             />
           </div>
         </div>
       )}
+      {/* Grid view: viewport-filling navigator layer above the workspace and
+          the drawer, below the modals. Opening and closing never flush,
+          patch, reorder or touch history; selection uses the one existing
+          path above. */}
+      <SlideGridOverlay
+        open={gridOpen}
+        title={snapshot.title}
+        slides={slides}
+        selectedId={selected?.id ?? null}
+        hasProblem={hasProblem}
+        onSelect={handleGridSelect}
+        onClose={closeGrid}
+        onMove={(slideId, toIndex) => moveSlide.mutate({ deckId: id, slideId, toIndex })}
+        onDelete={onDeleteSlide}
+        onDragEnd={onSlidesDragEnd}
+        onAdd={() => setShowAddModal(true)}
+        addTriggerRef={gridAddTriggerRef}
+        escapeDisabled={showAddModal || showExitDialog}
+      />
       {/* The modals must live OUTSIDE the inert main, otherwise their buttons
           stay non-interactive while a dialog is open. */}
       {showAddModal && (

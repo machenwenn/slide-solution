@@ -17,6 +17,8 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
     surface = "editor",
     temporaryRects,
     viewport,
+    viewportRef,
+    diagnostics = true,
     className,
     onMediaAvailabilityChange,
   } = props;
@@ -53,7 +55,8 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
       }}
     >
       <div
-        data-graphic-viewport="true"
+        ref={viewportRef}
+        data-graphic-viewport={diagnostics ? "true" : undefined}
         style={{
           position: "absolute",
           left: offsetX,
@@ -88,6 +91,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
                   rect={rect}
                   resolveMedia={resolveMedia}
                   surface={surface}
+                  diagnostics={diagnostics}
                   onMediaAvailabilityChange={onMediaAvailabilityChange}
                 />
               );
@@ -95,7 +99,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
             return (
               <div
                 key={id}
-                data-element-id={id}
+                data-element-id={diagnostics ? id : undefined}
                 style={{
                   position: "absolute",
                   left: rect.x,

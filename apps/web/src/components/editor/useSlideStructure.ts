@@ -27,6 +27,7 @@ export function useSlideStructure({
   closeAddModal,
   trackStructural,
   onHistoryChange,
+  onSlideAdded,
 }: {
   id: string;
   structureVersion: number;
@@ -36,6 +37,7 @@ export function useSlideStructure({
   closeAddModal: () => void;
   trackStructural: <T>(promise: Promise<T>) => Promise<T | null>;
   onHistoryChange: () => void;
+  onSlideAdded?: () => void;
 }) {
   const utils = trpc.useUtils();
   const { store, snapshot, history } = useDeckDraft();
@@ -83,6 +85,7 @@ export function useSlideStructure({
       );
       closeAddModal();
       setSelectedId(created.id);
+      onSlideAdded?.();
       void utils.decks.get.invalidate({ id });
     },
     onError: (error) => {
