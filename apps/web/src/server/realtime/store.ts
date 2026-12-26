@@ -1,6 +1,7 @@
 import {
   effectiveSlideTimer,
   emptyReactionCounts,
+  isEndedSessionViewable,
   parseSlideData,
   type ReactionCounts,
   type RoomSlideMeta,
@@ -9,6 +10,7 @@ import {
   type SlideData,
 } from "@slide-solution/shared";
 import { prisma } from "../db";
+import { endedSessionGraceMs } from "../ended-grace";
 
 // In-memory room store. Live state is authoritative here while the process
 // runs; every transition is mirrored to Postgres (GameSession.phase /
@@ -117,6 +119,24 @@ export async function getOrLoadOpenRoomByPin(pin: string): Promise<RoomRuntime |
     select: { id: true },
   });
   return session ? getOrLoadRoom(session.id) : undefined;
+}
+
+export async function getOrLoadViewableRoomByPin(pin: string): Promise<RoomRuntime | undefined> {
+  const open = await prisma.gameSession.findFirst({
+    where: { pin, status: { not: "ended" } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  if (open) return getOrLoadRoom(open.id);
+  const ended = await prisma.gameSession.findFirst({
+    where: { pin, status: "ended" },
+    orderBy: { endedAt: "desc" },
+    select: { id: true, endedAt: true },
+  });
+  if (!ended || !isEndedSessionViewable(ended.endedAt?.getTime() ?? null, Date.now(), endedSessionGraceMs())) {
+    return undefined;
+  }
+  return getOrLoadRoom(ended.id);
 }
 
 export function removeRoom(sessionId: string, expected?: RoomRuntime): void {

@@ -16,6 +16,7 @@ import { prisma } from "../db";
 import {
   createRoomFromSession,
   getOrLoadOpenRoomByPin,
+  getOrLoadViewableRoomByPin,
   getRoom,
   listRooms,
   removeRoom,
@@ -105,5 +106,36 @@ describe("session-scoped rooms", () => {
       orderBy: { createdAt: "desc" },
       select: { id: true },
     });
+  });
+
+  it("prefers an open session over an ended session for viewers", async () => {
+    const open = await createRoomFromSession("session-b");
+    pm.gameSession.findFirst.mockResolvedValueOnce({ id: "session-b" });
+
+    await expect(getOrLoadViewableRoomByPin("123456")).resolves.toBe(open);
+    expect(pm.gameSession.findFirst).toHaveBeenCalledTimes(1);
+  });
+
+  it("loads the latest ended session for viewers only within the grace window", async () => {
+    const ended = await createRoomFromSession("session-a");
+    pm.gameSession.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "session-a", endedAt: sessions.ended.endedAt });
+
+    await expect(getOrLoadViewableRoomByPin("123456")).resolves.toBe(ended);
+    expect(pm.gameSession.findFirst).toHaveBeenNthCalledWith(2, {
+      where: { pin: "123456", status: "ended" },
+      orderBy: { endedAt: "desc" },
+      select: { id: true, endedAt: true },
+    });
+  });
+
+  it("rejects an ended session outside the grace window without loading it", async () => {
+    pm.gameSession.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "session-a", endedAt: new Date(0) });
+
+    await expect(getOrLoadViewableRoomByPin("123456")).resolves.toBeUndefined();
+    expect(pm.gameSession.findUnique).not.toHaveBeenCalled();
   });
 });

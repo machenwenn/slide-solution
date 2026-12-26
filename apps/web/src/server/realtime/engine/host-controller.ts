@@ -3,6 +3,7 @@ import {
   SOCKET_EVENTS,
   hostActionPayloadSchema,
   hostKickPayloadSchema,
+  isEndedSessionViewable,
   isQuizCategory,
   pinPayloadSchema,
   type HostActionAck,
@@ -12,8 +13,16 @@ import {
   type SlideEventPayload,
   type ViewerHelloAck,
 } from "@slide-solution/shared";
+import { prisma } from "../../db";
+import { endedSessionGraceMs } from "../../ended-grace";
 import { getSlideHandler } from "../slide-handlers";
-import { getOrLoadOpenRoomByPin, getRoom, roomName, type RoomRuntime } from "../store";
+import {
+  getOrLoadOpenRoomByPin,
+  getOrLoadViewableRoomByPin,
+  getRoom,
+  roomName,
+  type RoomRuntime,
+} from "../store";
 import { allow, data, hostUserIdFromSocket, socketIp, type Ack } from "./context";
 import { buildState, emitResults } from "./broadcast-service";
 import { applyIntent } from "./session-engine";
@@ -71,14 +80,20 @@ export async function handleViewerHello(
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }
-  const room = parsed.success ? await getOrLoadOpenRoomByPin(parsed.data.pin) : undefined;
-  if (!parsed.success || !room) {
+  const room = parsed.success ? await getOrLoadViewableRoomByPin(parsed.data.pin) : undefined;
+  if (!parsed.success || !room || getRoom(room.sessionId) !== room) {
     cb?.({ ok: false, reason: "session_not_found" });
     return;
   }
-  if (getRoom(room.sessionId) !== room || room.status === "ended") {
-    cb?.({ ok: false, reason: "session_not_found" });
-    return;
+  if (room.status === "ended") {
+    const row = await prisma.gameSession.findUnique({
+      where: { id: room.sessionId },
+      select: { endedAt: true },
+    });
+    if (!isEndedSessionViewable(row?.endedAt?.getTime() ?? null, Date.now(), endedSessionGraceMs())) {
+      cb?.({ ok: false, reason: "session_not_found" });
+      return;
+    }
   }
   socket.data = { role: "viewer", pin: room.pin, sessionId: room.sessionId };
   await socket.join(roomName(room.sessionId));
