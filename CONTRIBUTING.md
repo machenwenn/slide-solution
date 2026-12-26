@@ -5,41 +5,56 @@ for branch policy. Write documentation, code comments and commits in English.
 
 ## Start a change
 
-Use a short lowercase English description with hyphens. Choose `feature/`
-for functionality, `fix/` for a routine bug or `docs/` for documentation.
-Start from the latest remote `dev` with a clean working tree.
+Use a short lowercase English description with hyphens. Choose exactly one
+primary prefix from the [closed branch-prefix list](docs/decisions/0007-branch-and-deployment-strategy.md#branch-prefixes).
+Do not invent a prefix; if none fits, ask the maintainers before creating the
+branch. The branch prefix and commit type should normally match.
+
+Start from the latest remote `dev` with a clean working tree, except for the
+documented release and `hotfix/` workflows.
 
 ```sh
 git fetch origin
-git switch -c feature/deck-search origin/dev
+git switch -c feat/deck-search origin/dev
 # Make and stage your changes, then run the relevant checks.
 git commit -m "feat: add deck search"
 git push -u origin HEAD
 ```
 
 Keep commits small and use Conventional Commits such as `fix: restore player score`
-or `docs: explain deployments`. Open a pull request **against dev**. Describe
-the change, how to test it and any migration or protocol impact. Request a
-review, resolve discussions and obtain one approval on the latest revision.
+or `docs: explain deployments`. Open a pull request **against dev**, except for
+the release and hotfix workflows below. Describe the change, how to test it and
+any migration or protocol impact. Request a review, resolve discussions and
+obtain one approval on the latest revision.
 
 ## CI requirements
 
 Open a PR to trigger [CI](.github/workflows/ci.yml). Pushing a short-lived
-branch alone does not run CI. Check the latest commit before merging.
+branch alone does not run CI. Before merging, verify the checks for the exact
+head SHA and current base. Retargeting a PR or advancing its base requires
+revalidation; do not rely on an earlier green run.
 
 | Job | Required outcome |
 | --- | --- |
-| `changes` | Succeeds and determines whether the app filter matches. |
-| `check` | Prisma validation and formatting, locale freshness, types, lint, dependency audit, unit tests, external-call audit and build pass. |
+| `changes` | Succeeds and verifies the cumulative PR files against the path filter. |
+| `check` | Prisma validation and formatting, locale freshness, types, lint, dependency audit, unit tests, external-call audit and build pass. Player-bundle measurement, exact-base comparison when compatible, and artifact upload also pass. |
 | `integration` | Migrations, schema drift check, build, server health and smoke tests pass. |
-| `e2e` | Playwright passes when the app filter matches. |
-| `load-test` | Single-session and multi-session load tests pass when the same filter matches. |
+| `e2e` | All three isolated Playwright shards pass when the app filter matches. |
+| `e2e_merge` | Every shard blob is present, the full test-ID union matches, and the merged report passes when the app filter matches. |
+| `load-test` | Single-session and multi-session load tests pass when the app filter matches. |
 
-Only the last two test jobs may be skipped by the path filter, for example
-on a docs-only PR. Investigate failures and rerun cancelled checks.
-PRs never deploy. After merging into `dev`, check the automatic deployment
-in Actions, even for documentation changes. See the [VM runbook](docs/deployment.md)
-for manual redeployment of `dev`.
+`changes`, `check` and `integration` are always required. `e2e`, `e2e_merge`
+and `load-test` may be skipped only when the cumulative path filter proves that
+no app file changed. A failure, cancellation or missing required report blocks
+deployment. See [CI reliability](docs/ci.md) for shard isolation and report
+gates, and [player-bundle measurement](docs/player-bundle.md) for the
+non-blocking bundle policy.
+
+Investigate failures and rerun cancelled checks. PRs never deploy. After
+merging into `dev`, check the automatic deployment in Actions, even for
+documentation changes. A manual `dev` deployment can also be requested through
+the CI workflow's deploy input. See the [VM runbook](docs/deployment.md) for
+deployment details.
 
 ## Release to production
 

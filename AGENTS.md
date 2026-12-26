@@ -28,6 +28,8 @@ A live interaction platform (AhaSlides category): a host presents mixed interact
 - Monorepo with pnpm workspaces: `apps/web` (the single Next.js app: host console, player, API routes, tRPC, Socket.IO server — one deployable), `packages/shared` (types, Socket.IO event contracts, scoring utils — shared between client and server, no server-only logic here), `packages/ui` (shared React components).
 - Socket.IO event names and payloads are typed once in `packages/shared` and imported by both sides. Changing an event = updating the shared contract first.
 - Commits: Conventional Commits (`feat:`, `fix:`, `chore:`...). Keep them small.
+- Branches: use only `feat/`, `fix/`, `hotfix/`, `docs/`, `refactor/`, `perf/`, `test/`, `ci/`, `chore/` or `build/`, as defined in [ADR 0007](docs/decisions/0007-branch-and-deployment-strategy.md#branch-prefixes). Use one primary prefix, normally matching the commit type. Do not invent a prefix; if none fits, stop and ask. Start from the latest `dev`, except for the documented release and hotfix workflows.
+- Pull requests: follow [CONTRIBUTING](CONTRIBUTING.md#ci-requirements). After retargeting or advancing the base, revalidate CI on the exact head SHA and current base before merging; an earlier green run is not sufficient.
 - Tests: Vitest. Every scoring rule and state transition must have unit tests. E2E happy path with Playwright later.
 - Do not add a dependency without checking: (a) it works fully offline/self-hosted, (b) it does not phone home (telemetry off or removed), (c) its license is MIT/Apache-2.0/BSD-compatible.
 

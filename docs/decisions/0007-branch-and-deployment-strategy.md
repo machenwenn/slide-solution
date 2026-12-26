@@ -15,12 +15,33 @@ Keep two long-lived branches. Use short-lived branches for individual changes.
 
 | Branch | Purpose | Start from | PR target | Deployment |
 | --- | --- | --- | --- | --- |
-| `dev` | Integration | — | `main` for release | Automatic to the test VM after successful CI |
+| `dev` | Integration | — | `main` for release | Automatic to the test VM after successful CI, or manual workflow dispatch |
 | `main` | Stable release | — | `dev` after a hotfix | Manual to production |
-| `feature/*` | New functionality | `dev` | `dev` | None |
+
+### Branch prefixes
+
+Use one primary prefix per short-lived branch, followed by a short lowercase
+English description with hyphens. The prefix describes the dominant purpose of
+the branch, not every file it contains. Branch prefixes and commit types should
+normally match. Do not invent a prefix; if none fits, ask the maintainers before
+creating the branch.
+
+| Branch | Purpose | Start from | PR target | Deployment |
+| --- | --- | --- | --- | --- |
+| `feat/*` | New functionality | `dev` | `dev` | None |
 | `fix/*` | Routine bug fix | `dev` | `dev` | None |
-| `docs/*` | Documentation | `dev` | `dev` | None |
+| `docs/*` | Documentation only | `dev` | `dev` | None |
+| `refactor/*` | Behavior-preserving code restructuring | `dev` | `dev` | None |
+| `perf/*` | Performance optimization | `dev` | `dev` | None |
+| `test/*` | Test-only changes | `dev` | `dev` | None |
+| `ci/*` | CI workflows, runners and CI scripts | `dev` | `dev` | None |
+| `chore/*` | Maintenance, dependencies or tooling not covered above | `dev` | `dev` | None |
+| `build/*` | Build system or packaging changes | `dev` | `dev` | None |
 | `hotfix/*` | Urgent production fix | `main` | `main` | Via `main` only |
+
+For a mixed change, choose the dominant purpose and explain the choice in the
+PR. Use `fix/` for a revert that restores correct behavior and `chore/` for
+other reverts. Merge commits may retain Git's default merge message.
 
 ### Protection and merges
 Protect both long-lived branches against direct pushes, force pushes and
@@ -28,6 +49,11 @@ deletion. Require a pull request, one approval from another contributor on
 the latest changes, resolved conversations and successful applicable
 [CI jobs](../../CONTRIBUTING.md#ci-requirements). These are proposed GitHub
 rules. The workflow alone does not enforce reviews or prevent direct pushes.
+
+Require checks on the exact head SHA and current base. Retargeting a PR or
+advancing its base requires revalidation before merging. See
+[CI reliability](../ci.md) for cumulative path filtering, isolated E2E shards,
+merged-report gates and deployment conditions.
 
 Use merge commits between long-lived branches to preserve shared history.
 Promote the full tip of `dev` only after its test deployment and session smoke
