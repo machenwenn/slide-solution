@@ -6,6 +6,8 @@ dist/
 coverage/
 test-results/
 playwright-report/
+blob-report/
+artifacts/
 .env
 .env.local
 *.log
