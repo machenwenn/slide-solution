@@ -217,6 +217,10 @@ function DeckEditorInner({
   const selectedGraphicVersion = selected?.data.type === "content"
     ? selected.data.graphic?.schemaVersion
     : null;
+  const selectedGraphicElementIds = selected?.data.type === "content" && selected.data.graphic &&
+    "elementOrder" in selected.data.graphic && Array.isArray(selected.data.graphic.elementOrder)
+    ? selected.data.graphic.elementOrder.flatMap((id) => typeof id === "string" ? [id] : [])
+    : [];
   const graphicWritesEnabled = serverDeck.graphicWritesEnabled &&
     (selectedGraphicVersion !== 2 || serverDeck.graphicV2WritesEnabled);
   const {
@@ -224,6 +228,7 @@ function DeckEditorInner({
     selectedGraphicElementId,
   } = useGraphicSelection({
     selectedSlideId,
+    availableElementIds: selectedGraphicElementIds,
     writesEnabled: graphicWritesEnabled,
     version2WritesEnabled: serverDeck.graphicV2WritesEnabled,
     trackOperation: trackStructural,

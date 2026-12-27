@@ -110,26 +110,34 @@ function movedItemIds(items: readonly GestureItem[], targetId: string): string[]
   return items.some((item) => ids.includes(item.id) && !item.operations.move) ? [] : ids;
 }
 
-export function moveItemsByLogicalDelta(
+function moveItemsByIds(
   items: readonly GestureItem[],
-  targetId: string,
+  ids: readonly string[],
   delta: GesturePoint,
 ): GestureRectangles {
   assertFinite(delta.x, "Delta x");
   assertFinite(delta.y, "Delta y");
-  const ids = movedItemIds(items, targetId);
   const result = rectanglesFromItems(items);
   if (ids.length === 0 || (delta.x === 0 && delta.y === 0)) return result;
+  if (items.some((item) => ids.includes(item.id) && !item.operations.move)) return result;
 
   const moving = items.filter((item) => ids.includes(item.id));
-  const minimumX = Math.max(...moving.map((item) => item.zone.x - item.rect.x));
-  const maximumX = Math.min(
-    ...moving.map((item) => item.zone.x + item.zone.width - item.rect.x - item.rect.width),
-  );
-  const minimumY = Math.max(...moving.map((item) => item.zone.y - item.rect.y));
-  const maximumY = Math.min(
-    ...moving.map((item) => item.zone.y + item.zone.height - item.rect.y - item.rect.height),
-  );
+  const minimumX = Math.max(...moving.map((item) => Math.max(
+    item.zone.x - item.rect.x,
+    -(item.coordinateLimit ?? Number.POSITIVE_INFINITY) - item.rect.x,
+  )));
+  const maximumX = Math.min(...moving.map((item) => Math.min(
+    item.zone.x + item.zone.width - item.rect.x - item.rect.width,
+    (item.coordinateLimit ?? Number.POSITIVE_INFINITY) - item.rect.x,
+  )));
+  const minimumY = Math.max(...moving.map((item) => Math.max(
+    item.zone.y - item.rect.y,
+    -(item.coordinateLimit ?? Number.POSITIVE_INFINITY) - item.rect.y,
+  )));
+  const maximumY = Math.min(...moving.map((item) => Math.min(
+    item.zone.y + item.zone.height - item.rect.y - item.rect.height,
+    (item.coordinateLimit ?? Number.POSITIVE_INFINITY) - item.rect.y,
+  )));
   if (minimumX > maximumX || minimumY > maximumY) {
     throw new RangeError("Gesture item zones cannot contain their initial rectangles");
   }
@@ -145,6 +153,29 @@ export function moveItemsByLogicalDelta(
   return result;
 }
 
+export function moveItemsByLogicalDelta(
+  items: readonly GestureItem[],
+  targetId: string,
+  delta: GesturePoint,
+): GestureRectangles {
+  return moveItemsByIds(items, movedItemIds(items, targetId), delta);
+}
+
+export function moveItemsByLogicalDeltaForSelection(
+  items: readonly GestureItem[],
+  targetIds: readonly string[],
+  delta: GesturePoint,
+): GestureRectangles {
+  const selected = new Set(targetIds);
+  const groupIds = new Set(
+    items.flatMap((item) => selected.has(item.id) && item.groupId ? [item.groupId] : []),
+  );
+  const ids = items.flatMap((item) =>
+    selected.has(item.id) || (item.groupId !== null && groupIds.has(item.groupId)) ? [item.id] : [],
+  );
+  return moveItemsByIds(items, [...new Set(ids)], delta);
+}
+
 export function moveGesture(
   items: readonly GestureItem[],
   targetId: string,
@@ -155,6 +186,21 @@ export function moveGesture(
   const start = clientToLogicalPoint(viewport, startClient);
   const current = clientToLogicalPoint(viewport, currentClient);
   return moveItemsByLogicalDelta(items, targetId, {
+    x: current.x - start.x,
+    y: current.y - start.y,
+  });
+}
+
+export function moveGestureForSelection(
+  items: readonly GestureItem[],
+  targetIds: readonly string[],
+  startClient: GesturePoint,
+  currentClient: GesturePoint,
+  viewport: GestureViewport,
+): GestureRectangles {
+  const start = clientToLogicalPoint(viewport, startClient);
+  const current = clientToLogicalPoint(viewport, currentClient);
+  return moveItemsByLogicalDeltaForSelection(items, targetIds, {
     x: current.x - start.x,
     y: current.y - start.y,
   });

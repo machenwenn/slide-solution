@@ -34,7 +34,9 @@ export interface GestureItem {
   readonly minHeight: number;
   readonly maxWidth?: number;
   readonly maxHeight?: number;
+  readonly coordinateLimit?: number;
   readonly groupId: string | null;
+  readonly rotation?: number;
   readonly operations: GestureOperations;
   readonly hitTest?: boolean;
 }

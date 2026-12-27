@@ -28,6 +28,12 @@ export type CommandLabelKey =
  *  a delete needs it present). */
 export type HistoryDirection = "undo" | "redo";
 
+export interface CommandReplayNotice {
+  readonly direction: HistoryDirection;
+  readonly phase: "before" | "after";
+  readonly entry: CommandEntry;
+}
+
 /** Full business content of a slide for structural commands (add/delete
  *  restore): everything needed to re-create the slide server-side. */
 export interface StructuralSlideSnapshot {
@@ -148,6 +154,7 @@ export class CommandHistory {
   /** In-flight replays, awaited by Present/Back. */
   private readonly pendingReplays = new Set<Promise<unknown>>();
   private replayErrorHandler: ((entry: CommandEntry) => void) | undefined;
+  private replayListener: ((notice: CommandReplayNotice) => void) | undefined;
   private guard: ((entry: CommandEntry, direction: HistoryDirection) => boolean) | null = null;
   /** Logical → current server identity. A restored slide gets a new server
    *  id; prior commands keep targeting the logical id and resolve through
@@ -169,6 +176,10 @@ export class CommandHistory {
    *  same pattern as the store's setRefetch). */
   setReplayErrorHandler(handler: ((entry: CommandEntry) => void) | undefined): void {
     this.replayErrorHandler = handler;
+  }
+
+  setReplayListener(listener: ((notice: CommandReplayNotice) => void) | undefined): void {
+    this.replayListener = listener;
   }
 
   /** Resolves when no replay is in flight. Present and Back await this
@@ -405,7 +416,9 @@ export class CommandHistory {
     this.undoStack.pop();
     this.closeGroup();
     const gen = this.stackGen;
+    this.replayListener?.({ direction: "undo", phase: "before", entry });
     const ok = await this.replay(() => entry.undo());
+    if (ok) this.replayListener?.({ direction: "undo", phase: "after", entry });
     if (!ok) {
       // A rejected replay (e.g. a failed restoration) keeps the command
       // available for a retry — no loss, no duplicate — and announces the
@@ -427,7 +440,9 @@ export class CommandHistory {
     this.redoStack.pop();
     this.closeGroup();
     const gen = this.stackGen;
+    this.replayListener?.({ direction: "redo", phase: "before", entry });
     const ok = await this.replay(() => entry.redo());
+    if (ok) this.replayListener?.({ direction: "redo", phase: "after", entry });
     if (!ok) {
       this.redoStack.push(entry);
       this.replayErrorHandler?.(entry);

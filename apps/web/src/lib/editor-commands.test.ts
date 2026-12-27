@@ -102,6 +102,16 @@ describe("CommandHistory", () => {
     expect(applier.titles).toEqual(["Deck", "Renamed"]);
   });
 
+  it("notifies selection listeners around successful undo and redo replays", async () => {
+    const { history } = makeHistory();
+    const notices: string[] = [];
+    history.setReplayListener((notice) => notices.push(`${notice.direction}:${notice.phase}`));
+    history.handle(titleChange("Deck", "Renamed"));
+    await history.undo();
+    await history.redo();
+    expect(notices).toEqual(["undo:before", "undo:after", "redo:before", "redo:after"]);
+  });
+
   it("keeps at most 100 actions (oldest dropped)", () => {
     const { history } = makeHistory({ limit: 100 });
     for (let i = 0; i < 150; i++) {

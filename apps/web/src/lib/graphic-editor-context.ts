@@ -2,21 +2,42 @@ import { createContext, useContext } from "react";
 import { t, type contentGraphic } from "@slide-solution/shared";
 import type { MediaPickerCapabilities } from "@/components/media-picker/types";
 
+export interface GraphicSelectionSnapshot {
+  readonly slideId: string;
+  readonly selectedElementIds: readonly string[];
+  readonly primaryElementId: string | null;
+  readonly editingElementId: string | null;
+}
+
+export interface GraphicElementCommands {
+  readonly selectAll: () => void;
+  readonly duplicate: () => void;
+  readonly remove: () => void;
+}
+
 export interface GraphicEditorContextValue {
   readonly slideId: string | null;
   readonly writesEnabled: boolean;
   readonly version2WritesEnabled: boolean;
   readonly selectedElementId: string | null;
+  readonly selectedElementIds: readonly string[];
+  readonly primaryElementId: string | null;
   readonly editingElementId: string | null;
-  readonly selectElement: (id: string | null) => void;
+  readonly multiSelectMode: boolean;
+  readonly selectElement: (id: string | null, options?: { readonly additive?: boolean }) => void;
+  readonly selectElements: (ids: readonly string[], primaryId?: string | null) => void;
   readonly editElement: (id: string | null) => void;
+  readonly setMultiSelectMode: (enabled: boolean) => void;
+  readonly escapeSelection: () => void;
+  readonly selectAllElements: () => void;
+  readonly duplicateElements: () => void;
+  readonly deleteElements: () => void;
+  readonly registerElementCommands: (slideId: string, commands: GraphicElementCommands) => () => void;
   readonly trackOperation: <T>(promise: Promise<T>) => Promise<T | null>;
   readonly openProperties: () => void;
   readonly mediaCapabilities: MediaPickerCapabilities;
   readonly openImagePicker: (elementId: string) => void;
   readonly registerImagePicker: (elementId: string, open: () => void) => () => void;
-  /** True while a layer above the editor (grid view, higher dialog) owns
-   *  input: the fixed gesture portal must not capture clicks or focus. */
   readonly suspended?: boolean;
 }
 
