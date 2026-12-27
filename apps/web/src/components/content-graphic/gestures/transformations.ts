@@ -176,11 +176,10 @@ export function moveItemsByLogicalDelta(
   return moveItemsByIds(items, movedItemIds(items, targetId), delta);
 }
 
-export function moveItemsByLogicalDeltaForSelection(
+export function moveItemIdsForSelection(
   items: readonly GestureItem[],
   targetIds: readonly string[],
-  delta: GesturePoint,
-): GestureRectangles {
+): string[] {
   const selected = new Set(targetIds);
   const groupIds = new Set(
     items.flatMap((item) => selected.has(item.id) && item.groupId ? [item.groupId] : []),
@@ -188,7 +187,15 @@ export function moveItemsByLogicalDeltaForSelection(
   const ids = items.flatMap((item) =>
     selected.has(item.id) || (item.groupId !== null && groupIds.has(item.groupId)) ? [item.id] : [],
   );
-  return moveItemsByIds(items, [...new Set(ids)], delta);
+  return [...new Set(ids)];
+}
+
+export function moveItemsByLogicalDeltaForSelection(
+  items: readonly GestureItem[],
+  targetIds: readonly string[],
+  delta: GesturePoint,
+): GestureRectangles {
+  return moveItemsByIds(items, moveItemIdsForSelection(items, targetIds), delta);
 }
 
 export function moveGesture(
