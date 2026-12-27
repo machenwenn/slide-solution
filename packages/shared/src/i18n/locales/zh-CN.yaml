@@ -105,6 +105,13 @@ editor.graphic_add_image: 添加图片
 editor.graphic_add_empty_image: 插入空图片区域
 editor.graphic_duplicate_object: 复制对象
 editor.graphic_delete_object: 删除对象
+editor.graphic_multiple_selection: 多选模式
+editor.graphic_single_selection: 退出多选模式
+editor.graphic_selected_count: "已选对象：{count}"
+editor.graphic_mixed_values: 所选对象的值不同，属性保持不变。
+editor.graphic_duplicate_selected: 复制所选对象
+editor.graphic_delete_selected: 删除所选对象
+editor.graphic_selection_capacity: 所选内容超出 32 个对象或 8 个图片区域的上限。
 editor.graphic_element_limit: 已达到 32 个对象的上限。
 editor.graphic_image_limit: 已达到 8 个图片区域的上限。
 editor.graphic_v2_editing_activation_required: 启用版本 2 图形写入后才能编辑此组合。

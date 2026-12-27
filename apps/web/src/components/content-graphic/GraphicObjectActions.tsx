@@ -54,8 +54,15 @@ export function GraphicObjectActions({
       : imageLimit
         ? t("editor.graphic_image_limit")
         : null;
-  const selectedId = editor.selectedElementId;
-  const selected = selectedId ? graphic.elements[selectedId] : undefined;
+  const selectedIds = editor.selectedElementIds.filter((id) => graphic.elements[id]);
+  const selectedImageCount = selectedIds.filter((id) => graphic.elements[id]?.kind === "image").length;
+  const duplicationElementLimit = elementCount + selectedIds.length > contentGraphic.GRAPHIC_ELEMENTS_MAX;
+  const duplicationImageLimit = imageCount + selectedImageCount > contentGraphic.GRAPHIC_IMAGES_MAX;
+  const duplicationDisabledReason = disabled
+    ? t("editor.graphic_v2_editing_activation_required")
+    : duplicationElementLimit || duplicationImageLimit
+      ? t("editor.graphic_selection_capacity")
+      : null;
 
   const latestGraphic = (): contentGraphic.GraphicContentV2 | null => {
     const data = store.getSnapshot().slides[slide.id]?.data ?? state.data;
@@ -108,24 +115,6 @@ export function GraphicObjectActions({
     return Promise.resolve();
   };
 
-  const duplicate = () => {
-    const current = latestGraphic();
-    if (!current || !selectedId || disabled || elementLimit || (selected?.kind === "image" && imageLimit)) return;
-    const elementId = crypto.randomUUID();
-    const result = contentGraphic.duplicateGraphicElement(current, selectedId, elementId);
-    state.commit(result.graphic, [`graphic:${elementId}:duplicate`]);
-    editor.selectElement(elementId);
-    editor.openProperties();
-  };
-
-  const remove = () => {
-    const current = latestGraphic();
-    if (!current || !selectedId || disabled) return;
-    const next = contentGraphic.deleteGraphicElement(current, selectedId);
-    state.commit(next, [`graphic:${selectedId}:delete`]);
-    editor.selectElement(null);
-  };
-
   return (
     <>
       <div
@@ -167,18 +156,20 @@ export function GraphicObjectActions({
         >
           {t("editor.graphic_add_empty_image")}
         </Button>
-        {selected && (
+        {selectedIds.length > 0 && (
           <>
             <Button
               type="button"
               variant="outline"
               size="sm"
               data-duplicate-graphic-element
-              disabled={disabled || elementLimit || (selected.kind === "image" && imageLimit)}
-              aria-describedby={disabledReason ? noteId : undefined}
-              onClick={duplicate}
+              disabled={disabled || duplicationElementLimit || duplicationImageLimit}
+              aria-describedby={duplicationDisabledReason ? noteId : undefined}
+              onClick={editor.duplicateElements}
             >
-              {t("editor.graphic_duplicate_object")}
+              {selectedIds.length > 1
+                ? t("editor.graphic_duplicate_selected")
+                : t("editor.graphic_duplicate_object")}
             </Button>
             <Button
               type="button"
@@ -187,15 +178,19 @@ export function GraphicObjectActions({
               data-delete-graphic-element
               disabled={disabled}
               aria-describedby={disabled ? noteId : undefined}
-              onClick={remove}
+              onClick={editor.deleteElements}
             >
-              {t("editor.graphic_delete_object")}
+              {selectedIds.length > 1
+                ? t("editor.graphic_delete_selected")
+                : t("editor.graphic_delete_object")}
             </Button>
           </>
         )}
       </div>
-      {disabledReason && (
-        <p id={noteId} role="note" className="text-xs text-ink-muted">{disabledReason}</p>
+      {(disabledReason || duplicationDisabledReason) && (
+        <p id={noteId} role="note" className="text-xs text-ink-muted">
+          {duplicationDisabledReason ?? disabledReason}
+        </p>
       )}
       {pickerOpen && createPortal(
         <MediaPickerDialog

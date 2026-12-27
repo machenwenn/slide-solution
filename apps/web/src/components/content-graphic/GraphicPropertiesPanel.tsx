@@ -243,6 +243,67 @@ function TextProperties({
   );
 }
 
+function GraphicSelectionList({
+  graphic,
+  selectedIds,
+  onToggle,
+  onSelect,
+}: {
+  graphic: GraphicContentDocument;
+  selectedIds: readonly string[];
+  onToggle: (id: string) => void;
+  onSelect: (id: string) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={t("editor.graphic_multiple_selection")}
+      data-graphic-selection-list
+      className="flex flex-col gap-1"
+    >
+      {graphic.elementOrder.map((id) => {
+        const element = graphic.elements[id];
+        if (!element) return null;
+        const selected = selectedIds.includes(id);
+        const name = graphicRoleName(element.role);
+        return (
+          <div
+            key={id}
+            data-graphic-selection-row={id}
+            data-selected={selected ? "true" : "false"}
+            className="flex min-h-11 items-center gap-2 rounded-control border border-line px-2"
+          >
+            <label className="flex h-11 w-11 shrink-0 items-center justify-center">
+              <input
+                type="checkbox"
+                aria-label={name}
+                data-graphic-selection-checkbox={id}
+                checked={selected}
+                onChange={() => onToggle(id)}
+                onKeyDown={(event) => {
+                  if (event.key !== "Enter") return;
+                  event.preventDefault();
+                  onToggle(id);
+                }}
+                className="h-5 w-5 accent-primary"
+              />
+            </label>
+            <button
+              type="button"
+              data-graphic-selection-button={id}
+              aria-pressed={selected}
+              onClick={() => onSelect(id)}
+              className="min-h-11 flex-1 text-left text-sm text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            >
+              {name}
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function GraphicPropertiesPanel({
   deckId,
   slide,
@@ -257,14 +318,16 @@ export function GraphicPropertiesPanel({
   const graphic = data.graphic?.schemaVersion === 1 || data.graphic?.schemaVersion === 2
     ? data.graphic as GraphicContentDocument
     : null;
-  const selected = editor.selectedElementId ? graphic?.elements[editor.selectedElementId] : undefined;
+  const selectedIds = editor.selectedElementIds.filter((id) => graphic?.elements[id]);
+  const selected = selectedIds.length === 1 ? graphic?.elements[selectedIds[0] as string] : undefined;
+  const selectionListVisible = editor.multiSelectMode || selectedIds.length > 1;
   const disabled = !editor.writesEnabled;
   if (data.graphic !== undefined && !graphic) {
     return <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_unsupported")}</p>;
   }
   if (!graphic) return null;
   return (
-    <div className="flex flex-col gap-4">
+    <div data-graphic-properties-panel className="flex flex-col gap-4">
       {graphic.schemaVersion === 2 && (
         <div className="min-[900px]:hidden">
           <GraphicObjectActions deckId={deckId} slide={slide} />
@@ -293,23 +356,59 @@ export function GraphicPropertiesPanel({
       )}
       {disabled && <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_readonly")}</p>}
       {!currentGraphicDocument(data.graphic) && <p role="alert" className="text-sm text-danger">{t("editor.graphic_invalid")}</p>}
-      <label className="flex flex-col gap-1 text-sm">
-        {t("editor.graphic_object_selector")}
-        <select
-          aria-label={t("editor.graphic_object_selector")}
-          data-graphic-object-selector
-          value={selected?.id ?? ""}
-          onChange={(event) => editor.selectElement(event.target.value || null)}
-          className="min-h-11 rounded-control border border-line-strong bg-surface px-2 py-2 text-ink"
+      <div className="flex flex-col gap-2">
+        <Button
+          type="button"
+          variant={editor.multiSelectMode ? "primary" : "outline"}
+          size="sm"
+          data-graphic-multiselect-toggle
+          aria-pressed={editor.multiSelectMode}
+          onClick={() => editor.setMultiSelectMode(!editor.multiSelectMode)}
         >
-          <option value="">{t("editor.graphic_no_object_selected")}</option>
-          {graphic.elementOrder.map((id) => {
-            const element = graphic.elements[id];
-            return element ? <option key={id} value={id}>{graphicRoleName(element.role)}</option> : null;
-          })}
-        </select>
-      </label>
-      {!selected ? (
+          {editor.multiSelectMode
+            ? t("editor.graphic_single_selection")
+            : t("editor.graphic_multiple_selection")}
+        </Button>
+        <p aria-live="polite" data-graphic-selected-count className="text-sm text-ink-muted">
+          {t("editor.graphic_selected_count", { count: selectedIds.length })}
+        </p>
+      </div>
+      {selectionListVisible ? (
+        <GraphicSelectionList
+          graphic={graphic}
+          selectedIds={selectedIds}
+          onToggle={(id) => editor.selectElement(id, { additive: true })}
+          onSelect={(id) => editor.selectElement(id)}
+        />
+      ) : (
+        <label className="flex flex-col gap-1 text-sm">
+          {t("editor.graphic_object_selector")}
+          <select
+            aria-label={t("editor.graphic_object_selector")}
+            data-graphic-object-selector
+            value={selected?.id ?? ""}
+            onChange={(event) => editor.selectElement(event.target.value || null)}
+            className="min-h-11 rounded-control border border-line-strong bg-surface px-2 py-2 text-ink"
+          >
+            <option value="">{t("editor.graphic_no_object_selected")}</option>
+            {graphic.elementOrder.map((id) => {
+              const element = graphic.elements[id];
+              return element ? <option key={id} value={id}>{graphicRoleName(element.role)}</option> : null;
+            })}
+          </select>
+        </label>
+      )}
+      {selectedIds.length > 1 ? (
+        <section
+          data-graphic-multiple-selection
+          className="flex flex-col gap-2 border-t border-line pt-3 text-sm text-ink-muted"
+          aria-label={t("editor.graphic_multiple_selection")}
+        >
+          <h3 className="font-semibold text-ink">{t("editor.graphic_multiple_selection")}</h3>
+          <p>{t("editor.graphic_selected_count", { count: selectedIds.length })}</p>
+          <p>{t("editor.graphic_mixed_values")}</p>
+        </section>
+      ) : !selected ? (
         <div className="text-sm text-ink-muted">
           <p>{t("editor.graphic_select_object")}</p>
           <p className="mt-1 text-xs">{t("editor.graphic_edit_hint")}</p>
