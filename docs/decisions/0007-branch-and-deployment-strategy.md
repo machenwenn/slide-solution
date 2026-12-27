@@ -39,6 +39,12 @@ creating the branch.
 | `build/*` | Build system or packaging changes | `dev` | `dev` | None |
 | `hotfix/*` | Urgent production fix | `main` | `main` | Via `main` only |
 
+Automated coding sessions have one narrow naming exception:
+`vibe/<approved-prefix>-<slug>-<suffix>`, where `<suffix>` contains exactly six
+digits. The embedded prefix must come from the table and the slug follows the
+semantic naming rules. This is a delivery-branch format, not a new primary
+prefix; every other `vibe/` form remains invalid.
+
 For a mixed change, choose the dominant purpose and explain the choice in the
 PR. Use `fix/` for a revert that restores correct behavior and `chore/` for
 other reverts. Merge commits may retain Git's default merge message.

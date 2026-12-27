@@ -74,7 +74,7 @@ export function GraphicPresetPicker({
         {items.map((item) => (
           <div key={item.preset} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
             <div className="pointer-events-none aspect-video w-full overflow-hidden rounded-control border border-line">
-              {item.data && <GraphicContentView data={item.data} surface="thumbnail" className="h-full w-full" />}
+              {item.data && <GraphicContentView data={item.data} imageId={item.imageId} slideId={`preview-${item.preset}`} surface="thumbnail" className="h-full w-full" />}
             </div>
             <Button
               type="button"

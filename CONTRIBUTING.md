@@ -10,7 +10,9 @@ in English.
 Use a short lowercase English description with hyphens. Choose exactly one
 primary prefix from the [closed branch-prefix list](docs/decisions/0007-branch-and-deployment-strategy.md#branch-prefixes).
 Do not invent a prefix; if none fits, ask the maintainers before creating the
-branch. The branch prefix and commit type should normally match.
+branch. The branch prefix and commit type should normally match. The narrow
+automated-session exception in [the naming guide](docs/naming.md) is the only
+alternative branch form.
 
 Start from the latest remote `dev` with a clean working tree, except for the
 documented release and `hotfix/` workflows.

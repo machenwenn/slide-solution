@@ -211,6 +211,7 @@ export * from "./types";
 export * from "./leaderboard";
 export * from "./pickanswer";
 export * from "./content";
+export * from "./content-reading";
 export * from "./poll";
 export * from "./wordcloud";
 export * from "./opentext";
