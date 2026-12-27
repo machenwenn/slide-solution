@@ -105,6 +105,13 @@ editor.graphic_add_image: Bild hinzufügen
 editor.graphic_add_empty_image: Leeren Bildbereich einfügen
 editor.graphic_duplicate_object: Objekt duplizieren
 editor.graphic_delete_object: Objekt löschen
+editor.graphic_multiple_selection: Mehrfachauswahl
+editor.graphic_single_selection: Mehrfachauswahl beenden
+editor.graphic_selected_count: "Ausgewählte Objekte: {count}"
+editor.graphic_mixed_values: Gemischte Werte in der Auswahl. Die Eigenschaften bleiben unverändert.
+editor.graphic_duplicate_selected: Ausgewählte Objekte duplizieren
+editor.graphic_delete_selected: Ausgewählte Objekte löschen
+editor.graphic_selection_capacity: Die Auswahl überschreitet die Grenze von 32 Objekten oder 8 Bildbereichen.
 editor.graphic_element_limit: Die Grenze von 32 Objekten ist erreicht.
 editor.graphic_image_limit: Die Grenze von 8 Bildbereichen ist erreicht.
 editor.graphic_v2_editing_activation_required: Aktivieren Sie Grafikschreibzugriffe für Version 2, um diese Komposition zu bearbeiten.

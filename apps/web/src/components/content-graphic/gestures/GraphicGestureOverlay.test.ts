@@ -76,6 +76,17 @@ describe("GraphicGestureOverlay", () => {
     expect(render({ selectedId: "top" })).not.toContain("data-resize-handle=");
   });
 
+  it("marks every selected member and removes resize handles from a collective selection", () => {
+    const html = render({
+      selectedId: null,
+      selectedIds: ["bottom", "top"],
+      primaryId: "top",
+    });
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(2);
+    expect(html).toContain("data-gesture-collective-bounds");
+    expect(html).not.toContain("data-resize-handle=");
+  });
+
   it("clips plan hit targets separately from the active selection layer", () => {
     const html = render();
     expect(html).toContain("data-gesture-plan-layer");

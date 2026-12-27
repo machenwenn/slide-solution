@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject }
 import { createPortal } from "react-dom";
 import { contentGraphic, currentGraphicDocument, t } from "@slide-solution/shared";
 import { graphicRoleName, useGraphicEditor } from "@/lib/graphic-editor-context";
+import { useDeckDraft } from "@/lib/deck-draft-context";
 import { graphicElementText, patchGraphicRects } from "@/lib/graphic-editing";
 import type { EditorSlide } from "@/components/slides/types";
 import { GraphicContentView } from "./GraphicContentView";
@@ -50,6 +51,7 @@ export function GraphicEditorStage({
 }) {
   const { stageData, commit } = useGraphicCommit(deckId, slide);
   const editor = useGraphicEditor();
+  const { store } = useDeckDraft();
   const graphic = currentGraphicDocument(stageData.graphic);
   const containerRef = useRef<HTMLDivElement>(null);
   // Scoped ref to the renderer's real fitted viewport: the overlay measures
@@ -60,6 +62,48 @@ export function GraphicEditorStage({
   const [geometry, setGeometry] = useState<OverlayGeometry | null>(null);
   const suspended = editor.suspended === true;
   const scopeId = `${deckId}:${slide.id}`;
+  const selectionKey = editor.selectedElementIds.join("\u0000");
+
+  useEffect(() => {
+    const latestGraphic = (): contentGraphic.GraphicContentDocument | null => {
+      const data = store.getSnapshot().slides[slide.id]?.data;
+      return data?.type === "content" ? currentGraphicDocument(data.graphic) : null;
+    };
+    return editor.registerElementCommands(slide.id, {
+      selectAll: () => {
+        const current = latestGraphic();
+        if (!current) return;
+        const ids = current.elementOrder.filter((id) => current.elements[id]);
+        editor.selectElements(ids, ids[ids.length - 1] ?? null);
+      },
+      duplicate: () => {
+        const current = latestGraphic();
+        if (!current || current.schemaVersion !== 2 || !editor.writesEnabled) return;
+        const ids = [...new Set(editor.selectedElementIds.filter((id) => current.elements[id]))];
+        if (ids.length === 0) return;
+        const imageCount = Object.values(current.elements).filter((element) => element.kind === "image").length;
+        const copiedImageCount = ids.filter((id) => current.elements[id]?.kind === "image").length;
+        if (Object.keys(current.elements).length + ids.length > contentGraphic.GRAPHIC_ELEMENTS_MAX ||
+          imageCount + copiedImageCount > contentGraphic.GRAPHIC_IMAGES_MAX) return;
+        const result = contentGraphic.duplicateGraphicElements(
+          current,
+          ids,
+          ids.map(() => crypto.randomUUID()),
+        );
+        commit(result.graphic, result.elementIds.map((id) => `graphic:${id}:duplicate`));
+        editor.selectElements(result.elementIds, result.elementIds[result.elementIds.length - 1] ?? null);
+      },
+      remove: () => {
+        const current = latestGraphic();
+        if (!current || current.schemaVersion !== 2 || !editor.writesEnabled) return;
+        const ids = [...new Set(editor.selectedElementIds.filter((id) => current.elements[id]))];
+        if (ids.length === 0) return;
+        const next = contentGraphic.deleteGraphicElements(current, ids);
+        commit(next, ids.map((id) => `graphic:${id}:delete`));
+        editor.selectElement(null);
+      },
+    });
+  }, [commit, editor, slide.id, store]);
 
   // Changing the slide invalidates every measured value and any temporary
   // gesture rectangle in the layout phase, before the first paint of the
@@ -192,7 +236,7 @@ export function GraphicEditorStage({
       document.removeEventListener("animationend", endTracking, true);
       document.removeEventListener("animationcancel", endTracking, true);
     };
-  }, [scopeId, editor.selectedElementId, editor.editingElementId, suspended, workspaceRef]);
+  }, [scopeId, selectionKey, editor.primaryElementId, editor.editingElementId, suspended, workspaceRef]);
 
   const items = useMemo(() => {
     if (!graphic) return [];
@@ -209,6 +253,8 @@ export function GraphicEditorStage({
         maxWidth: contentGraphic.GRAPHIC_DIMENSION_LIMIT,
         maxHeight: contentGraphic.GRAPHIC_DIMENSION_LIMIT,
         groupId: constraints.groupId,
+        coordinateLimit: contentGraphic.GRAPHIC_COORDINATE_LIMIT,
+        rotation: graphic.schemaVersion === 2 ? graphic.elements[id]?.rotation ?? 0 : 0,
         operations: constraints.operations,
         hitTest: element.kind !== "text" || graphicElementText(element).trim().length > 0,
       }];
@@ -233,7 +279,9 @@ export function GraphicEditorStage({
     sw: t("editor.graphic_handle_southwest"),
     w: t("editor.graphic_handle_west"),
   };
-  const selectedElement = editor.selectedElementId ? graphic.elements[editor.selectedElementId] : undefined;
+  const selectedElement = editor.selectedElementIds.length === 1 && editor.primaryElementId
+    ? graphic.elements[editor.primaryElementId]
+    : undefined;
   const emptyPlaceholder = geometry && selectedElement && (
     selectedElement.kind === "text"
       ? graphicElementText(selectedElement).trim().length === 0
@@ -279,7 +327,8 @@ export function GraphicEditorStage({
       {emptyPlaceholder}
       <GraphicGestureOverlay
         items={items}
-        selectedId={editor.selectedElementId}
+        selectedIds={editor.selectedElementIds}
+        primaryId={editor.primaryElementId}
         editingId={editor.editingElementId}
         disabled={!editor.writesEnabled}
         viewport={geometry.viewport}
@@ -291,6 +340,8 @@ export function GraphicEditorStage({
         }}
         scopeId={scopeId}
         onSelect={editor.selectElement}
+        onSelectMany={editor.selectElements}
+        onEscape={editor.escapeSelection}
         onPreview={setTemporaryRects}
         onCancel={() => setTemporaryRects(null)}
         onEditRequest={(elementId) => {
@@ -299,10 +350,15 @@ export function GraphicEditorStage({
         }}
         onCommit={(gesture) => {
           setTemporaryRects(null);
-          commit(
-            patchGraphicRects(graphic, gesture.after),
-            [rectField(graphic, editor.selectedElementId)],
-          );
+          const fields = Object.keys(gesture.after).flatMap((id) => {
+            const before = gesture.before[id];
+            const after = gesture.after[id];
+            return before && after && (before.x !== after.x || before.y !== after.y ||
+              before.width !== after.width || before.height !== after.height)
+              ? [rectField(graphic, id)]
+              : [];
+          });
+          commit(patchGraphicRects(graphic, gesture.after), [...new Set(fields)]);
         }}
       />
     </div>,

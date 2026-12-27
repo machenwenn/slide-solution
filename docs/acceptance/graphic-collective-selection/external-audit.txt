@@ -1,0 +1,2 @@
+$ node scripts/audit-external-calls.mjs
+EXTERNAL-CALL AUDIT PASSED: scanned 521 files, zero external runtime references.

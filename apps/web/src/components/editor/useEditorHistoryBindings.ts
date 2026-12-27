@@ -5,6 +5,7 @@ import { t } from "@slide-solution/shared";
 import { useDeckDraft } from "@/lib/deck-draft-context";
 import { TITLE_KEY } from "@/lib/deck-draft-store";
 import type { CommandEntry, CommandLabelKey } from "@/lib/editor-commands";
+import { graphicModalInputTarget } from "@/lib/graphic-keyboard";
 
 export function useEditorHistoryBindings({
   showAddModal,
@@ -117,7 +118,7 @@ export function useEditorHistoryBindings({
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || composingRef.current) return;
-      if (event.target instanceof Element && event.target.closest("dialog[open]")) return;
+      if (graphicModalInputTarget(event.target)) return;
       if (showAddModal || showExitDialog || presenting) return;
       if (!(event.ctrlKey || event.metaKey)) return;
       const key = event.key.toLowerCase();

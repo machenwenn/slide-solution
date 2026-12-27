@@ -225,6 +225,71 @@ export function duplicateGraphicElement(
   };
 }
 
+export interface GraphicObjectDuplication {
+  readonly graphic: GraphicContentV2;
+  readonly elementIds: readonly string[];
+  readonly sourceToElementId: Readonly<Record<string, string>>;
+}
+
+export function duplicateGraphicElements(
+  input: GraphicContentV2,
+  sourceIds: readonly string[],
+  elementIds: readonly string[],
+): GraphicObjectDuplication {
+  const graphic = graphicContentV2Schema.parse(input);
+  const sources = [...new Set(sourceIds)];
+  if (sources.length !== sourceIds.length) throw new RangeError("Duplicate source element identity");
+  if (sources.length !== elementIds.length) throw new RangeError("One fresh identity is required per source");
+  const freshIds = [...new Set(elementIds)];
+  if (freshIds.length !== elementIds.length) throw new RangeError("Duplicate fresh element identity");
+  if (sources.length === 1) {
+    const duplicated = duplicateGraphicElement(graphic, sources[0] as string, elementIds[0] as string);
+    return {
+      graphic: duplicated.graphic,
+      elementIds: [duplicated.elementId],
+      sourceToElementId: { [sources[0] as string]: duplicated.elementId },
+    };
+  }
+  for (const sourceId of sources) {
+    if (!graphic.elements[sourceId]) throw new RangeError(`Unknown graphic element: ${sourceId}`);
+  }
+  for (const elementId of elementIds) assertNewIdentity(graphic, elementId);
+  if (Object.keys(graphic.elements).length + sources.length > GRAPHIC_ELEMENTS_MAX) {
+    throw new RangeError(`GraphicContentV2 supports at most ${GRAPHIC_ELEMENTS_MAX} elements`);
+  }
+  const imageCount = Object.values(graphic.elements).filter((element) => element.kind === "image").length;
+  const copiedImageCount = sources.filter((id) => graphic.elements[id]?.kind === "image").length;
+  if (imageCount + copiedImageCount > GRAPHIC_IMAGES_MAX) {
+    throw new RangeError(`GraphicContentV2 supports at most ${GRAPHIC_IMAGES_MAX} image elements`);
+  }
+  const sourceToElementId = Object.fromEntries(sources.map((id, index) => [id, elementIds[index] as string]));
+  const elements = { ...graphic.elements };
+  for (const sourceId of sources) {
+    const source = graphic.elements[sourceId];
+    const elementId = sourceToElementId[sourceId];
+    if (!source || !elementId) throw new RangeError(`Unknown graphic element: ${sourceId}`);
+    elements[elementId] = copiedElement(source, elementId, {
+      ...source.rect,
+      x: source.rect.x + 24,
+      y: source.rect.y + 24,
+    });
+  }
+  const insertCopies = (order: readonly string[]) => order.flatMap((id) => {
+    const elementId = sourceToElementId[id];
+    return elementId ? [id, elementId] : [id];
+  });
+  return {
+    graphic: graphicContentV2Schema.parse({
+      ...graphic,
+      elements,
+      elementOrder: insertCopies(graphic.elementOrder),
+      readingOrder: insertCopies(graphic.readingOrder),
+    }),
+    elementIds: [...elementIds],
+    sourceToElementId,
+  };
+}
+
 export function deleteGraphicElement(input: GraphicContentV2, elementId: string): GraphicContentV2 {
   const graphic = graphicContentV2Schema.parse(input);
   if (!graphic.elements[elementId]) throw new RangeError(`Unknown graphic element: ${elementId}`);
@@ -244,6 +309,18 @@ export function deleteGraphicElement(input: GraphicContentV2, elementId: string)
     elementOrder: graphic.elementOrder.filter((id) => id !== elementId),
     readingOrder: graphic.readingOrder.filter((id) => id !== elementId),
   });
+}
+
+export function deleteGraphicElements(
+  input: GraphicContentV2,
+  elementIds: readonly string[],
+): GraphicContentV2 {
+  const ids = [...new Set(elementIds)];
+  if (ids.length === 0) return input;
+  return ids.reduce(
+    (graphic, elementId) => deleteGraphicElement(graphic, elementId),
+    graphicContentV2Schema.parse(input),
+  );
 }
 
 export function recenterGraphicElement(input: GraphicContentV2, elementId: string): GraphicContentV2 {

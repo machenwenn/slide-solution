@@ -46,6 +46,8 @@ export function SlideStage({
   return (
     <div
       ref={setContainerRef}
+      data-graphic-workspace={graphic ? "true" : undefined}
+      tabIndex={graphic ? 0 : undefined}
       className="flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden"
     >
       {contentWidth > 0 && geometry.contentHeight > 0 && (
