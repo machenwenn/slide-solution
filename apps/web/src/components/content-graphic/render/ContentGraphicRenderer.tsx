@@ -16,6 +16,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
     resolveMedia,
     surface = "editor",
     temporaryRects,
+    temporaryRotations,
     viewport,
     viewportRef,
     diagnostics = true,
@@ -86,7 +87,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
             const element = graphic.elements[id];
             if (!element) return null;
             const rect = temporaryRects?.[id] ?? element.rect;
-            const rotation = "rotation" in element ? element.rotation : 0;
+            const rotation = temporaryRotations?.[id] ?? ("rotation" in element ? element.rotation : 0);
             const stackOrder = graphic.schemaVersion === 2 ? depthById.get(id) : undefined;
             const transform = rotation === 0 ? undefined : `rotate(${rotation}deg)`;
             const transformOrigin = rotation === 0 ? undefined : "center";

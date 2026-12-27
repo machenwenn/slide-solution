@@ -33,6 +33,8 @@ function NumberField({
   disabled,
   min,
   max,
+  step = 1,
+  normalize,
   dataField,
   onValue,
   onBlur,
@@ -42,6 +44,8 @@ function NumberField({
   disabled?: boolean;
   min?: number;
   max?: number;
+  step?: number;
+  normalize?: (value: number) => number;
   dataField?: string;
   onValue: (value: number) => void;
   onBlur: () => void;
@@ -62,16 +66,18 @@ function NumberField({
       disabled={disabled}
       min={min}
       max={max}
-      step={1}
+      step={step}
       onBlur={() => {
         expected.current = null;
+        if (normalize) setRaw(String(value));
         onBlur();
       }}
       onChange={(event) => {
         const next = event.target.value === "" ? Number.NaN : Number(event.target.value);
-        expected.current = { value: next };
+        const normalized = normalize && Number.isFinite(next) ? normalize(next) : next;
+        expected.current = { value: normalized };
         setRaw(event.target.value);
-        onValue(next);
+        onValue(normalized);
       }}
       className="w-24"
     />
@@ -124,6 +130,55 @@ function RectFields({
         ))}
       </div>
     </fieldset>
+  );
+}
+
+function RotationProperties({
+  graphic,
+  elementId,
+  rotation,
+  disabled,
+  commit,
+}: {
+  graphic: contentGraphic.GraphicContentV2;
+  elementId: string;
+  rotation: number;
+  disabled: boolean;
+  commit: GraphicCommitState["commit"];
+}) {
+  const { history } = useDeckDraft();
+  const update = (value: number, isolated: boolean) => {
+    if (!Number.isFinite(value)) return;
+    const next = contentGraphic.patchGraphicRotations(graphic, { [elementId]: value });
+    if (next === graphic) return;
+    commit(next, [`graphic:${elementId}:rotation`], isolated);
+  };
+  return (
+    <div className="flex flex-wrap items-end gap-2">
+      <label className="flex flex-col gap-1 text-xs text-ink-muted">
+        {t("editor.graphic_rotation")}
+        <NumberField
+          value={rotation}
+          label={t("editor.graphic_rotation")}
+          dataField={`${elementId}.rotation`}
+          disabled={disabled}
+          step={0.1}
+          normalize={contentGraphic.normalizeGraphicRotation}
+          onValue={(value) => update(value, false)}
+          onBlur={() => history.closeGroup()}
+        />
+      </label>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        data-reset-graphic-rotation
+        disabled={disabled || rotation === 0}
+        onClick={() => update(0, true)}
+      >
+        {t("editor.graphic_rotation_reset")}
+      </Button>
+    </div>
   );
 }
 
@@ -323,6 +378,9 @@ export function GraphicPropertiesPanel({
     : null;
   const selectedIds = editor.selectedElementIds.filter((id) => graphic?.elements[id]);
   const selected = selectedIds.length === 1 ? graphic?.elements[selectedIds[0] as string] : undefined;
+  const selectedRotation = selected && "rotation" in selected && typeof selected.rotation === "number"
+    ? selected.rotation
+    : null;
   const selectionListVisible = editor.multiSelectMode || selectedIds.length > 1;
   const disabled = !editor.writesEnabled;
   if (data.graphic !== undefined && !graphic) {
@@ -503,6 +561,15 @@ export function GraphicPropertiesPanel({
             />
           )}
           <RectFields graphic={graphic} element={selected} disabled={disabled} commit={commit} />
+          {graphic.schemaVersion === 2 && selectedRotation !== null ? (
+            <RotationProperties
+              graphic={graphic}
+              elementId={selected.id}
+              rotation={selectedRotation}
+              disabled={disabled}
+              commit={commit}
+            />
+          ) : null}
         </section>
       )}
     </div>

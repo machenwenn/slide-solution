@@ -123,6 +123,9 @@ editor.graphic_layer_empty: Leer
 editor.graphic_layer_offplan: Außerhalb der Fläche
 editor.graphic_layer_list: Grafikebenen, Vordergrund zuerst
 editor.graphic_layer_empty_list: Noch keine Objekte. Verwenden Sie die Hinzufügen-Aktionen oben.
+editor.graphic_rotation: Drehung
+editor.graphic_rotation_reset: Drehung zurücksetzen
+editor.graphic_rotate_handle: "{element} drehen"
 editor.graphic_element_limit: Die Grenze von 32 Objekten ist erreicht.
 editor.graphic_image_limit: Die Grenze von 8 Bildbereichen ist erreicht.
 editor.graphic_v2_editing_activation_required: Aktivieren Sie Grafikschreibzugriffe für Version 2, um diese Komposition zu bearbeiten.

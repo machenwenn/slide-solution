@@ -1,3 +1,4 @@
+import { contentGraphic } from "@slide-solution/shared";
 import type { GestureItem, GesturePoint, GestureRect } from "./types";
 
 const EPSILON = 1e-7;
@@ -12,48 +13,19 @@ export function normalizeSelectionRect(start: GesturePoint, end: GesturePoint): 
 }
 
 export function rotateGesturePoint(point: GesturePoint, center: GesturePoint, rotation = 0): GesturePoint {
-  const normalized = ((rotation % 360) + 360) % 360;
-  if (normalized === 0) return { x: point.x, y: point.y };
-  const radians = normalized * Math.PI / 180;
-  const cosine = Math.cos(radians);
-  const sine = Math.sin(radians);
-  const x = point.x - center.x;
-  const y = point.y - center.y;
-  return {
-    x: center.x + x * cosine - y * sine,
-    y: center.y + x * sine + y * cosine,
-  };
+  return contentGraphic.rotateGraphicPoint(point, center, rotation);
 }
 
 export function rotatedRectPolygon(rect: GestureRect, rotation = 0): GesturePoint[] {
-  const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-  return [
-    { x: rect.x, y: rect.y },
-    { x: rect.x + rect.width, y: rect.y },
-    { x: rect.x + rect.width, y: rect.y + rect.height },
-    { x: rect.x, y: rect.y + rect.height },
-  ].map((point) => rotateGesturePoint(point, center, rotation));
+  return contentGraphic.graphicRectCorners(rect, rotation);
 }
 
 export function rotatedRectBounds(rect: GestureRect, rotation = 0): GestureRect {
-  const polygon = rotatedRectPolygon(rect, rotation);
-  const xs = polygon.map((point) => point.x);
-  const ys = polygon.map((point) => point.y);
-  const left = Math.min(...xs);
-  const top = Math.min(...ys);
-  return {
-    x: left,
-    y: top,
-    width: Math.max(...xs) - left,
-    height: Math.max(...ys) - top,
-  };
+  return contentGraphic.graphicRotatedBounds(rect, rotation);
 }
 
 export function pointInRotatedRect(point: GesturePoint, rect: GestureRect, rotation = 0): boolean {
-  const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-  const local = rotateGesturePoint(point, center, -rotation);
-  return local.x >= rect.x - EPSILON && local.x <= rect.x + rect.width + EPSILON &&
-    local.y >= rect.y - EPSILON && local.y <= rect.y + rect.height + EPSILON;
+  return contentGraphic.graphicPointInRotatedRect(point, rect, rotation, EPSILON);
 }
 
 export function hitGestureItem(items: readonly GestureItem[], point: GesturePoint): GestureItem | null {

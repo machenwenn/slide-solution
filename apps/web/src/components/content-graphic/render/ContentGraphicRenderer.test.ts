@@ -163,6 +163,23 @@ describe("ContentGraphicRenderer", () => {
     expect(graphic).toEqual(before);
   });
 
+  it("uses temporary rotations without mutating stored angles", () => {
+    const graphic = v2Fixture();
+    const before = structuredClone(graphic);
+    const html = renderToStaticMarkup(
+      React.createElement(ContentGraphicRenderer, {
+        document: graphic,
+        resolveMedia,
+        viewport: { width: 1600, height: 900 },
+        temporaryRotations: { title: 135, image: 0 },
+      }),
+    );
+    expect(html).toContain("rotate(135deg)");
+    expect(html).not.toContain("rotate(45deg)");
+    expect(html).not.toContain("rotate(30deg)");
+    expect(graphic).toEqual(before);
+  });
+
   it("clips off-plan pixels at the logical viewport without moving the object", () => {
     const html = renderToStaticMarkup(
       React.createElement(ContentGraphicRenderer, {

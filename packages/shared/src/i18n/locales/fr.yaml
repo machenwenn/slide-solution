@@ -123,6 +123,9 @@ editor.graphic_layer_empty: Vide
 editor.graphic_layer_offplan: Hors plan
 editor.graphic_layer_list: Calques graphiques, premier plan en premier
 editor.graphic_layer_empty_list: Aucun objet. Utilisez les actions d’ajout ci-dessus.
+editor.graphic_rotation: Rotation
+editor.graphic_rotation_reset: Réinitialiser la rotation
+editor.graphic_rotate_handle: Faire pivoter {element}
 editor.graphic_element_limit: La limite de 32 objets est atteinte.
 editor.graphic_image_limit: La limite de 8 zones image est atteinte.
 editor.graphic_v2_editing_activation_required: Activez les écritures graphiques version 2 pour modifier cette composition.

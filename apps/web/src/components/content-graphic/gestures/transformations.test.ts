@@ -3,13 +3,17 @@ import { describe, expect, it } from "vitest";
 import {
   clientDeltaToLogical,
   clientToLogicalPoint,
+  createGestureRotation,
   gestureHandleCenter,
+  gestureHandleCursor,
+  logicalPointToClient,
   logicalRectToClient,
   moveGesture,
   moveItemsByLogicalDelta,
   resizeGesture,
   resizeItemAtLogicalPoint,
   resizeItemByLogicalDelta,
+  sampleGestureRotation,
   type GestureItem,
   type GestureViewport,
 } from "./index";
@@ -189,5 +193,170 @@ describe("resize transformations", () => {
       viewport,
     );
     expect(result.a).toEqual({ x: 200, y: 150, width: 412, height: 240 });
+  });
+
+  it("projects the right handle at 90 degrees and preserves the west midpoint", () => {
+    const original = item("a", { rotation: 90 });
+    const result = resizeItemByLogicalDelta(original, "e", { x: 0, y: 40 });
+    expect(result.x).toBeCloseTo(80, 9);
+    expect(result.y).toBeCloseTo(120, 9);
+    expect(result.width).toBeCloseTo(240, 9);
+    expect(result.height).toBeCloseTo(100, 9);
+    const west = contentGraphic.rotateGraphicPoint(
+      gestureHandleCenter(result, "w"),
+      contentGraphic.graphicRectCenter(result),
+      90,
+    );
+    expect(west.x).toBeCloseTo(200, 9);
+    expect(west.y).toBeCloseTo(50, 9);
+  });
+
+  it("preserves every opposite anchor across rotations and handle directions", () => {
+    const opposites = {
+      nw: "se", n: "s", ne: "sw", e: "w", se: "nw", s: "n", sw: "ne", w: "e",
+    } as const;
+    for (const rotation of [0, 1, 45, 89.9, 90, 135, 180, 270, 359]) {
+      for (const handle of Object.keys(opposites) as (keyof typeof opposites)[]) {
+        const original = item("a", { rotation });
+        const opposite = opposites[handle];
+        const before = contentGraphic.rotateGraphicPoint(
+          gestureHandleCenter(original.rect, opposite),
+          contentGraphic.graphicRectCenter(original.rect),
+          rotation,
+        );
+        const rect = resizeItemByLogicalDelta(original, handle, { x: 35, y: -25 });
+        const after = contentGraphic.rotateGraphicPoint(
+          gestureHandleCenter(rect, opposite),
+          contentGraphic.graphicRectCenter(rect),
+          rotation,
+        );
+        expect(after.x).toBeCloseTo(before.x, 6);
+        expect(after.y).toBeCloseTo(before.y, 6);
+      }
+    }
+  });
+
+  it("keeps minimum-size anchors and reduces delta at technical boundaries", () => {
+    const minimum = item("a", { rotation: 45 });
+    const minimized = resizeItemByLogicalDelta(minimum, "se", { x: 0, y: -2000 });
+    expect(minimized.width).toBe(minimum.minWidth);
+    expect(minimized.height).toBe(minimum.minHeight);
+    const before = contentGraphic.rotateGraphicPoint(
+      gestureHandleCenter(minimum.rect, "nw"),
+      contentGraphic.graphicRectCenter(minimum.rect),
+      45,
+    );
+    const after = contentGraphic.rotateGraphicPoint(
+      gestureHandleCenter(minimized, "nw"),
+      contentGraphic.graphicRectCenter(minimized),
+      45,
+    );
+    expect(after.x).toBeCloseTo(before.x, 6);
+    expect(after.y).toBeCloseTo(before.y, 6);
+
+    const limit = contentGraphic.GRAPHIC_COORDINATE_LIMIT;
+    const bounded = item("a", {
+      rect: { x: limit - 200, y: 100, width: 200, height: 100 },
+      rotation: 45,
+      coordinateLimit: limit,
+      maxWidth: contentGraphic.GRAPHIC_DIMENSION_LIMIT,
+      maxHeight: contentGraphic.GRAPHIC_DIMENSION_LIMIT,
+    });
+    const result = resizeItemByLogicalDelta(bounded, "se", { x: 1000, y: 1000 });
+    expect(Math.abs(result.x)).toBeLessThanOrEqual(limit);
+    expect(Math.abs(result.y)).toBeLessThanOrEqual(limit);
+    expect(result.width).toBeLessThanOrEqual(contentGraphic.GRAPHIC_DIMENSION_LIMIT);
+    expect(result.height).toBeLessThanOrEqual(contentGraphic.GRAPHIC_DIMENSION_LIMIT);
+    const boundedBefore = contentGraphic.rotateGraphicPoint(
+      gestureHandleCenter(bounded.rect, "nw"),
+      contentGraphic.graphicRectCenter(bounded.rect),
+      45,
+    );
+    const boundedAfter = contentGraphic.rotateGraphicPoint(
+      gestureHandleCenter(result, "nw"),
+      contentGraphic.graphicRectCenter(result),
+      45,
+    );
+    expect(boundedAfter.x).toBeCloseTo(boundedBefore.x, 6);
+    expect(boundedAfter.y).toBeCloseTo(boundedBefore.y, 6);
+  });
+
+  it("preserves ratio and the opposite anchor for rotated corner resizing", () => {
+    const original = item("a", { rotation: 45 });
+    const result = resizeItemByLogicalDelta(original, "se", { x: 60, y: 20 }, true);
+    expect(result.width / result.height).toBeCloseTo(2, 9);
+    const before = contentGraphic.rotateGraphicPoint(
+      gestureHandleCenter(original.rect, "nw"),
+      contentGraphic.graphicRectCenter(original.rect),
+      45,
+    );
+    const after = contentGraphic.rotateGraphicPoint(
+      gestureHandleCenter(result, "nw"),
+      contentGraphic.graphicRectCenter(result),
+      45,
+    );
+    expect(after.x).toBeCloseTo(before.x, 6);
+    expect(after.y).toBeCloseTo(before.y, 6);
+  });
+
+  it("orients resize cursors into the nearest CSS family", () => {
+    expect(gestureHandleCursor("e", 0)).toBe("ew-resize");
+    expect(gestureHandleCursor("e", 90)).toBe("ns-resize");
+    expect(gestureHandleCursor("n", 90)).toBe("ew-resize");
+    expect(gestureHandleCursor("se", 45)).toBe("ns-resize");
+    expect(gestureHandleCursor("ne", 45)).toBe("ew-resize");
+  });
+});
+
+describe("rotation gestures", () => {
+  const clientAtAngle = (item: GestureItem, angle: number) => {
+    const center = contentGraphic.graphicRectCenter(item.rect);
+    const radians = angle * Math.PI / 180;
+    return logicalPointToClient(viewport, {
+      x: center.x + Math.cos(radians) * 100,
+      y: center.y + Math.sin(radians) * 100,
+    });
+  };
+
+  it("continues across ±180 and normalizes 359 toward 1", () => {
+    const original = item("a", { rotation: 10 });
+    const state = createGestureRotation(original, clientAtAngle(original, 179), viewport);
+    const crossed = sampleGestureRotation(original, clientAtAngle(original, -179), viewport, state, false);
+    expect(crossed.rotation).toBeCloseTo(12, 9);
+    const returned = sampleGestureRotation(original, clientAtAngle(original, 179), viewport, crossed.state, false);
+    expect(returned.rotation).toBeCloseTo(10, 9);
+
+    const wrapped = item("a", { rotation: 359 });
+    const wrappedStart = createGestureRotation(wrapped, clientAtAngle(wrapped, 0), viewport);
+    expect(sampleGestureRotation(wrapped, clientAtAngle(wrapped, 2), viewport, wrappedStart, false).rotation)
+      .toBeCloseTo(1, 9);
+  });
+
+  it("rounds with Shift and restores the free origin angle when Shift is released", () => {
+    const original = item("a", { rotation: 7 });
+    const start = createGestureRotation(original, clientAtAngle(original, 0), viewport);
+    const current = clientAtAngle(original, 16);
+    const shifted = sampleGestureRotation(original, current, viewport, start, true);
+    expect(shifted.rotation).toBe(30);
+    const released = sampleGestureRotation(original, current, viewport, shifted.state, false);
+    expect(released.rotation).toBeCloseTo(23, 9);
+    const center = logicalPointToClient(viewport, contentGraphic.graphicRectCenter(original.rect));
+    const ignored = sampleGestureRotation(original, center, viewport, released.state, false);
+    expect(ignored.state).toBe(released.state);
+    expect(ignored.rotation).toBe(released.rotation);
+  });
+
+  it("returns to the initial angle after 100 inverse rotations without drift", () => {
+    const original = item("a", { rotation: 12 });
+    let state = createGestureRotation(original, clientAtAngle(original, 0), viewport);
+    for (let cycle = 0; cycle < 100; cycle += 1) {
+      for (let angle = 1; angle <= 360; angle += 1) {
+        state = sampleGestureRotation(original, clientAtAngle(original, angle), viewport, state, false).state;
+      }
+      for (let angle = 359; angle >= 0; angle -= 1) {
+        state = sampleGestureRotation(original, clientAtAngle(original, angle), viewport, state, false).state;
+      }
+    }
+    expect(state.rotation).toBeCloseTo(12, 6);
   });
 });

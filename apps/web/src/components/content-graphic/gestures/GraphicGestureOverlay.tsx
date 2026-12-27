@@ -2,17 +2,23 @@
 
 import React from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import type { KeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { graphicModalInputTarget, graphicTextEntryTarget } from "../../../lib/graphic-keyboard";
 import {
   clientToLogicalPoint,
+  createGestureRotation,
   gestureHandleCenter,
+  gestureHandleCursor,
   logicalRectToClient,
   moveGestureForSelection,
   moveItemsByLogicalDeltaForSelection,
   rectanglesEqual,
   rectanglesFromItems,
   resizeGesture,
+  rotationsEqual,
+  rotationsFromItems,
+  sampleGestureRotation,
+  type GestureRotationState,
 } from "./transformations";
 import {
   gestureItemsInSelection,
@@ -28,6 +34,7 @@ import type {
   GesturePoint,
   GestureRect,
   GestureRectangles,
+  GestureRotations,
   GestureViewport,
 } from "./types";
 
@@ -38,6 +45,7 @@ export interface GraphicGestureLabels {
   readonly element: (id: string) => string;
   readonly edit: (id: string) => string;
   readonly resizeHandle: (handle: GestureHandle) => string;
+  readonly rotationHandle: (id: string) => string;
 }
 
 export interface GestureSelectOptions {
@@ -57,7 +65,7 @@ export interface GraphicGestureOverlayProps {
   readonly lockRatio?: boolean;
   readonly onSelect: (id: string | null, options?: GestureSelectOptions) => void;
   readonly onSelectMany?: (ids: readonly string[], primaryId: string | null) => void;
-  readonly onPreview: (rectangles: GestureRectangles) => void;
+  readonly onPreview: (rectangles: GestureRectangles, rotations?: GestureRotations) => void;
   readonly onCommit: (commit: GestureCommit) => void;
   readonly onCancel: () => void;
   readonly onEditRequest: (id: string) => void;
@@ -66,16 +74,26 @@ export interface GraphicGestureOverlayProps {
 
 interface PointerGesture {
   readonly pointerId: number;
-  readonly kind: "move" | "resize";
+  readonly kind: "move" | "resize" | "rotate";
   readonly targetId: string;
   readonly targetIds: readonly string[];
   readonly handle: GestureHandle | null;
   readonly startClient: GesturePoint;
   readonly startItems: readonly GestureItem[];
   readonly before: GestureRectangles;
+  readonly beforeRotations: GestureRotations;
   readonly captureElement: HTMLElement;
+  readonly rotationState: GestureRotationState | null;
   latest: GestureRectangles;
+  latestRotations: GestureRotations;
+  latestClient: GesturePoint;
   moved: boolean;
+}
+
+interface RotationDisplay {
+  readonly id: string;
+  readonly value: number;
+  readonly center: GesturePoint;
 }
 
 interface KeyboardGesture {
@@ -106,17 +124,6 @@ interface MarqueePreview {
 
 const handles: readonly GestureHandle[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 const arrows = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
-const handleCursors: Record<GestureHandle, CSSProperties["cursor"]> = {
-  nw: "nwse-resize",
-  n: "ns-resize",
-  ne: "nesw-resize",
-  e: "ew-resize",
-  se: "nwse-resize",
-  s: "ns-resize",
-  sw: "nesw-resize",
-  w: "ew-resize",
-};
-
 function planClip(rect: GestureRect, plan: GestureRect): string {
   const top = Math.max(0, plan.y - rect.y);
   const right = Math.max(0, rect.x + rect.width - plan.x - plan.width);
@@ -134,6 +141,18 @@ function collectiveBounds(rectangles: readonly GestureRect[]): GestureRect | nul
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
+function rotationHandleGeometry(rect: GestureRect, rotation: number) {
+  const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+  const north = rotateGesturePoint(gestureHandleCenter(rect, "n"), center, rotation);
+  const x = north.x - center.x;
+  const y = north.y - center.y;
+  const distance = Math.hypot(x, y);
+  const handle = distance === 0
+    ? { x: north.x, y: north.y - 32 }
+    : { x: north.x + x / distance * 32, y: north.y + y / distance * 32 };
+  return { center, north, handle };
+}
+
 export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
   const { items, disabled = false, editingId = null, viewport, labels, scopeId, lockRatio = false } = props;
   const selectedIds = props.selectedIds ?? (props.selectedId ? [props.selectedId] : []);
@@ -147,6 +166,8 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
   const marqueeRef = useRef<MarqueeGesture | null>(null);
   const frameRef = useRef<number | null>(null);
   const previewRef = useRef<GestureRectangles | null>(null);
+  const previewRotationsRef = useRef<GestureRotations | null>(null);
+  const rotationRefreshRef = useRef<(shiftKey: boolean) => void>(() => undefined);
   const suppressClickRef = useRef(false);
   const pointerDownRef = useRef(false);
   const itemsRef = useRef(items);
@@ -156,6 +177,8 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
   const viewportKey = JSON.stringify(viewport);
   const previousViewportRef = useRef(viewportKey);
   const [preview, setPreview] = useState<GestureRectangles | null>(null);
+  const [previewRotations, setPreviewRotations] = useState<GestureRotations | null>(null);
+  const [rotationDisplay, setRotationDisplay] = useState<RotationDisplay | null>(null);
   const [marquee, setMarquee] = useState<MarqueePreview | null>(null);
 
   useIsomorphicLayoutEffect(() => {
@@ -172,18 +195,24 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
   const resetPreview = useCallback(() => {
     cancelFrame();
     previewRef.current = null;
+    previewRotationsRef.current = null;
     setPreview(null);
+    setPreviewRotations(null);
+    setRotationDisplay(null);
   }, [cancelFrame]);
 
-  const publishPreview = useCallback((rectangles: GestureRectangles) => {
+  const publishPreview = useCallback((rectangles: GestureRectangles, rotations?: GestureRotations) => {
     previewRef.current = rectangles;
+    previewRotationsRef.current = rotations ?? null;
     if (frameRef.current !== null) return;
     frameRef.current = requestAnimationFrame(() => {
       frameRef.current = null;
       const latest = previewRef.current;
       if (!latest) return;
+      const latestRotations = previewRotationsRef.current;
       setPreview(latest);
-      callbacksRef.current.onPreview(latest);
+      setPreviewRotations(latestRotations);
+      callbacksRef.current.onPreview(latest, latestRotations ?? undefined);
     });
   }, []);
 
@@ -199,7 +228,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
     setMarquee(null);
     const before = pointer?.before ?? keyboard?.before;
     if (before && (pointer?.moved || keyboard) && previewRef.current) {
-      callbacksRef.current.onPreview(before);
+      callbacksRef.current.onPreview(before, pointer?.beforeRotations);
     }
     resetPreview();
     if (pointer?.captureElement.hasPointerCapture(pointer.pointerId)) {
@@ -232,6 +261,10 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
 
   useEffect(() => {
     const keydown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Shift" && !event.isComposing) {
+        rotationRefreshRef.current(true);
+        return;
+      }
       if (event.key !== "Escape" || event.isComposing || event.defaultPrevented) return;
       if (graphicModalInputTarget(event.target)) return;
       if (cancelGestures()) {
@@ -254,11 +287,16 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
         });
       }
     };
+    const keyup = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Shift") rotationRefreshRef.current(false);
+    };
     const blur = () => cancelGestures();
     document.addEventListener("keydown", keydown);
+    document.addEventListener("keyup", keyup);
     window.addEventListener("blur", blur);
     return () => {
       document.removeEventListener("keydown", keydown);
+      document.removeEventListener("keyup", keyup);
       window.removeEventListener("blur", blur);
       cancelFrame();
       pointerRef.current = null;
@@ -270,16 +308,19 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
   const startPointer = (
     event: ReactPointerEvent<HTMLElement>,
     item: GestureItem,
-    kind: "move" | "resize",
+    kind: "move" | "resize" | "rotate",
     handle: GestureHandle | null = null,
   ) => {
     if (disabled || editingId === item.id || pointerRef.current || marqueeRef.current ||
-      event.button !== 0 || !event.isPrimary || event.shiftKey) return;
+      event.button !== 0 || !event.isPrimary || (kind !== "rotate" && event.shiftKey)) return;
     if (kind === "move" && !item.operations.move) return;
     if (kind === "resize" && !item.operations.resize) return;
+    if (kind === "rotate" && !item.operations.rotate) return;
     cancelGestures(false);
     const startItems = itemsRef.current;
     const before = rectanglesFromItems(startItems);
+    const beforeRotations = rotationsFromItems(startItems);
+    const startClient = { x: event.clientX, y: event.clientY };
     const captureElement = event.currentTarget;
     try {
       captureElement.setPointerCapture(event.pointerId);
@@ -287,18 +328,24 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
       return;
     }
     const wasSelected = selectionRef.current.selectedIds.includes(item.id);
-    const targetIds = wasSelected ? selectionRef.current.selectedIds : [item.id];
+    const targetIds = kind === "rotate"
+      ? [item.id]
+      : wasSelected ? selectionRef.current.selectedIds : [item.id];
     pointerRef.current = {
       pointerId: event.pointerId,
       kind,
       targetId: item.id,
       targetIds,
       handle,
-      startClient: { x: event.clientX, y: event.clientY },
+      startClient,
       startItems,
       before,
+      beforeRotations,
       captureElement,
+      rotationState: kind === "rotate" ? createGestureRotation(item, startClient, viewport) : null,
       latest: before,
+      latestRotations: beforeRotations,
+      latestClient: startClient,
       moved: false,
     };
     if (!wasSelected) callbacksRef.current.onSelect(item.id);
@@ -336,6 +383,39 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
     };
   };
 
+  const samplePointerRotation = (
+    active: PointerGesture,
+    currentClient: GesturePoint,
+    shiftKey: boolean,
+  ) => {
+    const item = active.startItems.find((candidate) => candidate.id === active.targetId);
+    if (!item || !active.rotationState) {
+      return {
+        rectangles: active.latest,
+        rotations: active.latestRotations,
+        state: active.rotationState,
+        rotation: active.latestRotations[active.targetId] ?? 0,
+      };
+    }
+    const rect = logicalRectToClient(viewport, item.rect);
+    const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+    if (Math.hypot(currentClient.x - center.x, currentClient.y - center.y) < 4) {
+      return {
+        rectangles: active.latest,
+        rotations: active.latestRotations,
+        state: active.rotationState,
+        rotation: active.latestRotations[active.targetId] ?? 0,
+      };
+    }
+    const sample = sampleGestureRotation(item, currentClient, viewport, active.rotationState, shiftKey);
+    return {
+      rectangles: active.before,
+      rotations: { ...active.beforeRotations, [item.id]: sample.rotation },
+      state: sample.state,
+      rotation: sample.rotation,
+    };
+  };
+
   const movePointer = (event: ReactPointerEvent<HTMLDivElement>) => {
     const marqueeGesture = marqueeRef.current;
     if (marqueeGesture?.pointerId === event.pointerId) {
@@ -351,6 +431,30 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
     const current = { x: event.clientX, y: event.clientY };
     const distance = Math.hypot(current.x - active.startClient.x, current.y - active.startClient.y);
     if (!active.moved && distance < 4) return;
+    if (active.kind === "rotate") {
+      const item = active.startItems.find((candidate) => candidate.id === active.targetId);
+      if (!item) return;
+      const rect = logicalRectToClient(viewport, item.rect);
+      const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
+      if (Math.hypot(current.x - center.x, current.y - center.y) < 4) return;
+      const sample = samplePointerRotation(active, current, event.shiftKey);
+      pointerRef.current = {
+        ...active,
+        latest: sample.rectangles,
+        latestRotations: sample.rotations,
+        latestClient: current,
+        rotationState: sample.state,
+        moved: true,
+      };
+      publishPreview(sample.rectangles, sample.rotations);
+      setRotationDisplay({
+        id: item.id,
+        value: sample.rotation,
+        center: rotationHandleGeometry(rect, sample.rotation).handle,
+      });
+      event.preventDefault();
+      return;
+    }
     const latest = active.kind === "move"
       ? moveGestureForSelection(active.startItems, active.targetIds, active.startClient, current, viewport)
       : resizeGesture(
@@ -362,10 +466,34 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
           viewport,
           lockRatio,
         );
-    pointerRef.current = { ...active, latest, moved: true };
+    pointerRef.current = { ...active, latest, latestClient: current, moved: true };
     publishPreview(latest);
     event.preventDefault();
   };
+
+  const refreshRotation = (shiftKey: boolean) => {
+    const active = pointerRef.current;
+    if (active?.kind !== "rotate" || !active.moved) return;
+    const item = active.startItems.find((candidate) => candidate.id === active.targetId);
+    if (!item) return;
+    const sample = samplePointerRotation(active, active.latestClient, shiftKey);
+    pointerRef.current = {
+      ...active,
+      latestRotations: sample.rotations,
+      rotationState: sample.state,
+    };
+    publishPreview(sample.rectangles, sample.rotations);
+    const rect = logicalRectToClient(viewport, item.rect);
+    setRotationDisplay({
+      id: item.id,
+      value: sample.rotation,
+      center: rotationHandleGeometry(rect, sample.rotation).handle,
+    });
+  };
+
+  useIsomorphicLayoutEffect(() => {
+    rotationRefreshRef.current = refreshRotation;
+  });
 
   const endMarquee = (event: ReactPointerEvent<HTMLDivElement>): boolean => {
     const active = marqueeRef.current;
@@ -397,8 +525,14 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
     const active = pointerRef.current;
     if (!active || active.pointerId !== event.pointerId) return;
     const current = { x: event.clientX, y: event.clientY };
-    const latest = active.moved
-      ? active.kind === "move"
+    let latest = active.latest;
+    let latestRotations = active.latestRotations;
+    if (active.moved && active.kind === "rotate") {
+      const sample = samplePointerRotation(active, current, event.shiftKey);
+      latest = sample.rectangles;
+      latestRotations = sample.rotations;
+    } else if (active.moved) {
+      latest = active.kind === "move"
         ? moveGestureForSelection(active.startItems, active.targetIds, active.startClient, current, viewport)
         : resizeGesture(
             active.startItems,
@@ -408,8 +542,8 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
             current,
             viewport,
             lockRatio,
-          )
-      : active.latest;
+          );
+    }
     pointerRef.current = null;
     const hadPreview = previewRef.current !== null;
     resetPreview();
@@ -418,10 +552,17 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
     }
     if (!active.moved) return;
     suppressClickRef.current = true;
-    if (!rectanglesEqual(active.before, latest)) {
-      callbacksRef.current.onCommit({ before: active.before, after: latest, kind: active.kind });
+    if (!rectanglesEqual(active.before, latest) ||
+      !rotationsEqual(active.beforeRotations, latestRotations)) {
+      callbacksRef.current.onCommit({
+        before: active.before,
+        after: latest,
+        kind: active.kind,
+        beforeRotations: active.beforeRotations,
+        afterRotations: latestRotations,
+      });
     } else if (hadPreview) {
-      callbacksRef.current.onPreview(active.before);
+      callbacksRef.current.onPreview(active.before, active.beforeRotations);
     }
   };
 
@@ -484,7 +625,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
     if (!item.operations.move) return false;
     const rect = logicalRectToClient(viewport, preview?.[item.id] ?? item.rect);
     const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
-    const local = rotateGesturePoint(point, center, -(item.rotation ?? 0));
+    const local = rotateGesturePoint(point, center, -(previewRotations?.[item.id] ?? item.rotation ?? 0));
     return local.x >= rect.x + rect.width / 4 && local.x <= rect.x + rect.width * 3 / 4 &&
       local.y >= rect.y + rect.height / 4 && local.y <= rect.y + rect.height * 3 / 4;
   };
@@ -492,6 +633,17 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
   const resolveHandlePointer = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (disabled || pointerRef.current || marqueeRef.current || event.button !== 0 || !event.isPrimary) return;
     if (!(event.target instanceof HTMLElement)) return;
+    const rotationElement = event.target.closest<HTMLElement>("[data-rotation-handle]");
+    const rotationOwnerId = rotationElement?.dataset.gestureOwner;
+    if (rotationElement && rotationOwnerId && selectedIds.length === 1 && rotationOwnerId === primaryId) {
+      const item = itemsRef.current.find((candidate) => candidate.id === rotationOwnerId);
+      if (item && editingId !== item.id && item.operations.rotate) {
+        event.preventDefault();
+        event.stopPropagation();
+        startPointer(event, item, "rotate");
+        return;
+      }
+    }
     const element = event.target.closest<HTMLElement>("[data-resize-handle]");
     const ownerId = element?.dataset.gestureOwner;
     const handle = handles.find((candidate) => candidate === element?.dataset.resizeHandle);
@@ -499,7 +651,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
     const item = itemsRef.current.find((candidate) => candidate.id === ownerId);
     if (!item || editingId === item.id || !item.operations.resize) return;
     const rect = logicalRectToClient(viewport, preview?.[item.id] ?? item.rect);
-    const rotation = item.rotation ?? 0;
+    const rotation = previewRotations?.[item.id] ?? item.rotation ?? 0;
     const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
     if (inMoveCore(item, { x: event.clientX, y: event.clientY })) return;
     const selected = handles.map((candidate, index) => {
@@ -528,7 +680,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
   const plan = viewport.content;
   const geometry = items.map((item) => {
     const rect = logicalRectToClient(viewport, preview?.[item.id] ?? item.rect);
-    const rotation = item.rotation ?? 0;
+    const rotation = previewRotations?.[item.id] ?? item.rotation ?? 0;
     return { item, rect, rotation, bounds: rotatedRectBounds(rect, rotation) };
   });
   const primaryGeometry = geometry.find(({ item }) => item.id === primaryId && selectedIds.length === 1);
@@ -721,7 +873,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
                   style={{
                     left: handleCenter.x - 22,
                     top: handleCenter.y - 22,
-                    cursor: handleCursors[handle],
+                    cursor: gestureHandleCursor(handle, rotation),
                     pointerEvents: "auto",
                   }}
                 >
@@ -731,6 +883,66 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
                 </span>
               );
             })
+          : null}
+        {primaryGeometry && primaryInteractive && primaryGeometry.item.operations.rotate
+          ? (() => {
+              const { item, rect, rotation } = primaryGeometry;
+              const geometry = rotationHandleGeometry(rect, rotation);
+              const connectorLength = Math.hypot(
+                geometry.handle.x - geometry.north.x,
+                geometry.handle.y - geometry.north.y,
+              );
+              const connectorAngle = Math.atan2(
+                geometry.handle.y - geometry.north.y,
+                geometry.handle.x - geometry.north.x,
+              ) * 180 / Math.PI;
+              return (
+                <>
+                  <span
+                    aria-hidden="true"
+                    data-rotation-connector
+                    className="absolute h-px bg-primary"
+                    style={{
+                      left: geometry.north.x,
+                      top: geometry.north.y,
+                      width: connectorLength,
+                      transform: `rotate(${connectorAngle}deg)`,
+                      transformOrigin: "0 0",
+                      pointerEvents: "none",
+                    }}
+                  />
+                  <span
+                    aria-hidden="true"
+                    title={labels.rotationHandle(item.id)}
+                    data-rotation-handle={item.id}
+                    data-gesture-owner={item.id}
+                    className="absolute flex h-11 w-11 cursor-grab items-center justify-center active:cursor-grabbing"
+                    style={{
+                      left: geometry.handle.x - 22,
+                      top: geometry.handle.y - 22,
+                      pointerEvents: "auto",
+                      touchAction: "none",
+                    }}
+                  >
+                    <span className="block h-3.5 w-3.5 rounded-full border-2 border-primary bg-surface" />
+                  </span>
+                  {rotationDisplay?.id === item.id ? (
+                    <span
+                      aria-hidden="true"
+                      data-rotation-value={rotationDisplay.value}
+                      className="absolute whitespace-nowrap text-xs text-ink"
+                      style={{
+                        left: rotationDisplay.center.x + 26,
+                        top: rotationDisplay.center.y - 12,
+                        pointerEvents: "none",
+                      }}
+                    >
+                      {Math.round(rotationDisplay.value * 10) / 10}°
+                    </span>
+                  ) : null}
+                </>
+              );
+            })()
           : null}
       </div>
     </div>

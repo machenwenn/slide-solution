@@ -124,6 +124,9 @@ editor.graphic_layer_empty: Empty
 editor.graphic_layer_offplan: Off plan
 editor.graphic_layer_list: Graphic layers, front first
 editor.graphic_layer_empty_list: No objects yet. Use the add actions above.
+editor.graphic_rotation: Rotation
+editor.graphic_rotation_reset: Reset rotation
+editor.graphic_rotate_handle: Rotate {element}
 editor.graphic_element_limit: The 32-object limit has been reached.
 editor.graphic_image_limit: The 8-image-zone limit has been reached.
 editor.graphic_v2_editing_activation_required: Activate version 2 graphic writes to edit this composition.
