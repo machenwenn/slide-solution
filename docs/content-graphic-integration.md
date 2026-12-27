@@ -8,7 +8,7 @@ The implementation combines structured graphics, protected media, and editor-onl
 - The media service supplies `MediaImportService.importMedia`, `getOwnedMediaDescriptor`, `authorizeMediaRead`, and transactional Prisma stores. Import and reading routes are disabled by default.
 - The gesture overlay supplies `GraphicGestureOverlay`, logical rectangles, controlled previews, and one commit per completed gesture. It has no slide-model or store dependency.
 
-Exact base SHAs and delivery evidence are preserved in [the integrated acceptance report](acceptance/content-graphic-acceptance/VERIFICATION.md).
+Exact base SHAs, recorded results, and limits are indexed in [Acceptance coverage](acceptance.md); immutable historical reports remain available through that matrix.
 
 ## Versioned graphic documents
 
@@ -48,15 +48,15 @@ A future numeric graphic version above 2 is preserved for reading and receives a
 - `components/slides/editor-index.ts` is an author-only adapter used by the deck editor. Content editor code lives in `content-editor.tsx` and is dynamically imported by `ContentEditorLoader` only when mounted. Question plugins retain their required editor contracts and existing implementations.
 - The loader scopes resolution to the active `slideId` and invalidates late completions. Localized loading and failure messages are available in all four catalogs; Retry reloads the failed author module without changing the draft. Browser evidence covers delayed resolution, rapid slide changes, failure, and Retry.
 - The graphic renderer retains the single logical 1600×900 scale and plan clipping. Classic content retains its independent 1280×720 composition. Surface media URLs still come only from the authorized resolver.
-- Existing question modules still reach the draft store through their editors. This is residual scope, not a claim that every slide registry has been split. The repeatable AST guard and exact-path inventory are preserved in [the rendering-boundary acceptance report](acceptance/content-rendering-boundaries-85899ca.md).
+- Existing question modules still reach the draft store through their editors. This is residual scope, not a claim that every slide registry has been split. Run `node --test scripts/content-rendering-boundaries.test.mjs` for the repeatable AST guard; [Acceptance coverage](acceptance.md) records the historical inventory and its limits.
 
 ## Versioned surface reading
 
 - `GraphicContentView` and slide-tile classification use `currentGraphicDocument`, so valid V1 and V2 documents render on editor, projector, player, and thumbnail surfaces. Malformed and opaque future documents retain the localized unsupported fallback. The editor's draft-stage fallback also recognizes the union instead of replacing a valid V2 with an older V1 snapshot.
 - V2 DOM order follows `readingOrder` for accessible reading. Computed CSS `z-index` values follow `elementOrder` and are the only visual-depth authority; no `zIndex` is stored. V1 retains its historical family paint order.
 - Stored V2 rotation is applied to text and image wrappers around the center of the unrotated rectangle. The logical 1600×900 scale, media cropping, and single plan clip are unchanged. Server-rendered tests cover all four surfaces and both 16:9 and 4:3 viewports.
-- A valid V2 renders in the deck editor stage and thumbnails. With the V2 write capability, it supports selection, gestures, properties and free-object actions; without it, those mutation controls are disabled while reading remains intact. Opening, grid navigation, and thumbnail reading produce no draft mutation and preserve speaker notes. The earlier closed-launch proof remains in [the V2 surface-reader acceptance report](acceptance/graphic-v2-surface-readers-470317e.md).
-- Frozen V2 media relations are written through the same add, update, restore, group-restore, Undo and Redo path as the document. Repeated assets share one Media row but retain independent element zones; empty zones create no relation. Launch compares expected JSON references, source relations, copied JSON and frozen relations, and rolls back with `MEDIA_SNAPSHOT_INCOMPLETE` or `MEDIA_LAUNCH_UNAVAILABLE` rather than accepting a partial snapshot. See [the frozen-media acceptance report](acceptance/graphic-v2-media-history-afb7564.md).
+- A valid V2 renders in the deck editor stage and thumbnails. With the V2 write capability, it supports selection, gestures, properties and free-object actions; without it, those mutation controls are disabled while reading remains intact. Opening, grid navigation, and thumbnail reading produce no draft mutation and preserve speaker notes. The surface-reader scenarios and their historical limits are indexed in [Acceptance coverage](acceptance.md).
+- Frozen V2 media relations are written through the same add, update, restore, group-restore, Undo and Redo path as the document. Repeated assets share one Media row but retain independent element zones; empty zones create no relation. Launch compares expected JSON references, source relations, copied JSON and frozen relations, and rolls back with `MEDIA_SNAPSHOT_INCOMPLETE` or `MEDIA_LAUNCH_UNAVAILABLE` rather than accepting a partial snapshot. Reproduce the cardinal and authorization checks with `node --import tsx scripts/smoke-graphic-v2-media.mjs`; historical evidence is indexed in [Acceptance coverage](acceptance.md).
 
 ## Direct editing and properties
 
@@ -126,18 +126,10 @@ A future numeric graphic version above 2 is preserved for reading and receives a
 ## Legacy inventory and scale proofs
 
 - `listMediaMetadataInventory` and `pnpm exec tsx scripts/inspect-media-inventory.mjs` provide a read-only metadata and reference-count inventory without reading files or exposing storage keys. Legacy incomplete rows are reported as-is, never assigned invented dimensions or mass-migrated; launch refuses them explicitly without a partial session.
-- [media-scale-benchmark.md](media-scale-benchmark.md) records the five-repetition 10/100/500-slide comparison for no media, repeated media, and distinct media. It separates client preparation, `sessions.create`, transaction, and Host navigation median/max results, and records one typing save and one pointer-movement save per deck. The no-media 500-slide variance is retained explicitly rather than claiming a universal improvement.
+- [Performance references](performance.md) records the compact five-repetition 10/100/500-slide comparison for no media, repeated media, and distinct media. It separates client preparation, `sessions.create`, transaction, and Host navigation median/max results, and records one typing save and one pointer-movement save per deck. The no-media 500-slide variance is retained explicitly rather than claiming a universal improvement.
 
 ## Acceptance evidence
 
-Current contracts are documented here; dated execution evidence is kept separately:
+Current contracts are documented here. [Acceptance coverage](acceptance.md) maps each capability to its reproducible checks, historical SHA/results, immutable reports, and explicit limits. [Performance references](performance.md) keeps compact bundle, editor, and media measurements; [Testing and evidence](testing.md) owns reproduction and artifact retention.
 
-- [Integrated graphic acceptance](acceptance/content-graphic-acceptance/VERIFICATION.md) records the early delivery history, the editor Undo/Redo race, responsive correction, visual captures, restart proof, and raw scale results.
-- [Free content layout acceptance](acceptance/free-content-layout-acceptance.md) records free geometry, edge-to-edge projection, timer removal, browser matrices, and final responsibility boundaries.
-- [Image picker and personal library acceptance](acceptance/image-picker-library-acceptance.md) records the two-tab picker, private library, animated GIF, cross-browser, memory, read-only, and coordinated-restore evidence.
-- [Media scale benchmark](media-scale-benchmark.md) preserves the five-repetition 10/100/500-slide comparison and its before/after SHAs.
-- [Graphic V2 frozen media and history](acceptance/graphic-v2-media-history-afb7564.md) records the additive migration, real PostgreSQL cardinal/authorization proofs, exact Undo/Redo browser scenario, fresh-build captures, and exact-base bundle comparison.
-- [Graphic free-object acceptance](acceptance/graphic-free-objects-def1266.md) records blank composition, object insertion and ordering, exact history and relations, late-import protection, localized limits, editor/projector captures, and exact-base bundle measurements.
-- [Graphic collective selection acceptance](acceptance/graphic-collective-selection.md) records ordered selection, polygon marquees, collective movement, block history, mobile/keyboard/IME behavior, regression suites, and exact-base bundle measurements.
-
-New captures stay in `test-results` and CI artifacts rather than production documentation directories. Chromium touch is emulated; physical devices, Safari, and production WebKit remain untested where stated in the reports. Automatic purging remains disabled. Current test totals and CI status are maintained in [CI reliability](ci.md), not copied into these historical reports.
+New captures stay in ignored output directories and CI artifacts rather than production documentation directories. Successful runs upload only explicit review paths; ordinary diagnostics are retained on failure. Chromium touch is emulated; physical devices, Safari, and production WebKit remain untested where stated in the matrix. Automatic purging remains disabled. Current test totals and CI status are maintained in [CI reliability](ci.md).

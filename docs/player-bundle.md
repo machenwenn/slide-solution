@@ -81,11 +81,10 @@ node scripts/player-bundle.mjs --route /play \
 pnpm test:scripts
 ```
 
-The first reference and route comparisons are versioned under
-[`docs/acceptance/player-bundle/`](acceptance/player-bundle/report.md). These
-files are dated historical snapshots tied to exact SHAs; they are not the
-current CI baseline. Use the artifact associated with the exact target base SHA
-for new comparisons.
+Compact historical references live in [Performance references](performance.md).
+Their raw JSON files are recoverable from Git history but are not the current CI
+baseline. Use the artifact associated with the exact target base SHA for new
+comparisons, and upload new raw reports to GitHub Actions for 30 days.
 
 ## Cold-browser verification
 

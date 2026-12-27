@@ -41,7 +41,7 @@ A rolling application rollback is safe for classic content and V1: the previous 
 
 ## Verification
 
-The migration is applied by the existing CI integration job on an empty PostgreSQL database. Fixture-based verification with a historical deck, ended session, note, image, and orphan report is recorded in `media-storage-verification.md`. The operations owner must repeat the relevant checks against the intended isolated environment before activation. No production activation or manual VPS change is performed by this repository change.
+The migration is applied by the existing CI integration job on an empty PostgreSQL database. [Testing and evidence](testing.md) records the disposable-database reproduction procedure, including the historical fixture with a deck, ended session, note, image, and orphan report. The operations owner must repeat the relevant checks against the intended isolated environment before activation. No production activation or manual VPS change is performed by this repository change.
 
 ## Import pipeline
 
@@ -157,4 +157,4 @@ find "$MEDIA_STORAGE_DIR" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
 
 Each smoke command requires a migrated test database, creates its own temporary storage directory, and removes its test rows and files. Neither enables the HTTP routes. Use the orphan SQL and concordance reports for read-only reconciliation; no automatic purge or physical deletion command is provided.
 
-See `docs/media-storage-verification.md` for the executed empty-database, historical-fixture, migration-drift, persistent-read, and V2 frozen-relation results. See [the image-picker acceptance report](acceptance/image-picker-library-acceptance.md) for animated-GIF browser proofs, personal-library measurements, repeated-import memory samples, read-only behavior, and the executed coordinated derivative-restore smoke. See [the V2 frozen-media acceptance report](acceptance/graphic-v2-media-history-afb7564.md) for the cardinal, history, session-isolation, and fresh-Chromium evidence.
+See [Testing and evidence](testing.md) for empty-database, historical-fixture, migration-drift, persistent-read, and V2 frozen-relation reproduction steps. [Acceptance coverage](acceptance.md) indexes the executed image-library, coordinated-restore, cardinal, history, session-isolation, and browser evidence with its limits. [Performance references](performance.md) keeps the compact library and normalization measurements; new raw outputs belong in CI artifacts.

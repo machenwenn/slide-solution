@@ -19,8 +19,9 @@ measurement artifacts.
   segments are not semantic names.
 - Keep Conventional Commit subjects semantic. Merge commits may retain Git's
   default message.
-- Name acceptance snapshots for their content and exact SHA. Preserve raw
-  evidence when renaming it; do not rewrite historical measurements.
+- Name active visual references for their content and scenario. Keep generated
+  raw evidence in ignored artifact directories; do not rename it into the
+  tracked tree or rewrite historical measurements.
 - Do not rename legitimate Playwright `.spec.ts` files or `spec` variables,
   localized values, intentional multilingual fixtures, or answer-option labels
   A–H in `DESIGN.md`.
