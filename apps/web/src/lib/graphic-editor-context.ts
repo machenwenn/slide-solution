@@ -24,6 +24,10 @@ export interface GraphicEditorContextValue {
   readonly primaryElementId: string | null;
   readonly editingElementId: string | null;
   readonly multiSelectMode: boolean;
+  readonly alignmentTarget: contentGraphic.GraphicArrangementTarget;
+  readonly setAlignmentTarget: (target: contentGraphic.GraphicArrangementTarget) => void;
+  readonly magnetismEnabled: boolean;
+  readonly setMagnetismEnabled: (enabled: boolean) => void;
   readonly selectElement: (id: string | null, options?: { readonly additive?: boolean }) => void;
   readonly selectElements: (ids: readonly string[], primaryId?: string | null) => void;
   readonly editElement: (id: string | null) => void;

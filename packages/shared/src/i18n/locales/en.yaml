@@ -127,6 +127,25 @@ editor.graphic_layer_empty_list: No objects yet. Use the add actions above.
 editor.graphic_rotation: Rotation
 editor.graphic_rotation_reset: Reset rotation
 editor.graphic_rotate_handle: Rotate {element}
+editor.graphic_arrangement: Object arrangement
+editor.graphic_arrangement_target: Align to
+editor.graphic_arrangement_slide: Slide
+editor.graphic_arrangement_selection: Selection
+editor.graphic_object_align_left: Align left
+editor.graphic_object_align_center_x: Center horizontally
+editor.graphic_object_align_right: Align right
+editor.graphic_object_align_top: Align top
+editor.graphic_object_align_center_y: Center vertically
+editor.graphic_object_align_bottom: Align bottom
+editor.graphic_distribute_horizontal: Distribute horizontally
+editor.graphic_distribute_vertical: Distribute vertically
+editor.graphic_magnetism_enable: Enable movement guides
+editor.graphic_magnetism_disable: Disable movement guides
+editor.graphic_arrange_empty: Select at least one object.
+editor.graphic_arrange_minimum: Distribution requires at least three objects.
+editor.graphic_arrange_nested: The outer objects are nested; distribution is unavailable.
+editor.graphic_arrange_negative: There is not enough space for non-overlapping distribution.
+editor.graphic_arrange_bounds: This command would exceed the technical bounds; no object was changed.
 editor.graphic_element_limit: The 32-object limit has been reached.
 editor.graphic_image_limit: The 8-image-zone limit has been reached.
 editor.graphic_v2_editing_activation_required: Activate version 2 graphic writes to edit this composition.

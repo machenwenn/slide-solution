@@ -49,6 +49,8 @@ export function useGraphicSelection({
   const { store, history } = useDeckDraft();
   const [selection, setSelection] = useState<GraphicSelectionSnapshot | null>(null);
   const [multiSelectMode, setMultiSelectModeState] = useState(false);
+  const [alignmentTargetOverride, setAlignmentTargetOverride] = useState<contentGraphic.GraphicArrangementTarget | null>(null);
+  const [magnetismEnabled, setMagnetismEnabled] = useState(true);
   const [replayRevision, setReplayRevision] = useState(0);
   const selectionRef = useRef(selection);
   const selectedSlideRef = useRef(selectedSlideId);
@@ -66,6 +68,7 @@ export function useGraphicSelection({
 
   const current = selection?.slideId === selectedSlideId ? selection : null;
   const selectedElementIds = useMemo(() => current?.selectedElementIds ?? [], [current]);
+  const alignmentTarget = alignmentTargetOverride ?? (selectedElementIds.length > 1 ? "selection" : "slide");
   const primaryElementId = current?.primaryElementId ?? null;
   const editingElementId = current?.editingElementId ?? null;
   const availableKey = availableElementIds.join("\u0000");
@@ -84,6 +87,7 @@ export function useGraphicSelection({
     pendingReplaySelection.current = null;
     setSelection(null);
     setMultiSelectModeState(false);
+    setAlignmentTargetOverride(null);
     history.closeGroup();
   }, [history, selectedSlideId]);
 
@@ -233,6 +237,10 @@ export function useGraphicSelection({
     if (elementId) onOpenProperties();
   }, [history, onOpenProperties, selectedSlideId, writesEnabled]);
 
+  const setAlignmentTarget = useCallback((target: contentGraphic.GraphicArrangementTarget) => {
+    setAlignmentTargetOverride(target);
+  }, []);
+
   const setMultiSelectMode = useCallback((enabled: boolean) => {
     selectionVersion.current += 1;
     setMultiSelectModeState(enabled);
@@ -353,6 +361,10 @@ export function useGraphicSelection({
     primaryElementId,
     editingElementId,
     multiSelectMode,
+    alignmentTarget,
+    setAlignmentTarget,
+    magnetismEnabled,
+    setMagnetismEnabled,
     selectElement: selectGraphicElement,
     selectElements: selectGraphicElements,
     editElement: editGraphicElement,
@@ -368,11 +380,13 @@ export function useGraphicSelection({
     openImagePicker,
     registerImagePicker,
   }), [
+    alignmentTarget,
     deleteElements,
     duplicateElements,
     editGraphicElement,
     editingElementId,
     escapeGraphicSelection,
+    magnetismEnabled,
     mediaCapabilities,
     multiSelectMode,
     onOpenProperties,
@@ -385,6 +399,7 @@ export function useGraphicSelection({
     selectGraphicElements,
     selectedElementIds,
     selectedSlideId,
+    setAlignmentTarget,
     setMultiSelectMode,
     trackOperation,
     version2WritesEnabled,

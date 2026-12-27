@@ -126,6 +126,25 @@ editor.graphic_layer_empty_list: 暂无对象，请使用上方的添加操作�
 editor.graphic_rotation: 旋转
 editor.graphic_rotation_reset: 重置旋转
 editor.graphic_rotate_handle: 旋转 {element}
+editor.graphic_arrangement: 对象排列
+editor.graphic_arrangement_target: 对齐到
+editor.graphic_arrangement_slide: 幻灯片
+editor.graphic_arrangement_selection: 所选内容
+editor.graphic_object_align_left: 左对齐
+editor.graphic_object_align_center_x: 水平居中
+editor.graphic_object_align_right: 右对齐
+editor.graphic_object_align_top: 顶对齐
+editor.graphic_object_align_center_y: 垂直居中
+editor.graphic_object_align_bottom: 底对齐
+editor.graphic_distribute_horizontal: 水平分布
+editor.graphic_distribute_vertical: 垂直分布
+editor.graphic_magnetism_enable: 启用移动参考线
+editor.graphic_magnetism_disable: 禁用移动参考线
+editor.graphic_arrange_empty: 请至少选择一个对象。
+editor.graphic_arrange_minimum: 分布至少需要三个对象。
+editor.graphic_arrange_nested: 最外侧对象存在嵌套，无法分布。
+editor.graphic_arrange_negative: 可用空间不足，无法在不重叠的情况下分布。
+editor.graphic_arrange_bounds: 此命令会超出技术边界，未更改任何对象。
 editor.graphic_element_limit: 已达到 32 个对象的上限。
 editor.graphic_image_limit: 已达到 8 个图片区域的上限。
 editor.graphic_v2_editing_activation_required: 启用版本 2 图形写入后才能编辑此组合。
