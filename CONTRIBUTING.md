@@ -38,6 +38,21 @@ traceability metadata only. The CI guard checks new lines, paths, branch names
 and non-merge commit subjects against the exact base. Unchanged legacy lines
 remain visible to the separate cleanup instead of blocking unrelated work.
 
+## Evidence and generated artifacts
+
+Follow [Testing and evidence](docs/testing.md) for test reproduction, local output directories, CI retention, and visual baselines. Keep tests, active fixtures, reviewed snapshots, and canonical guides in Git. Put generated reports, traces, captures, logs, and raw measurements in ignored directories or CI artifacts. Summarize the tested SHA, commands, results, limitations, and workflow links in the PR instead of adding a tracked report for each change.
+
+Run the cumulative generated-artifact guard and its focused tests before opening a PR:
+
+```sh
+git fetch origin dev
+node scripts/check-generated-artifacts.mjs --base origin/dev --head HEAD
+node --test scripts/check-generated-artifacts.test.mjs \
+  scripts/check-semantic-naming.test.mjs scripts/ci-workflow.test.mjs
+```
+
+The guard examines added, copied, modified, and renamed destination paths from the exact base to the head. Deletions are allowed. A missing base fails visibly; a manual workflow without a base prints a visible skip and requires the local command above. Exceptions in `scripts/generated-artifacts.config.json` must name one exact path and document its reason, consumer, and removal condition.
+
 ## CI requirements
 
 Open a PR to trigger [CI](.github/workflows/ci.yml). Pushing a short-lived
@@ -47,7 +62,7 @@ revalidation; do not rely on an earlier green run.
 
 | Job | Required outcome |
 | --- | --- |
-| `naming` | Approves the branch and target, and finds no opaque naming in new lines, paths or non-merge commit subjects. |
+| `naming` | Approves the branch and target, finds no opaque naming in new lines, paths or non-merge commit subjects, and blocks generated evidence in the cumulative diff. |
 | `changes` | Succeeds and verifies the cumulative PR files against the path filter. |
 | `check` | Prisma validation and formatting, locale freshness, types, lint, dependency audit, unit tests, external-call audit and build pass. Player-bundle measurement, exact-base comparison when compatible, and artifact upload also pass. |
 | `integration` | Migrations, schema drift check, build, server health and smoke tests pass. |

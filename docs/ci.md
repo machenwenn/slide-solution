@@ -94,6 +94,8 @@ and the explicit gate only, not GitHub matrix, artifact or cancellation behavior
 
 Native job-log retention is a separate repository-administration setting. The recommended target is 30 days where available; `retention-days` on `actions/upload-artifact` does not change it, and this workflow does not modify that administrative setting.
 
+The lightweight `naming` job also runs `scripts/check-generated-artifacts.mjs` on the exact base-to-head diff for every PR and long-lived-branch push, including documentation-only changes. A manual run without a base prints a visible skip and points to the local command in [Testing and evidence](testing.md); an unavailable base for a real comparison fails the job.
+
 ## Deployment condition
 
 `deploy` names `changes`, `check`, `integration`, `e2e`, `e2e_merge` and

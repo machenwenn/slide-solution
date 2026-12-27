@@ -50,6 +50,17 @@ jobs:
           fi
           node scripts/check-semantic-naming.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$HEAD_REF" --base-ref "$BASE_REF"
 
+      - name: Check generated artifacts
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [ -n "$BASE_SHA" ]; then
+            node scripts/check-generated-artifacts.mjs --base "$BASE_SHA" --head "$HEAD_SHA"
+          else
+            echo "::warning::No base SHA is available for this manual run; the generated-artifact diff check was not run. Run node scripts/check-generated-artifacts.mjs --base origin/dev --head HEAD locally."
+          fi
+
   # Path-based job gating: the expensive jobs (e2e, load-test) boot the full
   # stack with Postgres/Redis services, so they only run when app code or the
   # test suite itself changes. Docs-only or workflow-only changes skip them.

@@ -55,6 +55,13 @@ test("semantic naming checks the exact head, new changes, and branch name", () =
   assert.match(gate.run, /check-semantic-naming\.mjs --base "\$BASE_SHA" --head "\$HEAD_SHA" --branch "\$HEAD_REF"/);
   assert.match(gate.env.BASE_SHA, /pull_request\.base\.sha/);
   assert.match(gate.env.HEAD_REF, /pull_request\.head\.ref/);
+
+  const artifacts = stepNamed(naming, "Check generated artifacts");
+  assert.match(artifacts.run, /check-generated-artifacts\.mjs --base "\$BASE_SHA" --head "\$HEAD_SHA"/);
+  assert.equal(artifacts.env.BASE_SHA, gate.env.BASE_SHA);
+  assert.equal(artifacts.env.HEAD_SHA, gate.env.HEAD_SHA);
+  assert.match(artifacts.run, /::warning::No base SHA is available/);
+  assert.match(artifacts.run, /--base origin\/dev --head HEAD locally/);
 });
 
 test("cumulative PR filter verification and independent bundle reporting remain present", () => {

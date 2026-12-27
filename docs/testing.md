@@ -93,6 +93,20 @@ Uploads use explicit paths and synthetic data only. Secrets, environment files, 
 - Ordinary screenshots, traces, videos, and error-context output are diagnostics, not new baselines. Keep them in ignored output directories or CI artifacts.
 - Product images, documentation illustrations, test fixtures, and active comparison snapshots may remain tracked when they have a real consumer. Extensions alone never determine whether a file is generated evidence.
 
+## Generated-artifact guard
+
+Run the same cumulative check as CI before opening a PR:
+
+```sh
+git fetch origin dev
+node scripts/check-generated-artifacts.mjs --base origin/dev --head HEAD
+node --test scripts/check-generated-artifacts.test.mjs
+```
+
+The guard examines added, copied, modified, and renamed destination paths, including documentation-only diffs. It blocks generated reports, traces, raw proofs, retired acceptance directories, and SHA-labelled reports while allowing deletions, tests, fixtures, product assets, canonical guides, and active visual baselines. An unavailable base fails visibly. A manual workflow without a base prints a visible documented skip; it never treats an empty comparison as a successful check.
+
+`scripts/generated-artifacts.config.json` is intentionally empty by default. A reviewed exception must contain an exact repository-relative `path` with no wildcards, plus `reason`, `consumer`, and `removalCondition`. Ambiguous files outside certain rules produce warnings rather than automatic approval of a new reporting convention.
+
 ## Pull-request evidence
 
 Summarize verification in the PR rather than adding a tracked report for each feature or commit. Include the tested head SHA, base SHA, commands, results, limitations, and relevant workflow links. Update the canonical guide when behavior changes. Any exceptional tracked evidence must document its consumer, purpose, and removal condition in the reviewed artifact policy configuration.
