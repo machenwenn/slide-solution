@@ -1,0 +1,11 @@
+
+Running 6 tests using 1 worker
+
+  ✓  1 [chromium] › e2e/session/content-graphic-collective-selection.spec.ts:132:1 › ordered selection, group click, select-all and modal Escape stay editor-local (3.6s)
+  ✓  2 [chromium] › e2e/session/content-graphic-collective-selection.spec.ts:214:1 › reverse and Shift marquees, off-plan collective drag, arrows and technical limits share exact history (7.0s)
+  ✓  3 [chromium] › e2e/session/content-graphic-collective-selection.spec.ts:344:1 › block duplication and deletion replay selection with one transaction and enforce capacity (5.1s)
+  ✓  4 [chromium] › e2e/session/content-graphic-collective-selection.spec.ts:421:1 › selection changes during an in-flight autosave stay local and preserve the saved document (2.4s)
+  ✓  5 [chromium] › e2e/session/content-graphic-collective-selection.spec.ts:467:1 › Escape hierarchy, Chinese IME and twenty reused-ID slide changes preserve local state (2.8s)
+  ✓  6 [chromium] › e2e/session/content-graphic-collective-selection.spec.ts:532:1 › mobile explicit multiple selection uses panel checkboxes and preserves background touch sweeping (1.9s)
+
+  6 passed (23.9s)

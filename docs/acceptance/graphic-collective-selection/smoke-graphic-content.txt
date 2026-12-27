@@ -1,0 +1,43 @@
+PASS  host registered
+PASS  deck created
+PASS  title created with its initial graphic
+PASS  title idempotent replay returns the same slide
+PASS  title initial data persisted
+PASS  text-image created with its initial graphic
+PASS  text-image idempotent replay returns the same slide
+PASS  text-image initial data persisted
+PASS  quote created with its initial graphic
+PASS  quote idempotent replay returns the same slide
+PASS  quote initial data persisted
+PASS  three presets produce exactly three slides and three structure increments
+PASS  reusing an operation key for another graphic is refused
+PASS  initial graphic data cannot change a non-content slide
+PASS  legacy content prepared
+PASS  voluntary conversion persists graphic and note with a null duration
+PASS  an unmarked graphic removal remains forbidden
+PASS  explicit conversion undo restores legacy content with a null duration
+PASS  conversion redo persists the graphic again
+PASS  text-image creation does not require an existing image
+PASS  direct API launch accepts completely empty text and image zones
+PASS  a new snapshot reads the legacy content duration without rewriting it
+PASS  legacy content slide deleted for restore proof
+PASS  restore normalizes content duration and preserves private notes
+PASS  restore never rewrites historical session duration
+PASS  title graphic created for valid launch
+PASS  launch accepts a complete graphic without an image zone
+PASS  HTTP import returns only the normalized media descriptor
+PASS  graphic and image identity associate atomically
+PASS  private note is ready for the frozen-session privacy check
+PASS  launch accepts an owned ready image
+PASS  session trigger copies graphic data and binds imageId to mediaId
+PASS  historical payload preserves graphic but excludes notes and storage keys
+PASS  source deck deletion succeeds after launch
+PASS  a new Prisma client reads the unchanged frozen graphic after deck deletion
+PASS  historical host reads identical bytes and normalized dimensions without the deck
+PASS  authorized projector reads the same frozen bytes after deck deletion
+PASS  another account cannot read the private media
+PASS  launch rechecks media ownership and creates no session on refusal
+PASS  launch refuses unavailable media and rolls back the session insert
+PASS  read-only inventory reports incomplete legacy metadata without invented dimensions
+PASS  launch refuses incomplete legacy media and creates no partial session
+PASS  ended sessions deny public bytes but preserve authorized historical reads

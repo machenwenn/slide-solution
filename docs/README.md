@@ -73,6 +73,7 @@ deleted during consolidation. Current test totals and CI status live in
 | [Graphic V2 surface readers](acceptance/graphic-v2-surface-readers-470317e.md) | Four-surface V2 reading, accessible/paint orders, center rotation, read-only editor and thumbnails, 16:9/4:3 captures, and closed write/launch guards. |
 | [Graphic V2 frozen media and history](acceptance/graphic-v2-media-history-afb7564.md) | Additive per-element relations, exact conversion Undo/Redo, grouped launch reads, session-scoped authorization, real PostgreSQL smoke, fresh Chromium, and exact-base bundle evidence. |
 | [Graphic free objects](acceptance/graphic-free-objects-def1266.md) | Blank V2 composition, free-object insertion and ordering, exact history and media relations, localized limits, late-import protection, editor/projector captures, and exact-base bundle evidence. |
+| [Graphic collective selection](acceptance/graphic-collective-selection.md) | Ordered local selection, positive-area marquees, bounded collective movement, block history, keyboard/mobile/IME acceptance, regressions, and exact-base bundle evidence. |
 
 ## Writing and naming rules
 
