@@ -40,6 +40,7 @@ const SAVE_TIMEOUT = Number(process.env.BENCH_SAVE_TIMEOUT ?? 30_000);
 const MEDIA_READ_LIMIT = Number(process.env.BENCH_MEDIA_READ_LIMIT ?? 100);
 const VERIFY_DOCUMENT = process.env.BENCH_VERIFY_DOCUMENT !== "0";
 const PROGRESS = process.env.BENCH_PROGRESS === "1";
+const DEBUG_OUTPUT = process.env.BENCH_DEBUG_OUTPUT ? resolve(process.env.BENCH_DEBUG_OUTPUT) : null;
 
 function git(args) {
   return execFileSync("git", args, { encoding: "utf8" }).trim();
@@ -357,6 +358,43 @@ async function storedGraphic(cookie, deckId, slideId) {
   const slide = deck.slides.find((candidate) => candidate.id === slideId);
   if (!slide) throw new Error(`Stored benchmark slide ${slideId} is missing`);
   return slide.data.graphic;
+}
+
+async function captureDebug(page, network, errors, scenario, error, cookie, deckId, slideId) {
+  if (!DEBUG_OUTPUT) return;
+  await mkdir(DEBUG_OUTPUT, { recursive: true });
+  const selectedGestureIds = await page.locator("[data-gesture-id][aria-pressed='true']").evaluateAll((elements) =>
+    elements.map((element) => element.getAttribute("data-gesture-id")),
+  );
+  const selectedLayerIds = await page.locator("[data-graphic-layer-select][aria-pressed='true']").evaluateAll((elements) =>
+    elements.map((element) => element.getAttribute("data-graphic-layer-select")),
+  );
+  const resizeHandles = await page.locator("[data-resize-handle]:visible").evaluateAll((elements) =>
+    elements.map((element) => {
+      const rect = element.getBoundingClientRect();
+      return {
+        handle: element.getAttribute("data-resize-handle"),
+        owner: element.getAttribute("data-gesture-owner"),
+        rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+      };
+    }),
+  );
+  const stored = await storedGraphic(cookie, deckId, slideId).catch((readError) => ({
+    readError: readError instanceof Error ? readError.message : String(readError),
+  }));
+  await writeFile(resolve(DEBUG_OUTPUT, `${scenario}-error.json`), `${JSON.stringify({
+    scenario,
+    error: error instanceof Error ? error.message : String(error),
+    pathname: new URL(page.url()).pathname,
+    viewport: page.viewportSize(),
+    selectedGestureIds,
+    selectedLayerIds,
+    resizeHandles,
+    network: network.snapshot(),
+    pageErrors: errors,
+    stored,
+  }, null, 2)}\n`);
+  await page.screenshot({ path: resolve(DEBUG_OUTPUT, `${scenario}-error.png`), fullPage: true });
 }
 
 async function verifyDocument(cookie, deckId, slideId, expected, restored) {
@@ -750,6 +788,11 @@ async function measureScenario(browser, cookie, scenario, assets, deckId, slideI
       lifecycle,
       errors,
     };
+  } catch (error) {
+    await captureDebug(page, network, errors, scenario, error, cookie, deckId, slideId).catch((debugError) => {
+      console.error(`Benchmark debug capture failed: ${debugError instanceof Error ? debugError.message : String(debugError)}`);
+    });
+    throw error;
   } finally {
     await context.close();
   }
@@ -1086,7 +1129,7 @@ async function main() {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   if (process.argv.includes("--help")) {
     console.log("Usage: BASE_URL=http://127.0.0.1:3002 DATABASE_URL=... node --import tsx scripts/bench-graphic-composition.mjs");
-    console.log("Environment: BENCH_SCENARIOS, BENCH_STRESS=64,128,256, BENCH_NAVIGATION=10,100,500, BENCH_LIFECYCLE=1, BENCH_HISTORICAL=1, BENCH_REPETITIONS, BENCH_WARMUPS, BENCH_VIEWPORT=1500x900, BENCH_DENSITY, BENCH_MOBILE=1, BENCH_MEDIA_READ_LIMIT=100, BENCH_BUILD_SHA, BENCH_BUILD_BRANCH, BENCH_VERIFY_DOCUMENT=1, BENCH_OUTPUT");
+    console.log("Environment: BENCH_SCENARIOS, BENCH_STRESS=64,128,256, BENCH_NAVIGATION=10,100,500, BENCH_LIFECYCLE=1, BENCH_HISTORICAL=1, BENCH_REPETITIONS, BENCH_WARMUPS, BENCH_VIEWPORT=1500x900, BENCH_DENSITY, BENCH_MOBILE=1, BENCH_MEDIA_READ_LIMIT=100, BENCH_BUILD_SHA, BENCH_BUILD_BRANCH, BENCH_VERIFY_DOCUMENT=1, BENCH_DEBUG_OUTPUT, BENCH_OUTPUT");
   } else {
     main().catch((error) => {
       console.error(error);
