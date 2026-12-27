@@ -1,3 +1,10 @@
 {
-  "exceptions": []
+  "exceptions": [
+    {
+      "path": "docs/acceptance/graphic-composition-capacity-decision.md",
+      "reason": "Preserve the reviewed 32-object capacity decision, its exact-base evidence, and its SSR-only limitations in one exceptional decision record.",
+      "consumer": "Canonical performance and acceptance guides and any separate progressive-capacity review.",
+      "removalCondition": "Remove this record when a superseding progressive-capacity review and the canonical guides retain its decision and evidence."
+    }
+  ]
 }
