@@ -1,4 +1,0 @@
-$ pnpm -r --if-present typecheck
-$ tsc --noEmit
-$ tsc --noEmit
-$ tsc --noEmit

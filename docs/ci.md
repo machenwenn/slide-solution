@@ -9,7 +9,7 @@ Local candidate production code `def12664fd2f2bd61cfae808825116519c0f42d0`, base
 - Targeted Chromium runs against the production build and disposable PostgreSQL database: 22/22 combined graphic/editor scenarios, then 4/4 free-object scenarios after adding late-import coverage and the editor capture.
 - Playwright list/shard verification: 182 test/project cases, distributed 61/61/60. This is a list-only count, not a claim that all 182 browsers ran locally.
 
-GitHub Actions and deployment results for this candidate are pending; no CI, production, or VPS success is claimed here. See [the candidate acceptance report](acceptance/graphic-free-objects-def1266.md) for raw local evidence.
+GitHub Actions and deployment results for this candidate are pending; no CI, production, or VPS success is claimed here. See [Acceptance coverage](acceptance.md) for the capability matrix and immutable historical evidence.
 
 The last previously recorded GitHub `dev` baseline was `802d133b4dd58c601f0b21feaa99b2ec95c7c500`, which passed [run 52004073811](https://github.com/machenwenn/slide-solution/actions/runs/52004073811), including all three E2E shards, the 178-test merged report, load tests, and deployment. It is not evidence for the candidate above. Current counts and reproduction commands are maintained here rather than copied into feature-specific acceptance reports.
 
@@ -87,6 +87,14 @@ their inner blobs. Playwright merged both reports and exited zero; the JSON
 summary counted 2 total, 1 passed, 1 failed and 0 skipped, preserved
 `controlled failure`, and `--fail-on-error` exited 1. This checks report merging
 and the explicit gate only, not GitHub matrix, artifact or cancellation behavior.
+
+## Evidence retention
+
+[Testing and evidence](testing.md) owns local outputs and the complete retention policy. Shard blobs remain available for 14 days even after success so the three-report merge is reproducible. Explicit review captures and failure diagnostics use 14-day artifacts; successful runs do not upload every ordinary diagnostic capture. Merged reports use 14-day artifacts and remain mandatory when required by the gate. Bundle and raw performance reports use 30-day artifacts.
+
+Native job-log retention is a separate repository-administration setting. The recommended target is 30 days where available; `retention-days` on `actions/upload-artifact` does not change it, and this workflow does not modify that administrative setting.
+
+The lightweight `naming` job also runs `scripts/check-generated-artifacts.mjs` on the exact base-to-head diff for every PR and long-lived-branch push, including documentation-only changes. A manual run without a base prints a visible skip and points to the local command in [Testing and evidence](testing.md); an unavailable base for a real comparison fails the job.
 
 ## Deployment condition
 

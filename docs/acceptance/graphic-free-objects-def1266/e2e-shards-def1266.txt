@@ -1,1 +1,0 @@
-E2E shard union verified: 182 tests; per-shard counts 61, 61, 60.

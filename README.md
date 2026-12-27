@@ -47,9 +47,11 @@ operations runbooks, settled decisions and historical acceptance evidence.
 | `DESIGN.md` | Visual design system and accessibility rules |
 | `docs/PRD.md` | Product scope and success criteria |
 | `docs/architecture.md` | Stack, data model, realtime protocol and plugin architecture |
+| `docs/testing.md` | Test levels, reproduction steps, local outputs and evidence retention |
+| `docs/acceptance.md` | Capability matrix with reproducible checks and historical results |
+| `docs/performance.md` | Compact performance references with protocols and limitations |
 | `docs/ci.md` | CI isolation, merged-report gates and verification evidence |
 | `docs/deployment.md` | Plain-VM deployment, migrations, backups and post-deploy checks |
-| `docs/acceptance/` | Dated acceptance evidence and raw measurement artifacts; not current policy |
 
 ## Stack (summary)
 

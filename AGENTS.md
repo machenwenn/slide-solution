@@ -34,6 +34,15 @@ A live interaction platform (AhaSlides category): a host presents mixed interact
 - Tests: Vitest for units and Playwright for E2E. Every scoring rule and state transition must have unit tests. CI runs three isolated E2E shards and requires a verified merged report; see `docs/ci.md`.
 - Do not add a dependency without checking: (a) it works fully offline/self-hosted, (b) it does not phone home (telemetry off or removed), (c) its license is MIT/Apache-2.0/BSD-compatible.
 
+## Test evidence and generated artifacts
+
+- Keep automated tests, reproducible fixtures, reviewed visual regression baselines and essential performance references under version control.
+- Write generated reports, logs, traces, screenshots, recordings and raw benchmark outputs to ignored artifact directories. Upload required evidence through CI with explicit retention.
+- Summarize verification in the pull request. Include the tested commit, commands, results, limitations and relevant workflow links.
+- Update the canonical guides when behavior changes. Do not create a new tracked acceptance report for each feature, commit or development task.
+- Document any exceptional tracked evidence with its consumer, purpose and removal condition in `scripts/generated-artifacts.config.json`. Never include credentials or private user data.
+- Run `node scripts/check-generated-artifacts.mjs --base origin/dev --head HEAD` before opening a PR. The guard checks the cumulative diff, not only the latest commit.
+
 ## Patterns to respect
 
 - **UI/design:** read `DESIGN.md` (repo root) before touching any screen or component; all visual work must follow its tokens, components and per-environment rules.

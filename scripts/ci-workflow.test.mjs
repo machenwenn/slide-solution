@@ -55,6 +55,13 @@ test("semantic naming checks the exact head, new changes, and branch name", () =
   assert.match(gate.run, /check-semantic-naming\.mjs --base "\$BASE_SHA" --head "\$HEAD_SHA" --branch "\$HEAD_REF"/);
   assert.match(gate.env.BASE_SHA, /pull_request\.base\.sha/);
   assert.match(gate.env.HEAD_REF, /pull_request\.head\.ref/);
+
+  const artifacts = stepNamed(naming, "Check generated artifacts");
+  assert.match(artifacts.run, /check-generated-artifacts\.mjs --base "\$BASE_SHA" --head "\$HEAD_SHA"/);
+  assert.equal(artifacts.env.BASE_SHA, gate.env.BASE_SHA);
+  assert.equal(artifacts.env.HEAD_SHA, gate.env.HEAD_SHA);
+  assert.match(artifacts.run, /::warning::No base SHA is available/);
+  assert.match(artifacts.run, /--base origin\/dev --head HEAD locally/);
 });
 
 test("cumulative PR filter verification and independent bundle reporting remain present", () => {
@@ -64,4 +71,28 @@ test("cumulative PR filter verification and independent bundle reporting remain 
   assert.ok(stepNamed(workflow.jobs.check, "Compare player bundle with the exact PR base"));
   assert.equal(workflow.permissions["pull-requests"], "read");
   assert.equal(workflow.permissions.actions, "read");
+});
+
+test("evidence uploads separate successful review captures from failure diagnostics", () => {
+  const e2e = workflow.jobs.e2e;
+  const review = stepNamed(e2e, "Upload explicit review captures");
+  const failures = stepNamed(e2e, "Upload Playwright failure artifacts");
+  const blob = stepNamed(e2e, "Upload Playwright blob report");
+  assert.equal(review.if, "success()");
+  assert.match(review.with.path, /test-results\/content-graphic-acceptance\//);
+  assert.match(review.with.path, /test-results\/content-graphic-collective-selection\//);
+  assert.equal(review.with["retention-days"], 14);
+  assert.equal(failures.if, "failure()");
+  assert.equal(failures.with["retention-days"], 14);
+  assert.equal(blob.if, "always()");
+  assert.equal(blob.with["if-no-files-found"], "error");
+  assert.equal(blob.with["retention-days"], 14);
+
+  const merged = stepNamed(workflow.jobs.e2e_merge, "Upload merged report and failure artifacts");
+  assert.equal(merged.with["if-no-files-found"], "error");
+  assert.equal(merged.with["retention-days"], 14);
+  const bundle = stepNamed(workflow.jobs.check, "Upload player bundle report");
+  assert.equal(bundle.with["retention-days"], 30);
+  assert.match(bundle.with.path, /artifacts\/player-bundle\/report\.json/);
+  assert.match(bundle.with.path, /artifacts\/player-bundle\/summary\.md/);
 });

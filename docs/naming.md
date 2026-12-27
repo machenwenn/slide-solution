@@ -19,8 +19,9 @@ measurement artifacts.
   segments are not semantic names.
 - Keep Conventional Commit subjects semantic. Merge commits may retain Git's
   default message.
-- Name acceptance snapshots for their content and exact SHA. Preserve raw
-  evidence when renaming it; do not rewrite historical measurements.
+- Name active visual references for their content and scenario. Keep generated
+  raw evidence in ignored artifact directories; do not rename it into the
+  tracked tree or rewrite historical measurements.
 - Do not rename legitimate Playwright `.spec.ts` files or `spec` variables,
   localized values, intentional multilingual fixtures, or answer-option labels
   A–H in `DESIGN.md`.
@@ -61,9 +62,14 @@ node scripts/check-semantic-naming.mjs \
 Run its focused tests with:
 
 ```sh
-node --test scripts/check-semantic-naming.test.mjs scripts/ci-workflow.test.mjs
+node --test scripts/check-generated-artifacts.test.mjs \
+  scripts/check-semantic-naming.test.mjs scripts/ci-workflow.test.mjs
 ```
 
-Manual workflow dispatch has no base SHA, so it validates the branch name only.
-Pull requests and long-lived-branch pushes validate both the branch and all new
-changes.
+The same job runs the generated-artifact guard on the exact cumulative diff;
+see [Testing and evidence](testing.md#generated-artifact-guard).
+
+Manual workflow dispatch has no base SHA, so semantic naming validates the
+branch name only and the artifact guard prints a visible skip with the local
+command. Pull requests and long-lived-branch pushes validate both the branch
+and all new changes.
