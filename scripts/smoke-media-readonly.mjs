@@ -190,7 +190,7 @@ try {
   check(writes === 0 && uploads === 0, "read-only browsing creates no save or upload request");
 
   await page.getByRole("button", { name: "Present", exact: true }).click();
-  await expect(page).toHaveURL(/\/host\/\d{6}$/);
+  await expect(page).toHaveURL(/\/host\/\d{6}\?sessionId=[^&]+$/);
   check(true, "an existing graphic image remains launchable with writes disabled");
   console.log("Media readonly smoke passed");
 } finally {
