@@ -343,6 +343,7 @@ export function GraphicEditorStage({
           rotationHandle: (id) => t("editor.graphic_rotate_handle", { element: roleName(id) }),
         }}
         scopeId={scopeId}
+        magnetismEnabled={graphic?.schemaVersion === 2 && editor.magnetismEnabled}
         onSelect={editor.selectElement}
         onSelectMany={editor.selectElements}
         onEscape={editor.escapeSelection}
