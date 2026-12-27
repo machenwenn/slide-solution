@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { mkdir } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { animatedGif } from "../../apps/web/src/server/media/testing/gif-fixtures";
 import type { GesturePoint } from "../../apps/web/src/components/content-graphic/gestures/types.ts";
 import {
   contentDataFromGraphic,
@@ -14,8 +17,10 @@ interface ElementSpec {
   readonly rect: contentGraphic.GraphicRect;
   readonly rotation?: number;
   readonly text?: string;
+  readonly rich?: boolean;
   readonly image?: boolean;
   readonly alt?: string;
+  readonly fit?: "cover" | "contain";
 }
 
 function deckId(page: Page): string {
@@ -44,7 +49,15 @@ function makeGraphic(specs: Readonly<Record<string, ElementSpec>>): contentGraph
       ...element,
       rect: spec.rect,
       rotation: spec.rotation ?? 0,
-      ...(element.kind === "image" ? { alt: spec.alt ?? "" } : {}),
+      ...(element.kind === "text" && spec.rich ? {
+        paragraphs: [{
+          segments: [
+            { text: "Rich ", bold: true, italic: false },
+            { text: spec.text ?? "text", bold: false, italic: true },
+          ],
+        }],
+      } : {}),
+      ...(element.kind === "image" ? { alt: spec.alt ?? "", fit: spec.fit ?? element.fit } : {}),
     }];
   }));
   return contentGraphic.graphicContentV2Schema.parse({
@@ -106,6 +119,21 @@ async function selectObject(host: Page, id: string, mobile = false): Promise<voi
   if (mobile) await object.tap();
   else await object.click();
   if (mobile) await host.locator("[data-graphic-properties]:visible").tap();
+}
+
+async function importSelectedImage(host: Page, path: string): Promise<{ assetId: string; mime: string }> {
+  const imported = host.waitForResponse((response) =>
+    new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST",
+  );
+  const saved = waitForSave(host);
+  await host.locator("[data-import-image]:visible").click();
+  await host.locator("[data-image-file-input]").setInputFiles(path);
+  const response = await imported;
+  expect(response.status()).toBe(201);
+  const descriptor = await response.json() as { assetId: string; mime: string };
+  await saved;
+  await expect(host.locator("[data-media-picker]")).toHaveCount(0);
+  return descriptor;
 }
 
 async function planPoint(host: Page, x: number, y: number) {
@@ -462,6 +490,117 @@ test("rotated hit testing rejects empty bounds corners and preserves editor thum
   } finally {
     await prisma.$disconnect();
     await host.context().close();
+  }
+});
+
+test("rich text cover and GIF preserve oriented rendering and media relations through history and projection", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const directory = await mkdtemp(join(tmpdir(), "graphic-rotation-media-"));
+  const host = await registerHost(browser, "graphic-rotation-media", {
+    viewport: { width: 1500, height: 900 },
+    reducedMotion: "reduce",
+  });
+  const prisma = new PrismaClient();
+  try {
+    const gifPath = join(directory, "rotation.gif");
+    await writeFile(gifPath, await animatedGif(64, 32));
+    const initial = makeGraphic({
+      rich: { rect: rect(120, 120, 400, 160), rotation: 15, text: "styled", rich: true },
+      cover: { rect: rect(620, 120, 360, 240), rotation: 45, image: true, alt: "Cover rotation", fit: "cover" },
+      gif: { rect: rect(1080, 120, 320, 180), rotation: 90, image: true, alt: "GIF rotation" },
+    });
+    const slideId = await createGraphicDeck(host, prisma, initial);
+    await selectObject(host, "cover");
+    const coverAsset = await importSelectedImage(
+      host,
+      "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png",
+    );
+    expect(coverAsset.mime).toBe("image/png");
+    let current = await readGraphic(prisma, slideId);
+    const importedCover = current.elements.cover;
+    if (importedCover?.kind !== "image") throw new Error("Cover image missing");
+    expect(importedCover.assetId).toBe(coverAsset.assetId);
+    expect(importedCover.fit).toBe("cover");
+    expect(importedCover.rotation).toBe(45);
+
+    await selectObject(host, "gif");
+    const gifAsset = await importSelectedImage(host, gifPath);
+    expect(gifAsset.mime).toBe("image/gif");
+    current = await readGraphic(prisma, slideId);
+    const importedGif = current.elements.gif;
+    if (importedGif?.kind !== "image") throw new Error("GIF image missing");
+    expect(importedGif.assetId).toBe(gifAsset.assetId);
+    expect(importedGif.rotation).toBe(90);
+    const relationsBefore = await prisma.slideMediaReference.findMany({
+      where: { slideId },
+      orderBy: { elementId: "asc" },
+    });
+    expect(relationsBefore.map((row) => ({ elementId: row.elementId, mediaId: row.mediaId }))).toEqual([
+      { elementId: "cover", mediaId: coverAsset.assetId },
+      { elementId: "gif", mediaId: gifAsset.assetId },
+    ]);
+
+    const editorCover = host.locator("[data-element-id='cover']:visible");
+    const editorGif = host.locator("[data-element-id='gif']:visible");
+    const editorRich = host.locator("[data-element-id='rich']:visible");
+    await expect(editorCover).toHaveAttribute("data-media-state", "ready");
+    await expect(editorCover).toHaveCSS("transform", /matrix/);
+    await expect(editorCover.locator("img")).toHaveAttribute("data-media-mime", "image/png");
+    await expect(editorGif).toHaveAttribute("data-media-state", "ready");
+    await expect(editorGif).toHaveCSS("transform", /matrix/);
+    await expect(editorGif.locator("img")).toHaveAttribute("data-media-mime", "image/gif");
+    await expect(editorGif.locator("img")).toHaveAttribute("data-static-frame", "true");
+    await expect(editorRich).toHaveCSS("transform", /matrix/);
+    await expect(editorRich.locator("span").first()).toHaveCSS("font-weight", "700");
+    await expect(editorRich.locator("span").nth(1)).toHaveCSS("font-style", "italic");
+
+    await selectObject(host, "cover");
+    const field = host.locator("[data-graphic-number-field='cover.rotation']:visible");
+    let saved = waitForSave(host);
+    await field.fill("135");
+    await saved;
+    current = await readGraphic(prisma, slideId);
+    expect(current.elements.cover?.rotation).toBe(135);
+    const rotatedCover = current.elements.cover;
+    if (rotatedCover?.kind !== "image") throw new Error("Rotated cover missing");
+    expect(rotatedCover.assetId).toBe(coverAsset.assetId);
+    expect(rotatedCover.fit).toBe("cover");
+    await host.locator("[data-gesture-id='cover']:visible").click();
+    saved = waitForSave(host);
+    await host.keyboard.press("Control+z");
+    await saved;
+    expect((await readGraphic(prisma, slideId)).elements.cover?.rotation).toBe(45);
+    saved = waitForSave(host);
+    await host.keyboard.press("Control+Shift+z");
+    await saved;
+    expect((await readGraphic(prisma, slideId)).elements.cover?.rotation).toBe(135);
+    const relationsAfter = await prisma.slideMediaReference.findMany({
+      where: { slideId },
+      orderBy: { elementId: "asc" },
+    });
+    expect(relationsAfter.map((row) => ({ elementId: row.elementId, mediaId: row.mediaId }))).toEqual(
+      relationsBefore.map((row) => ({ elementId: row.elementId, mediaId: row.mediaId })),
+    );
+
+    const pin = await startSession(host);
+    await host.getByRole("button", { name: "Start", exact: true }).click();
+    const context = await browser.newContext({ viewport: { width: 1500, height: 900 }, reducedMotion: "reduce" });
+    const projector = await context.newPage();
+    await projector.goto(`/s/${pin}`);
+    await expect(projector.locator("[data-element-id='rich']")).toHaveCSS("transform", /matrix/);
+    await expect(projector.locator("[data-element-id='cover']")).toHaveCSS("transform", /matrix/);
+    await expect(projector.locator("[data-element-id='cover']")).toHaveAttribute("data-media-state", "ready");
+    await expect(projector.locator("[data-element-id='gif']")).toHaveCSS("transform", /matrix/);
+    await expect(projector.locator("[data-element-id='gif']")).toHaveAttribute("data-media-state", "ready");
+    await expect(projector.locator("[data-element-id='gif'] img")).toHaveAttribute("data-static-frame", "true");
+    await expect(projector.locator("[data-graphic-editor-overlay]")).toHaveCount(0);
+    await expect(projector.locator("[data-rotation-handle]")).toHaveCount(0);
+    await capture(projector, "projector-rotated-media");
+    await context.close();
+  } finally {
+    await prisma.$disconnect();
+    await host.context().close();
+    await rm(directory, { recursive: true, force: true });
   }
 });
 
