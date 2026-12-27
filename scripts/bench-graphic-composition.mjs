@@ -33,6 +33,7 @@ const WARMUPS = Number(process.env.BENCH_WARMUPS ?? 3);
 const SCENARIOS = (process.env.BENCH_SCENARIOS ?? COMPOSITION_SCENARIOS.join(",")).split(",").filter(Boolean);
 const STRESS = (process.env.BENCH_STRESS ?? "").split(",").filter(Boolean).map(Number);
 const NAVIGATION = (process.env.BENCH_NAVIGATION ?? "").split(",").filter(Boolean).map(Number);
+const HISTORICAL_REPETITIONS = Number(process.env.BENCH_HISTORICAL_REPETITIONS ?? 2);
 const VIEWPORT = (process.env.BENCH_VIEWPORT ?? "1500x900").split("x").map(Number);
 const DENSITY = Number(process.env.BENCH_DENSITY ?? 1);
 const MOBILE_VIEWPORT = process.env.BENCH_MOBILE === "1";
@@ -880,7 +881,7 @@ async function measureHistorical(browser, cookie, deckId, slideIds, expectedData
       const moves = [];
       const undos = [];
       const redos = [];
-      for (let repetition = 0; repetition < 2; repetition += 1) {
+      for (let repetition = 0; repetition < HISTORICAL_REPETITIONS; repetition += 1) {
         selection.push(await timed(page, () => gesture.click()));
         const box = await gesture.boundingBox();
         if (!box) throw new Error(`Historical target missing for ${preset}`);
@@ -920,7 +921,7 @@ async function measureHistorical(browser, cookie, deckId, slideIds, expectedData
       await context.close();
     }
   }
-  return { scope: "current-code-v1-reference", repetitions: 2, presets };
+  return { scope: "current-code-v1-reference", repetitions: HISTORICAL_REPETITIONS, presets };
 }
 
 async function measureStress() {
@@ -1020,6 +1021,9 @@ async function main() {
   if (!BASE || !process.env.DATABASE_URL) throw new Error("BASE_URL and DATABASE_URL are required");
   if (!Number.isInteger(REPETITIONS) || REPETITIONS < 1 || !Number.isInteger(WARMUPS) || WARMUPS < 0) {
     throw new Error("Invalid repetition or warm-up count");
+  }
+  if (!Number.isInteger(HISTORICAL_REPETITIONS) || HISTORICAL_REPETITIONS < 1) {
+    throw new Error("Invalid historical repetition count");
   }
   if (!Number.isInteger(MEDIA_READ_LIMIT) || MEDIA_READ_LIMIT < 1 || MEDIA_READ_LIMIT > 120) {
     throw new Error("Invalid media read budget");
@@ -1129,7 +1133,7 @@ async function main() {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   if (process.argv.includes("--help")) {
     console.log("Usage: BASE_URL=http://127.0.0.1:3002 DATABASE_URL=... node --import tsx scripts/bench-graphic-composition.mjs");
-    console.log("Environment: BENCH_SCENARIOS, BENCH_STRESS=64,128,256, BENCH_NAVIGATION=10,100,500, BENCH_LIFECYCLE=1, BENCH_HISTORICAL=1, BENCH_REPETITIONS, BENCH_WARMUPS, BENCH_VIEWPORT=1500x900, BENCH_DENSITY, BENCH_MOBILE=1, BENCH_MEDIA_READ_LIMIT=100, BENCH_BUILD_SHA, BENCH_BUILD_BRANCH, BENCH_VERIFY_DOCUMENT=1, BENCH_DEBUG_OUTPUT, BENCH_OUTPUT");
+    console.log("Environment: BENCH_SCENARIOS, BENCH_STRESS=64,128,256, BENCH_NAVIGATION=10,100,500, BENCH_LIFECYCLE=1, BENCH_HISTORICAL=1, BENCH_HISTORICAL_REPETITIONS, BENCH_REPETITIONS, BENCH_WARMUPS, BENCH_VIEWPORT=1500x900, BENCH_DENSITY, BENCH_MOBILE=1, BENCH_MEDIA_READ_LIMIT=100, BENCH_BUILD_SHA, BENCH_BUILD_BRANCH, BENCH_VERIFY_DOCUMENT=1, BENCH_DEBUG_OUTPUT, BENCH_OUTPUT");
   } else {
     main().catch((error) => {
       console.error(error);
