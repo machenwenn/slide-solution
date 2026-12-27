@@ -167,7 +167,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: player-bundle-report
-          path: artifacts/player-bundle/
+          path: |
+            artifacts/player-bundle/report.json
+            artifacts/player-bundle/summary.md
           if-no-files-found: error
           retention-days: 30
 
@@ -387,12 +389,16 @@ jobs:
       - name: Run E2E shard
         run: pnpm exec playwright test --shard=${{ matrix.shard }}/3 --workers=1
 
-      - name: Upload graphic acceptance captures
-        if: always()
+      - name: Upload explicit review captures
+        if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: content-graphic-acceptance-${{ matrix.shard }}
-          path: test-results/content-graphic-acceptance
+          path: |
+            test-results/content-graphic-acceptance/
+            test-results/content-graphic-collective-selection/
+            test-results/content-graphic-handles/
+            test-results/content-rendering-boundaries/
           if-no-files-found: ignore
           retention-days: 14
 
@@ -406,7 +412,7 @@ jobs:
           retention-days: 14
 
       - name: Upload Playwright failure artifacts
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: playwright-failures-${{ matrix.shard }}
@@ -465,7 +471,7 @@ jobs:
           path: |
             playwright-report/
             artifacts/merged/
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 14
 
       - name: Require every E2E shard and a merged report

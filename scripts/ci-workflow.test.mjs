@@ -65,3 +65,27 @@ test("cumulative PR filter verification and independent bundle reporting remain 
   assert.equal(workflow.permissions["pull-requests"], "read");
   assert.equal(workflow.permissions.actions, "read");
 });
+
+test("evidence uploads separate successful review captures from failure diagnostics", () => {
+  const e2e = workflow.jobs.e2e;
+  const review = stepNamed(e2e, "Upload explicit review captures");
+  const failures = stepNamed(e2e, "Upload Playwright failure artifacts");
+  const blob = stepNamed(e2e, "Upload Playwright blob report");
+  assert.equal(review.if, "success()");
+  assert.match(review.with.path, /test-results\/content-graphic-acceptance\//);
+  assert.match(review.with.path, /test-results\/content-graphic-collective-selection\//);
+  assert.equal(review.with["retention-days"], 14);
+  assert.equal(failures.if, "failure()");
+  assert.equal(failures.with["retention-days"], 14);
+  assert.equal(blob.if, "always()");
+  assert.equal(blob.with["if-no-files-found"], "error");
+  assert.equal(blob.with["retention-days"], 14);
+
+  const merged = stepNamed(workflow.jobs.e2e_merge, "Upload merged report and failure artifacts");
+  assert.equal(merged.with["if-no-files-found"], "error");
+  assert.equal(merged.with["retention-days"], 14);
+  const bundle = stepNamed(workflow.jobs.check, "Upload player bundle report");
+  assert.equal(bundle.with["retention-days"], 30);
+  assert.match(bundle.with.path, /artifacts\/player-bundle\/report\.json/);
+  assert.match(bundle.with.path, /artifacts\/player-bundle\/summary\.md/);
+});
