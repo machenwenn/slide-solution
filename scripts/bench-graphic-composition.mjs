@@ -113,9 +113,14 @@ async function timed(page, callback) {
   return performance.now() - started;
 }
 
-function mediaPath(url) {
+function mediaEndpoint(url) {
   const pathname = new URL(url).pathname;
-  return pathname.startsWith("/api/media/") ? pathname : null;
+  if (pathname === "/api/media/library") return "library";
+  return /^\/api\/media\/[^/]+$/.test(pathname) ? "asset" : null;
+}
+
+function mediaPath(url) {
+  return mediaEndpoint(url) ? new URL(url).pathname : null;
 }
 
 async function trackNetwork(page) {
@@ -128,6 +133,15 @@ async function trackNetwork(page) {
     mediaBytes: 0,
     mediaRequestsTotal: 0,
     mediaBytesTotal: 0,
+    mediaAssetRequestsTotal: 0,
+    mediaLibraryRequestsTotal: 0,
+    mediaGetRequestsTotal: 0,
+    mediaHeadRequestsTotal: 0,
+    mediaBudgetReadsTotal: 0,
+    mediaAssetBudgetReadsTotal: 0,
+    mediaLibraryBudgetReadsTotal: 0,
+    mediaGetBudgetReadsTotal: 0,
+    mediaHeadBudgetReadsTotal: 0,
     mediaBudgetWaitMs: 0,
     mediaReserveWaitMs: 0,
     mediaRateLimited: 0,
@@ -135,9 +149,15 @@ async function trackNetwork(page) {
     mediaRequestFailures: [],
   };
   const budget = new MediaReadBudget(MEDIA_READ_LIMIT);
-  await page.route(/\/api\/media\/[^/?]+(?:\?|$)/, async (route) => {
-    if (route.request().method() !== "GET") return route.continue();
+  await page.route((url) => mediaEndpoint(url.href) !== null, async (route) => {
+    const endpoint = mediaEndpoint(route.request().url());
+    const method = route.request().method();
     state.mediaBudgetWaitMs += await budget.acquire();
+    state.mediaBudgetReadsTotal += 1;
+    if (endpoint === "asset") state.mediaAssetBudgetReadsTotal += 1;
+    if (endpoint === "library") state.mediaLibraryBudgetReadsTotal += 1;
+    if (method === "GET") state.mediaGetBudgetReadsTotal += 1;
+    if (method === "HEAD") state.mediaHeadBudgetReadsTotal += 1;
     await route.continue();
   });
   page.on("request", (request) => {
@@ -145,9 +165,14 @@ async function trackNetwork(page) {
       state.writes += 1;
       state.writeBytes += request.postDataBuffer()?.length ?? 0;
     }
-    if (mediaPath(request.url())) {
+    const endpoint = mediaEndpoint(request.url());
+    if (endpoint) {
       state.mediaRequests += 1;
       state.mediaRequestsTotal += 1;
+      if (endpoint === "asset") state.mediaAssetRequestsTotal += 1;
+      if (endpoint === "library") state.mediaLibraryRequestsTotal += 1;
+      if (request.method() === "GET") state.mediaGetRequestsTotal += 1;
+      if (request.method() === "HEAD") state.mediaHeadRequestsTotal += 1;
     }
   });
   page.on("requestfailed", (request) => {
@@ -185,6 +210,7 @@ async function trackNetwork(page) {
     snapshot() {
       return {
         ...state,
+        mediaUnroutedRequestsTotal: Math.max(0, state.mediaRequestsTotal - state.mediaBudgetReadsTotal),
         writeResponses: { ...state.writeResponses },
         writeRequestFailures: [...state.writeRequestFailures],
         mediaFailures: [...state.mediaFailures],
@@ -196,6 +222,9 @@ async function trackNetwork(page) {
 
 function assertMediaClean(network) {
   const snapshot = network.snapshot();
+  if (snapshot.mediaBudgetReadsTotal !== snapshot.mediaRequestsTotal || snapshot.mediaUnroutedRequestsTotal !== 0) {
+    throw new Error(`Media budget counted ${snapshot.mediaBudgetReadsTotal} of ${snapshot.mediaRequestsTotal} requests`);
+  }
   if (snapshot.mediaRateLimited || snapshot.mediaFailures.length || snapshot.mediaRequestFailures.length) {
     throw new Error(`Media network failure: ${JSON.stringify({
       rateLimited: snapshot.mediaRateLimited,
@@ -626,7 +655,7 @@ async function measureScenario(browser, cookie, scenario, assets, deckId, slideI
   const fixture = assertLegalComposition(graphic, Object.keys(graphic.elements).length);
   const images = Object.values(graphic.elements).filter((element) => element.kind === "image").length;
   const uniqueAssets = new Set(Object.values(graphic.elements).filter((element) => element.kind === "image").map((element) => element.assetId)).size;
-  const mediaReserve = Math.max(4, Math.min(16, uniqueAssets * 4));
+  const mediaReserve = Math.max(8, Math.min(20, uniqueAssets * 4 + 4));
   const { context, page, network, errors } = await newPage(browser, cookie);
   try {
     const cold = await loadPage(page, deckId, fixture.objects, images, network, mediaReserve, true);
@@ -924,6 +953,7 @@ function protocol() {
     visual: "Maximum absolute target/object x, y, width, or height difference in CSS pixels",
     writes: "tRPC decks.updateSlide request count and POST body bytes; media requests counted separately",
     mediaReadPacing: `Sliding client budget of ${MEDIA_READ_LIMIT} reads per 60000 ms; reserves capacity before timed loads; any in-load wait or HTTP 429 invalidates the run`,
+    mediaAccounting: "Every asset and library request event, including HEAD, must pass through the shared budget; unrouted events and HTTP 429 invalidate the run",
     stressScope: "server-ssr-only",
   };
 }
