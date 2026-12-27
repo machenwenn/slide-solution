@@ -1,2 +1,0 @@
-$ node scripts/i18n-gen.mjs --check
-i18n:check OK — generated.ts matches de, en, fr, zh-CN locale files.

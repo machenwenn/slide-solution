@@ -1,1 +1,0 @@
-Semantic naming check passed for the branch and all new changes.
