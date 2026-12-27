@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
 import { graphicModalInputTarget, graphicTextEntryTarget } from "../../../lib/graphic-keyboard";
 import {
@@ -30,6 +30,8 @@ import type {
   GestureRectangles,
   GestureViewport,
 } from "./types";
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 export interface GraphicGestureLabels {
   readonly background: string;
@@ -156,7 +158,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
   const [preview, setPreview] = useState<GestureRectangles | null>(null);
   const [marquee, setMarquee] = useState<MarqueePreview | null>(null);
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     itemsRef.current = items;
     callbacksRef.current = props;
     selectionRef.current = { selectedIds, primaryId };
