@@ -112,6 +112,17 @@ editor.graphic_mixed_values: Gemischte Werte in der Auswahl. Die Eigenschaften b
 editor.graphic_duplicate_selected: Ausgewählte Objekte duplizieren
 editor.graphic_delete_selected: Ausgewählte Objekte löschen
 editor.graphic_selection_capacity: Die Auswahl überschreitet die Grenze von 32 Objekten oder 8 Bildbereichen.
+editor.graphic_layers: Ebenen
+editor.graphic_layer_front: In den Vordergrund
+editor.graphic_layer_back: In den Hintergrund
+editor.graphic_layer_forward: Eine Ebene nach vorn
+editor.graphic_layer_backward: Eine Ebene nach hinten
+editor.graphic_layer_drag_handle: "{element} neu anordnen"
+editor.graphic_layer_fallback: Objekt {index}
+editor.graphic_layer_empty: Leer
+editor.graphic_layer_offplan: Außerhalb der Fläche
+editor.graphic_layer_list: Grafikebenen, Vordergrund zuerst
+editor.graphic_layer_empty_list: Noch keine Objekte. Verwenden Sie die Hinzufügen-Aktionen oben.
 editor.graphic_element_limit: Die Grenze von 32 Objekten ist erreicht.
 editor.graphic_image_limit: Die Grenze von 8 Bildbereichen ist erreicht.
 editor.graphic_v2_editing_activation_required: Aktivieren Sie Grafikschreibzugriffe für Version 2, um diese Komposition zu bearbeiten.

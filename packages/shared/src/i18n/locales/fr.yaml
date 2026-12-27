@@ -112,6 +112,17 @@ editor.graphic_mixed_values: Valeurs mixtes dans la sélection. Les propriétés
 editor.graphic_duplicate_selected: Dupliquer les objets sélectionnés
 editor.graphic_delete_selected: Supprimer les objets sélectionnés
 editor.graphic_selection_capacity: La sélection dépasse la limite de 32 objets ou de 8 zones d’image.
+editor.graphic_layers: Calques
+editor.graphic_layer_front: Mettre au premier plan
+editor.graphic_layer_back: Mettre à l’arrière-plan
+editor.graphic_layer_forward: Avancer d’un niveau
+editor.graphic_layer_backward: Reculer d’un niveau
+editor.graphic_layer_drag_handle: Réordonner {element}
+editor.graphic_layer_fallback: Objet {index}
+editor.graphic_layer_empty: Vide
+editor.graphic_layer_offplan: Hors plan
+editor.graphic_layer_list: Calques graphiques, premier plan en premier
+editor.graphic_layer_empty_list: Aucun objet. Utilisez les actions d’ajout ci-dessus.
 editor.graphic_element_limit: La limite de 32 objets est atteinte.
 editor.graphic_image_limit: La limite de 8 zones image est atteinte.
 editor.graphic_v2_editing_activation_required: Activez les écritures graphiques version 2 pour modifier cette composition.

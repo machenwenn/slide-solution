@@ -17,6 +17,7 @@ import {
 } from "@/lib/graphic-editing";
 import type { EditorSlide } from "@/components/slides/types";
 import { ImagePropertiesPanel } from "./ImagePropertiesPanel";
+import { GraphicLayersPanel } from "./GraphicLayersPanel";
 import { GraphicObjectActions } from "./GraphicObjectActions";
 import type { useGraphicCommit } from "./useGraphicCommit";
 
@@ -314,6 +315,8 @@ export function GraphicPropertiesPanel({
   state: GraphicCommitState;
 }) {
   const editor = useGraphicEditor();
+  const { store } = useDeckDraft();
+  const [layersOpen, setLayersOpen] = useState(false);
   const { data, commit } = state;
   const graphic = data.graphic?.schemaVersion === 1 || data.graphic?.schemaVersion === 2
     ? data.graphic as GraphicContentDocument
@@ -326,6 +329,26 @@ export function GraphicPropertiesPanel({
     return <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_unsupported")}</p>;
   }
   if (!graphic) return null;
+  const latestV2 = (): contentGraphic.GraphicContentV2 | null => {
+    const current = store.getSnapshot().slides[slide.id]?.data;
+    if (current?.type !== "content") return null;
+    const document = currentGraphicDocument(current.graphic);
+    return document?.schemaVersion === 2 ? document : null;
+  };
+  const applyLayerCommand = (command: contentGraphic.GraphicLayerCommand) => {
+    const current = latestV2();
+    if (!current || disabled) return;
+    const next = contentGraphic.reorderGraphicElements(current, selectedIds, command);
+    if (next === current) return;
+    commit(next, selectedIds.map((id) => `graphic:${id}:layer:${command}`));
+  };
+  const dropLayers = (ids: readonly string[], visualIndex: number) => {
+    const current = latestV2();
+    if (!current || disabled) return;
+    const next = contentGraphic.moveGraphicElementsToVisualIndex(current, ids, visualIndex);
+    if (next === current) return;
+    commit(next, ids.map((id) => `graphic:${id}:layer:drop`));
+  };
   return (
     <div data-graphic-properties-panel className="flex flex-col gap-4">
       {graphic.schemaVersion === 2 && (
@@ -373,6 +396,34 @@ export function GraphicPropertiesPanel({
           {t("editor.graphic_selected_count", { count: selectedIds.length })}
         </p>
       </div>
+      {graphic.schemaVersion === 2 && (
+        <div className="flex flex-col gap-2 border-t border-line pt-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            data-graphic-layers-toggle
+            aria-expanded={layersOpen}
+            aria-controls="graphic-layers-panel"
+            onClick={() => setLayersOpen((open) => !open)}
+          >
+            {t("editor.graphic_layers")}
+          </Button>
+          {layersOpen && (
+            <div id="graphic-layers-panel">
+              <GraphicLayersPanel
+                graphic={graphic}
+                selectedIds={selectedIds}
+                disabled={disabled}
+                scopeId={slide.id}
+                onSelect={editor.selectElement}
+                onCommand={applyLayerCommand}
+                onDrop={dropLayers}
+              />
+            </div>
+          )}
+        </div>
+      )}
       {selectionListVisible ? (
         <GraphicSelectionList
           graphic={graphic}
