@@ -70,6 +70,36 @@ describe("readContentSlide", () => {
     expect(data).toEqual(original);
   });
 
+  it("keeps additional V1 text readable while derived-field changes require review", () => {
+    const base = createGraphicPreset("title", {
+      labels: { title: "Title", subtitle: "Subtitle" },
+      createId: (role) => role,
+    });
+    const template = base.elements.title;
+    if (template?.kind !== "text") throw new Error("Missing title template");
+    const graphic = validateGraphic({
+      ...base,
+      elements: {
+        ...base.elements,
+        extra: {
+          ...template,
+          id: "extra",
+          role: "quote",
+          paragraphs: [{ segments: [{ text: "Additional", bold: false, italic: false }] }],
+        },
+      },
+      elementOrder: [...base.elementOrder, "extra"],
+    });
+    const data = contentDataFromGraphic(graphic);
+    const original = structuredClone(data);
+    expect(data.body).toBe("Subtitle");
+    const result = expectReview(readContentSlide({ slideId: "slide-extra", data, imageId: null }));
+    expect(result).toMatchObject({ source: "v1", reason: "derived-fields", data: original, imageId: null });
+    expect(result.candidate?.data.body).toBe("Subtitle\nAdditional");
+    expect(result.candidate?.graphic.elementOrder).toEqual(["title", "subtitle", "extra"]);
+    expect(data).toEqual(original);
+  });
+
   it("moves a concordant V1 image reference into the normalized graphic only", () => {
     const preset = createGraphicPreset("text-image", {
       labels: { title: "Title", text: "Body" },

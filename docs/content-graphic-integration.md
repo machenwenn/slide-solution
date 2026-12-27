@@ -29,9 +29,10 @@ Exact base SHAs, recorded results, and limits are indexed in [Acceptance coverag
 | `ready`, `normalized: false` | Valid V2 | Returns the validated V2 composition without conversion or a new revision. A non-null singular alias is refused when the owner alias is supplied. |
 | `ready`, `normalized: true` | Valid V1 | Converts in memory with `convertGraphicV1ToV2`, preserving IDs, rectangles, rich text, styles, media, actual paint order and historical reading order. The normalized result uses per-element media identity and a null singular alias. |
 | `review` | Classic content | Preserves the source and its alias. A two-text-object V2 candidate is available for simulation only when no image is present; it is not automatically rendered or persisted. |
+| `review`, `derived-fields` | Valid V1 whose V2 derivation changes `title` or `body` | Keeps every source object readable through the normalized candidate while preserving the source data and alias. Automatic writing remains blocked pending review of the derived-field change. |
 | `blocked` | Invalid, future or discordant content | Returns an explicit `invalid`, `unsupported` or `media-mismatch` diagnostic and preserves the original instead of substituting an empty composition. |
 
-`GraphicContentView` consumes the normalized V2 result on editor, projector, player and thumbnail surfaces. Owner surfaces supply `imageId` for concordance checking; public surfaces rely on the existing server launch and frozen-session checks. Classic content remains with `ContentStaticView` while its result is `review`. Creation, update, Undo, Redo and restoration still use the existing versioned write guards; this normalization step does not enable canonical writes.
+`GraphicContentView` consumes the normalized V2 result on editor, projector, player and thumbnail surfaces. Owner surfaces supply `imageId` for concordance checking; public surfaces rely on the existing server launch and frozen-session checks. Classic content remains with `ContentStaticView` while its result is `review`. A V1 `derived-fields` review remains readable but is not a write authorization. Creation, update, Undo, Redo and restoration still use the existing versioned write guards; this normalization step does not enable canonical writes.
 
 ### Creation, restoration and historical-read inventory
 
@@ -51,7 +52,7 @@ Exact base SHAs, recorded results, and limits are indexed in [Acceptance coverag
 - Classic projector, player and thumbnail adapters do not share one fixed text geometry or typography. The simulated classic candidate therefore has `surface-layout` review status and is not evidence of visual equivalence.
 - Classic content with `imageId` has no proven structured rectangle, fit or focal equivalent in the current reading adapter. Its result is `image-layout` with no candidate; the file reference and text remain unchanged and no crop is invented.
 - Classic text remains bounded by the existing 5000-character field, while V2 also limits a text element to 200 paragraphs. A source exceeding that structural limit returns `conversion-failed` with no candidate and no truncation.
-- V1 reading conversion is eligible only when derived fields and supplied media identity agree. Invalid or future documents remain blocked and readable through their explicit fallback, never through a newly generated empty slide.
+- V1 reading conversion requires the source derived fields and supplied media identity to agree. Additional valid V1 text roles can change the V2-derived `title` or `body`; this produces a readable `derived-fields` review rather than a refused render or an automatic write. Invalid or future documents remain blocked and readable through their explicit fallback, never through a newly generated empty slide.
 
 These are read simulations and characterization results, not a data-migration report. No PostgreSQL migration, VPS operation, media migration or production activation is performed.
 

@@ -19,7 +19,11 @@ import {
 
 export type ContentReadingSource = "classic" | "v1" | "v2" | "future" | "unknown";
 export type ContentReadingBlockReason = "invalid" | "unsupported" | "media-mismatch";
-export type ContentReadingReviewReason = "surface-layout" | "image-layout" | "conversion-failed";
+export type ContentReadingReviewReason =
+  | "surface-layout"
+  | "image-layout"
+  | "conversion-failed"
+  | "derived-fields";
 
 export interface ContentReadCandidate {
   readonly data: ContentSlideData;
@@ -38,7 +42,7 @@ export type ContentSlideReading =
     }
   | {
       readonly status: "review";
-      readonly source: "classic";
+      readonly source: "classic" | "v1";
       readonly reason: ContentReadingReviewReason;
       readonly data: ContentSlideData;
       readonly imageId: string | null;
@@ -247,7 +251,14 @@ export function readContentSlide(input: ReadContentSlideInput): ContentSlideRead
     const normalized = convertGraphicV1ToV2(graphic);
     const normalizedData = contentDataFromGraphic(normalized);
     if (normalizedData.title !== data.title || normalizedData.body !== data.body) {
-      return blocked(data, imageId, "v1", "invalid");
+      return {
+        status: "review",
+        source: "v1",
+        reason: "derived-fields",
+        data,
+        imageId,
+        candidate: { data: normalizedData, graphic: normalized, imageId: null },
+      };
     }
     return {
       status: "ready",

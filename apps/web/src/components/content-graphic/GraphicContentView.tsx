@@ -58,11 +58,14 @@ export function GraphicContentView({
     [defaultResolver, resolveMedia],
   );
 
-  if (reading.status === "review") return null;
+  if (reading.status === "review" && reading.source === "classic") return null;
   if (reading.status === "blocked") {
     return <p role="alert" className={className}>{t("editor.graphic_unsupported")}</p>;
   }
-  const graphic = reading.graphic;
+  const graphic = reading.status === "ready" ? reading.graphic : reading.candidate?.graphic;
+  if (!graphic) {
+    return <p role="alert" className={className}>{t("editor.graphic_unsupported")}</p>;
+  }
   const mediaUnavailable = unavailableAssetId !== null && Object.values(graphic.elements).some(
     (element) => element.kind === "image" && element.assetId === unavailableAssetId,
   );
