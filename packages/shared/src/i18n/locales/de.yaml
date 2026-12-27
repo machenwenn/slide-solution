@@ -126,6 +126,25 @@ editor.graphic_layer_empty_list: Noch keine Objekte. Verwenden Sie die Hinzufüg
 editor.graphic_rotation: Drehung
 editor.graphic_rotation_reset: Drehung zurücksetzen
 editor.graphic_rotate_handle: "{element} drehen"
+editor.graphic_arrangement: Objektanordnung
+editor.graphic_arrangement_target: Ausrichten an
+editor.graphic_arrangement_slide: Folie
+editor.graphic_arrangement_selection: Auswahl
+editor.graphic_object_align_left: Links ausrichten
+editor.graphic_object_align_center_x: Horizontal zentrieren
+editor.graphic_object_align_right: Rechts ausrichten
+editor.graphic_object_align_top: Oben ausrichten
+editor.graphic_object_align_center_y: Vertikal zentrieren
+editor.graphic_object_align_bottom: Unten ausrichten
+editor.graphic_distribute_horizontal: Horizontal verteilen
+editor.graphic_distribute_vertical: Vertikal verteilen
+editor.graphic_magnetism_enable: Bewegungslinien aktivieren
+editor.graphic_magnetism_disable: Bewegungslinien deaktivieren
+editor.graphic_arrange_empty: Wählen Sie mindestens ein Objekt aus.
+editor.graphic_arrange_minimum: Für die Verteilung sind mindestens drei Objekte erforderlich.
+editor.graphic_arrange_nested: Die äußeren Objekte sind ineinander verschachtelt; die Verteilung ist nicht verfügbar.
+editor.graphic_arrange_negative: Der Platz reicht für eine überlappungsfreie Verteilung nicht aus.
+editor.graphic_arrange_bounds: Dieser Befehl würde die technischen Grenzen überschreiten; keine Objekte wurden geändert.
 editor.graphic_element_limit: Die Grenze von 32 Objekten ist erreicht.
 editor.graphic_image_limit: Die Grenze von 8 Bildbereichen ist erreicht.
 editor.graphic_v2_editing_activation_required: Aktivieren Sie Grafikschreibzugriffe für Version 2, um diese Komposition zu bearbeiten.

@@ -126,6 +126,25 @@ editor.graphic_layer_empty_list: Aucun objet. Utilisez les actions d’ajout ci-
 editor.graphic_rotation: Rotation
 editor.graphic_rotation_reset: Réinitialiser la rotation
 editor.graphic_rotate_handle: Faire pivoter {element}
+editor.graphic_arrangement: Disposition des objets
+editor.graphic_arrangement_target: Aligner sur
+editor.graphic_arrangement_slide: Diapositive
+editor.graphic_arrangement_selection: Sélection
+editor.graphic_object_align_left: Aligner à gauche
+editor.graphic_object_align_center_x: Centrer horizontalement
+editor.graphic_object_align_right: Aligner à droite
+editor.graphic_object_align_top: Aligner en haut
+editor.graphic_object_align_center_y: Centrer verticalement
+editor.graphic_object_align_bottom: Aligner en bas
+editor.graphic_distribute_horizontal: Répartir horizontalement
+editor.graphic_distribute_vertical: Répartir verticalement
+editor.graphic_magnetism_enable: Activer les guides de déplacement
+editor.graphic_magnetism_disable: Désactiver les guides de déplacement
+editor.graphic_arrange_empty: Sélectionnez au moins un objet.
+editor.graphic_arrange_minimum: La répartition nécessite au moins trois objets.
+editor.graphic_arrange_nested: Les objets extrêmes sont imbriqués ; la répartition est indisponible.
+editor.graphic_arrange_negative: L’espace est insuffisant pour une répartition sans chevauchement.
+editor.graphic_arrange_bounds: Cette commande dépasserait les limites techniques ; aucun objet n’a été modifié.
 editor.graphic_element_limit: La limite de 32 objets est atteinte.
 editor.graphic_image_limit: La limite de 8 zones image est atteinte.
 editor.graphic_v2_editing_activation_required: Activez les écritures graphiques version 2 pour modifier cette composition.

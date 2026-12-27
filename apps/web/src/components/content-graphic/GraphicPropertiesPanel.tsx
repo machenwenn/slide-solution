@@ -19,6 +19,7 @@ import type { EditorSlide } from "@/components/slides/types";
 import { ImagePropertiesPanel } from "./ImagePropertiesPanel";
 import { GraphicLayersPanel } from "./GraphicLayersPanel";
 import { GraphicObjectActions } from "./GraphicObjectActions";
+import { GraphicArrangementPanel, type GraphicArrangementCommand } from "./GraphicArrangementPanel";
 import type { useGraphicCommit } from "./useGraphicCommit";
 
 type GraphicContentDocument = contentGraphic.GraphicContentDocument;
@@ -407,6 +408,22 @@ export function GraphicPropertiesPanel({
     if (next === current) return;
     commit(next, ids.map((id) => `graphic:${id}:layer:drop`));
   };
+  const applyArrangement = (command: GraphicArrangementCommand): contentGraphic.GraphicArrangementError | null => {
+    const current = latestV2();
+    if (!current || disabled) return null;
+    const result = command.kind === "align"
+      ? contentGraphic.alignGraphicElements(current, selectedIds, command.command, editor.alignmentTarget)
+      : contentGraphic.distributeGraphicElements(current, selectedIds, command.axis, editor.alignmentTarget);
+    if (!result.ok) return result.error;
+    const ids = Object.keys(result.rectangles);
+    if (ids.length === 0) return null;
+    const action = command.kind === "align" ? `align:${command.command}` : `distribute:${command.axis}`;
+    commit(
+      patchGraphicRects(current, result.rectangles),
+      ids.map((id) => `graphic:${id}:arrangement:${action}`),
+    );
+    return null;
+  };
   return (
     <div data-graphic-properties-panel className="flex flex-col gap-4">
       {graphic.schemaVersion === 2 && (
@@ -482,6 +499,15 @@ export function GraphicPropertiesPanel({
           )}
         </div>
       )}
+      {graphic.schemaVersion === 2 && selectedIds.length > 0 ? (
+        <GraphicArrangementPanel
+          key={`${editor.alignmentTarget}:${selectedIds.join("\u0000")}`}
+          graphic={graphic}
+          selectedIds={selectedIds}
+          disabled={disabled}
+          onArrange={applyArrangement}
+        />
+      ) : null}
       {selectionListVisible ? (
         <GraphicSelectionList
           graphic={graphic}

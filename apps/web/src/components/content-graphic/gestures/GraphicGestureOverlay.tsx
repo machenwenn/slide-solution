@@ -9,8 +9,8 @@ import {
   createGestureRotation,
   gestureHandleCenter,
   gestureHandleCursor,
+  logicalPointToClient,
   logicalRectToClient,
-  moveGestureForSelection,
   moveItemsByLogicalDeltaForSelection,
   rectanglesEqual,
   rectanglesFromItems,
@@ -20,6 +20,7 @@ import {
   sampleGestureRotation,
   type GestureRotationState,
 } from "./transformations";
+import { sampleGestureMagnetism, type GestureGuide } from "./magnetism";
 import {
   gestureItemsInSelection,
   mergeMarqueeSelection,
@@ -63,6 +64,7 @@ export interface GraphicGestureOverlayProps {
   readonly labels: GraphicGestureLabels;
   readonly scopeId?: string;
   readonly lockRatio?: boolean;
+  readonly magnetismEnabled?: boolean;
   readonly onSelect: (id: string | null, options?: GestureSelectOptions) => void;
   readonly onSelectMany?: (ids: readonly string[], primaryId: string | null) => void;
   readonly onPreview: (rectangles: GestureRectangles, rotations?: GestureRotations) => void;
@@ -86,6 +88,7 @@ interface PointerGesture {
   readonly rotationState: GestureRotationState | null;
   latest: GestureRectangles;
   latestRotations: GestureRotations;
+  guides: readonly GestureGuide[];
   latestClient: GesturePoint;
   moved: boolean;
 }
@@ -154,7 +157,7 @@ function rotationHandleGeometry(rect: GestureRect, rotation: number) {
 }
 
 export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
-  const { items, disabled = false, editingId = null, viewport, labels, scopeId, lockRatio = false } = props;
+  const { items, disabled = false, editingId = null, viewport, labels, scopeId, lockRatio = false, magnetismEnabled = true } = props;
   const selectedIds = props.selectedIds ?? (props.selectedId ? [props.selectedId] : []);
   const primaryId = props.primaryId !== undefined
     ? props.primaryId
@@ -167,7 +170,9 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
   const frameRef = useRef<number | null>(null);
   const previewRef = useRef<GestureRectangles | null>(null);
   const previewRotationsRef = useRef<GestureRotations | null>(null);
+  const previewGuidesRef = useRef<readonly GestureGuide[]>([]);
   const rotationRefreshRef = useRef<(shiftKey: boolean) => void>(() => undefined);
+  const magnetismRefreshRef = useRef<(altKey: boolean) => void>(() => undefined);
   const suppressClickRef = useRef(false);
   const pointerDownRef = useRef(false);
   const itemsRef = useRef(items);
@@ -178,6 +183,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
   const previousViewportRef = useRef(viewportKey);
   const [preview, setPreview] = useState<GestureRectangles | null>(null);
   const [previewRotations, setPreviewRotations] = useState<GestureRotations | null>(null);
+  const [guides, setGuides] = useState<readonly GestureGuide[]>([]);
   const [rotationDisplay, setRotationDisplay] = useState<RotationDisplay | null>(null);
   const [marquee, setMarquee] = useState<MarqueePreview | null>(null);
 
@@ -196,14 +202,21 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
     cancelFrame();
     previewRef.current = null;
     previewRotationsRef.current = null;
+    previewGuidesRef.current = [];
     setPreview(null);
     setPreviewRotations(null);
+    setGuides([]);
     setRotationDisplay(null);
   }, [cancelFrame]);
 
-  const publishPreview = useCallback((rectangles: GestureRectangles, rotations?: GestureRotations) => {
+  const publishPreview = useCallback((
+    rectangles: GestureRectangles,
+    rotations?: GestureRotations,
+    nextGuides: readonly GestureGuide[] = [],
+  ) => {
     previewRef.current = rectangles;
     previewRotationsRef.current = rotations ?? null;
+    previewGuidesRef.current = nextGuides;
     if (frameRef.current !== null) return;
     frameRef.current = requestAnimationFrame(() => {
       frameRef.current = null;
@@ -212,6 +225,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
       const latestRotations = previewRotationsRef.current;
       setPreview(latest);
       setPreviewRotations(latestRotations);
+      setGuides(previewGuidesRef.current);
       callbacksRef.current.onPreview(latest, latestRotations ?? undefined);
     });
   }, []);
@@ -261,6 +275,10 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
 
   useEffect(() => {
     const keydown = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Alt" && !event.isComposing) {
+        magnetismRefreshRef.current(true);
+        return;
+      }
       if (event.key === "Shift" && !event.isComposing) {
         rotationRefreshRef.current(true);
         return;
@@ -288,6 +306,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
       }
     };
     const keyup = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Alt") magnetismRefreshRef.current(false);
       if (event.key === "Shift") rotationRefreshRef.current(false);
     };
     const blur = () => cancelGestures();
@@ -345,6 +364,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
       rotationState: kind === "rotate" ? createGestureRotation(item, startClient, viewport) : null,
       latest: before,
       latestRotations: beforeRotations,
+      guides: [],
       latestClient: startClient,
       moved: false,
     };
@@ -455,20 +475,55 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
       event.preventDefault();
       return;
     }
-    const latest = active.kind === "move"
-      ? moveGestureForSelection(active.startItems, active.targetIds, active.startClient, current, viewport)
-      : resizeGesture(
-          active.startItems,
-          active.targetId,
-          active.handle ?? "se",
-          active.startClient,
-          current,
-          viewport,
-          lockRatio,
-        );
+    if (active.kind === "move") {
+      const sample = sampleGestureMagnetism(
+        active.startItems,
+        active.targetIds,
+        active.startClient,
+        current,
+        viewport,
+        magnetismEnabled && !event.altKey,
+        active.guides,
+      );
+      pointerRef.current = {
+        ...active,
+        latest: sample.rectangles,
+        guides: sample.guides,
+        latestClient: current,
+        moved: true,
+      };
+      publishPreview(sample.rectangles, undefined, sample.guides);
+      event.preventDefault();
+      return;
+    }
+    const latest = resizeGesture(
+      active.startItems,
+      active.targetId,
+      active.handle ?? "se",
+      active.startClient,
+      current,
+      viewport,
+      lockRatio,
+    );
     pointerRef.current = { ...active, latest, latestClient: current, moved: true };
     publishPreview(latest);
     event.preventDefault();
+  };
+
+  const refreshMagnetism = (altKey: boolean) => {
+    const active = pointerRef.current;
+    if (active?.kind !== "move" || !active.moved) return;
+    const sample = sampleGestureMagnetism(
+      active.startItems,
+      active.targetIds,
+      active.startClient,
+      active.latestClient,
+      viewport,
+      magnetismEnabled && !altKey,
+      active.guides,
+    );
+    pointerRef.current = { ...active, latest: sample.rectangles, guides: sample.guides };
+    publishPreview(sample.rectangles, undefined, sample.guides);
   };
 
   const refreshRotation = (shiftKey: boolean) => {
@@ -493,6 +548,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
 
   useIsomorphicLayoutEffect(() => {
     rotationRefreshRef.current = refreshRotation;
+    magnetismRefreshRef.current = refreshMagnetism;
   });
 
   const endMarquee = (event: ReactPointerEvent<HTMLDivElement>): boolean => {
@@ -532,17 +588,27 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
       latest = sample.rectangles;
       latestRotations = sample.rotations;
     } else if (active.moved) {
-      latest = active.kind === "move"
-        ? moveGestureForSelection(active.startItems, active.targetIds, active.startClient, current, viewport)
-        : resizeGesture(
-            active.startItems,
-            active.targetId,
-            active.handle ?? "se",
-            active.startClient,
-            current,
-            viewport,
-            lockRatio,
-          );
+      if (active.kind === "move") {
+        latest = sampleGestureMagnetism(
+          active.startItems,
+          active.targetIds,
+          active.startClient,
+          current,
+          viewport,
+          magnetismEnabled && !event.altKey,
+          active.guides,
+        ).rectangles;
+      } else {
+        latest = resizeGesture(
+          active.startItems,
+          active.targetId,
+          active.handle ?? "se",
+          active.startClient,
+          current,
+          viewport,
+          lockRatio,
+        );
+      }
     }
     pointerRef.current = null;
     const hadPreview = previewRef.current !== null;
@@ -690,6 +756,16 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
   const selectedBounds = collectiveBounds(geometry.flatMap(({ item, bounds }) =>
     selectedIds.length > 1 && selectedIds.includes(item.id) ? [bounds] : [],
   ));
+  const movementGuides = guides.map((guide) => {
+    const vertical = guide.axis === "x";
+    const start = logicalPointToClient(viewport, vertical
+      ? { x: guide.position, y: 0 }
+      : { x: 0, y: guide.position });
+    const end = logicalPointToClient(viewport, vertical
+      ? { x: guide.position, y: viewport.logicalSize.height }
+      : { x: viewport.logicalSize.width, y: guide.position });
+    return { guide, vertical, start, end };
+  });
 
   const renderItem = ({ item, rect, rotation, bounds }: typeof geometry[number]) => {
     const selected = selectedIds.includes(item.id);
@@ -839,6 +915,23 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
             }}
           />
         ) : null}
+        {movementGuides.map(({ guide, vertical, start, end }) => (
+          <span
+            key={guide.axis}
+            aria-hidden="true"
+            data-movement-guide={guide.axis}
+            data-guide-target={guide.targetId}
+            data-guide-position={guide.position}
+            className={`absolute border-primary ${vertical ? "border-l border-dashed" : "border-t border-dashed"}`}
+            style={{
+              left: start.x,
+              top: start.y,
+              width: vertical ? 0 : end.x - start.x,
+              height: vertical ? end.y - start.y : 0,
+              pointerEvents: "none",
+            }}
+          />
+        ))}
         {primaryGeometry && primaryInteractive && primaryGeometry.item.operations.resize
           ? handles.map((handle) => {
               const { item, rect, rotation } = primaryGeometry;
