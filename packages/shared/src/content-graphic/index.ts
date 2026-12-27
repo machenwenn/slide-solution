@@ -6,5 +6,6 @@ export * from "./media";
 export * from "./order";
 export * from "./objects";
 export * from "./presets";
+export * from "./rotation";
 export * from "./schema";
 export * from "./text";

@@ -24,6 +24,7 @@ export interface GestureOperations {
   readonly move: boolean;
   readonly resize: boolean;
   readonly ratioLockable: boolean;
+  readonly rotate?: boolean;
 }
 
 export interface GestureItem {
@@ -42,10 +43,13 @@ export interface GestureItem {
 }
 
 export type GestureRectangles = Record<string, GestureRect>;
+export type GestureRotations = Record<string, number>;
 export type GestureHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
 
 export interface GestureCommit {
   readonly before: GestureRectangles;
   readonly after: GestureRectangles;
-  readonly kind: "move" | "resize";
+  readonly kind: "move" | "resize" | "rotate";
+  readonly beforeRotations?: GestureRotations;
+  readonly afterRotations?: GestureRotations;
 }

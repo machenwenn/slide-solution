@@ -41,6 +41,7 @@ function render(overrides: Partial<Parameters<typeof GraphicGestureOverlay>[0]> 
         element: (id) => `Select ${id}`,
         edit: (id) => `Edit ${id}`,
         resizeHandle: (corner) => `Resize ${corner}`,
+        rotationHandle: (id) => `Rotate ${id}`,
       },
       onSelect: () => undefined,
       onPreview: () => undefined,
@@ -112,5 +113,38 @@ describe("GraphicGestureOverlay", () => {
     const disabled = render({ disabled: true });
     expect(disabled).toContain('aria-disabled="true"');
     expect(disabled).not.toContain("data-resize-handle=");
+  });
+
+  it("renders a distinct rotation target and connector only for a single rotatable item", () => {
+    const rotatable = items.map((item) => ({
+      ...item,
+      rotation: 45,
+      operations: { ...item.operations, rotate: true },
+    }));
+    const html = render({ items: rotatable });
+    expect(html).toContain('data-rotation-handle="bottom"');
+    expect(html).toContain("data-rotation-connector");
+    expect(html).toContain("h-3.5 w-3.5");
+    expect(html).toContain("h-11 w-11");
+    expect(html.match(/data-resize-handle=/g)).toHaveLength(8);
+    const collective = render({
+      items: rotatable,
+      selectedId: null,
+      selectedIds: ["bottom", "top"],
+      primaryId: "top",
+    });
+    expect(collective).not.toContain("data-rotation-handle=");
+    expect(collective).not.toContain("data-resize-handle=");
+  });
+
+  it("keeps rotation available when resizing is not allowed", () => {
+    const html = render({
+      items: items.map((item) => item.id === "top"
+        ? { ...item, operations: { ...item.operations, rotate: true } }
+        : item),
+      selectedId: "top",
+    });
+    expect(html).toContain('data-rotation-handle="top"');
+    expect(html).not.toContain("data-resize-handle=");
   });
 });

@@ -21,7 +21,7 @@ design system:
 
 ### Workspace content editing
 
-Use familiar PowerPoint-style direct manipulation for content objects. Keep the Slide Solution visual language, typography, spacing and interaction tokens. Show a thin selection outline with eight square resize handles at the corners and edge midpoints. Keep the visible squares at 10 CSS pixels and provide 44 CSS pixel touch targets with accessible alternatives for crowded objects.
+Use familiar PowerPoint-style direct manipulation for content objects. Keep the Slide Solution visual language, typography, spacing and interaction tokens. Show a thin selection outline with eight square resize handles at the corners and edge midpoints. Keep the visible squares at 10 CSS pixels and provide 44 CSS pixel touch targets with accessible alternatives for crowded objects. A single selected V2 object also has a distinct circular rotation handle, a 14 CSS pixel visible circle inside a 44 CSS pixel target, and an accessible numeric angle field with Reset. Rotation controls stay out of collective selections and read-only surfaces.
 
 Let the selection outline and handles extend beyond the slide into the available editing workspace. Keep navigation, toolbars and dialogs usable. Clip slide artwork to the presentation frame. Never render editing controls in thumbnails, player views or projection. Preserve keyboard access, reversible gestures and predictable selection across slide changes. See `apps/web/src/components/content-graphic/gestures/README.md` for the gesture contract.
 

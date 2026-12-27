@@ -14,6 +14,7 @@ export interface GraphicContentViewProps extends GraphicMediaRequest {
   readonly data: ContentSlideData;
   readonly className?: string;
   readonly temporaryRects?: Readonly<Record<string, GraphicRect>>;
+  readonly temporaryRotations?: Readonly<Record<string, number>>;
   readonly resolveMedia?: GraphicMediaResolver;
   readonly viewportRef?: Ref<HTMLDivElement>;
 }
@@ -26,6 +27,7 @@ export function GraphicContentView({
   sessionId,
   className,
   temporaryRects,
+  temporaryRotations,
   resolveMedia,
   viewportRef,
 }: GraphicContentViewProps) {
@@ -69,6 +71,7 @@ export function GraphicContentView({
         resolveMedia={resolving}
         surface={surface}
         temporaryRects={temporaryRects}
+        temporaryRotations={temporaryRotations}
         viewportRef={viewportRef}
         diagnostics={surface !== "thumbnail"}
         onMediaAvailabilityChange={onMediaAvailabilityChange}

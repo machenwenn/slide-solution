@@ -9,7 +9,7 @@ import { graphicElementText, patchGraphicRects } from "@/lib/graphic-editing";
 import type { EditorSlide } from "@/components/slides/types";
 import { GraphicContentView } from "./GraphicContentView";
 import { GraphicGestureOverlay } from "./gestures/GraphicGestureOverlay";
-import type { GestureHandle, GestureRectangles, GestureViewport } from "./gestures/types";
+import type { GestureHandle, GestureRectangles, GestureRotations, GestureViewport } from "./gestures/types";
 import { useGraphicCommit } from "./useGraphicCommit";
 
 type GraphicContentDocument = contentGraphic.GraphicContentDocument;
@@ -59,6 +59,7 @@ export function GraphicEditorStage({
   // that could match a thumbnail viewport.
   const viewportRef = useRef<HTMLDivElement>(null);
   const [temporaryRects, setTemporaryRects] = useState<GestureRectangles | null>(null);
+  const [temporaryRotations, setTemporaryRotations] = useState<GestureRotations | null>(null);
   const [geometry, setGeometry] = useState<OverlayGeometry | null>(null);
   const suspended = editor.suspended === true;
   const scopeId = `${deckId}:${slide.id}`;
@@ -111,6 +112,7 @@ export function GraphicEditorStage({
   // previous slide, even when two graphics reuse the same element IDs.
   useIsomorphicLayoutEffect(() => {
     setTemporaryRects(null);
+    setTemporaryRotations(null);
     setGeometry(null);
   }, [deckId, slide.id]);
 
@@ -119,6 +121,7 @@ export function GraphicEditorStage({
     // live behind it and no incomplete gesture may survive.
     if (suspended) {
       setTemporaryRects(null);
+      setTemporaryRotations(null);
       setGeometry(null);
       return;
     }
@@ -254,12 +257,12 @@ export function GraphicEditorStage({
         maxHeight: contentGraphic.GRAPHIC_DIMENSION_LIMIT,
         groupId: constraints.groupId,
         coordinateLimit: contentGraphic.GRAPHIC_COORDINATE_LIMIT,
-        rotation: graphic.schemaVersion === 2 ? graphic.elements[id]?.rotation ?? 0 : 0,
-        operations: constraints.operations,
+        rotation: temporaryRotations?.[id] ?? (graphic.schemaVersion === 2 ? graphic.elements[id]?.rotation ?? 0 : 0),
+        operations: { ...constraints.operations, rotate: graphic.schemaVersion === 2 },
         hitTest: element.kind !== "text" || graphicElementText(element).trim().length > 0,
       }];
     });
-  }, [graphic]);
+  }, [graphic, temporaryRotations]);
 
   if (!graphic) {
     return <GraphicContentView data={stageData} surface="editor" slideId={slide.id} className="h-full w-full" />;
@@ -289,9 +292,9 @@ export function GraphicEditorStage({
   ) ? (() => {
     const scale = geometry.viewport.content.width / contentGraphic.GRAPHIC_SURFACE_WIDTH;
     const rect = selectedElement.rect;
-    const rotation = graphic.schemaVersion === 2
+    const rotation = temporaryRotations?.[selectedElement.id] ?? (graphic.schemaVersion === 2
       ? graphic.elements[selectedElement.id]?.rotation ?? 0
-      : 0;
+      : 0);
     return (
       <div
         data-graphic-empty-placeholder={selectedElement.id}
@@ -337,19 +340,27 @@ export function GraphicEditorStage({
           element: (id) => t("editor.graphic_select_element", { element: roleName(id) }),
           edit: (id) => t("editor.graphic_edit_element", { element: roleName(id) }),
           resizeHandle: (handle) => t("editor.graphic_resize_corner", { corner: handleNames[handle] }),
+          rotationHandle: (id) => t("editor.graphic_rotate_handle", { element: roleName(id) }),
         }}
         scopeId={scopeId}
         onSelect={editor.selectElement}
         onSelectMany={editor.selectElements}
         onEscape={editor.escapeSelection}
-        onPreview={setTemporaryRects}
-        onCancel={() => setTemporaryRects(null)}
+        onPreview={(rectangles, rotations) => {
+          setTemporaryRects(rectangles);
+          setTemporaryRotations(rotations ?? null);
+        }}
+        onCancel={() => {
+          setTemporaryRects(null);
+          setTemporaryRotations(null);
+        }}
         onEditRequest={(elementId) => {
           if (graphic.elements[elementId]?.kind === "image") editor.openImagePicker(elementId);
           else editor.editElement(elementId);
         }}
         onCommit={(gesture) => {
           setTemporaryRects(null);
+          setTemporaryRotations(null);
           const fields = Object.keys(gesture.after).flatMap((id) => {
             const before = gesture.before[id];
             const after = gesture.after[id];
@@ -358,7 +369,16 @@ export function GraphicEditorStage({
               ? [rectField(graphic, id)]
               : [];
           });
-          commit(patchGraphicRects(graphic, gesture.after), [...new Set(fields)]);
+          const rotationFields = Object.keys(gesture.afterRotations ?? {}).flatMap((id) =>
+            gesture.beforeRotations?.[id] !== gesture.afterRotations?.[id]
+              ? [`graphic:${id}:rotation`]
+              : [],
+          );
+          const next = contentGraphic.patchGraphicRotations(
+            patchGraphicRects(graphic, gesture.after),
+            gesture.afterRotations ?? {},
+          );
+          commit(next, [...new Set([...fields, ...rotationFields])]);
         }}
       />
     </div>,
@@ -372,6 +392,7 @@ export function GraphicEditorStage({
         surface="editor"
         slideId={slide.id}
         temporaryRects={temporaryRects ?? undefined}
+        temporaryRotations={temporaryRotations ?? undefined}
         viewportRef={viewportRef}
         className="h-full w-full"
       />

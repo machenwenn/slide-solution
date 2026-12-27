@@ -123,6 +123,9 @@ editor.graphic_layer_empty: 空
 editor.graphic_layer_offplan: 在画布外
 editor.graphic_layer_list: 图形图层，顶层优先
 editor.graphic_layer_empty_list: 暂无对象，请使用上方的添加操作。
+editor.graphic_rotation: 旋转
+editor.graphic_rotation_reset: 重置旋转
+editor.graphic_rotate_handle: 旋转 {element}
 editor.graphic_element_limit: 已达到 32 个对象的上限。
 editor.graphic_image_limit: 已达到 8 个图片区域的上限。
 editor.graphic_v2_editing_activation_required: 启用版本 2 图形写入后才能编辑此组合。

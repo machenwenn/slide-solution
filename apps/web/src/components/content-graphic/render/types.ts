@@ -29,6 +29,7 @@ export interface ContentGraphicRendererProps {
   readonly resolveMedia: GraphicMediaResolver;
   readonly surface?: GraphicMediaSurface;
   readonly temporaryRects?: Readonly<Record<string, GraphicRect>>;
+  readonly temporaryRotations?: Readonly<Record<string, number>>;
   readonly viewport?: GraphicViewport;
   /** Scoped ref to the real fitted viewport node, so an editor overlay can
    *  measure the exact element that projects hit targets instead of
