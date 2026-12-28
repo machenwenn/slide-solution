@@ -341,6 +341,24 @@ export function GraphicEditorStage({
             );
           }}
           onClose={() => editor.editElement(null)}
+          onNavigate={(direction) => {
+            const order = graphic.schemaVersion === 2 ? graphic.readingOrder : graphic.elementOrder;
+            const index = order.indexOf(editingTextElement.id);
+            let targetIndex = index + direction;
+            while (targetIndex >= 0 && targetIndex < order.length && !graphic.elements[order[targetIndex] ?? ""]) {
+              targetIndex += direction;
+            }
+            const targetId = order[targetIndex];
+            if (!targetId) return false;
+            editor.editElement(null);
+            editor.selectElement(targetId);
+            requestAnimationFrame(() => {
+              const target = Array.from(document.querySelectorAll<HTMLElement>("[data-gesture-id]"))
+                .find((element) => element.dataset.gestureId === targetId);
+              target?.focus();
+            });
+            return true;
+          }}
         />
       ) : null}
       {editor.writesEnabled ? (

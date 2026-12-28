@@ -751,7 +751,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
   });
   const primaryGeometry = geometry.find(({ item }) => item.id === primaryId && selectedIds.length === 1);
   const primaryInteractive = primaryGeometry
-    ? !disabled && primaryGeometry.item.id !== editingId && primaryGeometry.item.hitTest !== false
+    ? !disabled && primaryGeometry.item.id !== editingId
     : false;
   const selectedBounds = collectiveBounds(geometry.flatMap(({ item, bounds }) =>
     selectedIds.length > 1 && selectedIds.includes(item.id) ? [bounds] : [],
@@ -771,6 +771,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
     const selected = selectedIds.includes(item.id);
     const marqueeMember = marquee?.memberIds.includes(item.id) ?? false;
     const interactive = !disabled && item.id !== editingId && item.hitTest !== false;
+    const focusable = !disabled && item.id !== editingId && (interactive || selected);
     return (
       <div
         key={item.id}
@@ -786,16 +787,16 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
       >
         <div
           role="button"
-          tabIndex={interactive ? 0 : -1}
+          tabIndex={focusable ? 0 : -1}
           aria-label={labels.element(item.id)}
           aria-description={labels.edit(item.id)}
           aria-pressed={selected}
-          aria-disabled={!interactive}
+          aria-disabled={!focusable}
           data-gesture-id={item.id}
           data-gesture-primary={item.id === primaryId && selected ? "true" : undefined}
           data-gesture-marquee-member={marqueeMember ? "true" : undefined}
           onFocus={() => {
-            if (interactive && !pointerDownRef.current && !pointerRef.current && !marqueeRef.current) {
+            if (focusable && !pointerDownRef.current && !pointerRef.current && !marqueeRef.current) {
               callbacksRef.current.onSelect(item.id);
             }
           }}

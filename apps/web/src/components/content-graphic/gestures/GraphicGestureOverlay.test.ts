@@ -105,6 +105,17 @@ describe("GraphicGestureOverlay", () => {
     expect(html).toContain('tabindex="-1"');
   });
 
+  it("keeps selected empty text keyboard focusable with handles but no pointer box", () => {
+    const html = render({
+      items: items.map((item) => item.id === "bottom" ? { ...item, hitTest: false } : item),
+    });
+    const bottom = html.match(/<div[^>]*data-gesture-id="bottom"[^>]*>/)?.[0] ?? "";
+    expect(bottom).toContain('tabindex="0"');
+    expect(bottom).toContain('aria-disabled="false"');
+    expect(bottom).toContain("pointer-events:none");
+    expect(html).toContain("data-resize-handle=");
+  });
+
   it("leaves editing and disabled zones transparent to pointers and focus", () => {
     const editing = render({ editingId: "bottom" });
     expect(editing).toContain("pointer-events:none");

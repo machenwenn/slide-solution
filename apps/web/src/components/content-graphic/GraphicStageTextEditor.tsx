@@ -14,6 +14,7 @@ export function GraphicStageTextEditor({
   label,
   onChange,
   onClose,
+  onNavigate,
 }: {
   readonly element: contentGraphic.GraphicTextElement;
   readonly rect: GestureRect;
@@ -23,6 +24,7 @@ export function GraphicStageTextEditor({
   readonly label: string;
   readonly onChange: (text: string) => void;
   readonly onClose: () => void;
+  readonly onNavigate: (direction: -1 | 1) => boolean;
 }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const initialLengthRef = useRef(graphicElementText(element).length);
@@ -30,11 +32,14 @@ export function GraphicStageTextEditor({
   const scale = viewport.content.width / viewport.logicalSize.width;
 
   useEffect(() => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    textarea.focus();
-    const end = initialLengthRef.current;
-    textarea.setSelectionRange(end, end);
+    const frame = requestAnimationFrame(() => {
+      const textarea = textareaRef.current;
+      if (!textarea) return;
+      textarea.focus();
+      const end = initialLengthRef.current;
+      textarea.setSelectionRange(end, end);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [element.id]);
 
   return (
@@ -46,7 +51,15 @@ export function GraphicStageTextEditor({
       onChange={(event) => onChange(event.target.value)}
       onBlur={onClose}
       onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+        if (event.nativeEvent.isComposing) return;
+        if (event.key === "Tab") {
+          if (onNavigate(event.shiftKey ? -1 : 1)) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+          return;
+        }
+        if (event.key !== "Escape") return;
         event.preventDefault();
         event.stopPropagation();
         onClose();
