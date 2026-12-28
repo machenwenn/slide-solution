@@ -719,7 +719,9 @@ function DeckEditorInner({
                   </h2>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
-                  <SlideDetails slide={selected} />
+                  {!(selected.data.type === "content" && selected.data.graphic !== undefined) && (
+                    <SlideDetails slide={selected} />
+                  )}
                   <SlideEditor key={selected.id} deckId={id} slide={selected} />
                 </div>
               </>
