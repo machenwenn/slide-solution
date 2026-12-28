@@ -112,6 +112,17 @@ Drop both dedicated databases afterward. Never set `CONTENT_MIGRATION_DISPOSABLE
 
 The restore smoke uses the second empty database and distinct absolute storage parents. A custom `pg_dump` and `tar` archive share one backup ID and SHA-256 manifest. `pg_restore` emits plain SQL, a tested helper removes only the exact PostgreSQL 17 `transaction_timeout` header setting for PostgreSQL 16 compatibility, and `psql` stops on every error. Without apply, the proof verifies migration status, three current V2 documents, two shared-media relations, two frozen rows and one frozen relation, media plus reserved-byte quotas, manifest and generated-byte identity, semantic snapshot equality, and a final `GO` inventory. Apply and concurrency read no media bytes; restore reads only generated synthetic bytes. CI creates and migrates the source, creates the target, and drops both with an EXIT trap. This synthetic restore is not evidence for a production backup or restore. Operational apply and rollback requirements are owned by [Content graphic integration](content-graphic-integration.md#bounded-migration-execution) and [Media storage](media-storage.md).
 
+## Content retirement inventory reproduction
+
+Run the read-only marker inventory and its regression tests without a database:
+
+```bash
+node --test scripts/content-retirement-inventory.test.mjs
+pnpm exec tsx scripts/inspect-content-retirement.mjs --dry-run
+```
+
+The command scans production TypeScript and locale sources, excludes tests and generated locale output, and prints only technical file paths and marker counts. It refuses write modes and never authorizes retirement. Review the active-conversion categories separately from historical readers, structural restoration, frozen sessions, and the independent `PresentationDocumentV1` envelope. Marker counts do not prove complete consumer removal; import review, real data/client validation, and the full CI suites remain required. See [Content graphic integration](content-graphic-integration.md#retirement-readiness-inventory) for current consumers and removal conditions.
+
 ## Local outputs
 
 Generated evidence stays out of Git:

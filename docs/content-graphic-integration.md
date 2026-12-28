@@ -228,6 +228,28 @@ A coordinated restore smoke uses distinct, explicitly confirmed source and targe
 
 The apply and concurrency smokes read no media bytes. None of these smokes proves a production backup, a production inventory, or a production restore. On incident, stop apply and retain the compatible readers; restore the database and exact media files from the same backup ID into an isolated environment first, verify counts, semantic content, notes, relations, and frozen authorization, and only then perform an operations-owned replacement. Never use an automatic Undo that could overwrite edits made after migration.
 
+### Retirement readiness inventory
+
+`pnpm exec tsx scripts/inspect-content-retirement.mjs [--dry-run]` scans production TypeScript and locale sources without executing application code or reading user data. Dry-run is the default and only mode; write flags are refused. The JSON report contains `mode: "dry-run"` and `writeAuthorized: false`, then counts technical markers by category and file path. It never prints source lines, document contents, notes, media locators, tokens, or content-derived hashes. The current report covers 25 files and 95 marker occurrences. Marker counts are a review starting point, not proof that every semantic consumer has been removed; import review and the full test suites remain required.
+
+| Active conversion surface | Current consumers | Removal condition |
+| --- | --- | --- |
+| Classic-to-graphic conversion | `components/slides/content-editor.tsx`, `components/content-graphic/GraphicPresetPicker.tsx`, `lib/graphic-presets.ts`, `packages/shared/src/slides/content.ts`, and its export in `slides/index.ts` | Remove only after real data/client validation and old-client review. Canonical creation already uses the V2 composition factory and `ContentLayoutPicker`; retain the classic decoder for historical reads. |
+| Manual graphic V1-to-V2 button | The `schemaVersion === 1` branch and `data-convert-graphic-v2` in `GraphicPropertiesPanel.tsx` | Retire the button and its active-editor branch only. Keep `convertGraphicV1ToV2` in `content-graphic/conversion.ts` and `slides/content-reading.ts` while historical normalization and migration tools need it. |
+| Conversion Undo | `graphicConversionUndo` in `lib/deck-draft-store.ts`, `server/routers/decks.ts`, and `server/graphic-writes.ts` | Remove the field and V2-to-V1/classic allowances only after old clients no longer need conversion Undo. Preserve general Undo/Redo, restoration, optimistic-version, and unsupported-format guards. |
+| Conversion controls and messages | `data-convert-graphic`, `editor.graphic_convert`, `editor.graphic_convert_v2`, `editor.graphic_models_title`, `editor.graphic_conversion_note`, and `editor.graphic_conversion_image_incompatible` | Remove with their verified consumers in all four locale YAML files and regenerate the catalogs. Do not remove shared layout or creation strings without a separate consumer check. |
+| Graphic V1 write branches | `lib/content-write-capabilities.ts`, `server/graphic-writes.ts`, and the V1 constraints in shared readers | Simplify active write branches only after V1 authoring is retired. Media ownership, storage, launch concordance, and frozen-reference checks remain mandatory. |
+
+The following boundaries are not obsolete editor code and must not be deleted as part of the button cleanup:
+
+- `slides/content-reading.ts`, `content-graphic/document.ts`, `content-graphic/schema.ts`, and `content-graphic/conversion.ts` preserve classic, V1, V2, malformed, and future reading while old rows, sessions, backups, and migration tools exist.
+- `lib/content-draft.ts` and `structuralContentSource` preserve raw review sources for structural restoration. `components/editor/useSlideStructure.ts` must prove any replacement before this boundary changes.
+- `server/realtime/store.ts`, `server/routers/sessions.ts`, and `server/graphic-media.ts` preserve frozen rows, relations, launch concordance, and historical authorization. Migration never rewrites them.
+- `lib/document-v1-adapter.ts` and `packages/shared/src/document-v1.ts` implement `PresentationDocumentV1`, the serialized presentation envelope. This is a separate contract from `graphic.schemaVersion`; it must not be renumbered or removed as though it were graphic V1.
+- The migration inventory, writer, verification, concurrency, and coordinated-restore scripts remain necessary through operations validation and the rollback runbook.
+
+Graphic `schemaVersion`, presentation-envelope `schemaVersion`, slide autosave `version`, deck `version`, and deck `structureVersion` are independent mechanisms. None may be renumbered to simplify naming. This inventory does not authorize step 7: retirement still requires an operations-owned real inventory, coordinated real backup/restore evidence, and old-client validation. The synthetic migration, concurrency, E2E, and restore proofs do not satisfy that gate, and this inventory change deletes no production code.
+
 ## Acceptance evidence
 
 Current contracts are documented here. [Acceptance coverage](acceptance.md) maps each capability to its reproducible checks, historical SHA/results, immutable reports, and explicit limits. [Performance references](performance.md) keeps compact bundle, editor, and media measurements; [Testing and evidence](testing.md) owns reproduction and artifact retention.
