@@ -73,7 +73,6 @@ const config: Config = {
         control: "var(--radius-md)",
       },
       boxShadow: {
-        card: "var(--shadow-card)",
         raised: "var(--shadow-raised)",
       },
       fontFamily: {

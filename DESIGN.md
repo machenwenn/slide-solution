@@ -17,7 +17,7 @@ design system:
 |---|---|---|
 | **Workspace** | light, clean, professional | home, decks, editor, profile |
 | **Player** | light, colorful, touch-first | join, answering |
-| **Stage** | dark, immersive, high contrast (`data-theme="stage"`) | projector, lobby, leaderboard |
+| **Projector** | light product theme, full-screen, readability-first | projector, lobby, leaderboard |
 
 ### Workspace content editing
 
@@ -37,7 +37,7 @@ Let the selection outline and handles extend beyond the slide into the available
 
 Defined as RGB triplets in `globals.css :root`, switched per environment.
 
-| Token | Workspace | Stage (`data-theme="stage"`) | Use |
+| Token | Workspace | Stage variant (defined, currently unused — see §6) | Use |
 |---|---|---|---|
 | `--color-canvas` | `#F6F7FB` | `#10132B` | page background |
 | `--color-surface` | `#FFFFFF` | `#1B2044` | cards, panels |
@@ -52,6 +52,9 @@ Defined as RGB triplets in `globals.css :root`, switched per environment.
 | `--color-success` | `#157347` | — | validation |
 | `--color-danger` | `#C52D46` | — | errors, delete |
 | `--color-warning` | `#915500` | — | warnings |
+| `--color-on-primary` | `#FFFFFF` | dark ink | text/icons on primary, danger, success fills |
+| `--color-accent` | `#7C3AED` | — | brand gradient end (home hero) |
+| `--color-scrim` | `#000000` | — | modal/drawer overlay, used with alpha (`bg-scrim/40`) |
 
 Contrast: `#4255FF` on white ≈ 5.28:1 (OK for text). `#D9DDE8` on white is
 1.36:1 — never use it for a functional border, only decoration.
@@ -82,39 +85,81 @@ scores, PINs and timers (`font-variant-numeric: tabular-nums`).
 | projector question | 40–72px (`clamp()`) | 700 |
 | projector PIN | 80–144px (`clamp()`) | 700 |
 
-## 4. Spacing, radii, shadows
+## 4. Spacing, radii, borders, shadows
 
 Spacing scale (4px base): `4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 / 48 / 64 / 80`.
-8px icon↔text, 12px between linked controls, 16px list items, 24px card
-padding, 32–48px between sections, ≥16px mobile side margins.
+Roles: **8px** between closely related elements (label↔control, icon↔text),
+**12px** between related controls (button clusters, toolbar actions),
+**16px** between form fields, panels and list items, **24px** standard card
+padding, **32–48px** between independent page sections. Off-scale values
+(`gap-1.5`, `py-0.5`, `p-1.5`…) are not allowed. Page outer margins: 24px
+desktop, 16px mobile; ~16px between workspace panels.
 
-Radii: controls 12px, cards 16px, hero cards 24px, **primary buttons = pill
-(9999px)**, inputs 12px. Shadows: `--shadow-card`, `--shadow-raised` only,
-never stacked.
+Radii: **8px** (`rounded-sm`) small nested elements — chips, thumbnails,
+result bars; **12px** (`rounded-control`) controls, inputs, answer cards,
+list rows, navigation items; **16px** (`rounded-card`) cards, panels,
+floating dropdowns; **24px** (`rounded-xl`) dialogs and hero cards;
+**pill** (`rounded-pill`) primary action buttons only (primary, destructive,
+success variants). Bare `rounded` (4px) is not allowed. The editor preview
+frame uses 12px; navigation items use 12px outer with 8px thumbnails.
+
+Borders: `border-line` (subtle) for structural separation and non-interactive
+containers; `border-line-strong` only for interactive controls that need the
+affordance. Never stack borders on nested containers — inner elements go
+borderless or muted-background. Secondary icon actions (move, delete, close,
+undo, redo, drag) are **borderless ghost `IconButton`s** with subtle hover and
+focus states; destructive ghost actions use `text-danger` with a
+`hover:bg-danger/10` tint instead of a permanent red border.
+
+Shadows: `--shadow-raised` only, and only on floating elements — dialogs,
+dropdowns, popovers, drawers, drag overlays. Headers, cards and containers
+with a structural border carry **no shadow**; never stack shadows.
+
+Control sizes: **36px** (`size="sm"`) compact controls in dense desktop
+editing environments (editor forms, toolbars, navigator items); **44px**
+(`size="md"`, the default) for regular forms and all player-facing touch
+targets (player rules keep ≥44px).
 
 ## 5. Components (in `packages/ui`)
 
 Build incrementally; components stay free of Socket.IO/Prisma/business logic.
+Presentational components declare React 19 `ref` props. Never override a
+component's internal sizing/padding utilities through `className` — two
+conflicting utilities resolve by stylesheet order, not class order; use the
+dedicated props (`size`, `padding`, `variant`) or a wrapper element instead.
 
 - Actions: `Button` (variants primary/secondary/outline/ghost/destructive/
-  success/icon; sizes sm 36 / md 44 / lg 52px; mobile primary ≥ 56px; states
-  normal/hover/active/focus-visible/disabled/loading — loading keeps its size),
-  `IconButton`.
-- Forms: `Input`, `Textarea`, `Field`, `Select`.
-- Structure: `Card`, `Panel`, `PageHeader`. Navigation: `Sidebar`, `Tabs`,
-  `DropdownMenu`. Feedback: `Toast`, `Alert`, `Badge`, `Skeleton`. Windows:
-  `Dialog`, `ConfirmDialog`, `Drawer`. Presentation: `SlideCanvas`,
-  `AnswerCard`, `Timer`. Participants: `Avatar`, `ParticipantChip`,
-  `ParticipantCount`. Results: `ResultBar`, `ScoreDisplay`, `LeaderboardRow`.
+  success; sizes sm 36 / md 44 / lg 52px — `h-13`; primary-action variants are
+  pills, secondary variants use the control radius; no variant carries a
+  shadow; states normal/hover/active/focus-visible/disabled/loading — loading
+  keeps its size), `IconButton` (borderless ghost, sizes sm 36 / md 44),
+  `buttonClassName({variant, size})` — the exact Button class string for
+  Link-rendered actions, so link-buttons never duplicate styling.
+- Forms: `Input`, `Textarea`, `Select` (sizes sm 36 compact / md 44 standard),
+  `Field` (label + control + hint/error, 8px label gap).
+- Structure: `Card` (default: border, no shadow; `raised` for floating
+  surfaces; explicit `padding` prop none/sm 16/md 24/lg 32), `Panel`,
+  `PageHeader`. Navigation: `Sidebar`, `Tabs`, `DropdownMenu`. Feedback:
+  `Toast`, `Alert`, `Badge`, `Skeleton`. Windows: `Dialog` +
+  `DialogHeader`/`DialogBody`/`DialogFooter` (24px radius, scrim overlay,
+  raised shadow, ghost close button; focus trap and Escape stay with the
+  caller). Presentation: `SlideCanvas`, `AnswerCard`, `Timer`. Participants:
+  `Avatar`, `ParticipantChip`, `ParticipantCount`. Results: `ResultBar`,
+  `ScoreDisplay`, `LeaderboardRow`.
 
-## 6. Projector ("stage") rules
+## 6. Projector rules
 
-Dark theme via `[data-theme="stage"]` on the projector root. PIN is always
-rendered plainly — never scrambled/decrypted animation (late joiners must read
-it instantly). The countdown is always server-synced — no `CountUp` on the
-timer. Background effects (Aurora, DotGrid…) only on lobby/podium, tested on
-modest hardware; pause decorative effects when the tab is hidden; respect
-`prefers-reduced-motion`.
+The projector renders in the **light product theme** (`:root` tokens) — a
+settled decision (commit `64fed0a`, "light product theme + full-screen
+lobby"). The dark `[data-theme="stage"]` palette remains defined in
+`globals.css` for a future stage environment but is intentionally unused; do
+not re-introduce `data-theme="stage"` without a new decision record. PIN is
+always rendered plainly — never scrambled/decrypted animation (late joiners
+must read it instantly). The countdown is always server-synced — no `CountUp`
+on the timer. Background effects (Aurora, DotGrid…) only on lobby/podium,
+tested on modest hardware; pause decorative effects when the tab is hidden;
+respect `prefers-reduced-motion`. QR quiet zones stay `bg-white` regardless of
+theme (scan contrast) — a documented exception to the semantic-token rule.
 
 ## 7. Player rules
 
