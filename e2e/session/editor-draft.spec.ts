@@ -1,5 +1,4 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
 
 import { createDeckWithSlide, registerHost } from "../support/test-utils";
 

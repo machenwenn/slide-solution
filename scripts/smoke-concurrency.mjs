@@ -644,11 +644,13 @@ async function main() {
     labels: { title: "Foreign", text: "Foreign", imageAlt: "Foreign image" },
     createId: (role) => `${role}-${randomUUID()}`,
   });
-  const foreignImage = foreignPreset.elements.image;
-  if (foreignImage?.kind !== "image") throw new Error("Missing image element");
+  const foreignImageEntry = Object.entries(foreignPreset.elements)
+    .find(([, el]) => el.kind === "image");
+  if (!foreignImageEntry) throw new Error("Missing image element");
+  const [foreignImageKey, foreignImage] = foreignImageEntry;
   const foreignV1 = contentGraphic.validateGraphic({
     ...foreignPreset,
-    elements: { ...foreignPreset.elements, image: { ...foreignImage, assetId: foreignMedia.id } },
+    elements: { ...foreignPreset.elements, [foreignImageKey]: { ...foreignImage, assetId: foreignMedia.id } },
   });
   const foreignData = contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(foreignV1));
   const foreignRestore = await trpc("decks.restoreSlides", {
