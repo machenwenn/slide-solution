@@ -59,9 +59,9 @@ export function SettingsForm({ initialDisplayName }: { initialDisplayName: strin
   };
 
   return (
-    <div className="mt-6 flex flex-col gap-6">
+    <div className="mt-8 flex flex-col gap-8">
       <Card>
-        <form onSubmit={onSaveName} className="flex flex-col gap-3">
+        <form onSubmit={onSaveName} className="flex flex-col gap-4">
           <Field label={t("settings.display_name")} htmlFor="display-name" hint={t("settings.display_name_hint")}>
             <Input
               id="display-name"
@@ -85,7 +85,7 @@ export function SettingsForm({ initialDisplayName }: { initialDisplayName: strin
       </Card>
 
       <Card>
-        <form onSubmit={onChangePw} className="flex flex-col gap-3">
+        <form onSubmit={onChangePw} className="flex flex-col gap-4">
           <h2 className="text-lg font-semibold">{t("settings.password_section")}</h2>
           <Field label={t("settings.current_password")} htmlFor="current-password">
             <Input

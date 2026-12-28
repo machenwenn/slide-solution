@@ -2,6 +2,7 @@
 
 import type {
   InputHTMLAttributes,
+  Ref,
   SelectHTMLAttributes,
   TextareaHTMLAttributes,
 } from "react";
@@ -26,10 +27,12 @@ const CONTROL_SIZES: Record<ControlSize, string> = {
 export interface InputProps
   extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
   size?: ControlSize;
+  /** React 19: ref is a regular prop. */
+  ref?: Ref<HTMLInputElement>;
 }
 
-export function Input({ size = "md", className = "", ...rest }: InputProps) {
-  return <input className={`${CONTROL_BASE} ${CONTROL_SIZES[size]} ${className}`} {...rest} />;
+export function Input({ size = "md", className = "", ref, ...rest }: InputProps) {
+  return <input ref={ref} className={`${CONTROL_BASE} ${CONTROL_SIZES[size]} ${className}`} {...rest} />;
 }
 
 const TEXTAREA_SIZES: Record<ControlSize, string> = {
@@ -39,11 +42,14 @@ const TEXTAREA_SIZES: Record<ControlSize, string> = {
 
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   size?: ControlSize;
+  /** React 19: ref is a regular prop. */
+  ref?: Ref<HTMLTextAreaElement>;
 }
 
-export function Textarea({ size = "md", className = "", ...rest }: TextareaProps) {
+export function Textarea({ size = "md", className = "", ref, ...rest }: TextareaProps) {
   return (
     <textarea
+      ref={ref}
       className={`${CONTROL_BASE} ${TEXTAREA_SIZES[size]} ${className}`}
       {...rest}
     />
@@ -53,11 +59,13 @@ export function Textarea({ size = "md", className = "", ...rest }: TextareaProps
 export interface SelectProps
   extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "size"> {
   size?: ControlSize;
+  /** React 19: ref is a regular prop. */
+  ref?: Ref<HTMLSelectElement>;
 }
 
-export function Select({ size = "md", className = "", children, ...rest }: SelectProps) {
+export function Select({ size = "md", className = "", ref, children, ...rest }: SelectProps) {
   return (
-    <select className={`${CONTROL_BASE} ${CONTROL_SIZES[size]} ${className}`} {...rest}>
+    <select ref={ref} className={`${CONTROL_BASE} ${CONTROL_SIZES[size]} ${className}`} {...rest}>
       {children}
     </select>
   );

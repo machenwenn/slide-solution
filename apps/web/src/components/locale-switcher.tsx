@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { LOCALES, setActiveLocale, setLocale, t, type Locale } from "@slide-solution/shared";
-import { useLocale } from "@slide-solution/ui";
+import { buttonClassName, useLocale } from "@slide-solution/ui";
 
 // Display names per locale; adding a locale file requires adding its label
 // here (compile-enforced by Record<Locale, string>).
@@ -76,20 +76,20 @@ export function LocaleSwitcher() {
         aria-expanded={open}
         aria-haspopup="listbox"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 rounded-control border border-line-strong bg-surface px-2 py-1 text-sm text-ink transition-colors duration-fast hover:bg-surface-muted"
+        className={buttonClassName({ variant: "ghost", size: "sm" })}
       >
         <GlobeIcon />
         <span>{LABELS[locale] ?? locale}</span>
       </button>
       {open && (
-        <ul role="listbox" aria-label={t("app.language")} className="absolute right-0 z-20 mt-1 w-40 rounded-control border border-line bg-surface py-1 text-sm shadow-raised">
+        <ul role="listbox" aria-label={t("app.language")} className="absolute right-0 z-20 mt-2 w-40 rounded-card border border-line bg-surface py-1 text-sm shadow-raised">
           {LOCALES.map((l) => (
             <li key={l} role="option" aria-selected={l === locale}>
               <button
                 type="button"
                 onClick={() => choose(l)}
                 aria-current={l === locale}
-                className={`block w-full px-3 py-1.5 text-left text-ink transition-colors duration-fast hover:bg-surface-muted ${
+                className={`flex w-full items-center justify-start gap-2 rounded-control px-3 py-2 text-left text-sm text-ink transition-colors duration-fast hover:bg-surface-muted ${
                   l === locale ? "font-semibold text-primary" : ""
                 }`}
               >

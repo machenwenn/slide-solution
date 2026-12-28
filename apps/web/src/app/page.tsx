@@ -21,7 +21,7 @@ export default async function HomePage() {
     <>
       {user ? <UserHeader /> : <GuestHeader />}
       <main className="relative min-h-screen overflow-hidden bg-canvas text-ink">
-        <DotGrid color="rgb(66 85 255 / 0.10)" className="opacity-70" />
+        <DotGrid color="rgb(var(--color-primary) / 0.10)" className="opacity-70" />
         {/* Isolated stacking context (z-0): hero content stays below the
             sticky header (z-40) and its open menus. */}
         <div className="relative z-0 mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-8 lg:grid-cols-2 lg:items-center lg:py-16">

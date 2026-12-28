@@ -191,7 +191,7 @@ export function SpinnerWheel({
     >
       {/* fixed pointer at the top */}
       <div
-        className="absolute -top-3 left-1/2 z-10 -translate-x-1/2 text-3xl text-gray-200"
+        className="absolute -top-3 left-1/2 z-10 -translate-x-1/2 text-3xl text-ink-muted"
         aria-hidden
       >
         ▼
@@ -201,7 +201,7 @@ export function SpinnerWheel({
         width={size * 2}
         height={size * 2}
         style={{ width: "100%", height: "100%" }}
-        className="rounded-full border-4 border-gray-200"
+        className="rounded-full border-2 border-line"
         role="img"
         aria-label={tPlural("wheel.aria", segments.length)}
       />

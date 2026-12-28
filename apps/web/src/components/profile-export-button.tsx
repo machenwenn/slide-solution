@@ -3,7 +3,7 @@
 import { useState } from "react";
 
 import { t } from "@slide-solution/shared";
-import { useLocale } from "@slide-solution/ui";
+import { Button, useLocale } from "@slide-solution/ui";
 
 import { trpc } from "@/lib/trpc";
 
@@ -36,15 +36,16 @@ export function ProfileExportButton({ sessionId }: { sessionId: string }) {
   };
 
   return (
-    <span className="inline-flex flex-col items-end gap-1">
-      <button
+    <span className="inline-flex flex-col items-end gap-2">
+      <Button
         type="button"
+        variant="ghost"
+        size="sm"
         onClick={() => void onExport()}
         disabled={busy}
-        className="text-sm text-primary underline underline-offset-2 transition-colors duration-fast hover:text-primary-hover disabled:opacity-50"
       >
         {t("host.export_csv")}
-      </button>
+      </Button>
       {error && (
         <span role="alert" className="text-xs text-danger">
           {error}

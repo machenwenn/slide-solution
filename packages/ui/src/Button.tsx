@@ -55,6 +55,20 @@ const SIZES: Record<ButtonSize, string> = {
   lg: "h-13 px-6 text-base",
 };
 
+// Shared class builder so Link-rendered actions (navigation links styled as
+// buttons) can reuse the exact Button styling instead of duplicating it.
+export function buttonClassName({
+  variant = "primary",
+  size = "md",
+  className = "",
+}: {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  className?: string;
+} = {}): string {
+  return `inline-flex items-center justify-center gap-2 font-semibold transition-colors duration-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:pointer-events-none ${VARIANTS[variant]} ${RADII[variant]} ${SIZES[size]} ${className}`;
+}
+
 export function Button({
   variant = "primary",
   size = "md",
@@ -73,7 +87,7 @@ export function Button({
       type={type}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
-      className={`inline-flex items-center justify-center gap-2 font-semibold transition-colors duration-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:pointer-events-none ${VARIANTS[variant]} ${RADII[variant]} ${SIZES[size]} ${className}`}
+      className={buttonClassName({ variant, size, className })}
       {...rest}
     >
       {loading && (
