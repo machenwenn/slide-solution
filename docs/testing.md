@@ -56,6 +56,24 @@ node --import tsx scripts/smoke-graphic-v2-media.mjs
 
 The historical migration fixture also verified owner backfill, title/note preservation, orphan preservation, provenance clearing after deck deletion, and protected frozen-session references. Its conclusion is indexed in [Acceptance coverage](acceptance.md); do not claim that the current smoke recreates that old-schema fixture unless the fixture is explicitly rebuilt. Coordinated derivative restoration has a separate command and requires distinct source/target databases and storage roots, plus `pg_dump`, `pg_restore`, and `tar`.
 
+## Content migration inventory reproduction
+
+Run the synthetic classification, privacy, and CLI checks without a database:
+
+```bash
+pnpm --filter @slide-solution/web exec vitest run src/server/content-migration-inventory.test.ts
+node --test scripts/content-migration-inventory.test.mjs scripts/ci-workflow.test.mjs
+```
+
+To prove the Prisma reads against PostgreSQL, use only an empty disposable database with an explicit local connection string:
+
+```bash
+pnpm exec prisma migrate deploy
+pnpm exec tsx scripts/inspect-content-migration.mjs --dry-run
+```
+
+An empty database reports `GO` with zero counts. Any inventory exception or conflict reports `NO-GO` and exits with status 2. The command has no apply or write mode, prints no user content or private media locator, and must never be pointed at production. CI runs this PostgreSQL check on an empty migrated database; synthetic fixtures own the non-empty classification evidence. See [Content graphic integration](content-graphic-integration.md#read-only-migration-inventory) for the report contract and its limits.
+
 ## Local outputs
 
 Generated evidence stays out of Git:

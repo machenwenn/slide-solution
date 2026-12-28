@@ -21,6 +21,12 @@ test("E2E uses three isolated shards without fail-fast or worktrees", () => {
   assert.ok(!JSON.stringify(e2e).includes("git worktree"));
 });
 
+test("content migration inventory proves its read-only CLI on empty PostgreSQL", () => {
+  const step = stepNamed(workflow.jobs.integration, "Content migration inventory on an empty database");
+  assert.match(step.run, /tsx scripts\/inspect-content-migration\.mjs --dry-run/);
+  assert.doesNotMatch(step.run, /--apply|--write/);
+});
+
 test("merge downloads every blob, verifies the union and fails closed", () => {
   const merge = workflow.jobs.e2e_merge;
   assert.deepEqual(merge.needs, ["changes", "e2e"]);
