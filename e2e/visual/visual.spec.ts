@@ -27,10 +27,10 @@ const VIEWPORTS = [
 // (DM Sans is self-hosted, but fallback glyphs/hinting still vary); the other
 // screens render mostly small text and stay at the strict 5%.
 const SCREENS: readonly (readonly [string, string, number?])[] = [
-  ["home", "/", 0.2],
-  ["login", "/login"],
-  ["register", "/register"],
-  ["play-join", "/play"],
+  ["home", "/", 0],
+  ["login", "/login", 0],
+  ["register", "/register", 0],
+  ["play-join", "/play", 0],
   ["not-found", "/no-such-page"],
 ];
 
