@@ -76,7 +76,6 @@ describe("GraphicContentView normalized reading", () => {
       const html = renderToStaticMarkup(
         React.createElement(GraphicContentView, {
           data,
-          imageId: null,
           surface,
           slideId: "slide-v1",
         }),
@@ -93,7 +92,6 @@ describe("GraphicContentView normalized reading", () => {
     const html = renderToStaticMarkup(
       React.createElement(GraphicContentView, {
         data,
-        imageId: null,
         surface: "editor",
         slideId: "slide-v1",
       }),
@@ -113,7 +111,6 @@ describe("GraphicContentView normalized reading", () => {
     const html = renderToStaticMarkup(
       React.createElement(GraphicContentView, {
         data,
-        imageId: null,
         surface: "editor",
         slideId: "slide-extra",
       }),
