@@ -121,7 +121,7 @@ node --test scripts/content-retirement-inventory.test.mjs
 pnpm exec tsx scripts/inspect-content-retirement.mjs --dry-run
 ```
 
-The command scans production TypeScript and locale sources, excludes tests and generated locale output, and prints only technical file paths and marker counts. It refuses write modes and never authorizes retirement. Review the active-conversion categories separately from historical readers, structural restoration, frozen sessions, and the independent `PresentationDocumentV1` envelope. Marker counts do not prove complete consumer removal; import review, real data/client validation, and the full CI suites remain required. See [Content graphic integration](content-graphic-integration.md#retirement-readiness-inventory) for current consumers and removal conditions.
+The command scans production TypeScript and locale sources, excludes tests and generated locale output, and prints only technical file paths and marker counts. It refuses write modes and never authorizes retirement. Regression tests require zero active classic-conversion, conversion-Undo, and conversion-control markers while proving that historical readers, structural restoration, frozen sessions, and the independent `PresentationDocumentV1` envelope remain. Marker counts do not prove complete consumer removal; import review and the full CI suites remain required. See [Content graphic integration](content-graphic-integration.md#content-retirement-inventory) for the current report and preserved boundaries.
 
 ## Local outputs
 

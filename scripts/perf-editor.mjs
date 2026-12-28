@@ -77,9 +77,12 @@ async function measure(size) {
   // Editor load.
   const t0 = Date.now();
   await page.goto(`${BASE}/presentations/${deckId}`);
-  const body = page.getByRole("textbox", { name: "Body" });
-  await body.waitFor({ state: "visible", timeout: 120000 });
+  const gesture = page.locator("[data-gesture-id^='title-']").first();
+  await gesture.waitFor({ state: "visible", timeout: 120000 });
   const loadMs = Date.now() - t0;
+  await gesture.dblclick();
+  const input = page.locator("[data-graphic-text-input^='title-']").first();
+  await input.waitFor({ state: "visible", timeout: 120000 });
 
   // Long tasks during the whole session (render cost proxy).
   await page.evaluate(() => {
@@ -93,12 +96,11 @@ async function measure(size) {
   });
 
   // Typing latency: keystroke -> input value, then -> preview text.
-  // The SSR textarea is visible before hydration: a keystroke typed too
-  // early is wiped when React hydrates, so retry until the value sticks.
-  const typeInBody = async (text) => {
+  // Retry until hydration accepts the edit instead of wiping an early keystroke.
+  const typeInInput = async (text) => {
     const start = Date.now();
     for (let attempt = 0; attempt < 10; attempt++) {
-      await body.click();
+      await input.click();
       await page.keyboard.type(text);
       try {
         await page.waitForFunction(
@@ -113,10 +115,10 @@ async function measure(size) {
     }
     throw new Error("typing never reached the textarea");
   };
-  const inputMs = await typeInBody("x");
+  const inputMs = await typeInInput("x");
   const previewStart = Date.now();
   await page
-    .locator("p.text-2xl")
+    .locator("[data-slide-stage-surface]")
     .filter({ hasText: "x" })
     .first()
     .waitFor({ state: "visible", timeout: 30000 });

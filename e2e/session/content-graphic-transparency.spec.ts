@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { addLegacyGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
+import { addGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png";
 
@@ -77,7 +77,7 @@ async function readDeck(host: Page): Promise<DeckResponse> {
 }
 
 async function addTextImage(host: Page): Promise<void> {
-  await addLegacyGraphicSlide(host, "text-image");
+  await addGraphicSlide(host, "text-image");
   await host.locator("[data-gesture-id^='image-']").click();
   await expect(host.locator("[data-import-image]")).toBeVisible();
 }
@@ -306,7 +306,7 @@ test("editor read states retry without losing media identity or creating saves",
   await expect(host.locator("[data-element-id^='image-'][data-media-state='ready']")).toBeVisible();
 
   const slideId = (await readDeck(host)).slides[1]?.id;
-  const assetId = (await readDeck(host)).slides[1]?.imageId;
+  const assetId = image((await readDeck(host)).slides[1]).assetId;
   if (!slideId || !assetId) throw new Error("Missing read-retry target");
   const writes: string[] = [];
   host.on("request", (request) => {
@@ -318,7 +318,7 @@ test("editor read states retry without losing media identity or creating saves",
   await expect(host.locator("[data-element-id^='image-'][data-media-state='error']")).toBeVisible();
   await expect(host.locator("[data-element-id^='image-'][data-media-state='error']")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(host.getByText(/This image is unavailable/)).toBeVisible();
-  expect((await readDeck(host)).slides[1]?.imageId).toBe(assetId);
+  expect(image((await readDeck(host)).slides[1]).assetId).toBe(assetId);
   expect(image((await readDeck(host)).slides[1]).assetId).toBe(assetId);
 
   failReads = false;
@@ -326,7 +326,7 @@ test("editor read states retry without losing media identity or creating saves",
   await expect(host.locator("[data-element-id^='image-'][data-media-state='ready']")).toBeVisible();
   await expect(host.locator("[data-media-retry]")).toHaveCount(0);
   expect(writes).toEqual([]);
-  expect((await readDeck(host)).slides[1]?.imageId).toBe(assetId);
+  expect(image((await readDeck(host)).slides[1]).assetId).toBe(assetId);
 
   await host.locator("[data-gesture-id^='image-']").click();
   const removed = waitForSave(host);

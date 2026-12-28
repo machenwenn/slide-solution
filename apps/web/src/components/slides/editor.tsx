@@ -125,11 +125,13 @@ export function EditorCommon({
   children,
   showTitle = true,
   showTimer,
+  disabled = false,
 }: {
   editor: SlideEditor;
   children?: ReactNode;
   showTitle?: boolean;
   showTimer?: boolean;
+  disabled?: boolean;
 }) {
   const displayTimer = showTimer ?? hasSlideTimer(editor.data.type);
   return (
@@ -139,6 +141,7 @@ export function EditorCommon({
         {t("editor.title")}
         <Input
           value={editor.title}
+          disabled={disabled}
           onChange={(e) => editor.setTitle(e.target.value)}
         />
       </label>
@@ -148,6 +151,7 @@ export function EditorCommon({
         {t("editor.timer")}
         <Input
           value={editor.timer}
+          disabled={disabled}
           onChange={(e) => editor.setTimer(e.target.value)}
           inputMode="numeric"
           min={SLIDE_TIMER_MIN_SECONDS}

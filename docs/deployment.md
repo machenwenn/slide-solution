@@ -96,7 +96,7 @@ sudo journalctl -u slide-solution -f
 
 `CONTENT_WRITES_ENABLED=true` enables canonical Content text and layout writes. It defaults to false, and retired write variables are not aliases: configure the new variable before deploying this artifact, otherwise the service remains explicitly read-only. Text, layouts, and empty image zones remain usable without media activation while every media reference is null.
 
-Media writes are a distinct capability. Media imports, Graphic V1 writes, and mutations of documents containing non-null media references additionally require `MEDIA_API_ENABLED=true`, `MEDIA_STORAGE_PERSISTENT=true`, an absolute private `MEDIA_STORAGE_DIR`, and every ownership, migration, storage, and concordance control in `media-storage.md`. Content read-only always overrides media availability.
+Media writes are a distinct capability. Media imports, ready-V1 first normalization, historical V1 restoration, and mutations of documents containing non-null media references additionally require `MEDIA_API_ENABLED=true`, `MEDIA_STORAGE_PERSISTENT=true`, an absolute private `MEDIA_STORAGE_DIR`, and every ownership, migration, storage, and concordance control in `media-storage.md`. Active classic and V1 authoring is retired. Content read-only always overrides media availability.
 
 Activation is operations-owned and requires verification of the real VM configuration; CI activation is not evidence for the VPS. Back up the service environment, set `CONTENT_WRITES_ENABLED=true` before restarting the new artifact, then verify the reported Content capability and a text-only write with media intentionally unavailable. Activate media separately only after its persistent volume and migrations have been proved.
 

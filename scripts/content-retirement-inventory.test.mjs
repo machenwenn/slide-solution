@@ -21,25 +21,22 @@ function runCli(args) {
   });
 }
 
-test("retirement inventory counts technical consumers without exposing source text", () => {
+test("retirement inventory detects reintroduced active markers without exposing source text", () => {
   const report = buildContentRetirementInventory({
-    "apps/web/src/lib/graphic-presets.ts": "convertLegacyContentToGraphic convertLocalizedLegacyContent Private source text",
+    "apps/web/src/components/slides/content-editor.tsx": "data-convert-graphic Private source text",
     "packages/shared/src/slides/content.ts": "convertLegacyContentToGraphic",
     "apps/web/src/lib/deck-draft-store.ts": "graphicConversionUndo PresentationDocumentV1",
     "apps/web/src/server/graphic-writes.ts": "graphicConversionUndo",
-    "apps/web/src/server/routers/decks.ts": "graphicConversionUndo",
     "packages/shared/src/slides/content-reading.ts": "readContentSlide convertGraphicV1ToV2",
     "apps/web/src/lib/document-v1-adapter.ts": "PresentationDocumentV1 structuralContentSource",
   });
   assert.equal(report.mode, "dry-run");
   assert.equal(report.writeAuthorized, false);
   assert.equal(report.decision, undefined);
-  assert.deepEqual(marker(report, "classicConversion").files, [
-    { path: "apps/web/src/lib/graphic-presets.ts", count: 2 },
-    { path: "packages/shared/src/slides/content.ts", count: 1 },
-  ]);
+  assert.equal(marker(report, "classicConversion").occurrences, 1);
   assert.equal(marker(report, "classicConversion").category, "active-editor");
-  assert.equal(marker(report, "conversionUndo").occurrences, 3);
+  assert.equal(marker(report, "conversionUndo").occurrences, 2);
+  assert.equal(marker(report, "conversionControls").occurrences, 1);
   assert.equal(marker(report, "presentationEnvelope").category, "separate-contract");
   assert.equal(marker(report, "structuralRestore").category, "historical-restore");
   const serialized = JSON.stringify(report);
@@ -48,35 +45,23 @@ test("retirement inventory counts technical consumers without exposing source te
   assert.equal(serialized.includes("source"), false);
 });
 
-test("repository inventory separates active conversion from historical readers", () => {
+test("repository inventory proves active conversion is retired and historical readers remain", () => {
   const result = runCli(["--dry-run"]);
   assert.equal(result.status, 0, result.stderr);
   const report = JSON.parse(result.stdout);
   assert.equal(report.mode, "dry-run");
   assert.equal(report.writeAuthorized, false);
-  assert.deepEqual(marker(report, "conversionUndo").files.map((file) => file.path), [
-    "apps/web/src/lib/deck-draft-store.ts",
-    "apps/web/src/server/graphic-writes.ts",
-    "apps/web/src/server/routers/decks.ts",
-  ]);
-  const classicFiles = marker(report, "classicConversion").files.map((file) => file.path);
-  assert.ok(classicFiles.includes("apps/web/src/lib/graphic-presets.ts"));
-  assert.ok(classicFiles.includes("packages/shared/src/slides/content.ts"));
-  const controlFiles = marker(report, "conversionControls").files.map((file) => file.path);
-  for (const path of [
-    "apps/web/src/components/slides/content-editor.tsx",
-    "apps/web/src/components/content-graphic/GraphicPresetPicker.tsx",
-    "apps/web/src/components/content-graphic/GraphicPropertiesPanel.tsx",
-    "packages/shared/src/i18n/locales/en.yaml",
-    "packages/shared/src/i18n/locales/fr.yaml",
-    "packages/shared/src/i18n/locales/de.yaml",
-    "packages/shared/src/i18n/locales/zh-CN.yaml",
-  ]) {
-    assert.ok(controlFiles.includes(path), path);
-  }
+  assert.equal(marker(report, "classicConversion").occurrences, 0);
+  assert.equal(marker(report, "conversionUndo").occurrences, 0);
+  assert.equal(marker(report, "conversionControls").occurrences, 0);
   const readingFiles = marker(report, "historicalReading").files.map((file) => file.path);
   assert.ok(readingFiles.includes("packages/shared/src/slides/content-reading.ts"));
   assert.ok(readingFiles.includes("apps/web/src/server/content-migration-writer.ts"));
+  const normalizationFiles = marker(report, "graphicNormalization").files.map((file) => file.path);
+  assert.ok(normalizationFiles.includes("packages/shared/src/content-graphic/conversion.ts"));
+  assert.ok(normalizationFiles.includes("packages/shared/src/slides/content-reading.ts"));
+  const restoreFiles = marker(report, "structuralRestore").files.map((file) => file.path);
+  assert.ok(restoreFiles.includes("apps/web/src/lib/content-draft.ts"));
   const envelopeFiles = marker(report, "presentationEnvelope").files.map((file) => file.path);
   assert.ok(envelopeFiles.includes("apps/web/src/lib/document-v1-adapter.ts"));
   assert.ok(envelopeFiles.includes("packages/shared/src/document-v1.ts"));

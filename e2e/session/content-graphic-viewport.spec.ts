@@ -65,12 +65,12 @@ function cornerGraphic() {
       paragraphs: contentGraphic.paragraphsFromText(label),
     }];
   }));
-  return contentDataFromGraphic(contentGraphic.validateGraphic({
+  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(contentGraphic.validateGraphic({
     ...base,
     background: "#112233",
     elements,
     elementOrder: ids,
-  }));
+  })));
 }
 
 async function addCornerGraphic(host: Page): Promise<string> {

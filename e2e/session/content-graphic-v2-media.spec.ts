@@ -7,7 +7,7 @@ import {
   currentGraphicDocument,
   parseSlideData,
 } from "../../packages/shared/src/index.ts";
-import { createDeckWithSlide, registerHost, startSession } from "../support/test-utils";
+import { createDeckWithGraphicSlide, registerHost, startSession } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-projector-hd-chromium-linux.png";
 const PHOTO_B = "e2e/visual/visual.spec.ts-snapshots/register-projector-hd-chromium-linux.png";
@@ -48,7 +48,7 @@ async function importPhoto(host: Page, path: string): Promise<void> {
   await expect(host.locator("[data-media-picker]")).toHaveCount(0);
 }
 
-test("V2 conversion history and frozen multi-media work in the browser", async ({ browser }) => {
+test("V2 media history and frozen multi-media work in the browser", async ({ browser }) => {
   test.setTimeout(120_000);
   const host = await registerHost(browser, "graphic-v2-media", {
     viewport: { width: 1600, height: 900 },
@@ -56,55 +56,47 @@ test("V2 conversion history and frozen multi-media work in the browser", async (
   });
   const prisma = new PrismaClient();
   try {
-    await createDeckWithSlide(host, "content", "Graphic V2 media", { legacyContent: true });
+    await createDeckWithGraphicSlide(host, "text-image", "Graphic V2 media", {
+      title: "",
+      text: "",
+      imageAlt: "",
+    });
     await expect(host.getByRole("dialog")).toHaveCount(0);
     const id = deckId(host);
-    await host.locator("[data-convert-graphic]").click();
-    const convertedToV1 = waitForSave(host);
-    await host.locator("[data-graphic-preset='text-image']").click();
-    await convertedToV1;
     await host.locator("[data-gesture-id^='image-']").click();
     await importPhoto(host, PHOTO_A);
     const firstSlide = await prisma.slide.findFirstOrThrow({ where: { deckId: id } });
     const firstAsset = imageAsset(firstSlide);
+    const noted = host.waitForResponse((response) =>
+      response.url().includes("decks.updateSpeakerNote") && response.ok());
+    await host.locator("#speaker-note").fill("V2 media private note");
+    await noted;
     await importPhoto(host, PHOTO_B);
     const secondSlide = await prisma.slide.findFirstOrThrow({ where: { deckId: id } });
     const secondAsset = imageAsset(secondSlide);
     expect(secondAsset).not.toBe(firstAsset);
     const slideId = secondSlide.id;
-    const noted = host.waitForResponse((response) =>
-      response.url().includes("decks.updateSpeakerNote") && response.ok());
-    await host.locator("#speaker-note").fill("V2 media private note");
-    await noted;
 
     const before = await prisma.slide.findUniqueOrThrow({ where: { id: slideId } });
     const beforeGraphic = graphicFromSlide(before).graphic;
     const beforeIds = Object.keys(beforeGraphic.elements);
-    const converted = waitForSave(host);
-    await host.locator("[data-convert-graphic-v2]").click();
-    await converted;
+    expect(before.imageId).toBeNull();
+    expect(beforeGraphic.schemaVersion).toBe(2);
+    expect(await prisma.slideMediaReference.count({ where: { slideId } })).toBe(1);
     await expect(host.locator("[data-gesture-id]").first()).toBeVisible();
     await expect(host.getByRole("combobox", { name: "Object to edit" })).toBeVisible();
     await expect(host.locator("[data-graphic-object-actions]:visible")).toHaveCount(1);
-    const v2Row = await prisma.slide.findUniqueOrThrow({ where: { id: slideId } });
-    const v2Graphic = graphicFromSlide(v2Row).graphic;
-    expect(v2Row.imageId).toBeNull();
-    expect(v2Row.version).toBe(before.version + 1);
-    expect(v2Graphic.schemaVersion).toBe(2);
-    expect(Object.keys(v2Graphic.elements)).toEqual(beforeIds);
-    const convertedReferences = await prisma.slideMediaReference.findMany({ where: { slideId } });
-    expect(convertedReferences).toHaveLength(1);
-    expect(convertedReferences[0]?.mediaId).toBe(secondAsset);
 
     const undone = waitForSave(host);
     await host.keyboard.press("Control+z");
     await undone;
     const undoneRow = await prisma.slide.findUniqueOrThrow({ where: { id: slideId } });
-    expect(undoneRow.imageId).toBe(secondAsset);
+    expect(undoneRow.imageId).toBeNull();
     expect(undoneRow.speakerNotes).toBe("V2 media private note");
-    expect(graphicFromSlide(undoneRow).graphic.schemaVersion).toBe(1);
+    expect(graphicFromSlide(undoneRow).graphic.schemaVersion).toBe(2);
+    expect(imageAsset(undoneRow)).toBe(firstAsset);
     expect(Object.keys(graphicFromSlide(undoneRow).graphic.elements)).toEqual(beforeIds);
-    expect(await prisma.slideMediaReference.count({ where: { slideId } })).toBe(0);
+    expect(await prisma.slideMediaReference.count({ where: { slideId } })).toBe(1);
 
     const redone = waitForSave(host);
     await host.keyboard.press("Control+Shift+z");
@@ -112,7 +104,9 @@ test("V2 conversion history and frozen multi-media work in the browser", async (
     const redoneRow = await prisma.slide.findUniqueOrThrow({ where: { id: slideId } });
     const redoneGraphic = graphicFromSlide(redoneRow).graphic;
     expect(redoneRow.imageId).toBeNull();
+    expect(redoneRow.speakerNotes).toBe("V2 media private note");
     expect(redoneGraphic.schemaVersion).toBe(2);
+    expect(imageAsset(redoneRow)).toBe(secondAsset);
     expect(Object.keys(redoneGraphic.elements)).toEqual(beforeIds);
     expect(await prisma.slideMediaReference.count({ where: { slideId } })).toBe(1);
 

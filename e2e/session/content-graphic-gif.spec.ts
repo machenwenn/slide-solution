@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { animatedGif } from "../../apps/web/src/server/media/testing/gif-fixtures";
-import { addLegacyGraphicSlide, createDeckWithSlide, registerHost, startSession } from "../support/test-utils";
+import { addGraphicSlide, createDeckWithSlide, registerHost, startSession } from "../support/test-utils";
 
 interface MediaDescriptor {
   assetId: string;
@@ -51,6 +51,11 @@ interface SharpFactory {
 const requireWeb = createRequire(resolve(__dirname, "../../apps/web/package.json")) as (id: string) => unknown;
 const sharp = requireWeb("sharp") as SharpFactory;
 
+function imageAsset(slide: DeckSlide | undefined): string | null {
+  const image = Object.values(slide?.data.graphic?.elements ?? {}).find((element) => element.kind === "image");
+  return image?.assetId ?? null;
+}
+
 async function cookieHeader(host: Page): Promise<string> {
   const cookies = await host.context().cookies();
   return cookies.map((entry) => `${entry.name}=${entry.value}`).join("; ");
@@ -75,7 +80,7 @@ function waitForSave(host: Page) {
 async function createGraphicDeck(host: Page): Promise<void> {
   await createDeckWithSlide(host, "content", "Animated graphic GIF", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
-  await addLegacyGraphicSlide(host, "text-image");
+  await addGraphicSlide(host, "text-image");
   await host.locator("[data-gesture-id^='image-']").click();
 }
 
@@ -112,7 +117,8 @@ test("animated GIF survives normalization, library derivatives, projection and r
     const descriptor = await importGif(host, fixture);
     expect(descriptor).toMatchObject({ mime: "image/gif", width: 64, height: 32 });
     const deck = await readDeck(host);
-    expect(deck.slides[1]?.imageId).toBe(descriptor.assetId);
+    expect(deck.slides[1]?.imageId).toBeNull();
+    expect(imageAsset(deck.slides[1])).toBe(descriptor.assetId);
 
     const storedResponse = await host.request.get(`/api/media/${descriptor.assetId}`);
     expect(storedResponse.status()).toBe(200);
@@ -227,7 +233,7 @@ test("a local animated GIF drop imports exactly once", async ({ browser }) => {
     await saved;
     await expect(host.locator("[data-media-picker]")).toHaveCount(0);
     expect(posts).toBe(1);
-    expect((await readDeck(host)).slides[1]?.imageId).toBeTruthy();
+    expect(imageAsset((await readDeck(host)).slides[1])).toBeTruthy();
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

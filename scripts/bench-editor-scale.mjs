@@ -37,18 +37,19 @@ async function waitForDeck(page, count) {
 function slideData(index) {
   if (!graphic) {
     return {
-      type: "content",
+      type: "opentext",
       title: `Slide ${index + 1}`,
-      body: `Body ${index + 1} é和 😀`,
+      prompt: `Body ${index + 1} é和 😀`,
     };
   }
-  return contentDataFromGraphic(contentGraphic.createGraphicPreset("title", {
+  const historical = contentGraphic.createGraphicPreset("title", {
     labels: {
       title: `Graphic ${index + 1}`,
       subtitle: `Graphic body ${index + 1} é和 😀`,
     },
     createId: (role) => `${role}-scale-${index}`,
-  }));
+  });
+  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(historical));
 }
 
 try {
@@ -72,9 +73,9 @@ try {
         id: `scale-${randomUUID()}-${index}`,
         deckId: deck.id,
         position: index,
-        type: "content",
+        type: graphic ? "content" : "opentext",
         data: slideData(index),
-        timerSeconds: null,
+        timerSeconds: graphic ? null : 10,
         speakerNotes: null,
         version: 0,
       })),

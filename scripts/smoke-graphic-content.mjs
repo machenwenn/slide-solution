@@ -5,7 +5,6 @@ import { PrismaClient } from "@prisma/client";
 import {
   contentDataFromGraphic,
   contentGraphic,
-  convertLegacyContentToGraphic,
 } from "../packages/shared/src/index.ts";
 import { listMediaMetadataInventory } from "../apps/web/src/server/media/lifecycle.ts";
 
@@ -57,7 +56,7 @@ async function register(email) {
   return result;
 }
 
-function presetData(preset) {
+function historicalPresetData(preset) {
   return contentDataFromGraphic(contentGraphic.createGraphicPreset(preset, {
     labels: {
       title: `${preset} title`,
@@ -71,11 +70,19 @@ function presetData(preset) {
   }));
 }
 
+function presetData(preset) {
+  const historical = historicalPresetData(preset);
+  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(
+    contentGraphic.validateGraphic(historical.graphic),
+  ));
+}
+
 function emptyPresetData(preset) {
-  return contentDataFromGraphic(contentGraphic.createGraphicPreset(preset, {
+  const historical = contentGraphic.createGraphicPreset(preset, {
     labels: {},
     createId: (role) => `empty-${preset}-${role}`,
-  }));
+  });
+  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(historical));
 }
 
 function graphicWithImage(data, assetId) {
@@ -151,8 +158,9 @@ async function main() {
     const replay = await trpc("decks.addSlide", input, cookie);
     check(
       `${preset} created with its initial graphic`,
-      first.data?.data?.graphic?.preset === preset && first.data?.imageId === null &&
-        first.data?.timerSeconds === null,
+      first.data?.data?.graphic?.schemaVersion === 2 &&
+        first.data?.data?.graphic?.originPreset === preset &&
+        first.data?.imageId === null && first.data?.timerSeconds === null,
       first.error ?? first.data,
     );
     check(
@@ -163,7 +171,9 @@ async function main() {
     const stored = await prisma.slide.findUnique({ where: { id: first.data?.id } });
     check(
       `${preset} initial data persisted`,
-      stored?.data?.graphic?.preset === preset && stored?.imageId === null && stored?.timerSeconds === null,
+      stored?.data?.graphic?.schemaVersion === 2 &&
+        stored?.data?.graphic?.originPreset === preset &&
+        stored?.imageId === null && stored?.timerSeconds === null,
       stored,
     );
   }
@@ -203,46 +213,69 @@ async function main() {
   );
 
   deck = (await trpcQuery("decks.get", { id: deckId }, cookie)).data;
-  result = await trpc("decks.addSlide", {
+  const classicAdd = await trpc("decks.addSlide", {
     id: deckId,
     type: "content",
     data: { type: "content", title: "", body: "" },
     structureVersion: deck.structureVersion,
     operationKey: randomUUID(),
   }, cookie);
-  const legacySlideId = result.data?.id;
+  check(
+    "classic Content authoring is retired",
+    classicAdd.error?.data?.code === "BAD_REQUEST",
+    classicAdd.error,
+  );
   const legacy = { type: "content", title: "Exact legacy", body: "First line\nSecond line é和 😀" };
-  result = await trpc("decks.updateSlide", {
+  const historicalSlide = await prisma.slide.create({
+    data: {
+      id: randomUUID(),
+      deckId,
+      position: deck.slides.length,
+      type: "content",
+      data: legacy,
+      imageId: null,
+      timerSeconds: 45,
+      speakerNotes: "Private graphic note",
+    },
+  });
+  const legacySlideId = historicalSlide.id;
+  const classicUpdate = await trpc("decks.updateSlide", {
     deckId,
     slideId: legacySlideId,
-    data: legacy,
+    data: { ...legacy, body: "Changed" },
     timerSeconds: 45,
     imageId: null,
-    version: result.data?.version,
+    version: historicalSlide.version,
   }, cookie);
-  check("legacy content prepared", result.data?.data?.body === legacy.body, result.error);
-  result = await trpc("decks.updateSpeakerNote", {
-    deckId,
-    slideId: legacySlideId,
-    note: "Private graphic note",
-    version: result.data?.version,
-  }, cookie);
-  const noteVersion = result.data?.version;
-  const converted = convertLegacyContentToGraphic(legacy, null, "quote", {
+  check(
+    "classic Content sources are read-only",
+    classicUpdate.error?.data?.code === "FORBIDDEN",
+    classicUpdate.error,
+  );
+
+  const historicalGraphic = contentGraphic.createGraphicPreset("quote", {
+    labels: { quote: legacy.body, attribution: legacy.title },
     createId: (role) => `smoke-${role}`,
   });
+  const historicalData = contentDataFromGraphic(historicalGraphic);
+  await prisma.slide.update({
+    where: { id: legacySlideId },
+    data: { data: historicalData, version: { increment: 1 } },
+  });
+  const convertedData = contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(historicalGraphic));
+  const readyV1 = await prisma.slide.findUniqueOrThrow({ where: { id: legacySlideId } });
   result = await trpc("decks.updateSlide", {
     deckId,
     slideId: legacySlideId,
-    data: converted.data,
+    data: convertedData,
     timerSeconds: 45,
     imageId: null,
-    version: noteVersion,
+    version: readyV1.version,
   }, cookie);
   const convertedVersion = result.data?.version;
   check(
-    "voluntary conversion persists graphic and note with a null duration",
-    result.data?.data?.graphic?.preset === "quote" &&
+    "ready V1 normalization persists V2 with its note and a null duration",
+    result.data?.data?.graphic?.schemaVersion === 2 &&
       result.data?.timerSeconds === null &&
       result.data?.speakerNotes === "Private graphic note",
     result.error ?? result.data,
@@ -256,40 +289,20 @@ async function main() {
     imageId: null,
     version: convertedVersion,
   }, cookie);
-  check(
-    "an unmarked graphic removal remains forbidden",
-    stripped.error?.data?.code === "BAD_REQUEST",
-    stripped.error,
-  );
-  result = await trpc("decks.updateSlide", {
+  const v1Restore = await trpc("decks.updateSlide", {
     deckId,
     slideId: legacySlideId,
-    data: legacy,
+    data: historicalData,
     timerSeconds: 45,
     imageId: null,
-    graphicConversionUndo: true,
     version: convertedVersion,
   }, cookie);
-  const undoVersion = result.data?.version;
   check(
-    "explicit conversion undo restores legacy content with a null duration",
-    result.data?.data?.type === "content" &&
-      result.data?.data?.graphic === undefined &&
-      result.data?.data?.title === legacy.title &&
-      result.data?.data?.body === legacy.body &&
-      result.data?.timerSeconds === null &&
-      result.data?.speakerNotes === "Private graphic note",
-    result.error ?? result.data,
+    "V2 updates refuse classic and V1 restoration",
+    stripped.error?.data?.code === "BAD_REQUEST" &&
+      v1Restore.error?.data?.code === "BAD_REQUEST",
+    { stripped: stripped.error, v1Restore: v1Restore.error },
   );
-  result = await trpc("decks.updateSlide", {
-    deckId,
-    slideId: legacySlideId,
-    data: converted.data,
-    timerSeconds: 45,
-    imageId: null,
-    version: undoVersion,
-  }, cookie);
-  check("conversion redo persists the graphic again", result.data?.data?.graphic?.preset === "quote", result.error);
 
   deck = (await trpcQuery("decks.get", { id: deckId }, cookie)).data;
   result = await trpc("decks.addSlide", {
@@ -332,7 +345,7 @@ async function main() {
     structureVersion: deck.structureVersion,
     position: Math.max(0, legacyPosition),
     type: "content",
-    data: converted.data,
+    data: convertedData,
     timerSeconds: 45,
     speakerNotes: "Private graphic note",
     imageId: null,
@@ -391,10 +404,18 @@ async function main() {
     slideId: mediaSlide.id,
     data: graphicWithImage(presetData("text-image"), assetId),
     timerSeconds: mediaSlide.timerSeconds,
-    imageId: assetId,
+    imageId: null,
     version: mediaSlide.version,
   }, cookie);
-  check("graphic and image identity associate atomically", result.data?.imageId === assetId, result.error);
+  const associatedReferences = await prisma.slideMediaReference.findMany({
+    where: { slideId: mediaSlide.id },
+  });
+  check(
+    "graphic and image identity associate atomically through V2 relations",
+    result.data?.imageId === null &&
+      associatedReferences.length === 1 && associatedReferences[0]?.mediaId === assetId,
+    result.error ?? associatedReferences,
+  );
   result = await trpc("decks.updateSpeakerNote", {
     deckId: mediaDeckId,
     slideId: mediaSlide.id,
@@ -411,10 +432,15 @@ async function main() {
     where: { sessionId_id: { sessionId: mediaSession.sessionId, id: mediaSlide.id } },
   });
   const frozenImage = Object.values(frozen.data.graphic.elements).find((element) => element.kind === "image");
+  const frozenReferences = await prisma.sessionSlideMediaReference.findMany({
+    where: { sessionId: mediaSession.sessionId, slideId: mediaSlide.id },
+  });
   check(
-    "session trigger copies graphic data and binds imageId to mediaId",
-    frozen.imageId === assetId && frozen.mediaId === assetId && frozenImage?.assetId === assetId,
-    { imageId: frozen.imageId, mediaId: frozen.mediaId, frozenImage },
+    "session trigger copies graphic data and freezes per-element media relations",
+    frozen.imageId === null && frozen.mediaId === null && frozenImage?.assetId === assetId &&
+      frozenReferences.length === 1 && frozenReferences[0]?.mediaId === assetId &&
+      frozenReferences[0]?.elementId === frozenImage?.id,
+    { imageId: frozen.imageId, mediaId: frozen.mediaId, frozenImage, frozenReferences },
   );
   const mediaRow = await prisma.media.findUniqueOrThrow({ where: { id: assetId } });
   if (!mediaRow.storageKey || !process.env.MEDIA_STORAGE_DIR) throw new Error("Media smoke storage is not configured");
@@ -436,9 +462,12 @@ async function main() {
     const frozenAfterDelete = await restarted.sessionSlide.findUniqueOrThrow({
       where: { sessionId_id: { sessionId: mediaSession.sessionId, id: mediaSlide.id } },
     });
+    const frozenReferencesAfterDelete = await restarted.sessionSlideMediaReference.count({
+      where: { sessionId: mediaSession.sessionId, slideId: mediaSlide.id },
+    });
     check(
-      "a new Prisma client reads the unchanged frozen graphic after deck deletion",
-      frozenAfterDelete.mediaId === assetId &&
+      "a new Prisma client reads the unchanged frozen graphic and relations after deck deletion",
+      frozenAfterDelete.mediaId === null && frozenReferencesAfterDelete === 1 &&
         frozenAfterDelete.data.graphic.elements[frozenImage?.id]?.assetId === assetId &&
         frozenAfterDelete.speakerNotes === "Private graphic session note",
       frozenAfterDelete,
@@ -481,10 +510,18 @@ async function main() {
       operationKey: randomUUID(),
     }, otherCookie);
     const crossSlide = result.data;
-    await prisma.slide.update({
-      where: { id: crossSlide.id },
-      data: { data: graphicWithImage(presetData("text-image"), assetId), imageId: assetId },
-    });
+    const crossData = graphicWithImage(presetData("text-image"), assetId);
+    const crossImage = Object.values(crossData.graphic.elements).find((element) => element.kind === "image");
+    if (!crossImage) throw new Error("Cross-account image fixture missing");
+    await prisma.$transaction([
+      prisma.slide.update({
+        where: { id: crossSlide.id },
+        data: { data: crossData, imageId: null },
+      }),
+      prisma.slideMediaReference.create({
+        data: { slideId: crossSlide.id, elementId: crossImage.id, mediaId: assetId },
+      }),
+    ]);
     deck = (await trpcQuery("decks.get", { id: crossDeckId }, otherCookie)).data;
     const crossSessionsBefore = await prisma.gameSession.count({ where: { deckId: crossDeckId } });
     const crossLaunch = await trpc("sessions.create", launchInput(deck), otherCookie);
@@ -520,13 +557,18 @@ async function main() {
         ownerId: ownerRecord.id,
       },
     });
-    await prisma.slide.update({
-      where: { id: pendingSlide.id },
-      data: {
-        data: graphicWithImage(presetData("text-image"), pendingMedia.id),
-        imageId: pendingMedia.id,
-      },
-    });
+    const pendingData = graphicWithImage(presetData("text-image"), pendingMedia.id);
+    const pendingImage = Object.values(pendingData.graphic.elements).find((element) => element.kind === "image");
+    if (!pendingImage) throw new Error("Pending image fixture missing");
+    await prisma.$transaction([
+      prisma.slide.update({
+        where: { id: pendingSlide.id },
+        data: { data: pendingData, imageId: null },
+      }),
+      prisma.slideMediaReference.create({
+        data: { slideId: pendingSlide.id, elementId: pendingImage.id, mediaId: pendingMedia.id },
+      }),
+    ]);
     deck = (await trpcQuery("decks.get", { id: pendingDeckId }, cookie)).data;
     const pendingSessionsBefore = await prisma.gameSession.count({ where: { deckId: pendingDeckId } });
     const pendingLaunch = await trpc("sessions.create", launchInput(deck), cookie);
@@ -549,13 +591,17 @@ async function main() {
         ownerId: ownerRecord.id,
       },
     });
-    await prisma.slide.update({
-      where: { id: pendingSlide.id },
-      data: {
-        data: graphicWithImage(presetData("text-image"), incompleteMedia.id),
-        imageId: incompleteMedia.id,
-      },
-    });
+    const incompleteData = graphicWithImage(presetData("text-image"), incompleteMedia.id);
+    await prisma.$transaction([
+      prisma.slide.update({
+        where: { id: pendingSlide.id },
+        data: { data: incompleteData, imageId: null },
+      }),
+      prisma.slideMediaReference.updateMany({
+        where: { slideId: pendingSlide.id },
+        data: { mediaId: incompleteMedia.id },
+      }),
+    ]);
     const inventory = await listMediaMetadataInventory(prisma);
     const incompleteRow = inventory.find((row) => row.id === incompleteMedia.id);
     check(

@@ -1,7 +1,6 @@
 import {
   contentDataFromGraphic,
   contentGraphic,
-  convertLegacyContentToGraphic,
   currentGraphicDocument,
   type ContentSlideData,
   type SlideData,
@@ -24,7 +23,6 @@ function setup(input: SlideDraftInput) {
     data: SlideData;
     timerSeconds: number | null;
     imageId?: string | null;
-    graphicConversionUndo?: boolean;
     version: number;
   }) => Promise.resolve({
     data: mutation.data,
@@ -112,7 +110,6 @@ describe("canonical content draft persistence", () => {
     expect(updateSlide).toHaveBeenCalledTimes(1);
     expect(updateSlide.mock.calls[0]?.[0]).toMatchObject({
       imageId: null,
-      graphicConversionUndo: false,
       version: 3,
     });
 
@@ -127,12 +124,11 @@ describe("canonical content draft persistence", () => {
     expect(updateSlide.mock.calls.map((call) => (
       call[0].data.type === "content" ? call[0].data.graphic?.schemaVersion : null
     ))).toEqual([2, 2, 2]);
-    expect(updateSlide.mock.calls.every((call) => call[0].graphicConversionUndo === false)).toBe(true);
     expect(source.graphic?.schemaVersion).toBe(1);
     unsubscribe();
   });
 
-  it("opens review without writes and keeps explicit source edits distinct from normalization", async () => {
+  it("opens review without writes and preserves its raw source for structural restoration", async () => {
     const classic: ContentSlideData = {
       type: "content",
       title: "Classic",
@@ -169,16 +165,10 @@ describe("canonical content draft persistence", () => {
     expect(updateSlide).toHaveBeenCalledTimes(0);
     expect(updateSpeakerNote).toHaveBeenCalledTimes(1);
     expect(store.getSnapshot().slides.slide?.data).toBe(before);
-
-    store.setSlideData("slide", { ...classic, body: "Changed" }, null, true, "", null);
-    expect(store.getSnapshot().slides.slide?.contentReview).toBeUndefined();
-    await store.flushAll();
-    expect(updateSlide).toHaveBeenCalledTimes(1);
-    expect(updateSlide.mock.calls[0]?.[0].data).toEqual({ ...classic, body: "Changed" });
     unsubscribe();
   });
 
-  it("keeps voluntary legacy conversion available when review has no canonical candidate", async () => {
+  it("keeps an image-layout review source and alias without a candidate or opening write", async () => {
     const classic: ContentSlideData = {
       type: "content",
       title: "Classic",
@@ -188,19 +178,15 @@ describe("canonical content draft persistence", () => {
     expect(input.contentReview).toMatchObject({
       reason: "image-layout",
       normalizationBlocked: false,
+      sourceData: classic,
+      sourceImageId: "media-1",
     });
+    expect(input.contentReview?.candidateData).toBeUndefined();
     const { store, updateSlide } = setup(input);
-    const converted = convertLegacyContentToGraphic(classic, "media-1", "text-image", {
-      createId: (role) => role,
-    });
-
-    store.setSlideData("slide", converted.data, null, true, "", converted.imageId);
-    expect(store.getSnapshot().slides.slide?.contentReview).toBeUndefined();
     await store.flushAll();
-    expect(updateSlide).toHaveBeenCalledTimes(1);
-    expect(updateSlide.mock.calls[0]?.[0].data).toMatchObject({
-      graphic: { schemaVersion: 1 },
-    });
-    expect(updateSlide.mock.calls[0]?.[0].imageId).toBe("media-1");
+    expect(updateSlide).toHaveBeenCalledTimes(0);
+    const draft = store.getSnapshot().slides.slide;
+    if (!draft) throw new Error("Missing review draft");
+    expect(structuralContentSource(draft)).toEqual({ data: classic, imageId: "media-1" });
   });
 });

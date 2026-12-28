@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
 import {
-  addLegacyGraphicSlide,
+  addGraphicSlide,
+  createDeckWithGraphicSlide,
   createDeckWithSlide,
   registerHost,
   startSession,
@@ -56,19 +57,12 @@ function waitForSave(host: Page) {
   return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
 }
 
-async function convertToTextImage(host: Page, title: string): Promise<void> {
-  await createDeckWithSlide(host, "content", title, { legacyContent: true });
-  await expect(host.getByRole("dialog")).toHaveCount(0);
-  const titled = waitForSave(host);
-  await host.getByRole("main").getByRole("textbox", { name: "Title", exact: true }).fill("Acceptance graphic title");
-  await titled;
-  const bodied = waitForSave(host);
-  await host.getByRole("textbox", { name: "Body", exact: true }).fill("Acceptance body é和 😀");
-  await bodied;
-  await host.locator("[data-convert-graphic]").click();
-  const converted = waitForSave(host);
-  await host.locator("[data-graphic-preset='text-image']").click();
-  await converted;
+async function createTextImage(host: Page, title: string): Promise<void> {
+  await createDeckWithGraphicSlide(host, "text-image", title, {
+    title: "Acceptance graphic title",
+    text: "Acceptance body é和 😀",
+    imageAlt: "Acceptance graphic title",
+  });
   await host.locator("[data-gesture-id^='image-']").click();
 }
 
@@ -85,7 +79,7 @@ async function importPhoto(host: Page): Promise<void> {
 }
 
 async function createImportedGraphic(host: Page, title: string): Promise<void> {
-  await convertToTextImage(host, title);
+  await createTextImage(host, title);
   await importPhoto(host);
   const noted = host.waitForResponse((response) => response.url().includes("decks.updateSpeakerNote") && response.ok());
   await host.locator("#speaker-note").fill(PRIVATE_NOTE);
@@ -93,7 +87,7 @@ async function createImportedGraphic(host: Page, title: string): Promise<void> {
 }
 
 async function addGraphic(host: Page, preset: "title" | "quote"): Promise<void> {
-  await addLegacyGraphicSlide(host, preset);
+  await addGraphicSlide(host, preset);
 }
 
 async function editGraphicText(host: Page, prefix: "title" | "quote", value: string): Promise<void> {
