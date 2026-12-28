@@ -79,6 +79,7 @@ An empty database reports `GO` with zero counts. Any inventory exception or conf
 Run the CLI safety tests without a database:
 
 ```bash
+pnpm --filter @slide-solution/web exec vitest run src/server/content-migration-verification.test.ts
 node --test scripts/content-migration-writer.test.mjs scripts/ci-workflow.test.mjs
 ```
 
@@ -92,7 +93,7 @@ CONTENT_MIGRATION_DATABASE_CONFIRMATION=slide_solution_content_migration \
 node --import tsx scripts/smoke-content-migration.mjs
 ```
 
-Drop the dedicated database afterward. Never set `CONTENT_MIGRATION_DISPOSABLE=true` for a production or shared database. The smoke proves blocked and wrong-database refusal, cursor resume, idempotent replay, relation creation, and preservation of notes, positions, deck data, and frozen snapshots. It reads no media bytes and performs no backup or restore. CI creates, migrates, and drops a dedicated `slide_solution_content_migration` database in the same step, with an EXIT trap for cleanup. Operational apply and rollback requirements are owned by [Content graphic integration](content-graphic-integration.md#bounded-migration-execution) and [Media storage](media-storage.md).
+Drop the dedicated database afterward. Never set `CONTENT_MIGRATION_DISPOSABLE=true` for a production or shared database. The smoke proves blocked and wrong-database refusal, cursor resume, idempotent replay, relation creation, and preservation of notes, positions, deck data, and frozen snapshots. Two decks share one synthetic media row: one slide migrates from V1 while an existing V2 slide in the other deck retains its pre-existing relation. Full owner snapshots are compared before apply and after replay with semantic SHA-256 fingerprints for normalized data, versions, aliases, durations, notes, positions, decks, relations, media metadata, import reservations, per-owner quotas, sessions, and frozen rows. The report exposes only counts and technical mismatch categories, never source values or hashes. The expected healthy result is two migrations, four current documents after replay, two slide relations, three unchanged frozen rows, and `GO`. The smoke reads no media bytes and performs no backup or restore. CI creates, migrates, and drops a dedicated `slide_solution_content_migration` database in the same step, with an EXIT trap for cleanup. Operational apply and rollback requirements are owned by [Content graphic integration](content-graphic-integration.md#bounded-migration-execution) and [Media storage](media-storage.md).
 
 ## Local outputs
 

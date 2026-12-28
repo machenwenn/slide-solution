@@ -35,13 +35,20 @@ test("content migration smoke resolves monorepo imports before its disposable gu
 test("content migration fixtures preserve prefixed IDs and ready readings", () => {
   const source = [
     'import assert from "node:assert/strict";',
-    'import { mediaV1, titleV1, titleV2 } from "./scripts/content-migration-fixtures.mjs";',
+    'import { mediaV1, mediaV2, titleV1, titleV2 } from "./scripts/content-migration-fixtures.mjs";',
     'import { readContentSlide } from "./packages/shared/src/index.ts";',
     'const media = mediaV1("media-test", "media-1");',
     'const image = Object.values(media.graphic.elements).find((element) => element.role === "image");',
     'assert.equal(image.id, "media-test-image");',
     'assert.equal(image.assetId, "media-1");',
     'assert.equal(readContentSlide({ slideId: "media", data: media, imageId: "media-1" }).status, "ready");',
+    'const shared = mediaV2("shared-test", "media-1");',
+    'const sharedImage = Object.values(shared.graphic.elements).find((element) => element.role === "image");',
+    'assert.equal(sharedImage.id, "shared-test-image");',
+    'assert.equal(sharedImage.assetId, "media-1");',
+    'const sharedReading = readContentSlide({ slideId: "shared", data: shared, imageId: null });',
+    'assert.equal(sharedReading.status, "ready");',
+    'assert.equal(sharedReading.source, "v2");',
     'assert.equal(readContentSlide({ slideId: "v1", data: titleV1("title-test"), imageId: null }).status, "ready");',
     'assert.equal(readContentSlide({ slideId: "v2", data: titleV2("current-test"), imageId: null }).status, "ready");',
   ].join("\n");

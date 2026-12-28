@@ -27,3 +27,9 @@ export function mediaV1(prefix, assetId) {
     elements: { ...preset.elements, [image.id]: { ...image, assetId } },
   }));
 }
+
+export function mediaV2(prefix, assetId) {
+  const graphic = mediaV1(prefix, assetId).graphic;
+  if (graphic?.schemaVersion !== 1) throw new Error("Missing synthetic V1 graphic");
+  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(graphic));
+}
