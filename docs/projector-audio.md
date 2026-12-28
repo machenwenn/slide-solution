@@ -57,7 +57,7 @@ At the recorded implementation SHA:
 - `pnpm lint` — passed.
 - `pnpm build` — passed.
 - All five production URLs returned HTTP 200 with `audio/wav` from a loopback production server.
-- `E2E_BASE_URL=http://127.0.0.1:3001 E2E_NO_WEBSERVER=1 pnpm exec playwright test e2e/session/projector-audio.spec.ts --project=chromium` — 5 tests passed against the production build.
+- `E2E_BASE_URL=http://127.0.0.1:3001 E2E_NO_WEBSERVER=1 pnpm exec playwright test e2e/projection/projector-audio.spec.ts --project=chromium` — 5 tests passed against the production build.
 - `E2E_BASE_URL=http://127.0.0.1:3001 E2E_NO_WEBSERVER=1 pnpm e2e` — all 102 Playwright tests passed against the production build, including mobile and visual suites.
 
 These counts are historical, not current totals; see [CI reliability](ci.md) for the current baseline.
