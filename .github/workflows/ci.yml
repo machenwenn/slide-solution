@@ -195,7 +195,6 @@ jobs:
       NEXT_PUBLIC_APP_URL: http://localhost:3001
       NEXT_PUBLIC_APP_NAME: Slide Solution CI
       PORT: "3001"
-      CONTENT_WRITES_ENABLED: "true"
       MEDIA_API_ENABLED: "true"
       MEDIA_STORAGE_PERSISTENT: "true"
       MEDIA_STORAGE_DIR: /tmp/slide-solution-integration-media
@@ -317,7 +316,6 @@ jobs:
       E2E_NO_WEBSERVER: "1"
       # Test-only budget: unique fixtures must not share the production limit.
       AUTH_RATE_LIMIT_MAX: "1000"
-      CONTENT_WRITES_ENABLED: "true"
       MEDIA_API_ENABLED: "true"
       MEDIA_STORAGE_PERSISTENT: "true"
       MEDIA_STORAGE_DIR: /tmp/slide-solution-e2e-media-${{ matrix.shard }}

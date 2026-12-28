@@ -29,14 +29,17 @@ async function expectCode(promise, code, message) {
   throw new Error(`Expected ${code}: ${message}`);
 }
 
-function v2WithImages(additional) {
+function v2WithImages(baseAssetId, additional) {
   const base = contentGraphic.createGraphicV2("text-image", {
     labels: { title: "Frozen title", text: "Frozen body", imageAlt: "Frozen image" },
     createId: (role) => role,
   });
   const image = base.elements.image;
   if (image?.kind !== "image") throw new Error("Missing image");
-  const elements = { ...base.elements };
+  const elements = {
+    ...base.elements,
+    image: { ...image, assetId: baseAssetId },
+  };
   const elementOrder = [...base.elementOrder];
   const readingOrder = [...base.readingOrder];
   additional.forEach(([id, assetId], index) => {
@@ -77,7 +80,6 @@ async function main() {
   process.env.MEDIA_STORAGE_DIR = directory;
   process.env.MEDIA_API_ENABLED = "true";
   process.env.MEDIA_STORAGE_PERSISTENT = "true";
-  process.env.CONTENT_WRITES_ENABLED = "true";
   const prisma = new PrismaClient({ log: [{ emit: "event", level: "query" }] });
   globalThis.prisma = prisma;
   const second = new PrismaClient();
@@ -143,7 +145,7 @@ async function main() {
     const y = await createMedia(owner.id, "y", deck.id);
     const z = await createMedia(owner.id, "z", deck.id);
     const foreign = await createMedia(other.id, "foreign");
-    const v2 = v2WithImages([
+    const v2 = v2WithImages(x.row.id, [
       ["b", x.row.id],
       ["c", y.row.id],
       ["empty-zone", null],
