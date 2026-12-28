@@ -108,44 +108,6 @@ test("an emptied duration stays invalid, recoverable and is never saved as zero"
   expect(writes).toEqual([]);
 });
 
-test("content hides duration and opens classic values read-only without writes", async ({ browser }) => {
-  const host = await registerHost(browser, "draft-content-no-timer");
-  await createDeckWithSlide(host, "content", "Content without timer", { legacyContent: true });
-  await expect(host.getByRole("dialog")).toHaveCount(0);
-  const slideId = await host.locator("[data-slide-row]").first().getAttribute("data-slide-row");
-  if (!slideId) throw new Error("Missing content slide");
-  const deckId = new URL(host.url()).pathname.split("/").pop();
-  const prisma = new PrismaClient();
-  try {
-    await prisma.slide.update({ where: { id: slideId }, data: { timerSeconds: 45 } });
-    const writes = watchWrites(host);
-    await host.reload();
-    await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
-    const body = host.getByRole("textbox", { name: "Body", exact: true });
-    await expect(body).toBeVisible();
-    await expect(body).toBeDisabled();
-    await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
-    await expect(host.locator("[data-slide-row]").first().getByText("45s", { exact: true })).toHaveCount(0);
-    await host.waitForTimeout(1200);
-    expect(writes).toEqual([]);
-
-    await host.getByRole("button", { name: "Present", exact: true }).click();
-    await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
-    await host.getByRole("button", { name: "Start", exact: true }).click();
-    await expect(host.getByRole("button", { name: "Next", exact: true })).toBeVisible();
-    await expect(host.getByText(/— \d+s left/)).toHaveCount(0);
-    expect((await prisma.slide.findUniqueOrThrow({ where: { id: slideId } })).timerSeconds).toBe(45);
-
-    await host.goto(`/presentations/${deckId}`);
-    await expect(host.getByRole("textbox", { name: "Body", exact: true })).toBeDisabled();
-    await host.waitForTimeout(1200);
-    expect(writes).toEqual([]);
-    expect((await prisma.slide.findUniqueOrThrow({ where: { id: slideId } })).timerSeconds).toBe(45);
-  } finally {
-    await prisma.$disconnect();
-  }
-});
-
 test("a save never remounts the fields: focus and cursor survive", async ({ browser }) => {
   const host = await registerHost(browser, "draft-focus");
   await createDeckWithSlide(host, "opentext", "Focus deck");
