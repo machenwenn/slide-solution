@@ -154,9 +154,12 @@ pnpm exec tsx scripts/smoke-media.mjs
 pnpm exec tsx scripts/inspect-media-inventory.mjs
 node --import tsx scripts/smoke-graphic-v2-media.mjs
 node --import tsx scripts/inspect-graphic-media.mjs
+pnpm exec tsx scripts/inspect-content-migration.mjs
 find "$MEDIA_STORAGE_DIR" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
 ```
 
 Each smoke command requires a migrated test database, creates its own temporary storage directory, and removes its test rows and files. Neither enables the HTTP routes. Use the orphan SQL and concordance reports for read-only reconciliation; no automatic purge or physical deletion command is provided.
+
+The Content migration writer smoke is deliberately separate from these routine controls. It requires `CONTENT_MIGRATION_DISPOSABLE=true` and an exact `CONTENT_MIGRATION_DATABASE_CONFIRMATION`, uses synthetic metadata without reading media bytes, and removes its rows afterward. Any real apply or rollback remains a separately approved coordinated operation using the same backup ID for PostgreSQL and the exact media files; CI is not evidence for that backup or restore.
 
 See [Testing and evidence](testing.md) for empty-database, historical-fixture, migration-drift, persistent-read, and V2 frozen-relation reproduction steps. [Acceptance coverage](acceptance.md) indexes the executed image-library, coordinated-restore, cardinal, history, session-isolation, and browser evidence with its limits. [Performance references](performance.md) keeps the compact library and normalization measurements; new raw outputs belong in CI artifacts.

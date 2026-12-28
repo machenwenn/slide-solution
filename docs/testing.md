@@ -74,6 +74,25 @@ pnpm exec tsx scripts/inspect-content-migration.mjs --dry-run
 
 An empty database reports `GO` with zero counts. Any inventory exception or conflict reports `NO-GO` and exits with status 2. The command has no apply or write mode, prints no user content or private media locator, and must never be pointed at production. CI runs this PostgreSQL check on an empty migrated database; synthetic fixtures own the non-empty classification evidence. See [Content graphic integration](content-graphic-integration.md#read-only-migration-inventory) for the report contract and its limits.
 
+## Bounded migration writer reproduction
+
+Run the CLI safety tests without a database:
+
+```bash
+node --test scripts/content-migration-writer.test.mjs scripts/ci-workflow.test.mjs
+```
+
+The writer smoke requires an explicitly disposable, empty, migrated PostgreSQL database. Its confirmation must equal `current_database()`; the command creates and removes synthetic owner, deck, slide, media, and frozen-session rows, then exercises the real apply CLI in bounded batches:
+
+```bash
+pnpm exec prisma migrate deploy
+CONTENT_MIGRATION_DISPOSABLE=true \
+CONTENT_MIGRATION_DATABASE_CONFIRMATION=slide_solution \
+node --import tsx scripts/smoke-content-migration.mjs
+```
+
+Never set `CONTENT_MIGRATION_DISPOSABLE=true` for a production or shared database. The smoke proves blocked and wrong-database refusal, cursor resume, idempotent replay, relation creation, and preservation of notes, positions, deck data, and frozen snapshots. It reads no media bytes and performs no backup or restore. CI runs it only in its disposable integration database. Operational apply and rollback requirements are owned by [Content graphic integration](content-graphic-integration.md#bounded-migration-execution) and [Media storage](media-storage.md).
+
 ## Local outputs
 
 Generated evidence stays out of Git:

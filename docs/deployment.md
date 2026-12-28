@@ -100,6 +100,8 @@ Media writes are a distinct capability. Media imports, Graphic V1 writes, and mu
 
 Activation is operations-owned and requires verification of the real VM configuration; CI activation is not evidence for the VPS. Back up the service environment, set `CONTENT_WRITES_ENABLED=true` before restarting the new artifact, then verify the reported Content capability and a text-only write with media intentionally unavailable. Activate media separately only after its persistent volume and migrations have been proved.
 
+The offline Content migration writer is independent of `CONTENT_WRITES_ENABLED` and remains refused unless `CONTENT_MIGRATION_APPLY_ENABLED=true` is combined with the CLI apply flag, a backup attestation, and an exact database-name confirmation. These controls do not replace separate operations approval or a tested coordinated database-plus-files restore. CI proves only synthetic behavior in a disposable database, never the VPS backup or configuration. See [Content graphic integration](content-graphic-integration.md#bounded-migration-execution) for batch, resume, conflict, and rollback contracts before any authorized execution.
+
 For application rollback, first disable Content writes with the new artifact and restart it in read-only mode. Before starting a previous artifact, apply that artifact's own documented read-only environment; never roll back to an instance whose legacy write controls remain active. Retain additive migrations, media relations, frozen sessions, and current readers. Do not strip graphic data or restore a parser that discards unknown fields.
 
 ## 3. nginx + TLS
