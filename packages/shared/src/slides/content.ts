@@ -264,19 +264,17 @@ export function contentMediaConcordanceError(
     : `Graphic image assetId ${String(expected)} does not match Slide.imageId ${String(imageId)}`;
 }
 
-export const contentDefinition: SlideTypeDefinition<
-  ContentSlideData,
-  ContentPlayerPayload,
-  ContentAggregate
-> = {
+export const contentReadingDefinition = {
   type: "content",
   category: "content",
   dataSchema: contentSlideDataObject,
   playerPayloadSchema: null,
   aggregate: () => aggregateContent(),
-  defaultData: () => ({ type: "content", title: "", body: "" }),
   answerPolicy: "none",
   liveResults: false,
   revealOnAdvance: false,
   revealsAnswer: false,
-};
+} satisfies Omit<
+  SlideTypeDefinition<ContentSlideData, ContentPlayerPayload, ContentAggregate>,
+  "defaultData"
+>;

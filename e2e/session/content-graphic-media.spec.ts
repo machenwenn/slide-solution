@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { createDeckWithSlide, registerHost } from "../support/test-utils";
+import { addLegacyGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png";
 const PHOTO_B = "e2e/visual/visual.spec.ts-snapshots/register-phone-chromium-linux.png";
@@ -44,13 +44,7 @@ async function readDeck(host: Page, deckId = new URL(host.url()).pathname.split(
 }
 
 async function addTextImage(host: Page): Promise<void> {
-  await host.getByRole("button", { name: "Add slide", exact: true }).click();
-  const dialog = host.getByRole("dialog");
-  await dialog.locator("[data-graphic-models]").click();
-  const created = host.waitForResponse((response) => response.url().includes("decks.addSlide") && response.ok());
-  await dialog.locator("[data-graphic-preset='text-image']").click();
-  await created;
-  await expect(dialog).toHaveCount(0);
+  await addLegacyGraphicSlide(host, "text-image");
   await host.locator("[data-gesture-id^='image-']").click();
   await expect(host.locator("[data-import-image]")).toBeVisible();
 }
@@ -132,7 +126,7 @@ async function continueUnlessPost(route: Route): Promise<boolean> {
 
 test("real import, alt, fit, centered replacement and reload preserve media identity", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-media-real");
-  await createDeckWithSlide(host, "content", "Graphic real media");
+  await createDeckWithSlide(host, "content", "Graphic real media", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
   await importPhoto(host, PHOTO_A);
@@ -172,7 +166,7 @@ test("real import, alt, fit, centered replacement and reload preserve media iden
 
 test("localized import failure preserves the target and retry succeeds", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-media-retry");
-  await createDeckWithSlide(host, "content", "Graphic media retry");
+  await createDeckWithSlide(host, "content", "Graphic media retry", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
   let attempts = 0;
@@ -205,7 +199,7 @@ test("localized import failure preserves the target and retry succeeds", async (
 
 test("cancel keeps the previous image and ignores the late replacement", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-media-cancel");
-  await createDeckWithSlide(host, "content", "Graphic media cancel");
+  await createDeckWithSlide(host, "content", "Graphic media cancel", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
   await importPhoto(host, PHOTO_A);
@@ -235,7 +229,7 @@ test("cancel keeps the previous image and ignores the late replacement", async (
 
 test("double file and slide change after cancellation prevent late associations", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-media-generation");
-  await createDeckWithSlide(host, "content", "Graphic media generation");
+  await createDeckWithSlide(host, "content", "Graphic media generation", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
   let releaseFirst = () => undefined;
@@ -288,7 +282,7 @@ test("double file and slide change after cancellation prevent late associations"
 
 test("association and replacement undo restore exact media and legacy focal snapshots", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-media-snapshots");
-  await createDeckWithSlide(host, "content", "Graphic media snapshots");
+  await createDeckWithSlide(host, "content", "Graphic media snapshots", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
   await importPhoto(host, PHOTO_A);
@@ -336,7 +330,7 @@ test("association and replacement undo restore exact media and legacy focal snap
 
 test("remove image is atomic, reversible, retained, and launchable while empty", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-media-remove");
-  await createDeckWithSlide(host, "content", "Graphic media removal");
+  await createDeckWithSlide(host, "content", "Graphic media removal", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
   await importPhoto(host, PHOTO_A);
@@ -385,7 +379,7 @@ test("remove image is atomic, reversible, retained, and launchable while empty",
 
 test("another owner cannot associate the first owner's media", async ({ browser }) => {
   const owner = await registerHost(browser, "graphic-media-owner");
-  await createDeckWithSlide(owner, "content", "Owner media");
+  await createDeckWithSlide(owner, "content", "Owner media", { legacyContent: true });
   await expect(owner.getByRole("dialog")).toHaveCount(0);
   await addTextImage(owner);
   await importPhoto(owner, PHOTO_A);
@@ -406,7 +400,7 @@ test("another owner cannot associate the first owner's media", async ({ browser 
   } finally {
     await anonymous.close();
   }
-  await createDeckWithSlide(other, "content", "Other media");
+  await createDeckWithSlide(other, "content", "Other media", { legacyContent: true });
   await expect(other.getByRole("dialog")).toHaveCount(0);
   await addTextImage(other);
   const otherDeck = await readDeck(other);
@@ -448,7 +442,7 @@ test("another owner cannot associate the first owner's media", async ({ browser 
 
 test("present waits for the accepted association save and launches its image", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-media-present");
-  await createDeckWithSlide(host, "content", "Graphic media present");
+  await createDeckWithSlide(host, "content", "Graphic media present", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
   const deckId = (await readDeck(host)).id;
@@ -476,7 +470,7 @@ test("present waits for the accepted association save and launches its image", a
 
 test("cancelling before target deletion prevents a late association", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-media-delete");
-  await createDeckWithSlide(host, "content", "Graphic media delete");
+  await createDeckWithSlide(host, "content", "Graphic media delete", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
   const deckId = (await readDeck(host)).id;
@@ -510,7 +504,7 @@ test("cancelling before target deletion prevents a late association", async ({ b
 
 test("back waits for the accepted association save and preserves it", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-media-back");
-  await createDeckWithSlide(host, "content", "Graphic media back");
+  await createDeckWithSlide(host, "content", "Graphic media back", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
   const deckId = (await readDeck(host)).id;

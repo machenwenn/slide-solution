@@ -178,6 +178,7 @@ async function main() {
     const classic = await decks.addSlide({
       id: deck.id,
       type: "content",
+      data: { type: "content", title: "", body: "" },
       structureVersion: 1,
       operationKey: randomUUID(),
     });

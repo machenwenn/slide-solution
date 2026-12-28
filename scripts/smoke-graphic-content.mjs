@@ -206,6 +206,7 @@ async function main() {
   result = await trpc("decks.addSlide", {
     id: deckId,
     type: "content",
+    data: { type: "content", title: "", body: "" },
     structureVersion: deck.structureVersion,
     operationKey: randomUUID(),
   }, cookie);

@@ -1,25 +1,21 @@
 import { z } from "zod";
-import { correctOrderDefinition, correctOrderSlideDataObject } from "./correctorder";
-
-import { matchPairsDefinition, matchPairsSlideDataObject } from "./matchpairs";
-
-import { leaderboardDefinition, leaderboardSlideDataObject } from "./leaderboard";
+import { correctOrderSlideDataObject } from "./correctorder";
+import { matchPairsSlideDataObject } from "./matchpairs";
+import { leaderboardSlideDataObject } from "./leaderboard";
 import {
-  contentDefinition,
   contentSlideDataObject,
   currentGraphicDocument,
   deriveContentLegacyFields,
 } from "./content";
-import { openTextDefinition, openTextSlideDataObject } from "./opentext";
-
-import { shortAnswerDefinition, shortAnswerSlideDataObject } from "./shortanswer";
-
-import { trueFalseDefinition, trueFalseSlideDataObject } from "./truefalse";
-import { pollDefinition, pollSlideDataObject } from "./poll";
-import { correctIndexesOf, pickAnswerDefinition, pickAnswerSlideDataObject } from "./pickanswer";
-import { spinnerDefinition, spinnerSlideDataObject } from "./spinner";
-import type { SlideCategory, SlideTypeDefinition } from "./types";
-import { wordCloudDefinition, wordCloudSlideDataObject } from "./wordcloud";
+import { openTextSlideDataObject } from "./opentext";
+import { shortAnswerSlideDataObject } from "./shortanswer";
+import { trueFalseSlideDataObject } from "./truefalse";
+import { pollSlideDataObject } from "./poll";
+import { correctIndexesOf, pickAnswerSlideDataObject } from "./pickanswer";
+import { spinnerSlideDataObject } from "./spinner";
+import type { SlideCategory } from "./types";
+import { wordCloudSlideDataObject } from "./wordcloud";
+import { getReadingSlideDefinition } from "./reading";
 import type { CorrectOrderAggregate } from "./correctorder";
 
 import type { MatchPairsAggregate } from "./matchpairs";
@@ -124,21 +120,6 @@ export function parseSlideData(input: unknown): SlideData {
   return slideDataSchema.parse(input);
 }
 
-export const slideDefinitions = {
-  pickanswer: pickAnswerDefinition,
-  leaderboard: leaderboardDefinition,
-  content: contentDefinition,
-  poll: pollDefinition,
-  wordcloud: wordCloudDefinition,
-  opentext: openTextDefinition,
-  spinner: spinnerDefinition,
-  truefalse: trueFalseDefinition,
-  shortanswer: shortAnswerDefinition,
-  correctorder: correctOrderDefinition,
-  matchpairs: matchPairsDefinition,
-} as const;
-export type SlideDefinition = (typeof slideDefinitions)[keyof typeof slideDefinitions];
-
 export type SlideAggregate =
   | LeaderboardAggregate
   | PickAnswerAggregate
@@ -152,22 +133,9 @@ export type SlideAggregate =
   | CorrectOrderAggregate
   | MatchPairsAggregate;
 
-/**
- * Looks up the declarative definition of a slide type by name.
- * Returns undefined for unknown types (parseSlideData already rejects them
- * when a room loads, so callers can treat undefined as unreachable).
- */
-export function getSlideDefinition(
-  type: string,
-): SlideTypeDefinition<SlideData, unknown, SlideAggregate> | undefined {
-  return (slideDefinitions as Record<string, SlideTypeDefinition<SlideData, unknown, SlideAggregate>>)[
-    type
-  ];
-}
-
 /** Deck-editor group of a slide type ("quiz" | "content" | "interactive"). */
 export function slideCategory(type: string): SlideCategory | undefined {
-  return getSlideDefinition(type)?.category;
+  return getReadingSlideDefinition(type)?.category;
 }
 
 /**
@@ -210,7 +178,29 @@ export function slideHeadingTitle(data: unknown, fallback: string): string {
 export * from "./types";
 export * from "./leaderboard";
 export * from "./pickanswer";
-export * from "./content";
+export {
+  GRAPHIC_FUTURE_SCHEMA_VERSION_MAX,
+  futureGraphicContentSchema,
+  contentGraphicFieldSchema,
+  contentSlideDataObject,
+  aggregateContent,
+  currentGraphic,
+  currentGraphicDocument,
+  deriveContentLegacyFields,
+  contentDataFromGraphic,
+  convertLegacyContentToGraphic,
+  contentLaunchError,
+  graphicAssetId,
+  contentMediaConcordanceError,
+} from "./content";
+export type {
+  GraphicJsonValue,
+  ContentSlideData,
+  ContentPlayerPayload,
+  ContentAggregate,
+  ConvertLegacyContentOptions,
+} from "./content";
+export * from "./reading";
 export * from "./content-reading";
 export * from "./poll";
 export * from "./wordcloud";

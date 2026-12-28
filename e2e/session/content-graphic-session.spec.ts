@@ -87,7 +87,7 @@ function waitForSave(host: Page) {
 }
 
 async function convertToTextImage(host: Page, title: string): Promise<void> {
-  await createDeckWithSlide(host, "content", title);
+  await createDeckWithSlide(host, "content", title, { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   const titled = waitForSave(host);
   await host.getByRole("main").getByRole("textbox", { name: "Title", exact: true }).fill("Remaining graphic title");

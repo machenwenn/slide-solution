@@ -12,6 +12,7 @@ import {
   assertGraphicLaunchReady,
   assertGraphicTransitionWritable,
   contentGraphicV2WritesEnabled,
+  contentWritesEnabled,
   graphicWritesEnabled,
 } from "./graphic-writes";
 
@@ -30,6 +31,9 @@ const textImageWithMedia = convertLegacyContentToGraphic(legacy, "media-1", "tex
 }).data;
 const future = { ...current, graphic: { schemaVersion: 3, future: true } } as SlideData;
 const version2 = contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(graphic)) as SlideData;
+const version2WithMedia = contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(
+  contentGraphic.validateGraphic(textImageWithMedia.graphic),
+)) as SlideData;
 const version2Environment = {
   NODE_ENV: "test" as const,
   GRAPHIC_WRITES_ENABLED: "true",
@@ -77,7 +81,8 @@ describe("graphic write activation", () => {
   it("keeps legacy writes available while graphic writes are disabled", () => {
     expect(() => assertGraphicDataWritable(legacy, false)).not.toThrow();
     expect(errorCode(() => assertGraphicDataWritable(current, false))).toBe("FORBIDDEN");
-    expect(() => assertGraphicDataWritable(current, true)).not.toThrow();
+    expect(errorCode(() => assertGraphicDataWritable(current, true, undefined, false))).toBe("FORBIDDEN");
+    expect(() => assertGraphicDataWritable(current, true, undefined, true)).not.toThrow();
   });
 
   it("never rewrites a future graphic or strips an existing graphic", () => {
@@ -89,7 +94,7 @@ describe("graphic write activation", () => {
 
   it("allows only an explicit activated conversion undo to restore legacy content", () => {
     expect(errorCode(() => assertGraphicTransitionWritable(current, legacy, true))).toBe("BAD_REQUEST");
-    expect(() => assertGraphicTransitionWritable(current, legacy, true, true)).not.toThrow();
+    expect(() => assertGraphicTransitionWritable(current, legacy, true, true, undefined, true)).not.toThrow();
     expect(errorCode(() => assertGraphicTransitionWritable(current, legacy, false, true))).toBe("FORBIDDEN");
     expect(errorCode(() => assertGraphicTransitionWritable(future, legacy, true, true))).toBe("BAD_REQUEST");
   });
@@ -108,7 +113,9 @@ describe("graphic write activation", () => {
     expect(errorCode(() => assertGraphicLaunchReady(future, null))).toBe("BAD_REQUEST");
   });
 
-  it("keeps V2 writes closed unless every prerequisite is explicitly enabled", () => {
+  it("separates V2 content writes from media activation", () => {
+    expect(contentWritesEnabled({ NODE_ENV: "test", GRAPHIC_WRITES_ENABLED: "true" })).toBe(true);
+    expect(contentWritesEnabled({ NODE_ENV: "test" })).toBe(false);
     expect(contentGraphicV2WritesEnabled(version2Environment)).toBe(true);
     expect(contentGraphicV2WritesEnabled({
       ...version2Environment,
@@ -117,15 +124,25 @@ describe("graphic write activation", () => {
     expect(contentGraphicV2WritesEnabled({
       ...version2Environment,
       MEDIA_STORAGE_PERSISTENT: "false",
+    })).toBe(true);
+    expect(graphicWritesEnabled({
+      ...version2Environment,
+      MEDIA_STORAGE_PERSISTENT: "false",
     })).toBe(false);
     expect(errorCode(() => assertGraphicDataWritable(version2, true, false))).toBe("FORBIDDEN");
-    expect(() => assertGraphicDataWritable(version2, true, true)).not.toThrow();
+    expect(() => assertGraphicDataWritable(version2, true, true, false)).not.toThrow();
+  });
+
+  it("keeps media references behind media capability and ownership checks", () => {
+    expect(errorCode(() => assertGraphicDataWritable(version2WithMedia, true, true, false))).toBe("FORBIDDEN");
+    expect(() => assertGraphicDataWritable(version2WithMedia, true, true, true)).not.toThrow();
+    expect(() => assertGraphicDataWritable(version2, true, true, false)).not.toThrow();
   });
 
   it("keeps V2 writes closed while allowing compatible reading and explicit conversion undo", () => {
     expect(errorCode(() => assertGraphicTransitionWritable(version2, version2, true, false, false))).toBe("FORBIDDEN");
     expect(errorCode(() => assertGraphicTransitionWritable(version2, current, true, false, true))).toBe("BAD_REQUEST");
-    expect(() => assertGraphicTransitionWritable(version2, current, true, true, true)).not.toThrow();
+    expect(() => assertGraphicTransitionWritable(version2, current, true, true, true, true)).not.toThrow();
     expect(errorCode(() => assertGraphicTransitionWritable(version2, current, true, true, false))).toBe("FORBIDDEN");
     expect(errorCode(() => assertGraphicTransitionWritable(version2, legacy, true, true, true))).toBe("BAD_REQUEST");
     expect(() => assertGraphicLaunchReadable(version2)).not.toThrow();

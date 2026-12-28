@@ -92,6 +92,7 @@ function DeckEditorInner({
   const { store, snapshot, history } = useDeckDraft();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [contentFocusSlideId, setContentFocusSlideId] = useState<string | null>(null);
   const [showExitDialog, setShowExitDialog] = useState(false);
   // Responsive workspace: one active view below 900px, slides
   // drawer between 900 and 1199px, three columns from 1200px up.
@@ -196,9 +197,6 @@ function DeckEditorInner({
     trackStructural,
     onHistoryChange: forceHistoryRender,
     onSlideAdded: () => {
-      // A creation from the grid opens the new slide for editing; the
-      // existing flow is unchanged when the grid is not open.
-      if (!gridOpenRef.current) return;
       setGridOpen(false);
       setSlidesDrawerOpen(false);
       setMobileView((current) => (current === "slides" ? lastWorkViewRef.current : current));
@@ -221,8 +219,9 @@ function DeckEditorInner({
     "elementOrder" in selected.data.graphic && Array.isArray(selected.data.graphic.elementOrder)
     ? selected.data.graphic.elementOrder.flatMap((id) => typeof id === "string" ? [id] : [])
     : [];
-  const graphicWritesEnabled = serverDeck.graphicWritesEnabled &&
-    (selectedGraphicVersion !== 2 || serverDeck.graphicV2WritesEnabled);
+  const graphicWritesEnabled = selectedGraphicVersion === 2
+    ? serverDeck.graphicV2WritesEnabled
+    : serverDeck.graphicWritesEnabled;
   const {
     context: graphicEditorContext,
     selectedGraphicElementId,
@@ -663,6 +662,8 @@ function DeckEditorInner({
                       slide={selected}
                       position={slides.findIndex((s) => s.id === selected.id) + 1}
                       workspaceRef={stageWorkspaceRef}
+                      focusTitle={contentFocusSlideId === selected.id}
+                      onFocusTitleHandled={() => setContentFocusSlideId(null)}
                     />
                   </SlideStage>
                   {selectedGraphicElementId && (
@@ -787,8 +788,8 @@ function DeckEditorInner({
           dialogRef={addModalRef}
           addSlide={addSlide}
           id={id}
-          graphicWritesEnabled={serverDeck.graphicWritesEnabled}
           graphicV2WritesEnabled={serverDeck.graphicV2WritesEnabled}
+          onContentCreated={setContentFocusSlideId}
         />
       )}
       {showExitDialog && (

@@ -2,6 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
 import {
+  addLegacyGraphicSlide,
   createDeckWithSlide,
   registerHost,
   startSession,
@@ -56,7 +57,7 @@ function waitForSave(host: Page) {
 }
 
 async function convertToTextImage(host: Page, title: string): Promise<void> {
-  await createDeckWithSlide(host, "content", title);
+  await createDeckWithSlide(host, "content", title, { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   const titled = waitForSave(host);
   await host.getByRole("main").getByRole("textbox", { name: "Title", exact: true }).fill("Acceptance graphic title");
@@ -92,13 +93,7 @@ async function createImportedGraphic(host: Page, title: string): Promise<void> {
 }
 
 async function addGraphic(host: Page, preset: "title" | "quote"): Promise<void> {
-  await host.getByRole("button", { name: "Add slide", exact: true }).click();
-  const dialog = host.getByRole("dialog");
-  await dialog.locator("[data-graphic-models]").click();
-  const created = host.waitForResponse((response) => response.url().includes("decks.addSlide") && response.ok());
-  await dialog.locator(`[data-graphic-preset='${preset}']`).click();
-  await created;
-  await expect(dialog).toHaveCount(0);
+  await addLegacyGraphicSlide(host, preset);
 }
 
 async function editGraphicText(host: Page, prefix: "title" | "quote", value: string): Promise<void> {
@@ -323,7 +318,7 @@ test("HTTP and socket payloads preserve notes, storage paths and quiz solutions"
 test("classic and graphic content ignore legacy timers without question audio or automatic advance", async ({ browser }) => {
   test.setTimeout(120_000);
   const host = await registerHost(browser, "graphic-acceptance-content-timer");
-  await createDeckWithSlide(host, "content", "Content timer acceptance");
+  await createDeckWithSlide(host, "content", "Content timer acceptance", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
   await addGraphic(host, "title");

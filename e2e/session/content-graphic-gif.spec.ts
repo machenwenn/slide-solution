@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { animatedGif } from "../../apps/web/src/server/media/testing/gif-fixtures";
-import { createDeckWithSlide, registerHost, startSession } from "../support/test-utils";
+import { addLegacyGraphicSlide, createDeckWithSlide, registerHost, startSession } from "../support/test-utils";
 
 interface MediaDescriptor {
   assetId: string;
@@ -73,15 +73,9 @@ function waitForSave(host: Page) {
 }
 
 async function createGraphicDeck(host: Page): Promise<void> {
-  await createDeckWithSlide(host, "content", "Animated graphic GIF");
+  await createDeckWithSlide(host, "content", "Animated graphic GIF", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
-  await host.getByRole("button", { name: "Add slide", exact: true }).click();
-  const dialog = host.getByRole("dialog");
-  await dialog.locator("[data-graphic-models]").click();
-  const created = host.waitForResponse((response) => response.url().includes("decks.addSlide") && response.ok());
-  await dialog.locator("[data-graphic-preset='text-image']").click();
-  await created;
-  await expect(dialog).toHaveCount(0);
+  await addLegacyGraphicSlide(host, "text-image");
   await host.locator("[data-gesture-id^='image-']").click();
 }
 

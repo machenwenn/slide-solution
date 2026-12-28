@@ -5,10 +5,12 @@ import { createPortal } from "react-dom";
 import { contentGraphic, currentGraphicDocument, t } from "@slide-solution/shared";
 import { graphicRoleName, useGraphicEditor } from "@/lib/graphic-editor-context";
 import { useDeckDraft } from "@/lib/deck-draft-context";
-import { graphicElementText, patchGraphicRects } from "@/lib/graphic-editing";
+import { graphicElementText, patchGraphicRects, patchGraphicTextElement } from "@/lib/graphic-editing";
 import type { EditorSlide } from "@/components/slides/types";
 import { GraphicContentView } from "./GraphicContentView";
 import { GraphicGestureOverlay } from "./gestures/GraphicGestureOverlay";
+import { GraphicStageTextEditor } from "./GraphicStageTextEditor";
+import { GraphicEmptyInvitations } from "./GraphicEmptyInvitations";
 import type { GestureHandle, GestureRectangles, GestureRotations, GestureViewport } from "./gestures/types";
 import { useGraphicCommit } from "./useGraphicCommit";
 
@@ -44,10 +46,14 @@ export function GraphicEditorStage({
   deckId,
   slide,
   workspaceRef,
+  focusTitle = false,
+  onFocusTitleHandled,
 }: {
   deckId: string;
   slide: EditorSlide;
   workspaceRef?: RefObject<HTMLDivElement | null>;
+  focusTitle?: boolean;
+  onFocusTitleHandled?: () => void;
 }) {
   const { stageData, commit } = useGraphicCommit(deckId, slide);
   const editor = useGraphicEditor();
@@ -60,10 +66,12 @@ export function GraphicEditorStage({
   const viewportRef = useRef<HTMLDivElement>(null);
   const [temporaryRects, setTemporaryRects] = useState<GestureRectangles | null>(null);
   const [temporaryRotations, setTemporaryRotations] = useState<GestureRotations | null>(null);
+  const [stageEditingId, setStageEditingId] = useState<string | null>(null);
   const [geometry, setGeometry] = useState<OverlayGeometry | null>(null);
   const suspended = editor.suspended === true;
   const scopeId = `${deckId}:${slide.id}`;
   const selectionKey = editor.selectedElementIds.join("\u0000");
+  const handledFocusRef = useRef<string | null>(null);
 
   useEffect(() => {
     const latestGraphic = (): contentGraphic.GraphicContentDocument | null => {
@@ -113,8 +121,36 @@ export function GraphicEditorStage({
   useIsomorphicLayoutEffect(() => {
     setTemporaryRects(null);
     setTemporaryRotations(null);
+    setStageEditingId(null);
     setGeometry(null);
   }, [deckId, slide.id]);
+
+  useEffect(() => {
+    if (!focusTitle || !graphic || handledFocusRef.current === scopeId) return;
+    const desktop = window.matchMedia("(min-width: 900px)").matches;
+    const titleId = desktop && graphic.schemaVersion === 2
+      ? graphic.readingOrder.find((id) => {
+          const element = graphic.elements[id];
+          return element?.kind === "text" && element.role === "title";
+        })
+      : undefined;
+    if (!titleId) {
+      handledFocusRef.current = scopeId;
+      onFocusTitleHandled?.();
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      handledFocusRef.current = scopeId;
+      setStageEditingId(titleId);
+      editor.editElement(titleId, { openProperties: false });
+      onFocusTitleHandled?.();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editor, focusTitle, graphic, onFocusTitleHandled, scopeId]);
+
+  useEffect(() => {
+    if (!editor.editingElementId) setStageEditingId(null);
+  }, [editor.editingElementId]);
 
   useEffect(() => {
     // While a layer above the editor owns input, no hit target may stay
@@ -122,6 +158,7 @@ export function GraphicEditorStage({
     if (suspended) {
       setTemporaryRects(null);
       setTemporaryRotations(null);
+      setStageEditingId(null);
       setGeometry(null);
       return;
     }
@@ -282,38 +319,11 @@ export function GraphicEditorStage({
     sw: t("editor.graphic_handle_southwest"),
     w: t("editor.graphic_handle_west"),
   };
-  const selectedElement = editor.selectedElementIds.length === 1 && editor.primaryElementId
-    ? graphic.elements[editor.primaryElementId]
-    : undefined;
-  const emptyPlaceholder = geometry && selectedElement && (
-    selectedElement.kind === "text"
-      ? graphicElementText(selectedElement).trim().length === 0
-      : selectedElement.assetId === null
-  ) ? (() => {
-    const scale = geometry.viewport.content.width / contentGraphic.GRAPHIC_SURFACE_WIDTH;
-    const rect = selectedElement.rect;
-    const rotation = temporaryRotations?.[selectedElement.id] ?? (graphic.schemaVersion === 2
-      ? graphic.elements[selectedElement.id]?.rotation ?? 0
-      : 0);
-    return (
-      <div
-        data-graphic-empty-placeholder={selectedElement.id}
-        className="pointer-events-none fixed z-0 flex items-center justify-center overflow-hidden border border-primary bg-surface/90 p-2 text-center text-xs text-ink-muted"
-        style={{
-          left: geometry.viewport.content.x + rect.x * scale,
-          top: geometry.viewport.content.y + rect.y * scale,
-          width: rect.width * scale,
-          height: rect.height * scale,
-          transform: rotation ? `rotate(${rotation}deg)` : undefined,
-          transformOrigin: "center",
-        }}
-      >
-        {selectedElement.kind === "text"
-          ? t("editor.graphic_empty_text_hint")
-          : t("editor.graphic_empty_image_hint")}
-      </div>
-    );
-  })() : null;
+  const editingElement = editor.editingElementId ? graphic.elements[editor.editingElementId] : undefined;
+  const editingTextElement = graphic.schemaVersion === 2 && editingElement?.kind === "text" &&
+    stageEditingId === editingElement.id
+    ? editingElement
+    : null;
   // The geometry is only valid for the slide and viewport node it was
   // measured on; anything else keeps the portal closed.
   const overlay = geometry && geometry.slideId === scopeId && !suspended && typeof document !== "undefined" ? createPortal(
@@ -327,7 +337,70 @@ export function GraphicEditorStage({
         pointerEvents: "none",
       }}
     >
-      {emptyPlaceholder}
+      {editingTextElement ? (
+        <GraphicStageTextEditor
+          key={editingTextElement.id}
+          element={editingTextElement}
+          rect={temporaryRects?.[editingTextElement.id] ?? editingTextElement.rect}
+          rotation={temporaryRotations?.[editingTextElement.id] ?? (
+            "rotation" in editingTextElement && typeof editingTextElement.rotation === "number"
+              ? editingTextElement.rotation
+              : 0
+          )}
+          viewport={geometry.viewport}
+          background={graphic.background}
+          label={roleName(editingTextElement.id)}
+          onChange={(text) => {
+            commit(
+              patchGraphicTextElement(graphic, editingTextElement.id, { text }),
+              [`graphic:${editingTextElement.id}:text`],
+              false,
+            );
+          }}
+          onClose={() => {
+            setStageEditingId(null);
+            editor.editElement(null);
+          }}
+          onNavigate={(direction) => {
+            const order = graphic.schemaVersion === 2 ? graphic.readingOrder : graphic.elementOrder;
+            const index = order.indexOf(editingTextElement.id);
+            let targetIndex = index + direction;
+            while (targetIndex >= 0 && targetIndex < order.length && !graphic.elements[order[targetIndex] ?? ""]) {
+              targetIndex += direction;
+            }
+            const targetId = order[targetIndex];
+            if (!targetId) return false;
+            setStageEditingId(null);
+            editor.editElement(null);
+            editor.selectElement(targetId);
+            requestAnimationFrame(() => {
+              const target = Array.from(document.querySelectorAll<HTMLElement>("[data-gesture-id]"))
+                .find((element) => element.dataset.gestureId === targetId);
+              target?.focus();
+            });
+            return true;
+          }}
+        />
+      ) : null}
+      {editor.writesEnabled ? (
+        <GraphicEmptyInvitations
+          graphic={graphic}
+          viewport={geometry.viewport}
+          selectedElementIds={editor.selectedElementIds}
+          editingElementId={editor.editingElementId}
+          temporaryRects={temporaryRects ?? undefined}
+          temporaryRotations={temporaryRotations ?? undefined}
+          onActivate={(elementId, kind) => {
+            if (kind === "image") {
+              setStageEditingId(null);
+              editor.openImagePicker(elementId);
+            } else {
+              setStageEditingId(graphic.schemaVersion === 2 ? elementId : null);
+              editor.editElement(elementId, { openProperties: graphic.schemaVersion !== 2 });
+            }
+          }}
+        />
+      ) : null}
       <GraphicGestureOverlay
         items={items}
         selectedIds={editor.selectedElementIds}
@@ -356,8 +429,16 @@ export function GraphicEditorStage({
           setTemporaryRotations(null);
         }}
         onEditRequest={(elementId) => {
-          if (graphic.elements[elementId]?.kind === "image") editor.openImagePicker(elementId);
-          else editor.editElement(elementId);
+          const element = graphic.elements[elementId];
+          if (element?.kind === "image") {
+            setStageEditingId(null);
+            editor.openImagePicker(elementId);
+            return;
+          }
+          const stage = graphic.schemaVersion === 2 && element?.kind === "text" &&
+            graphicElementText(element).trim().length === 0;
+          setStageEditingId(stage ? elementId : null);
+          editor.editElement(elementId, { openProperties: !stage });
         }}
         onCommit={(gesture) => {
           setTemporaryRects(null);

@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { createDeckWithSlide, registerHost } from "../support/test-utils";
+import { addLegacyGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png";
 
@@ -77,13 +77,7 @@ async function readDeck(host: Page): Promise<DeckResponse> {
 }
 
 async function addTextImage(host: Page): Promise<void> {
-  await host.getByRole("button", { name: "Add slide", exact: true }).click();
-  const dialog = host.getByRole("dialog");
-  await dialog.locator("[data-graphic-models]").click();
-  const created = host.waitForResponse((response) => response.url().includes("decks.addSlide") && response.ok());
-  await dialog.locator("[data-graphic-preset='text-image']").click();
-  await created;
-  await expect(dialog).toHaveCount(0);
+  await addLegacyGraphicSlide(host, "text-image");
   await host.locator("[data-gesture-id^='image-']").click();
   await expect(host.locator("[data-import-image]")).toBeVisible();
 }
@@ -177,7 +171,7 @@ test("transparent pixels and contain bands reveal the real background without re
     await sharp(pixels, { raw: { width, height, channels: 4 } }).png().toFile(fixture);
 
     const host = await registerHost(browser, "graphic-alpha", { viewport: { width: 1440, height: 900 } });
-    await createDeckWithSlide(host, "content", "Graphic alpha");
+    await createDeckWithSlide(host, "content", "Graphic alpha", { legacyContent: true });
     await expect(host.getByRole("dialog")).toHaveCount(0);
     await addTextImage(host);
     await host.locator("[data-gesture-id^='text-']").dblclick();
@@ -275,7 +269,7 @@ test("transparent pixels and contain bands reveal the real background without re
 
 test("editor read states retry without losing media identity or creating saves", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-read-retry");
-  await createDeckWithSlide(host, "content", "Graphic read retry");
+  await createDeckWithSlide(host, "content", "Graphic read retry", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
   const empty = host.locator("[data-element-id^='image-'][data-media-state='empty']");

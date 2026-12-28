@@ -16,7 +16,7 @@ test("V2 reads and selects in editor and thumbnails without mutation", async ({ 
     viewport: { width: 1600, height: 900 },
     reducedMotion: "reduce",
   });
-  await createDeckWithSlide(host, "content", "Graphic V2 readers");
+  await createDeckWithSlide(host, "content", "Graphic V2 readers", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   const id = deckId(host);
   const prisma = new PrismaClient();

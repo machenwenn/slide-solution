@@ -143,7 +143,7 @@ test("free V2 objects persist composition, media relations, and exact history", 
   });
   const prisma = new PrismaClient();
   try {
-    await createDeckWithSlide(host, "content", "Free V2 objects");
+    await createDeckWithSlide(host, "content", "Free V2 objects", { legacyContent: true });
     await expect(host.getByRole("dialog")).toHaveCount(0);
     const id = deckId(host);
     await createBlankComposition(host);
@@ -164,7 +164,8 @@ test("free V2 objects persist composition, media relations, and exact history", 
     const photoB = await addPhoto(host, PHOTO_B);
     const empty = await addEmptyImage(host);
     expect(new Set([textA, textB, textC, photoA, photoB, empty]).size).toBe(6);
-    await expect(host.locator(`[data-graphic-empty-placeholder='${empty}']`)).toBeVisible();
+    await setRect(host, empty, { x: 1280, y: 340, width: 280, height: 203 });
+    await expect(host.locator(`[data-graphic-invitation='${empty}']`)).toBeVisible();
 
     row = await latestSlide(prisma, id);
     const composed = graphicOf(row);
@@ -261,7 +262,7 @@ test("free V2 objects persist composition, media relations, and exact history", 
     const proofs = "test-results/content-graphic-acceptance/free-objects";
     await mkdir(proofs, { recursive: true });
     await host.getByRole("combobox", { name: "Object to edit" }).selectOption(empty);
-    await expect(host.locator(`[data-graphic-empty-placeholder='${empty}']`)).toBeVisible();
+    await expect(host.locator(`[data-graphic-invitation='${empty}']`)).toBeVisible();
     await host.screenshot({ path: `${proofs}/editor.png`, animations: "disabled" });
     const pin = await startSession(host);
     await host.getByRole("button", { name: "Start", exact: true }).click();
@@ -288,7 +289,7 @@ test("canceling image creation and deleting the last object preserve exact histo
   });
   const prisma = new PrismaClient();
   try {
-    await createDeckWithSlide(host, "content", "Free V2 object deletion");
+    await createDeckWithSlide(host, "content", "Free V2 object deletion", { legacyContent: true });
     await expect(host.getByRole("dialog")).toHaveCount(0);
     const id = deckId(host);
     await createBlankComposition(host);
@@ -348,7 +349,7 @@ test("deleting the target slide prevents a late image association", async ({ bro
   });
   const prisma = new PrismaClient();
   try {
-    await createDeckWithSlide(host, "content", "Free V2 late import");
+    await createDeckWithSlide(host, "content", "Free V2 late import", { legacyContent: true });
     await expect(host.getByRole("dialog")).toHaveCount(0);
     const id = deckId(host);
     await createBlankComposition(host);
@@ -400,7 +401,7 @@ test("object limits disable actions with localized reasons", async ({ browser })
   });
   const prisma = new PrismaClient();
   try {
-    await createDeckWithSlide(host, "content", "Free V2 object limits");
+    await createDeckWithSlide(host, "content", "Free V2 object limits", { legacyContent: true });
     await expect(host.getByRole("dialog")).toHaveCount(0);
     const id = deckId(host);
     await createBlankComposition(host);

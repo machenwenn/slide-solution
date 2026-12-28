@@ -222,7 +222,7 @@ export function useGraphicSelection({
     setSelection({ slideId, selectedElementIds: ids, primaryElementId, editingElementId: null });
   }, [history, selectedSlideId]);
 
-  const editGraphicElement = useCallback((elementId: string | null) => {
+  const editGraphicElement = useCallback((elementId: string | null, options?: { readonly openProperties?: boolean }) => {
     if (elementId && !writesEnabled) return;
     selectionVersion.current += 1;
     pendingImagePicker.current = null;
@@ -234,7 +234,7 @@ export function useGraphicSelection({
       if (!elementId) return base ? { ...base, editingElementId: null } : null;
       return { slideId, selectedElementIds: [elementId], primaryElementId: elementId, editingElementId: elementId };
     });
-    if (elementId) onOpenProperties();
+    if (elementId && options?.openProperties !== false) onOpenProperties();
   }, [history, onOpenProperties, selectedSlideId, writesEnabled]);
 
   const setAlignmentTarget = useCallback((target: contentGraphic.GraphicArrangementTarget) => {

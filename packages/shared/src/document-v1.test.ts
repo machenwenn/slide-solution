@@ -14,7 +14,8 @@ import {
   type SlideDocumentV1,
 } from "./document-v1";
 import { deckTitleSchema, DECK_TITLE_MAX_LENGTH } from "./deck";
-import { getSlideDefinition, SLIDE_TYPES, type SlideData, type SlideTypeName } from "./slides";
+import { SLIDE_TYPES, type SlideData, type SlideTypeName } from "./slides";
+import { getSlideDefinition } from "./slides/authoring";
 import { SPEAKER_NOTE_MAX_LENGTH } from "./speaker-notes";
 import { SLIDE_TIMER_MAX_SECONDS, SLIDE_TIMER_MIN_SECONDS } from "./timer";
 
@@ -142,7 +143,7 @@ describe("every current slide type", () => {
 
 describe("Chinese characters and notes", () => {
   it("accepts CJK text in title, data and notes", () => {
-    const data = { ...defaultData("content"), title: "标题", body: "正文内容" } as SlideData;
+    const data = { type: "content", title: "标题", body: "正文内容" } as SlideData;
     const doc = parsePresentationDocumentV1(
       document([slide("a", "content", { data, speakerNotes: "备注：第①条" })], "演示文稿"),
     );
@@ -179,8 +180,10 @@ describe("media references", () => {
     expect(assetIdSchema.safeParse(null).success).toBe(false);
     expect(assetIdSchema.safeParse("media-abc123").success).toBe(true);
     expect(
-      parsePresentationDocumentV1(document([slide("a", "content", { imageId: "media-abc123" })])).slides.a
-        ?.imageId,
+      parsePresentationDocumentV1(document([slide("a", "content", {
+        data: { type: "content", title: "", body: "" },
+        imageId: "media-abc123",
+      })])).slides.a?.imageId,
     ).toBe("media-abc123");
     expect(parsePresentationDocumentV1(document([slide("a", "content")])).slides.a?.imageId).toBeNull();
   });

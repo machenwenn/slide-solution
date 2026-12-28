@@ -93,6 +93,7 @@ describe("GraphicGestureOverlay", () => {
     expect(html).toContain("data-gesture-plan-layer");
     expect(html).toContain("overflow:hidden");
     expect(html).toContain("data-gesture-selection-layer");
+    expect(html).toContain("z-index:20");
     expect(html.indexOf("data-gesture-plan-layer")).toBeLessThan(html.indexOf("data-gesture-selection-layer"));
   });
 
@@ -103,6 +104,17 @@ describe("GraphicGestureOverlay", () => {
     expect(html).toContain('data-gesture-id="top"');
     expect(html).toContain("pointer-events:none");
     expect(html).toContain('tabindex="-1"');
+  });
+
+  it("keeps selected empty text keyboard focusable with handles but no pointer box", () => {
+    const html = render({
+      items: items.map((item) => item.id === "bottom" ? { ...item, hitTest: false } : item),
+    });
+    const bottom = html.match(/<div[^>]*data-gesture-id="bottom"[^>]*>/)?.[0] ?? "";
+    expect(bottom).toContain('tabindex="0"');
+    expect(bottom).toContain('aria-disabled="false"');
+    expect(bottom).toContain("pointer-events:none");
+    expect(html).toContain("data-resize-handle=");
   });
 
   it("leaves editing and disabled zones transparent to pointers and focus", () => {

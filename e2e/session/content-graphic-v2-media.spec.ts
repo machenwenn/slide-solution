@@ -56,7 +56,7 @@ test("V2 conversion history and frozen multi-media work in the browser", async (
   });
   const prisma = new PrismaClient();
   try {
-    await createDeckWithSlide(host, "content", "Graphic V2 media");
+    await createDeckWithSlide(host, "content", "Graphic V2 media", { legacyContent: true });
     await expect(host.getByRole("dialog")).toHaveCount(0);
     const id = deckId(host);
     await host.locator("[data-convert-graphic]").click();

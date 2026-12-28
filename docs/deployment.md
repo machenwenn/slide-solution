@@ -92,6 +92,12 @@ sudo systemctl enable --now slide-solution
 sudo journalctl -u slide-solution -f
 ```
 
+## 2b. Content and media capabilities
+
+Canonical V2 text and layout writes require `GRAPHIC_WRITES_ENABLED=true` and `CONTENT_GRAPHIC_V2_WRITES_ENABLED=true`. They remain usable without media activation only while every media reference is null. Media imports, V1 writes, and V2 writes containing media references additionally require the persistent-volume, ownership, migration, `MEDIA_API_ENABLED`, `MEDIA_STORAGE_PERSISTENT`, and absolute `MEDIA_STORAGE_DIR` controls in `media-storage.md`.
+
+Both write flags default to false. Activation is operations-owned and requires verification of the real VM configuration; CI activation is not evidence for the VPS. For application rollback, disable the write flags and restart the previous compatible artifact while retaining additive migrations, media relations, frozen sessions, and current readers. Do not strip graphic data or restore a parser that discards unknown fields.
+
 ## 3. nginx + TLS
 
 ```bash

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { mkdir } from "node:fs/promises";
-import { createDeckWithSlide, registerHost } from "../support/test-utils";
+import { addLegacyGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
 
 interface Rect {
   x: number;
@@ -64,15 +64,7 @@ async function readDeck(host: Page): Promise<DeckResponse> {
 }
 
 async function addGraphic(host: Page, preset: "title" | "text-image" | "quote"): Promise<void> {
-  await host.getByRole("button", { name: "Add slide", exact: true }).click();
-  const dialog = host.getByRole("dialog");
-  await dialog.locator("[data-graphic-models]").click();
-  const created = host.waitForResponse((response) =>
-    response.url().includes("decks.addSlide") && response.ok(),
-  );
-  await dialog.locator(`[data-graphic-preset="${preset}"]`).click();
-  await created;
-  await expect(dialog).toHaveCount(0);
+  await addLegacyGraphicSlide(host, preset);
 }
 
 function waitForSave(host: Page) {
@@ -106,7 +98,7 @@ function element(slide: DeckSlide | undefined, role: string): GraphicElement {
 
 test("direct text, style and numeric editing persist with isolated undo and redo", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-edit");
-  await createDeckWithSlide(host, "content", "Graphic direct editing");
+  await createDeckWithSlide(host, "content", "Graphic direct editing", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addGraphic(host, "title");
   const gesture = host.locator("[data-gesture-id^='title-']");
@@ -183,7 +175,7 @@ test("direct text, style and numeric editing persist with isolated undo and redo
 
 test("pointer and numeric geometry save on commit and recenter is reversible", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-gesture");
-  await createDeckWithSlide(host, "content", "Graphic gestures");
+  await createDeckWithSlide(host, "content", "Graphic gestures", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addGraphic(host, "text-image");
   const before = element((await readDeck(host)).slides[1], "title");
@@ -261,7 +253,7 @@ test("pointer and numeric geometry save on commit and recenter is reversible", a
 
 test("eight handles resize outside the plan without an off-center jump", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-outside-handles", { viewport: { width: 1440, height: 900 } });
-  await createDeckWithSlide(host, "content", "Graphic outside handles");
+  await createDeckWithSlide(host, "content", "Graphic outside handles", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addGraphic(host, "text-image");
   const image = element((await readDeck(host)).slides[1], "image");
@@ -317,7 +309,7 @@ test("eight handles resize outside the plan without an off-center jump", async (
 
 test("viewport changes cancel temporary gestures without a save", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-viewport-cancel");
-  await createDeckWithSlide(host, "content", "Graphic viewport cancel");
+  await createDeckWithSlide(host, "content", "Graphic viewport cancel", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addGraphic(host, "title");
   const before = element((await readDeck(host)).slides[1], "title");
@@ -347,7 +339,7 @@ test("viewport changes cancel temporary gestures without a save", async ({ brows
 
 test("quote gesture moves attribution by the same logical delta", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-quote");
-  await createDeckWithSlide(host, "content", "Graphic quote");
+  await createDeckWithSlide(host, "content", "Graphic quote", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addGraphic(host, "quote");
   const beforeSlide = (await readDeck(host)).slides[1];
@@ -381,7 +373,7 @@ test("quote gesture moves attribution by the same logical delta", async ({ brows
 
 test("present allows visible text overflow on an unselected slide", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-overflow");
-  await createDeckWithSlide(host, "content", "Graphic overflow");
+  await createDeckWithSlide(host, "content", "Graphic overflow", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addGraphic(host, "title");
   await host.locator("[data-gesture-id^='title-']").dblclick();
@@ -413,7 +405,7 @@ test("present allows visible text overflow on an unselected slide", async ({ bro
 
 test("invalid numeric input stays local and recovers without an invalid save", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-invalid");
-  await createDeckWithSlide(host, "content", "Graphic invalid input");
+  await createDeckWithSlide(host, "content", "Graphic invalid input", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addGraphic(host, "title");
   await host.locator("[data-gesture-id^='title-']").click();
@@ -436,7 +428,7 @@ test("invalid numeric input stays local and recovers without an invalid save", a
 
 test("mobile properties open from the selected object and preserve selection on return", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-mobile");
-  await createDeckWithSlide(host, "content", "Graphic mobile");
+  await createDeckWithSlide(host, "content", "Graphic mobile", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addGraphic(host, "title");
   await host.setViewportSize({ width: 390, height: 844 });
@@ -454,7 +446,7 @@ test("mobile properties open from the selected object and preserve selection on 
 
 test("off-plan pointer, keyboard and numeric geometry agree across history and reload", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-geometry-acceptance", { viewport: { width: 1440, height: 900 } });
-  await createDeckWithSlide(host, "content", "Graphic geometry acceptance");
+  await createDeckWithSlide(host, "content", "Graphic geometry acceptance", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addGraphic(host, "text-image");
   const initial = element((await readDeck(host)).slides[1], "title");
@@ -508,7 +500,7 @@ test("off-plan pointer, keyboard and numeric geometry agree across history and r
 
 test("present after a drop waits for the slow save and freezes exactly one latest session", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-drop-present-acceptance", { viewport: { width: 1440, height: 900 } });
-  await createDeckWithSlide(host, "content", "Graphic drop present acceptance");
+  await createDeckWithSlide(host, "content", "Graphic drop present acceptance", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addGraphic(host, "text-image");
   const deckId = new URL(host.url()).pathname.split("/").pop();

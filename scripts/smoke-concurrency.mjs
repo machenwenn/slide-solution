@@ -73,6 +73,7 @@ async function main() {
   r = await trpc("decks.create", { title: "Concurrency deck" }, cookie);
   const deckId = r.data?.id;
   check("decks.create", !!deckId);
+  const classicData = { type: "content", title: "", body: "" };
 
   // Three content slides (no auto leaderboard) for move/delete scenarios.
   const slideIds = [];
@@ -80,7 +81,7 @@ async function main() {
     const g = await trpcQuery("decks.get", { id: deckId }, cookie);
     r = await trpc(
       "decks.addSlide",
-      { id: deckId, type: "content", structureVersion: g.data?.structureVersion ?? 0, operationKey: randomUUID() },
+      { id: deckId, type: "content", data: classicData, structureVersion: g.data?.structureVersion ?? 0, operationKey: randomUUID() },
       cookie,
     );
     slideIds.push(r.data?.id);
@@ -177,8 +178,8 @@ async function main() {
   // 7. Concurrent adds with the same token: one succeeds.
   const svBeforeAdds = g.data.structureVersion;
   const [a1, a2] = await Promise.all([
-    trpc("decks.addSlide", { id: deckId, type: "content", structureVersion: svBeforeAdds, operationKey: randomUUID() }, cookie),
-    trpc("decks.addSlide", { id: deckId, type: "content", structureVersion: svBeforeAdds, operationKey: randomUUID() }, cookie),
+    trpc("decks.addSlide", { id: deckId, type: "content", data: classicData, structureVersion: svBeforeAdds, operationKey: randomUUID() }, cookie),
+    trpc("decks.addSlide", { id: deckId, type: "content", data: classicData, structureVersion: svBeforeAdds, operationKey: randomUUID() }, cookie),
   ]);
   const addOutcomes = [a1, a2].map((x) => (isConflict(x) ? "conflict" : x.data ? "ok" : "other"));
   check("concurrent adds: exactly one succeeds", addOutcomes.filter((o) => o === "ok").length === 1, addOutcomes);
@@ -324,7 +325,7 @@ async function main() {
   // 11a. Same key, same payload, sent twice: one effect, same result, and
     //      the replay succeeds even though the token is now stale.
   const addKey = randomUUID();
-  const addInput = { id: deckId, type: "content", structureVersion: svIdem, operationKey: addKey };
+  const addInput = { id: deckId, type: "content", data: classicData, structureVersion: svIdem, operationKey: addKey };
   const add1 = await trpc("decks.addSlide", addInput, cookie);
   const add2 = await trpc("decks.addSlide", addInput, cookie);
   check(
@@ -341,7 +342,7 @@ async function main() {
   svIdem = g.data.structureVersion;
 
   // 11b. The same key with a different payload is refused.
-  const reused = await trpc("decks.addSlide", { ...addInput, type: "poll", structureVersion: svIdem }, cookie);
+  const reused = await trpc("decks.addSlide", { ...addInput, type: "poll", data: undefined, structureVersion: svIdem }, cookie);
   check(
     "a key reused for a different payload is refused",
     isConflict(reused) && /different request/i.test(reused.error?.message ?? ""),
@@ -351,7 +352,7 @@ async function main() {
   // 11c. Two simultaneous identical sends: exactly one effect, both callers
   //      receive the original result.
   const simulKey = randomUUID();
-  const simulInput = { id: deckId, type: "content", structureVersion: svIdem, operationKey: simulKey };
+  const simulInput = { id: deckId, type: "content", data: classicData, structureVersion: svIdem, operationKey: simulKey };
   const [sim1, sim2] = await Promise.all([
     trpc("decks.addSlide", simulInput, cookie),
     trpc("decks.addSlide", simulInput, cookie),

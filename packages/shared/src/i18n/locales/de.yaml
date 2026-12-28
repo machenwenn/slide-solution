@@ -83,6 +83,21 @@ editor.media_unavailable: Dieses Bild ist nicht verfügbar. Der Rest der Folie k
 editor.media_launch_unavailable: Ein erforderliches Bild ist nicht verfügbar. Importieren Sie es vor dem Präsentieren erneut.
 editor.graphic_models: Grafikmodelle
 editor.graphic_models_title: Grafikmodell auswählen
+editor.content_layouts: Layouts
+editor.content_layouts_title: Inhaltslayout auswählen
+editor.content_layouts_note: Einladungen in leeren Bereichen sind nur Bearbeitungshilfen und erscheinen nie in der Präsentation.
+editor.content_layout_title_content: Titel und Inhalt
+editor.content_layout_title_subtitle: Titel und Untertitel
+editor.content_layout_blank: Leer
+editor.content_layout_text_image: Text und Bild
+editor.content_layout_quote: Zitat
+editor.content_creation_activation_required: Aktivieren Sie die Inhaltsbearbeitung, um eine Folie zu erstellen.
+editor.content_empty_title: Klicken Sie, um einen Titel hinzuzufügen
+editor.content_empty_subtitle: Klicken Sie, um einen Untertitel hinzuzufügen
+editor.content_empty_text: Klicken Sie, um Inhalt hinzuzufügen
+editor.content_empty_quote: Klicken Sie, um ein Zitat hinzuzufügen
+editor.content_empty_attribution: Klicken Sie, um eine Quellenangabe hinzuzufügen
+editor.content_empty_image: Klicken Sie, um ein Bild hinzuzufügen
 editor.graphic_preset_title: Titel
 editor.graphic_preset_text_image: Text und Bild
 editor.graphic_preset_quote: Zitat

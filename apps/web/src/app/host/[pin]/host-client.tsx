@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
-  getSlideDefinition,
+  getReadingSlideDefinition,
   isQuizCategory,
   slideDisplayTitle,
   slideTypeName,
@@ -143,7 +143,7 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
   const slideComponents = slide ? getSlideComponents(slide.type) : undefined;
   // Reveal is offered on any slide type whose definition declares an answer
   // to reveal (revealsAnswer: quiz, truefalse, shortanswer, correctorder).
-  const canReveal = slide ? (getSlideDefinition(slide.type)?.revealsAnswer ?? false) : false;
+  const canReveal = slide ? (getReadingSlideDefinition(slide.type)?.revealsAnswer ?? false) : false;
 
   return (
     <main className="mx-auto min-h-screen max-w-2xl bg-canvas p-4 text-ink sm:p-8">

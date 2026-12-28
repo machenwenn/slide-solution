@@ -8,7 +8,7 @@ import {
   applyReaction,
   canAcceptAnswer,
   canReact,
-  getSlideDefinition,
+  getReadingSlideDefinition,
   reactPayloadSchema,
   type AnswerAck,
   type ReactAck,
@@ -79,7 +79,7 @@ export async function handleAnswer(
     if (!slide) {
       return { status: "rejected", reason: "wrong_slide" };
     }
-    const def = getSlideDefinition(slide.type);
+    const def = getReadingSlideDefinition(slide.type);
     if (!def || def.answerPolicy === "none" || !def.playerPayloadSchema) {
       return { status: "rejected", reason: "invalid" };
     }

@@ -1,5 +1,5 @@
 import type { SessionPhase, SessionStatus } from "./session";
-import { getSlideDefinition } from "./slides";
+import { getReadingSlideDefinition } from "./slides";
 import { hasSlideTimer } from "./timer";
 
 // Pure session state machine. The server is the only writer (ADR 0004);
@@ -147,7 +147,7 @@ export function applyHostIntent(
       }
       // Reveal requires a slide type that declares an answer to reveal
       // (revealsAnswer in the slide definition, currently quiz only).
-      if (s.slideIndex === null || !(slide && (getSlideDefinition(slide.type)?.revealsAnswer ?? false))) {
+      if (s.slideIndex === null || !(slide && (getReadingSlideDefinition(slide.type)?.revealsAnswer ?? false))) {
         return { ok: false, reason: "invalid_transition" };
       }
       return {
@@ -169,7 +169,7 @@ export function applyHostIntent(
       if (s.phase === "show" || s.phase === "locked") {
         // Leaving a scored slide type (e.g. quiz) without reveal still
         // emits results: decided by the slide type's `revealOnAdvance` flag.
-        const revealOnAdvance = slide ? (getSlideDefinition(slide.type)?.revealOnAdvance ?? false) : false;
+        const revealOnAdvance = slide ? (getReadingSlideDefinition(slide.type)?.revealOnAdvance ?? false) : false;
         return advance(s, now, revealOnAdvance);
       }
       if (s.phase === "reveal") {

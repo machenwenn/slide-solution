@@ -25,6 +25,8 @@ Use familiar PowerPoint-style direct manipulation for content objects. Keep the 
 
 V2 objects expose six alignment commands and two distribution commands with a visible Slide/Selection target. Invalid distribution explains its disabled state. Pointer movement may show one dashed guide per axis and snap at CSS-pixel thresholds; Alt and an accessible toggle suspend it. Guides remain editor-only and never intercept pointers. Explicit arrangement and completed gestures remain reversible through the existing history.
 
+Content has one main creation action and a secondary Layouts action with five canonical starting points. Empty zones show small, localized editing invitations simultaneously, never fake persisted text. Activating an empty V2 text zone places a visible text cursor directly on the slide. Desktop creation focuses the title; mobile waits for the first touch. Invitations disappear during editing and return if the zone remains empty. They never appear in thumbnails, player views, projection, exports, or other reading surfaces.
+
 Let the selection outline and handles extend beyond the slide into the available editing workspace. Keep navigation, toolbars and dialogs usable. Clip slide artwork to the presentation frame. Never render editing controls in thumbnails, player views or projection. Preserve keyboard access, reversible gestures and predictable selection across slide changes. See `apps/web/src/components/content-graphic/gestures/README.md` for the gesture contract.
 
 ## 2. Palette (semantic tokens)

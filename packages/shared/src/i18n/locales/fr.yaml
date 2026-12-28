@@ -83,6 +83,21 @@ editor.media_unavailable: Cette image est indisponible. Le reste de la diapositi
 editor.media_launch_unavailable: Une image requise est indisponible. Importez-la à nouveau avant de présenter.
 editor.graphic_models: Modèles graphiques
 editor.graphic_models_title: Choisissez un modèle graphique
+editor.content_layouts: Dispositions
+editor.content_layouts_title: Choisissez une disposition de contenu
+editor.content_layouts_note: Les invitations des zones vides sont des aides à l’édition et n’apparaissent jamais dans la présentation.
+editor.content_layout_title_content: Titre et contenu
+editor.content_layout_title_subtitle: Titre et sous-titre
+editor.content_layout_blank: Vierge
+editor.content_layout_text_image: Texte et image
+editor.content_layout_quote: Citation
+editor.content_creation_activation_required: Activez l’édition du contenu pour créer une diapositive.
+editor.content_empty_title: Cliquez pour ajouter un titre
+editor.content_empty_subtitle: Cliquez pour ajouter un sous-titre
+editor.content_empty_text: Cliquez pour ajouter du contenu
+editor.content_empty_quote: Cliquez pour ajouter une citation
+editor.content_empty_attribution: Cliquez pour ajouter une attribution
+editor.content_empty_image: Cliquez pour ajouter une image
 editor.graphic_preset_title: Titre
 editor.graphic_preset_text_image: Texte et image
 editor.graphic_preset_quote: Citation

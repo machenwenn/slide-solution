@@ -2,6 +2,7 @@ import { expect, test, type Page, type Response } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import {
+  addLegacyContentSlide,
   createDeckWithSlide,
   registerHost,
   startSession,
@@ -59,7 +60,7 @@ async function readDeck(host: Page): Promise<DeckResponse> {
   return deck;
 }
 
-async function addSlide(host: Page, type: "content" | "pickanswer"): Promise<void> {
+async function addSlide(host: Page, type: "pickanswer"): Promise<void> {
   await host.getByRole("button", { name: "Add slide", exact: true }).click();
   const dialog = host.getByRole("dialog");
   const created = host.waitForResponse((response) =>
@@ -130,7 +131,7 @@ test("delayed and failed Content author chunks stay isolated to the editor", asy
   const host = await registerHost(browser, "graphic-boundaries-editor");
   const scripts = watchAuthorChunks(host);
   try {
-    await createDeckWithSlide(host, "content", "Graphic boundaries editor");
+    await createDeckWithSlide(host, "content", "Graphic boundaries editor", { legacyContent: true });
     const body = host.getByRole("textbox", { name: "Body" });
     await expect(body).toBeVisible();
     await expect.poll(() => scripts.matches["data-convert-graphic"].size).toBeGreaterThan(0);
@@ -140,7 +141,7 @@ test("delayed and failed Content author chunks stay isolated to the editor", asy
     let saved = waitForSave(host);
     await body.fill("Slide A");
     await saved;
-    await addSlide(host, "content");
+    await addLegacyContentSlide(host);
     const secondBody = host.getByRole("textbox", { name: "Body" });
     await expect(secondBody).toBeVisible();
     saved = waitForSave(host);
@@ -213,7 +214,7 @@ test("delayed and failed Content author chunks stay isolated to the editor", asy
 test("player and projector render the first graphic without author chunks", async ({ browser }) => {
   test.setTimeout(120_000);
   const host = await registerHost(browser, "graphic-boundaries-player");
-  await createDeckWithSlide(host, "content", "Graphic boundaries player");
+  await createDeckWithSlide(host, "content", "Graphic boundaries player", { legacyContent: true });
   const body = host.getByRole("textbox", { name: "Body" });
   await expect(body).toBeVisible();
   let saved = waitForSave(host);

@@ -1,5 +1,8 @@
 import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 
+import { randomUUID } from "node:crypto";
+import { contentDataFromGraphic, contentGraphic, type ContentSlideData } from "../../packages/shared/src/index";
+
 // Shared flows for the E2E specs, one helper per user action, so each spec file
 // reads as its test case. English UI (default locale) is assumed.
 
@@ -53,21 +56,127 @@ export async function registerHost(
   return host;
 }
 
+async function createDeck(host: Page, title: string): Promise<string> {
+  await host.getByPlaceholder("New deck title").fill(title);
+  await host.getByRole("button", { name: "Create deck", exact: true }).click();
+  await expect(host).toHaveURL(/\/presentations\/[^/]+$/);
+  const id = new URL(host.url()).pathname.split("/").pop();
+  if (!id) throw new Error("Deck id missing");
+  return id;
+}
+
+interface DeckStructure {
+  readonly id: string;
+  readonly structureVersion: number;
+  readonly slides: Array<{ readonly id: string }>;
+}
+
+async function readDeckStructure(host: Page, deckId: string): Promise<DeckStructure> {
+  const cookies = await host.context().cookies();
+  const cookie = cookies.map((entry) => `${entry.name}=${entry.value}`).join("; ");
+  const input = encodeURIComponent(JSON.stringify({ "0": { json: { id: deckId } } }));
+  const response = await host.request.get(`/api/trpc/decks.get?batch=1&input=${input}`, {
+    headers: { cookie },
+  });
+  const body = await response.json() as Array<{
+    result?: { data?: { json?: DeckStructure } };
+  }>;
+  const deck = body[0]?.result?.data?.json;
+  if (!deck) throw new Error("Deck response missing");
+  return deck;
+}
+
+async function postContentSlide(
+  host: Page,
+  deckId: string,
+  data: ContentSlideData,
+  imageId: string | null = null,
+): Promise<void> {
+  const deck = await readDeckStructure(host, deckId);
+  const cookies = await host.context().cookies();
+  const cookie = cookies.map((entry) => `${entry.name}=${entry.value}`).join("; ");
+  const created = await host.request.post("/api/trpc/decks.addSlide?batch=1", {
+    headers: { cookie, "content-type": "application/json" },
+    data: {
+      "0": {
+        json: {
+          id: deckId,
+          type: "content",
+          data,
+          imageId,
+          structureVersion: deck.structureVersion,
+          operationKey: randomUUID(),
+        },
+      },
+    },
+  });
+  expect(created.ok()).toBeTruthy();
+}
+
+async function createLegacyContentSlide(host: Page, deckId: string): Promise<void> {
+  await postContentSlide(host, deckId, { type: "content", title: "", body: "" });
+  const read = host.waitForResponse((response) => response.url().includes("decks.get") && response.ok());
+  await host.reload();
+  await read;
+  await expect(host.locator("main")).toBeVisible();
+}
+
 /** On /presentations: creates a deck with one slide of the given type (default data). */
 export async function createDeckWithSlide(
   host: Page,
   type: string,
   title = "E2E deck",
+  options?: { readonly legacyContent?: boolean },
 ): Promise<void> {
-  await host.getByPlaceholder("New deck title").fill(title);
-  await host.getByRole("button", { name: "Create deck", exact: true }).click();
-  await expect(host).toHaveURL(/\/presentations\/[^/]+$/);
+  const deckId = await createDeck(host, title);
+  if (type === "content" && options?.legacyContent) {
+    await createLegacyContentSlide(host, deckId);
+    return;
+  }
   await host.getByRole("button", { name: "Add slide", exact: true }).click();
   // Target the card by its stable data-slide-type (the accessible name is the
   // translated "Add {name} slide", checked separately below).
   const card = host.getByRole("dialog").locator(`button[data-slide-type="${type}"]`);
   await expect(card).toHaveAccessibleName(/^Add .+ slide$/);
   await card.click();
+}
+
+export async function addLegacyContentSlide(host: Page): Promise<void> {
+  const deckId = new URL(host.url()).pathname.split("/").pop();
+  if (!deckId) throw new Error("Deck id missing");
+  await postContentSlide(host, deckId, { type: "content", title: "", body: "" });
+  const deck = await readDeckStructure(host, deckId);
+  const slide = deck.slides.at(-1);
+  if (!slide) throw new Error("Created content slide missing");
+  const read = host.waitForResponse((response) => response.url().includes("decks.get") && response.ok());
+  await host.reload();
+  await read;
+  await host.locator(`[data-slide-row="${slide.id}"]`).click();
+}
+
+export async function addLegacyGraphicSlide(
+  host: Page,
+  preset: "title" | "text-image" | "quote",
+): Promise<void> {
+  const deckId = new URL(host.url()).pathname.split("/").pop();
+  if (!deckId) throw new Error("Deck id missing");
+  const graphic = contentGraphic.createGraphicPreset(preset, {
+    labels: {
+      title: "Presentation title",
+      subtitle: "Supporting subtitle",
+      text: "Write your text here",
+      quote: "Enter a memorable quote",
+      attribution: "Quote author",
+      imageAlt: "Local image",
+    },
+    createId: (role) => `${role}-${randomUUID()}`,
+  });
+  await postContentSlide(host, deckId, contentDataFromGraphic(graphic));
+  const deck = await readDeckStructure(host, deckId);
+  const slide = deck.slides.at(-1);
+  if (!slide) throw new Error("Created graphic slide missing");
+  await host.reload();
+  await host.locator(`[data-slide-row="${slide.id}"]`).click();
 }
 
 /** On /presentations: creates a deck with one pickanswer slide (default data) and returns. */
