@@ -20,6 +20,10 @@ test("E2E uses three isolated shards without fail-fast or worktrees", () => {
   assert.ok(!JSON.stringify(e2e).includes("git worktree"));
 });
 
+test("integration enables canonical content writes", () => {
+  assert.equal(workflow.jobs.integration.env.CONTENT_GRAPHIC_V2_WRITES_ENABLED, "true");
+});
+
 test("merge downloads every blob, verifies the union and fails closed", () => {
   const merge = workflow.jobs.e2e_merge;
   assert.deepEqual(merge.needs, ["changes", "e2e"]);

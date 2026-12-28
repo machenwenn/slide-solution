@@ -862,6 +862,7 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
         data-gesture-plan-layer
         style={{
           position: "absolute",
+          zIndex: 0,
           left: plan.x,
           top: plan.y,
           width: plan.width,
@@ -888,7 +889,10 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
           }}
         />
       </div>
-      <div data-gesture-selection-layer style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+      <div
+        data-gesture-selection-layer
+        style={{ position: "absolute", inset: 0, zIndex: 20, pointerEvents: "none" }}
+      >
         {geometry.map(renderItem)}
         {marquee ? (
           <div

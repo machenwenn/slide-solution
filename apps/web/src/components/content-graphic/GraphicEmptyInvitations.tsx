@@ -28,14 +28,22 @@ export function GraphicEmptyInvitations({
   readonly temporaryRotations?: Readonly<Record<string, number>>;
   readonly onActivate: (id: string, kind: "text" | "image") => void;
 }) {
+  const scaleX = viewport.content.width / viewport.logicalSize.width;
+  const scaleY = viewport.content.height / viewport.logicalSize.height;
+  const scale = Math.max(0.0001, Math.min(scaleX, scaleY));
   const placements = graphicInvitationPlacements(graphic, {
     selectedElementIds,
     editingElementId,
     temporaryRects,
     temporaryRotations,
+    maxWidth: 280 / scale,
+    maxHeight: 44 / scale,
+    minWidth: 120 / scale,
+    minHeight: 44 / scale,
+    padding: 8 / scale,
+    handleMargin: 24 / scale,
+    rotationOffset: 32 / scale,
   });
-  const scaleX = viewport.content.width / viewport.logicalSize.width;
-  const scaleY = viewport.content.height / viewport.logicalSize.height;
 
   return placements.map((placement) => {
     const element = graphic.elements[placement.id];
@@ -47,8 +55,7 @@ export function GraphicEmptyInvitations({
     return (
       <div
         key={placement.id}
-        aria-hidden="false"
-        className="pointer-events-none fixed z-20"
+        className="pointer-events-none fixed z-10"
         style={{
           left: elementClientRect.x,
           top: elementClientRect.y,

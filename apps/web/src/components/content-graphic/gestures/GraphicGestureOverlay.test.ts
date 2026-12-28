@@ -93,6 +93,7 @@ describe("GraphicGestureOverlay", () => {
     expect(html).toContain("data-gesture-plan-layer");
     expect(html).toContain("overflow:hidden");
     expect(html).toContain("data-gesture-selection-layer");
+    expect(html).toContain("z-index:20");
     expect(html.indexOf("data-gesture-plan-layer")).toBeLessThan(html.indexOf("data-gesture-selection-layer"));
   });
 

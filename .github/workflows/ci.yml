@@ -196,6 +196,7 @@ jobs:
       NEXT_PUBLIC_APP_NAME: Slide Solution CI
       PORT: "3001"
       GRAPHIC_WRITES_ENABLED: "true"
+      CONTENT_GRAPHIC_V2_WRITES_ENABLED: "true"
       MEDIA_API_ENABLED: "true"
       MEDIA_STORAGE_PERSISTENT: "true"
       MEDIA_STORAGE_DIR: /tmp/slide-solution-integration-media

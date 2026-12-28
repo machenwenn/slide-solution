@@ -66,6 +66,7 @@ export function GraphicEditorStage({
   const viewportRef = useRef<HTMLDivElement>(null);
   const [temporaryRects, setTemporaryRects] = useState<GestureRectangles | null>(null);
   const [temporaryRotations, setTemporaryRotations] = useState<GestureRotations | null>(null);
+  const [stageEditingId, setStageEditingId] = useState<string | null>(null);
   const [geometry, setGeometry] = useState<OverlayGeometry | null>(null);
   const suspended = editor.suspended === true;
   const scopeId = `${deckId}:${slide.id}`;
@@ -120,6 +121,7 @@ export function GraphicEditorStage({
   useIsomorphicLayoutEffect(() => {
     setTemporaryRects(null);
     setTemporaryRotations(null);
+    setStageEditingId(null);
     setGeometry(null);
   }, [deckId, slide.id]);
 
@@ -133,9 +135,16 @@ export function GraphicEditorStage({
           return element?.kind === "text" && element.role === "title";
         })
       : undefined;
-    if (titleId) editor.editElement(titleId, { openProperties: false });
+    if (titleId) {
+      setStageEditingId(titleId);
+      editor.editElement(titleId, { openProperties: false });
+    }
     onFocusTitleHandled?.();
   }, [editor, focusTitle, graphic, onFocusTitleHandled, scopeId]);
+
+  useEffect(() => {
+    if (!editor.editingElementId) setStageEditingId(null);
+  }, [editor.editingElementId]);
 
   useEffect(() => {
     // While a layer above the editor owns input, no hit target may stay
@@ -143,6 +152,7 @@ export function GraphicEditorStage({
     if (suspended) {
       setTemporaryRects(null);
       setTemporaryRotations(null);
+      setStageEditingId(null);
       setGeometry(null);
       return;
     }
@@ -304,7 +314,8 @@ export function GraphicEditorStage({
     w: t("editor.graphic_handle_west"),
   };
   const editingElement = editor.editingElementId ? graphic.elements[editor.editingElementId] : undefined;
-  const editingTextElement = graphic.schemaVersion === 2 && editingElement?.kind === "text"
+  const editingTextElement = graphic.schemaVersion === 2 && editingElement?.kind === "text" &&
+    stageEditingId === editingElement.id
     ? editingElement
     : null;
   // The geometry is only valid for the slide and viewport node it was
@@ -340,7 +351,10 @@ export function GraphicEditorStage({
               false,
             );
           }}
-          onClose={() => editor.editElement(null)}
+          onClose={() => {
+            setStageEditingId(null);
+            editor.editElement(null);
+          }}
           onNavigate={(direction) => {
             const order = graphic.schemaVersion === 2 ? graphic.readingOrder : graphic.elementOrder;
             const index = order.indexOf(editingTextElement.id);
@@ -350,6 +364,7 @@ export function GraphicEditorStage({
             }
             const targetId = order[targetIndex];
             if (!targetId) return false;
+            setStageEditingId(null);
             editor.editElement(null);
             editor.selectElement(targetId);
             requestAnimationFrame(() => {
@@ -370,8 +385,13 @@ export function GraphicEditorStage({
           temporaryRects={temporaryRects ?? undefined}
           temporaryRotations={temporaryRotations ?? undefined}
           onActivate={(elementId, kind) => {
-            if (kind === "image") editor.openImagePicker(elementId);
-            else editor.editElement(elementId, { openProperties: graphic.schemaVersion !== 2 });
+            if (kind === "image") {
+              setStageEditingId(null);
+              editor.openImagePicker(elementId);
+            } else {
+              setStageEditingId(graphic.schemaVersion === 2 ? elementId : null);
+              editor.editElement(elementId, { openProperties: graphic.schemaVersion !== 2 });
+            }
           }}
         />
       ) : null}
@@ -403,10 +423,16 @@ export function GraphicEditorStage({
           setTemporaryRotations(null);
         }}
         onEditRequest={(elementId) => {
-          if (graphic.elements[elementId]?.kind === "image") editor.openImagePicker(elementId);
-          else editor.editElement(elementId, {
-            openProperties: graphic.schemaVersion !== 2,
-          });
+          const element = graphic.elements[elementId];
+          if (element?.kind === "image") {
+            setStageEditingId(null);
+            editor.openImagePicker(elementId);
+            return;
+          }
+          const stage = graphic.schemaVersion === 2 && element?.kind === "text" &&
+            graphicElementText(element).trim().length === 0;
+          setStageEditingId(stage ? elementId : null);
+          editor.editElement(elementId, { openProperties: !stage });
         }}
         onCommit={(gesture) => {
           setTemporaryRects(null);

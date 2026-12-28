@@ -72,12 +72,24 @@ describe("graphicInvitationPlacements", () => {
     expect(title?.rect.x).toBeGreaterThan(600);
   });
 
-  it("does not cover selected object handles", () => {
+  it("prioritizes another selected object but restores the selected empty invitation", () => {
     const base = composition();
     const blocker = textElement(base, "blocker", "");
     const graphic = addElement(base, blocker);
     const placements = graphicInvitationPlacements(graphic, { selectedElementIds: ["blocker"] });
-    expect(placements.map((placement) => placement.id)).toEqual(["text"]);
+    expect(placements.map((placement) => placement.id)).toEqual(["text", "blocker"]);
+    expect(placements.some((placement) => placement.id === "title")).toBe(false);
+  });
+
+  it("hides an invitation only while its zone is being edited", () => {
+    const graphic = composition();
+    const editing = graphicInvitationPlacements(graphic, { editingElementId: "title" });
+    expect(editing.some((placement) => placement.id === "title")).toBe(false);
+    const restored = graphicInvitationPlacements(graphic, {
+      selectedElementIds: ["title"],
+      editingElementId: null,
+    });
+    expect(restored.some((placement) => placement.id === "title")).toBe(true);
   });
 
   it("does not stack invitations on identical empty zones", () => {

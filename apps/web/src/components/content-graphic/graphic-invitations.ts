@@ -19,8 +19,11 @@ interface InvitationOptions {
   readonly temporaryRotations?: Readonly<Record<string, number>>;
   readonly maxWidth?: number;
   readonly maxHeight?: number;
+  readonly minWidth?: number;
+  readonly minHeight?: number;
   readonly padding?: number;
   readonly handleMargin?: number;
+  readonly rotationOffset?: number;
 }
 
 interface Point {
@@ -82,6 +85,39 @@ function expandedBounds(rect: GraphicRect, rotation: number, margin: number): Gr
   };
 }
 
+function selectionHandleBounds(
+  rect: GraphicRect,
+  rotation: number,
+  margin: number,
+  rotationOffset: number,
+): GraphicRect[] {
+  const center = contentGraphic.graphicRectCenter(rect);
+  const anchors = [
+    { x: rect.x, y: rect.y },
+    { x: rect.x + rect.width / 2, y: rect.y },
+    { x: rect.x + rect.width, y: rect.y },
+    { x: rect.x + rect.width, y: rect.y + rect.height / 2 },
+    { x: rect.x + rect.width, y: rect.y + rect.height },
+    { x: rect.x + rect.width / 2, y: rect.y + rect.height },
+    { x: rect.x, y: rect.y + rect.height },
+    { x: rect.x, y: rect.y + rect.height / 2 },
+  ];
+  const points = anchors.map((point) => contentGraphic.rotateGraphicPoint(point, center, rotation));
+  const north = points[1] ?? center;
+  const x = north.x - center.x;
+  const y = north.y - center.y;
+  const distance = Math.hypot(x, y);
+  const rotationPoint = distance === 0
+    ? { x: north.x, y: north.y - rotationOffset }
+    : { x: north.x + x / distance * rotationOffset, y: north.y + y / distance * rotationOffset };
+  return [...points, rotationPoint].map((point) => ({
+    x: point.x - margin,
+    y: point.y - margin,
+    width: margin * 2,
+    height: margin * 2,
+  }));
+}
+
 function candidates(rect: GraphicRect, width: number, height: number, padding: number): GraphicRect[] {
   const left = rect.x + padding;
   const right = rect.x + rect.width - width - padding;
@@ -102,6 +138,7 @@ export function graphicInvitationPlacements(
 ): GraphicInvitationPlacement[] {
   const padding = options.padding ?? 16;
   const handleMargin = options.handleMargin ?? 48;
+  const rotationOffset = options.rotationOffset ?? 96;
   const selected = new Set(options.selectedElementIds ?? []);
   const readingOrder = graphic.schemaVersion === 2 ? graphic.readingOrder : graphic.elementOrder;
   const order = [...new Set([...readingOrder, ...contentGraphic.graphicPaintOrder(graphic)])];
@@ -115,7 +152,9 @@ export function graphicInvitationPlacements(
   });
   const selectedBounds = [...selected].flatMap((id) => {
     const rect = rectOf(graphic, id, options);
-    return rect ? [expandedBounds(rect, rotationOf(graphic, id, options), handleMargin)] : [];
+    return rect
+      ? [{ id, bounds: expandedBounds(rect, rotationOf(graphic, id, options), handleMargin) }]
+      : [];
   });
   const placements: GraphicInvitationPlacement[] = [];
   const placedBounds: GraphicRect[] = [];
@@ -123,17 +162,33 @@ export function graphicInvitationPlacements(
   for (const id of order) {
     const element = graphic.elements[id];
     const elementRect = rectOf(graphic, id, options);
-    if (!element || !elementRect || !isEmpty(element) || selected.has(id) || options.editingElementId === id) continue;
-    const width = Math.min(options.maxWidth ?? 420, elementRect.width - padding * 2);
-    const height = Math.min(options.maxHeight ?? 64, elementRect.height - padding * 2);
-    if (width < 40 || height < 32) continue;
+    if (!element || !elementRect || !isEmpty(element) || options.editingElementId === id) continue;
+    const width = Math.min(
+      options.maxWidth ?? 420,
+      Math.max(options.minWidth ?? 40, elementRect.width - padding * 2),
+    );
+    const height = Math.min(
+      options.maxHeight ?? 64,
+      Math.max(options.minHeight ?? 32, elementRect.height - padding * 2),
+    );
+    if (width <= 0 || height <= 0) continue;
     const rotation = rotationOf(graphic, id, options);
-    const placement = candidates(elementRect, width, height, padding).find((rect) => {
+    const ownHandleBounds = selected.has(id)
+      ? selectionHandleBounds(elementRect, rotation, handleMargin, rotationOffset)
+      : [];
+    const candidateRects = candidates(elementRect, width, height, padding);
+    const available = (rect: GraphicRect, ignoreOwnHandles: boolean): boolean => {
       const rotated = candidateBounds(rect, elementRect, rotation);
       return !visibleBounds.some((blocker) => intersects(rotated, blocker)) &&
-        !selectedBounds.some((blocker) => intersects(rotated, blocker)) &&
+        !selectedBounds.some((blocker) => blocker.id !== id && intersects(rotated, blocker.bounds)) &&
+        (ignoreOwnHandles || !ownHandleBounds.some((blocker) => intersects(rotated, blocker))) &&
         !placedBounds.some((blocker) => intersects(rotated, blocker));
-    });
+    };
+    const center = candidateRects[4];
+    const placement = candidateRects.find((rect) => available(rect, false)) ??
+      (selected.has(id) && center
+        ? [center, ...candidateRects.slice(0, 4)].find((rect) => available(rect, true))
+        : undefined);
     if (!placement) continue;
     placements.push({ id, kind: element.kind, elementRect, rect: placement, rotation });
     placedBounds.push(candidateBounds(placement, elementRect, rotation));
