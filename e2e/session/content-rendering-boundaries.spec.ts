@@ -2,6 +2,7 @@ import { expect, test, type Page, type Response } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import {
+  addLegacyContentSlide,
   createDeckWithSlide,
   registerHost,
   startSession,
@@ -59,7 +60,7 @@ async function readDeck(host: Page): Promise<DeckResponse> {
   return deck;
 }
 
-async function addSlide(host: Page, type: "content" | "pickanswer"): Promise<void> {
+async function addSlide(host: Page, type: "pickanswer"): Promise<void> {
   await host.getByRole("button", { name: "Add slide", exact: true }).click();
   const dialog = host.getByRole("dialog");
   const created = host.waitForResponse((response) =>
@@ -140,7 +141,7 @@ test("delayed and failed Content author chunks stay isolated to the editor", asy
     let saved = waitForSave(host);
     await body.fill("Slide A");
     await saved;
-    await addSlide(host, "content");
+    await addLegacyContentSlide(host);
     const secondBody = host.getByRole("textbox", { name: "Body" });
     await expect(secondBody).toBeVisible();
     saved = waitForSave(host);

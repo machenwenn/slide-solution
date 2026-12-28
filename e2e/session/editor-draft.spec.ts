@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 
-import { createDeckWithSlide, registerHost } from "../support/test-utils";
+import { addLegacyContentSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
 
 // Editor draft reliability: the draft is the single source of business
 // data for every form. Opening the editor and navigating between slide types
@@ -436,7 +436,7 @@ test("undo selects the concerned slide and announces the action", async ({
 }) => {
   const host = await registerHost(browser, "undo-select");
   await createDeckWithSlide(host, "content", "Undo select deck", { legacyContent: true });
-  await addSlideOfType(host, "content");
+  await addLegacyContentSlide(host);
   const rows = slideRows(host);
   await expect(rows).toHaveCount(2);
 
@@ -585,7 +585,7 @@ test("a launch waits for an in-flight undo: delayed restore then Present", async
 }) => {
   const host = await registerHost(browser, "coord-launch");
   await createDeckWithSlide(host, "content", "Coord deck", { legacyContent: true });
-  await addSlideOfType(host, "content");
+  await addLegacyContentSlide(host);
   const rows = slideRows(host);
   await expect(rows).toHaveCount(2);
 
@@ -640,7 +640,7 @@ test("a refused restore is announced and never becomes a silent success", async 
 }) => {
   const host = await registerHost(browser, "coord-refused");
   await createDeckWithSlide(host, "content", "Refused deck", { legacyContent: true });
-  await addSlideOfType(host, "content");
+  await addLegacyContentSlide(host);
   const rows = slideRows(host);
   await expect(rows).toHaveCount(2);
 
@@ -667,7 +667,7 @@ test("a restore whose response is lost replays on retry without duplicating the 
 }) => {
   const host = await registerHost(browser, "idem-restore");
   await createDeckWithSlide(host, "content", "Idem deck", { legacyContent: true });
-  await addSlideOfType(host, "content");
+  await addLegacyContentSlide(host);
   const rows = slideRows(host);
   await expect(rows).toHaveCount(2);
 

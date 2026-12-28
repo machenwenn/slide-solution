@@ -115,8 +115,10 @@ async function postContentSlide(
 
 async function createLegacyContentSlide(host: Page, deckId: string): Promise<void> {
   await postContentSlide(host, deckId, { type: "content", title: "", body: "" });
+  const read = host.waitForResponse((response) => response.url().includes("decks.get") && response.ok());
   await host.reload();
-  await expect(host.locator("[data-slide-row]").first()).toHaveCount(1);
+  await read;
+  await expect(host.locator("main")).toBeVisible();
 }
 
 /** On /presentations: creates a deck with one slide of the given type (default data). */
@@ -137,6 +139,19 @@ export async function createDeckWithSlide(
   const card = host.getByRole("dialog").locator(`button[data-slide-type="${type}"]`);
   await expect(card).toHaveAccessibleName(/^Add .+ slide$/);
   await card.click();
+}
+
+export async function addLegacyContentSlide(host: Page): Promise<void> {
+  const deckId = new URL(host.url()).pathname.split("/").pop();
+  if (!deckId) throw new Error("Deck id missing");
+  await postContentSlide(host, deckId, { type: "content", title: "", body: "" });
+  const deck = await readDeckStructure(host, deckId);
+  const slide = deck.slides.at(-1);
+  if (!slide) throw new Error("Created content slide missing");
+  const read = host.waitForResponse((response) => response.url().includes("decks.get") && response.ok());
+  await host.reload();
+  await read;
+  await host.locator(`[data-slide-row="${slide.id}"]`).click();
 }
 
 export async function addLegacyGraphicSlide(
@@ -162,20 +177,6 @@ export async function addLegacyGraphicSlide(
   if (!slide) throw new Error("Created graphic slide missing");
   await host.reload();
   await host.locator(`[data-slide-row="${slide.id}"]`).click();
-}
-
-export async function fillEmptyGraphicZone(host: Page, prefix: string, value: string): Promise<void> {
-  const invitation = host.locator(`[data-graphic-invitation^='${prefix}-']`);
-  await expect(invitation).toBeVisible();
-  await invitation.click();
-  const input = host.locator(`[data-graphic-stage-text-input^='${prefix}-']`);
-  await expect(input).toBeFocused();
-  const saved = host.waitForResponse((response) =>
-    response.url().includes("decks.updateSlide") && response.ok(),
-  );
-  await input.fill(value);
-  await saved;
-  await input.press("Escape");
 }
 
 /** On /presentations: creates a deck with one pickanswer slide (default data) and returns. */

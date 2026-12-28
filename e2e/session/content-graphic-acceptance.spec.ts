@@ -2,8 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
 import {
+  addLegacyGraphicSlide,
   createDeckWithSlide,
-  fillEmptyGraphicZone,
   registerHost,
   startSession,
 } from "../support/test-utils";
@@ -93,20 +93,7 @@ async function createImportedGraphic(host: Page, title: string): Promise<void> {
 }
 
 async function addGraphic(host: Page, preset: "title" | "quote"): Promise<void> {
-  await host.getByRole("button", { name: "Add slide", exact: true }).click();
-  const dialog = host.getByRole("dialog");
-  await dialog.locator("[data-graphic-models]").click();
-  const created = host.waitForResponse((response) => response.url().includes("decks.addSlide") && response.ok());
-  await dialog.locator(`[data-graphic-preset='${preset}']`).click();
-  await created;
-  await expect(dialog).toHaveCount(0);
-  if (preset === "title") {
-    await fillEmptyGraphicZone(host, "title", "Presentation title");
-    await fillEmptyGraphicZone(host, "subtitle", "Supporting subtitle");
-  } else {
-    await fillEmptyGraphicZone(host, "quote", "Enter a memorable quote");
-    await fillEmptyGraphicZone(host, "attribution", "Quote author");
-  }
+  await addLegacyGraphicSlide(host, preset);
 }
 
 async function editGraphicText(host: Page, prefix: "title" | "quote", value: string): Promise<void> {
