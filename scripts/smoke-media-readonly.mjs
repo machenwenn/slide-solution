@@ -102,17 +102,20 @@ try {
   ownerId = owner.id;
   result = await trpc("decks.create", { title: "Readonly media smoke" }, cookie);
   deckId = result.data?.id;
-  check(Boolean(deckId), "classic deck creation remains available");
-  result = await trpc("decks.addSlide", {
-    id: deckId,
-    type: "content",
-    data: { type: "content", title: "Existing graphic", body: "Read only" },
-    imageId: null,
-    structureVersion: 0,
-    operationKey: randomUUID(),
-  }, cookie);
-  const slideId = result.data?.id;
-  check(Boolean(slideId), "classic slide creation remains available");
+  check(Boolean(deckId), "deck creation remains available");
+  const fixture = await prisma.slide.create({
+    data: {
+      id: randomUUID(),
+      deckId,
+      position: 0,
+      type: "content",
+      data: { type: "content", title: "Existing graphic", body: "Read only" },
+      imageId: null,
+      timerSeconds: null,
+    },
+  });
+  const slideId = fixture.id;
+  check(Boolean(slideId), "historical slide fixture created directly");
 
   const bytes = await readFile(join(
     root,
@@ -129,10 +132,11 @@ try {
   const media = await prisma.media.findUniqueOrThrow({ where: { id: mediaId } });
   storageKey = media.storageKey;
 
-  const graphic = contentGraphic.createGraphicPreset("text-image", {
+  const historical = contentGraphic.createGraphicPreset("text-image", {
     labels: { title: "Existing graphic", text: "Read only", imageAlt: "Existing image" },
     createId: (role) => `${role}-readonly`,
   });
+  const graphic = contentGraphic.convertGraphicV1ToV2(historical);
   const imageEntry = Object.entries(graphic.elements).find(([, element]) => element.kind === "image");
   if (!imageEntry) throw new Error("Missing fixture image");
   const [imageElementId] = imageEntry;
@@ -141,9 +145,15 @@ try {
     element.kind === "image" ? { ...element, assetId: mediaId } : element,
   ]));
   const data = contentDataFromGraphic({ ...graphic, elements });
-  const before = await prisma.slide.update({
-    where: { id: slideId },
-    data: { data, imageId: mediaId },
+  const before = await prisma.$transaction(async (tx) => {
+    const updated = await tx.slide.update({
+      where: { id: slideId },
+      data: { data, imageId: null },
+    });
+    await tx.slideMediaReference.create({
+      data: { slideId, elementId: imageElementId, mediaId },
+    });
+    return updated;
   });
 
   browser = await chromium.launch({ headless: true });

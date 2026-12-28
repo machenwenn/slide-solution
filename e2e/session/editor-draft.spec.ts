@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 
-import { addLegacyContentSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
+import { createDeckWithSlide, registerHost } from "../support/test-utils";
 
 // Editor draft reliability: the draft is the single source of business
 // data for every form. Opening the editor and navigating between slide types
@@ -47,7 +47,7 @@ async function pressAndSettle(host: Page, shortcut: string, mutation: string): P
 
 test("opening and navigating between slide types without input writes nothing", async ({ browser }) => {
   const host = await registerHost(browser, "draft-nav");
-  await createDeckWithSlide(host, "content", "Navigation deck", { legacyContent: true });
+  await createDeckWithSlide(host, "opentext", "Navigation deck");
   await addSlideOfType(host, "pickanswer");
   await addSlideOfType(host, "truefalse");
   await addSlideOfType(host, "spinner");
@@ -56,7 +56,7 @@ test("opening and navigating between slide types without input writes nothing", 
   // Watch from before the reload so mount-time emissions are caught too.
   const writes = watchWrites(host);
   await host.reload();
-  await expect(host.getByRole("textbox", { name: "Body" })).toBeVisible();
+  await expect(host.getByRole("textbox", { name: "Title", exact: true })).toBeVisible();
 
   const rows = slideRows(host);
   const count = await rows.count();
@@ -76,7 +76,7 @@ test("opening and navigating between slide types without input writes nothing", 
 
 test("an emptied duration stays invalid, recoverable and is never saved as zero", async ({ browser }) => {
   const host = await registerHost(browser, "draft-timer");
-  await createDeckWithSlide(host, "content", "Timer deck", { legacyContent: true });
+  await createDeckWithSlide(host, "opentext", "Timer deck");
   await addSlideOfType(host, "truefalse");
   await addSlideOfType(host, "pickanswer");
 
@@ -108,7 +108,7 @@ test("an emptied duration stays invalid, recoverable and is never saved as zero"
   expect(writes).toEqual([]);
 });
 
-test("content hides duration, opens legacy values without writes, and normalizes the next edit", async ({ browser }) => {
+test("content hides duration and opens classic values read-only without writes", async ({ browser }) => {
   const host = await registerHost(browser, "draft-content-no-timer");
   await createDeckWithSlide(host, "content", "Content without timer", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
@@ -117,11 +117,13 @@ test("content hides duration, opens legacy values without writes, and normalizes
   const deckId = new URL(host.url()).pathname.split("/").pop();
   const prisma = new PrismaClient();
   try {
-    await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
     await prisma.slide.update({ where: { id: slideId }, data: { timerSeconds: 45 } });
     const writes = watchWrites(host);
     await host.reload();
-    await expect(host.getByRole("textbox", { name: "Body" })).toBeVisible();
+    await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
+    const body = host.getByRole("textbox", { name: "Body", exact: true });
+    await expect(body).toBeVisible();
+    await expect(body).toBeDisabled();
     await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
     await expect(host.locator("[data-slide-row]").first().getByText("45s", { exact: true })).toHaveCount(0);
     await host.waitForTimeout(1200);
@@ -135,13 +137,10 @@ test("content hides duration, opens legacy values without writes, and normalizes
     expect((await prisma.slide.findUniqueOrThrow({ where: { id: slideId } })).timerSeconds).toBe(45);
 
     await host.goto(`/presentations/${deckId}`);
-    await expect(host.getByRole("textbox", { name: "Body" })).toBeVisible();
-    const saved = host.waitForResponse((response) =>
-      response.url().includes("decks.updateSlide") && response.ok(),
-    );
-    await host.getByRole("textbox", { name: "Body" }).fill("Normalized content");
-    await saved;
-    expect((await prisma.slide.findUniqueOrThrow({ where: { id: slideId } })).timerSeconds).toBeNull();
+    await expect(host.getByRole("textbox", { name: "Body", exact: true })).toBeDisabled();
+    await host.waitForTimeout(1200);
+    expect(writes).toEqual([]);
+    expect((await prisma.slide.findUniqueOrThrow({ where: { id: slideId } })).timerSeconds).toBe(45);
   } finally {
     await prisma.$disconnect();
   }
@@ -149,8 +148,8 @@ test("content hides duration, opens legacy values without writes, and normalizes
 
 test("a save never remounts the fields: focus and cursor survive", async ({ browser }) => {
   const host = await registerHost(browser, "draft-focus");
-  await createDeckWithSlide(host, "content", "Focus deck", { legacyContent: true });
-  const body = host.getByRole("textbox", { name: "Body" });
+  await createDeckWithSlide(host, "opentext", "Focus deck");
+  const body = host.getByRole("textbox", { name: "Title", exact: true });
   await expect(body).toBeVisible();
 
   const firstSave = host.waitForResponse(
@@ -175,17 +174,17 @@ test("a save never remounts the fields: focus and cursor survive", async ({ brow
 
 test("an explicit conflict reload updates form, note and preview immediately", async ({ browser }) => {
   const host = await registerHost(browser, "draft-conflict");
-  await createDeckWithSlide(host, "content", "Conflict deck", { legacyContent: true });
+  await createDeckWithSlide(host, "opentext", "Conflict deck");
 
   // A second editor page for the SAME user, loaded before any write: its
   // draft store holds the stale version.
   const other = await host.context().newPage();
   await other.goto(host.url());
-  const otherBody = other.getByRole("textbox", { name: "Body" });
+  const otherBody = other.getByRole("textbox", { name: "Title", exact: true });
   await expect(otherBody).toBeVisible();
 
   // Page A edits the body and the private note; both saves succeed.
-  const bodyA = host.getByRole("textbox", { name: "Body" });
+  const bodyA = host.getByRole("textbox", { name: "Title", exact: true });
   const savedBody = host.waitForResponse(
     (r) => r.url().includes("decks.updateSlide") && r.ok(),
   );
@@ -222,15 +221,15 @@ test("a structural change from another tab is refused, announced and resynced", 
   browser,
 }) => {
   const host = await registerHost(browser, "draft-struct");
-  await createDeckWithSlide(host, "content", "Structure deck", { legacyContent: true });
+  await createDeckWithSlide(host, "opentext", "Structure deck");
   await addSlideOfType(host, "truefalse");
 
   // Second editor page for the same user, loaded before any structural
   // change: it holds the stale structure token.
   const other = await host.context().newPage();
   await other.goto(host.url());
-  await expect(other.getByRole("textbox", { name: "Body" })).toBeVisible();
-  await expect(slideRows(other).first()).toHaveAccessibleName("1. Content");
+  await expect(other.getByRole("textbox", { name: "Title", exact: true })).toBeVisible();
+  await expect(slideRows(other).first()).toHaveAccessibleName("1. Open Response");
 
   // Page A moves the first slide down: the move succeeds (fresh token).
   const movedA = host.waitForResponse((r) => r.url().includes("decks.moveSlide") && r.ok());
@@ -254,13 +253,13 @@ test("a structural change from another tab is refused, announced and resynced", 
   const movedB = other.waitForResponse((r) => r.url().includes("decks.moveSlide") && r.ok());
   await other.getByRole("button", { name: "Up", exact: true }).nth(1).click();
   await movedB;
-  await expect(slideRows(other).first()).toHaveAccessibleName("1. Content");
+  await expect(slideRows(other).first()).toHaveAccessibleName("1. Open Response");
 });
 
 /** Reads a session snapshot through the host API (cookies from the browser
  *  context), to assert what was actually frozen at launch. */
 interface SessionSnapshot {
-  deck?: { slides?: Array<{ data?: { body?: string; type?: string } }> };
+  deck?: { slides?: Array<{ data?: { title?: string; type?: string } }> };
 }
 
 async function readSessionSnapshot(host: Page): Promise<SessionSnapshot | null> {
@@ -281,8 +280,8 @@ test("present immediately after typing launches the validated latest text", asyn
   browser,
 }) => {
   const host = await registerHost(browser, "draft-launch");
-  await createDeckWithSlide(host, "content", "Launch deck", { legacyContent: true });
-  const body = host.getByRole("textbox", { name: "Body" });
+  await createDeckWithSlide(host, "opentext", "Launch deck");
+  const body = host.getByRole("textbox", { name: "Title", exact: true });
   await body.click();
   // Type and click Present IMMEDIATELY, without waiting for the debounce:
   // the launch must integrate the latest keystroke (flush before create).
@@ -291,22 +290,22 @@ test("present immediately after typing launches the validated latest text", asyn
   await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
   const snapshot = await readSessionSnapshot(host);
   const first = snapshot?.deck?.slides?.[0];
-  expect(first?.data?.body).toBe("Urgent update");
+  expect(first?.data?.title).toBe("Urgent update");
 });
 
 test("a launch from a stale revision is refused, announced and retryable", async ({
   browser,
 }) => {
   const host = await registerHost(browser, "draft-stale-launch");
-  await createDeckWithSlide(host, "content", "Stale launch deck", { legacyContent: true });
+  await createDeckWithSlide(host, "opentext", "Stale launch deck");
 
   // Second editor page holding the stale revision.
   const other = await host.context().newPage();
   await other.goto(host.url());
-  await expect(other.getByRole("textbox", { name: "Body" })).toBeVisible();
+  await expect(other.getByRole("textbox", { name: "Title", exact: true })).toBeVisible();
 
   // Page A edits and saves; page B still holds the previous slide version.
-  const bodyA = host.getByRole("textbox", { name: "Body" });
+  const bodyA = host.getByRole("textbox", { name: "Title", exact: true });
   const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
   await bodyA.click();
   await bodyA.pressSequentially("Newer revision");
@@ -323,12 +322,12 @@ test("a launch from a stale revision is refused, announced and retryable", async
   await other.getByRole("button", { name: "Present", exact: true }).click();
   await expect(other).toHaveURL(/\/host\/\d{6}\?sessionId=/);
   const snapshot = await readSessionSnapshot(other);
-  expect(snapshot?.deck?.slides?.[0]?.data?.body).toBe("Newer revision");
+  expect(snapshot?.deck?.slides?.[0]?.data?.title).toBe("Newer revision");
 });
 
 test("double-clicking Present launches exactly one session", async ({ browser }) => {
   const host = await registerHost(browser, "draft-dblclick");
-  await createDeckWithSlide(host, "content", "Double click deck", { legacyContent: true });
+  await createDeckWithSlide(host, "opentext", "Double click deck");
   await host.getByRole("button", { name: "Present", exact: true }).dblclick();
   await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
   // No launch error is shown and the host console loads.
@@ -342,14 +341,14 @@ test("undo/redo buttons round-trip an edit and disable on empty stacks", async (
   browser,
 }) => {
   const host = await registerHost(browser, "undo-buttons");
-  await createDeckWithSlide(host, "content", "Undo buttons deck", { legacyContent: true });
+  await createDeckWithSlide(host, "opentext", "Undo buttons deck");
   // Wait for the creation add to complete before reloading (the reload would
   // otherwise cancel the in-flight mutation).
   await expect(slideRows(host)).toHaveCount(1);
   // The history is in-memory: a reload resets it (the deck-creation add is
   // no longer undoable), so the stacks start empty here.
   await host.reload();
-  const body = host.getByRole("textbox", { name: "Body" });
+  const body = host.getByRole("textbox", { name: "Title", exact: true });
   await expect(body).toBeVisible();
 
   const undo = host.getByRole("button", { name: "Undo", exact: true });
@@ -384,8 +383,8 @@ test("keyboard shortcuts undo and redo: Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y", async ({
   browser,
 }) => {
   const host = await registerHost(browser, "undo-keys");
-  await createDeckWithSlide(host, "content", "Undo keys deck", { legacyContent: true });
-  const body = host.getByRole("textbox", { name: "Body" });
+  await createDeckWithSlide(host, "opentext", "Undo keys deck");
+  const body = host.getByRole("textbox", { name: "Title", exact: true });
   await expect(body).toBeVisible();
   const undo = host.getByRole("button", { name: "Undo", exact: true });
 
@@ -408,11 +407,11 @@ test("successive keystrokes fold into one undo step, a pause starts a new one", 
   browser,
 }) => {
   const host = await registerHost(browser, "undo-groups");
-  await createDeckWithSlide(host, "content", "Undo groups deck", { legacyContent: true });
+  await createDeckWithSlide(host, "opentext", "Undo groups deck");
   await expect(slideRows(host)).toHaveCount(1);
   // Reload: the in-memory history starts empty (see the buttons test).
   await host.reload();
-  const body = host.getByRole("textbox", { name: "Body" });
+  const body = host.getByRole("textbox", { name: "Title", exact: true });
   await expect(body).toBeVisible();
   const undo = host.getByRole("button", { name: "Undo", exact: true });
 
@@ -435,14 +434,14 @@ test("undo selects the concerned slide and announces the action", async ({
   browser,
 }) => {
   const host = await registerHost(browser, "undo-select");
-  await createDeckWithSlide(host, "content", "Undo select deck", { legacyContent: true });
-  await addLegacyContentSlide(host);
+  await createDeckWithSlide(host, "opentext", "Undo select deck");
+  await addSlideOfType(host, "opentext");
   const rows = slideRows(host);
   await expect(rows).toHaveCount(2);
 
   // Edit the second slide, then go back to the first one.
   await rows.nth(1).click();
-  const body = host.getByRole("textbox", { name: "Body" });
+  const body = host.getByRole("textbox", { name: "Title", exact: true });
   await body.click();
   await body.pressSequentially("second slide text");
   await rows.nth(0).click();
@@ -452,7 +451,7 @@ test("undo selects the concerned slide and announces the action", async ({
   // receives focus, whatever field currently has focus.
   await host.keyboard.press("Control+z");
   await expect(rows.nth(1)).toBeFocused();
-  await expect(host.getByRole("textbox", { name: "Body" })).toHaveValue("");
+  await expect(host.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("");
 
   // Screen readers get a polite announcement of the action undone.
   const announcement = host.locator('p[aria-live="polite"]');
@@ -462,8 +461,8 @@ test("undo selects the concerned slide and announces the action", async ({
 
 test("the add-slide dialog blocks the undo shortcuts", async ({ browser }) => {
   const host = await registerHost(browser, "undo-modal");
-  await createDeckWithSlide(host, "content", "Undo modal deck", { legacyContent: true });
-  const body = host.getByRole("textbox", { name: "Body" });
+  await createDeckWithSlide(host, "opentext", "Undo modal deck");
+  const body = host.getByRole("textbox", { name: "Title", exact: true });
   await expect(body).toBeVisible();
 
   await body.click();
@@ -485,8 +484,8 @@ test("keyboard undo restores a deleted slide with its full content", async ({
   browser,
 }) => {
   const host = await registerHost(browser, "undo-delete");
-  await createDeckWithSlide(host, "content", "Undo delete deck", { legacyContent: true });
-  const body = host.getByRole("textbox", { name: "Body" });
+  await createDeckWithSlide(host, "opentext", "Undo delete deck");
+  const body = host.getByRole("textbox", { name: "Title", exact: true });
   await expect(body).toBeVisible();
 
   const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
@@ -506,7 +505,7 @@ test("keyboard undo restores a deleted slide with its full content", async ({
   // still works and restores the slide with its content.
   await host.keyboard.press("Control+z");
   await expect(slideRows(host)).toHaveCount(1);
-  await expect(host.getByRole("textbox", { name: "Body" })).toHaveValue("precious");
+  await expect(host.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("precious");
 
   // And redo deletes it again.
   await host.keyboard.press("Control+Shift+z");
@@ -515,9 +514,9 @@ test("keyboard undo restores a deleted slide with its full content", async ({
 
 test("keyboard undo restores the slide order after a move", async ({ browser }) => {
   const host = await registerHost(browser, "undo-move");
-  await createDeckWithSlide(host, "content", "Undo move deck", { legacyContent: true });
+  await createDeckWithSlide(host, "opentext", "Undo move deck");
   await addSlideOfType(host, "truefalse");
-  await expect(slideRows(host).first()).toHaveAccessibleName("1. Content");
+  await expect(slideRows(host).first()).toHaveAccessibleName("1. Open Response");
 
   const moved = host.waitForResponse((r) => r.url().includes("decks.moveSlide") && r.ok());
   await host.getByRole("button", { name: "Down", exact: true }).first().click();
@@ -526,7 +525,7 @@ test("keyboard undo restores the slide order after a move", async ({ browser }) 
   await expect(host.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
 
   await host.keyboard.press("Control+z");
-  await expect(slideRows(host).first()).toHaveAccessibleName("1. Content");
+  await expect(slideRows(host).first()).toHaveAccessibleName("1. Open Response");
   await host.keyboard.press("Control+y");
   await expect(slideRows(host).first()).toHaveAccessibleName("1. True or False");
 });
@@ -535,7 +534,7 @@ test("reference scenario: edit, move, undo both, present immediately launches th
   browser,
 }) => {
   const host = await registerHost(browser, "ref-scenario");
-  await createDeckWithSlide(host, "content", "Reference deck", { legacyContent: true });
+  await createDeckWithSlide(host, "opentext", "Reference deck");
   await addSlideOfType(host, "truefalse");
   const rows = slideRows(host);
   // A quiz add auto-inserts its leaderboard slide (known limit, outside the
@@ -544,7 +543,7 @@ test("reference scenario: edit, move, undo both, present immediately launches th
 
   // Original content, saved.
   await rows.nth(0).click();
-  const body = host.getByRole("textbox", { name: "Body" });
+  const body = host.getByRole("textbox", { name: "Title", exact: true });
   const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
   await body.fill("Original question");
   await saved;
@@ -562,11 +561,11 @@ test("reference scenario: edit, move, undo both, present immediately launches th
   // 3. Undo both actions (move, then edit) via the keyboard.
   await expect(host.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
   await host.keyboard.press("Control+z");
-  await expect(rows.first()).toHaveAccessibleName("1. Content");
+  await expect(rows.first()).toHaveAccessibleName("1. Open Response");
   await host.keyboard.press("Control+z");
   await expect(body).toHaveValue("Original question");
   // The preview reflects the undone state too.
-  await expect(host.locator("[data-slide-stage-surface] p.text-2xl").filter({ hasText: "Original question" })).toBeVisible();
+  await expect(host.locator("[data-slide-stage-surface]")).toContainText("Original question");
 
   // 4. Present IMMEDIATELY, without waiting for the debounce: the launch
   // must flush the undo's pending save and freeze the undone state.
@@ -576,22 +575,22 @@ test("reference scenario: edit, move, undo both, present immediately launches th
   const slides = snapshot?.deck?.slides ?? [];
   expect(slides).toHaveLength(3);
   // Order restored and content undone in the frozen session snapshot.
-  expect(slides[0]?.data?.type).toBe("content");
-  expect(slides[0]?.data?.body).toBe("Original question");
+  expect(slides[0]?.data?.type).toBe("opentext");
+  expect(slides[0]?.data?.title).toBe("Original question");
 });
 
 test("a launch waits for an in-flight undo: delayed restore then Present", async ({
   browser,
 }) => {
   const host = await registerHost(browser, "coord-launch");
-  await createDeckWithSlide(host, "content", "Coord deck", { legacyContent: true });
-  await addLegacyContentSlide(host);
+  await createDeckWithSlide(host, "opentext", "Coord deck");
+  await addSlideOfType(host, "opentext");
   const rows = slideRows(host);
   await expect(rows).toHaveCount(2);
 
   // Edit the second slide and save.
   await rows.nth(1).click();
-  const body = host.getByRole("textbox", { name: "Body" });
+  const body = host.getByRole("textbox", { name: "Title", exact: true });
   const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
   await body.fill("precious");
   await saved;
@@ -631,7 +630,7 @@ test("a launch waits for an in-flight undo: delayed restore then Present", async
   const snapshot = await readSessionSnapshot(host);
   const slides = snapshot?.deck?.slides ?? [];
   expect(slides).toHaveLength(2);
-  expect(slides[1]?.data?.body).toBe("precious");
+  expect(slides[1]?.data?.title).toBe("precious");
   await host.unroute("**/api/trpc/decks.restoreSlide**");
 });
 
@@ -639,8 +638,8 @@ test("a refused restore is announced and never becomes a silent success", async 
   browser,
 }) => {
   const host = await registerHost(browser, "coord-refused");
-  await createDeckWithSlide(host, "content", "Refused deck", { legacyContent: true });
-  await addLegacyContentSlide(host);
+  await createDeckWithSlide(host, "opentext", "Refused deck");
+  await addSlideOfType(host, "opentext");
   const rows = slideRows(host);
   await expect(rows).toHaveCount(2);
 
@@ -666,14 +665,14 @@ test("a restore whose response is lost replays on retry without duplicating the 
   browser,
 }) => {
   const host = await registerHost(browser, "idem-restore");
-  await createDeckWithSlide(host, "content", "Idem deck", { legacyContent: true });
-  await addLegacyContentSlide(host);
+  await createDeckWithSlide(host, "opentext", "Idem deck");
+  await addSlideOfType(host, "opentext");
   const rows = slideRows(host);
   await expect(rows).toHaveCount(2);
 
   // Edit the second slide and save.
   await rows.nth(1).click();
-  const body = host.getByRole("textbox", { name: "Body" });
+  const body = host.getByRole("textbox", { name: "Title", exact: true });
   const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
   await body.fill("precious");
   await saved;
@@ -704,14 +703,14 @@ test("a restore whose response is lost replays on retry without duplicating the 
   await host.keyboard.press("Control+z");
   await expect(rows).toHaveCount(2);
   await rows.nth(1).click();
-  await expect(host.getByRole("textbox", { name: "Body" })).toHaveValue("precious");
+  await expect(host.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("precious");
 });
 
 test("a quiz and its automatic leaderboard undo and redo together", async ({
   browser,
 }) => {
   const host = await registerHost(browser, "group-recipe");
-  await createDeckWithSlide(host, "content", "Group deck", { legacyContent: true });
+  await createDeckWithSlide(host, "opentext", "Group deck");
   // A manually added leaderboard stays independent of the creation groups.
   await addSlideOfType(host, "leaderboard");
   const rows = slideRows(host);
@@ -748,7 +747,7 @@ test("a manually deleted automatic leaderboard stays independent of the group", 
   browser,
 }) => {
   const host = await registerHost(browser, "group-independent");
-  await createDeckWithSlide(host, "content", "Independent deck", { legacyContent: true });
+  await createDeckWithSlide(host, "opentext", "Independent deck");
   await addSlideOfType(host, "pickanswer");
   const rows = slideRows(host);
   await expect(rows).toHaveCount(3); // content + quiz + automatic leaderboard
@@ -779,23 +778,22 @@ test("a deleted slide with an invalid draft is restored from its last valid repr
   browser,
 }) => {
   const host = await registerHost(browser, "group-invalid");
-  await createDeckWithSlide(host, "content", "Invalid deck", { legacyContent: true });
+  await createDeckWithSlide(host, "opentext", "Invalid deck");
   const rows = slideRows(host);
   await expect(rows).toHaveCount(1);
   await rows.nth(0).click();
 
   // A valid edit is saved: it becomes the last valid representation.
-  const body = host.getByRole("textbox", { name: "Body" });
+  const body = host.getByRole("textbox", { name: "Title", exact: true });
   const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
   await body.fill("precious");
   await saved;
   await expect(host.getByText("All changes saved")).toBeVisible();
 
-  // An over-limit body is a momentarily invalid draft, kept locally.
+  // An over-limit title is a momentarily invalid draft, kept locally.
   const invalidBody = "x".repeat(5001);
   await body.fill(invalidBody);
   await expect(host.getByText("Some fields need attention")).toBeVisible();
-  await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
 
   // Delete the slide while the draft is invalid (the unconfirmed draft
   // requires an explicit confirmation, accepted here).
@@ -810,8 +808,7 @@ test("a deleted slide with an invalid draft is restored from its last valid repr
   await pressAndSettle(host, "Control+z", "decks.restoreSlide");
   await expect(rows).toHaveCount(1);
   await rows.nth(0).click();
-  await expect(host.getByRole("textbox", { name: "Body" })).toHaveValue(invalidBody);
-  await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
+  await expect(host.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(invalidBody);
   await expect(host.getByText("Some fields need attention")).toBeVisible();
 });
 
@@ -819,7 +816,7 @@ test("a lost group delete response replays on retry and an immediate launch wait
   browser,
 }) => {
   const host = await registerHost(browser, "group-lost");
-  await createDeckWithSlide(host, "content", "Lost group deck", { legacyContent: true });
+  await createDeckWithSlide(host, "opentext", "Lost group deck");
   await addSlideOfType(host, "pickanswer");
   const rows = slideRows(host);
   await expect(rows).toHaveCount(3);

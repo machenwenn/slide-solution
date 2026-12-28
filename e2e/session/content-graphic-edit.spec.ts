@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { mkdir } from "node:fs/promises";
-import { addLegacyGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
+import { addGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
 
 interface Rect {
   x: number;
@@ -64,7 +64,7 @@ async function readDeck(host: Page): Promise<DeckResponse> {
 }
 
 async function addGraphic(host: Page, preset: "title" | "text-image" | "quote"): Promise<void> {
-  await addLegacyGraphicSlide(host, preset);
+  await addGraphicSlide(host, preset);
 }
 
 function waitForSave(host: Page) {

@@ -4,7 +4,7 @@ import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { PrismaClient } from "@prisma/client";
 import {
-  createDeckWithSlide,
+  createDeckWithGraphicSlide,
   joinPlayer,
   registerHost,
   startSession,
@@ -86,16 +86,12 @@ function waitForSave(host: Page) {
   return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
 }
 
-async function convertToTextImage(host: Page, title: string): Promise<void> {
-  await createDeckWithSlide(host, "content", title, { legacyContent: true });
-  await expect(host.getByRole("dialog")).toHaveCount(0);
-  const titled = waitForSave(host);
-  await host.getByRole("main").getByRole("textbox", { name: "Title", exact: true }).fill("Remaining graphic title");
-  await titled;
-  await host.locator("[data-convert-graphic]").click();
-  const converted = waitForSave(host);
-  await host.locator("[data-graphic-preset='text-image']").click();
-  await converted;
+async function createTextImage(host: Page, title: string): Promise<void> {
+  await createDeckWithGraphicSlide(host, "text-image", title, {
+    title: "Remaining graphic title",
+    text: "",
+    imageAlt: "Remaining graphic title",
+  });
   await host.locator("[data-gesture-id^='image-']").click();
   await expect(host.locator("[data-import-image]")).toBeVisible();
 }
@@ -113,7 +109,7 @@ async function importPhoto(host: Page, path: string): Promise<void> {
 }
 
 async function createImportedGraphic(host: Page, title: string): Promise<void> {
-  await convertToTextImage(host, title);
+  await createTextImage(host, title);
   await importPhoto(host, PHOTO_A);
   const noted = host.waitForResponse((response) => response.url().includes("decks.updateSpeakerNote") && response.ok());
   await host.locator("#speaker-note").fill(PRIVATE_NOTE);
@@ -146,7 +142,7 @@ test("projector and player reconnect to the frozen graphic after replacement and
   const launched = await readSession(host);
   const sessionId = launched.session.id;
   expect(graphicImage(launched.deck.slides[0]).assetId).toBe(originalAsset);
-  expect(launched.deck.slides[0]?.imageId).toBe(originalAsset);
+  expect(launched.deck.slides[0]?.imageId).toBeNull();
   await host.getByRole("button", { name: "Start", exact: true }).click();
 
   const projector = await (await browser.newContext()).newPage();
@@ -224,7 +220,7 @@ test("missing historical bytes show a localized fallback without blocking the ro
 
 test("launch explains unavailable media in the host locale and creates no session", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-session-launch-media");
-  await convertToTextImage(host, "Unavailable graphic launch");
+  await createTextImage(host, "Unavailable graphic launch");
   const deck = await readDeck(host);
   const slide = deck.slides[0];
   const graphic = slide?.data.graphic;
@@ -254,7 +250,12 @@ test("launch explains unavailable media in the host locale and creates no sessio
       );
       await tx.slide.update({
         where: { id: slide.id },
-        data: { data: { ...slide.data, graphic: { ...graphic, elements } }, imageId: media.id },
+        data: { data: { ...slide.data, graphic: { ...graphic, elements } }, imageId: null },
+      });
+      const imageEntry = Object.entries(graphic.elements).find(([, element]) => element.kind === "image");
+      if (!imageEntry) throw new Error("Missing launch image element");
+      await tx.slideMediaReference.create({
+        data: { slideId: slide.id, elementId: imageEntry[0], mediaId: media.id },
       });
     });
     await host.reload();

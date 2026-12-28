@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { addLegacyGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
+import { addGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png";
 const PHOTO_B = "e2e/visual/visual.spec.ts-snapshots/register-phone-chromium-linux.png";
@@ -44,7 +44,7 @@ async function readDeck(host: Page, deckId = new URL(host.url()).pathname.split(
 }
 
 async function addTextImage(host: Page): Promise<void> {
-  await addLegacyGraphicSlide(host, "text-image");
+  await addGraphicSlide(host, "text-image");
   await host.locator("[data-gesture-id^='image-']").click();
   await expect(host.locator("[data-import-image]")).toBeVisible();
 }
@@ -133,7 +133,7 @@ test("real import, alt, fit, centered replacement and reload preserve media iden
   let slide = (await readDeck(host)).slides[1];
   const firstAsset = image(slide).assetId;
   expect(firstAsset).toBeTruthy();
-  expect(slide?.imageId).toBe(firstAsset);
+  expect(slide?.imageId).toBeNull();
   await expect(host.locator("[data-element-id^='image-'][data-media-state='ready']")).toBeVisible();
 
   let saved = waitForSave(host);
@@ -151,14 +151,14 @@ test("real import, alt, fit, centered replacement and reload preserve media iden
   await importPhoto(host, PHOTO_B);
   slide = (await readDeck(host)).slides[1];
   expect(image(slide).assetId).not.toBe(firstAsset);
-  expect(slide?.imageId).toBe(image(slide).assetId);
+  expect(slide?.imageId).toBeNull();
   const replacement = image(slide).assetId;
   expect(image(slide).alt).toBe("");
   expect(image(slide).focal).toEqual({ x: 0.5, y: 0.5 });
   await host.reload();
   slide = (await readDeck(host)).slides[1];
   expect(image(slide).assetId).toBe(replacement);
-  expect(slide?.imageId).toBe(replacement);
+  expect(slide?.imageId).toBeNull();
   expect(image(slide).alt).toBe("");
   expect(image(slide).fit).toBe("cover");
   expect(image(slide).focal).toEqual({ x: 0.5, y: 0.5 });
@@ -187,14 +187,14 @@ test("localized import failure preserves the target and retry succeeds", async (
   await chooseImageFile(host, PHOTO_A);
   await failed;
   await expect(host.getByText(/Import failed. The previous image is preserved/)).toBeVisible();
-  expect((await readDeck(host)).slides[1]?.imageId).toBeNull();
+  expect(image((await readDeck(host)).slides[1]).assetId).toBeNull();
   const retried = waitForImport(host);
   const saved = waitForSave(host);
   await host.getByRole("button", { name: "Retry", exact: true }).click();
   expect((await retried).status()).toBe(201);
   await saved;
   expect(attempts).toBe(2);
-  expect((await readDeck(host)).slides[1]?.imageId).toBeTruthy();
+  expect(image((await readDeck(host)).slides[1]).assetId).toBeTruthy();
 });
 
 test("cancel keeps the previous image and ignores the late replacement", async ({ browser }) => {
@@ -203,7 +203,7 @@ test("cancel keeps the previous image and ignores the late replacement", async (
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
   await importPhoto(host, PHOTO_A);
-  const original = (await readDeck(host)).slides[1]?.imageId;
+  const original = image((await readDeck(host)).slides[1]).assetId;
   let release = () => undefined;
   const gate = new Promise<void>((resolve) => { release = resolve; });
   let fetched = () => undefined;
@@ -223,7 +223,7 @@ test("cancel keeps the previous image and ignores the late replacement", async (
   await cancelAndCloseImagePicker(host);
   release();
   await host.waitForTimeout(500);
-  expect((await readDeck(host)).slides[1]?.imageId).toBe(original);
+  expect(image((await readDeck(host)).slides[1]).assetId).toBe(original);
   expect(writes).toEqual([]);
 });
 
@@ -255,7 +255,7 @@ test("double file and slide change after cancellation prevent late associations"
   expect((await firstImport).status()).toBe(201);
   await firstSave;
   await expect(host.locator("[data-media-picker]")).toHaveCount(0);
-  const associated = (await readDeck(host)).slides[1]?.imageId;
+  const associated = image((await readDeck(host)).slides[1]).assetId;
   expect(associated).toBeTruthy();
   await host.unroute("**/api/media");
 
@@ -276,7 +276,7 @@ test("double file and slide change after cancellation prevent late associations"
   releaseThird();
   await host.waitForTimeout(500);
   const deck = await readDeck(host);
-  expect(deck.slides[1]?.imageId).toBe(associated);
+  expect(image(deck.slides[1]).assetId).toBe(associated);
   expect(deck.slides[0]?.data.graphic).toBeUndefined();
 });
 
@@ -286,16 +286,16 @@ test("association and replacement undo restore exact media and legacy focal snap
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
   await importPhoto(host, PHOTO_A);
-  const firstAsset = (await readDeck(host)).slides[1]?.imageId;
+  const firstAsset = image((await readDeck(host)).slides[1]).assetId;
   let saved = waitForSave(host);
   await host.keyboard.press("Control+z");
   await saved;
-  expect((await readDeck(host)).slides[1]?.imageId).toBeNull();
+  expect(image((await readDeck(host)).slides[1]).assetId).toBeNull();
   expect(image((await readDeck(host)).slides[1]).assetId).toBeNull();
   saved = waitForSave(host);
   await host.keyboard.press("Control+Shift+z");
   await saved;
-  expect((await readDeck(host)).slides[1]?.imageId).toBe(firstAsset);
+  expect(image((await readDeck(host)).slides[1]).assetId).toBe(firstAsset);
 
   const legacyFocal = { x: 0.25, y: 0.75 };
   await setLegacyFocal(host, legacyFocal);
@@ -309,7 +309,7 @@ test("association and replacement undo restore exact media and legacy focal snap
   const replacement = image((await readDeck(host)).slides[1]).assetId;
   expect(replacement).toBeTruthy();
   expect(replacement).not.toBe(firstAsset);
-  expect((await readDeck(host)).slides[1]?.imageId).toBeNull();
+  expect(image((await readDeck(host)).slides[1]).assetId).toBeNull();
   expect(image((await readDeck(host)).slides[1]).focal).toEqual({ x: 0.5, y: 0.5 });
 
   saved = waitForSave(host);
@@ -335,7 +335,7 @@ test("remove image is atomic, reversible, retained, and launchable while empty",
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
   await importPhoto(host, PHOTO_A);
-  const assetId = (await readDeck(host)).slides[1]?.imageId;
+  const assetId = image((await readDeck(host)).slides[1]).assetId;
   if (!assetId) throw new Error("Missing imported asset");
   const mediaReads: string[] = [];
   const deletions: string[] = [];
@@ -362,7 +362,7 @@ test("remove image is atomic, reversible, retained, and launchable while empty",
   await host.keyboard.press("Control+z");
   await saved;
   slide = (await readDeck(host)).slides[1];
-  expect(slide?.imageId).toBe(assetId);
+  expect(image(slide).assetId).toBe(assetId);
   expect(image(slide).assetId).toBe(assetId);
 
   saved = waitForSave(host);
@@ -384,7 +384,7 @@ test("another owner cannot associate the first owner's media", async ({ browser 
   await expect(owner.getByRole("dialog")).toHaveCount(0);
   await addTextImage(owner);
   await importPhoto(owner, PHOTO_A);
-  const assetId = (await readDeck(owner)).slides[1]?.imageId;
+  const assetId = image((await readDeck(owner)).slides[1]).assetId;
   if (!assetId) throw new Error("Missing owner asset");
 
   const other = await registerHost(browser, "graphic-media-other");
@@ -429,7 +429,7 @@ test("another owner cannot associate the first owner's media", async ({ browser 
             },
           },
           timerSeconds: otherSlide.timerSeconds,
-          imageId: assetId,
+          imageId: null,
           version: otherSlide.version,
         },
       },
@@ -466,7 +466,7 @@ test("present waits for the accepted association save and launches its image", a
   await expect(host).toHaveURL(/\/presentations\/[^/]+$/);
   release();
   await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/, { timeout: 20_000 });
-  expect((await readDeck(host, deckId)).slides[1]?.imageId).toBeTruthy();
+  expect(image((await readDeck(host, deckId)).slides[1]).assetId).toBeTruthy();
 });
 
 test("cancelling before target deletion prevents a late association", async ({ browser }) => {
@@ -528,5 +528,5 @@ test("back waits for the accepted association save and preserves it", async ({ b
   expect(host.url()).toContain(`/presentations/${deckId}`);
   release();
   await expect(host).toHaveURL(/\/presentations$/, { timeout: 20_000 });
-  expect((await readDeck(host, deckId)).slides[1]?.imageId).toBeTruthy();
+  expect(image((await readDeck(host, deckId)).slides[1]).assetId).toBeTruthy();
 });

@@ -2,13 +2,13 @@ import { expect, test, type Page, type Response } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import {
-  addLegacyContentSlide,
-  createDeckWithSlide,
+  addGraphicSlide,
+  createDeckWithGraphicSlide,
   registerHost,
   startSession,
 } from "../support/test-utils";
 
-const authorMarkers = ["data-convert-graphic", "data-graphic-number-field"] as const;
+const authorMarkers = ["data-graphic-number-field"] as const;
 type AuthorMarker = (typeof authorMarkers)[number];
 
 interface DeckResponse {
@@ -18,7 +18,6 @@ interface DeckResponse {
 
 function watchAuthorChunks(page: Page) {
   const matches: Record<AuthorMarker, Set<string>> = {
-    "data-convert-graphic": new Set(),
     "data-graphic-number-field": new Set(),
   };
   const pending = new Set<Promise<void>>();
@@ -126,26 +125,33 @@ function graphicSamples(page: Page) {
   });
 }
 
+async function openGraphicText(host: Page) {
+  const gesture = host.locator("[data-gesture-id^='title-']").first();
+  await gesture.dblclick();
+  const input = host.locator("[data-graphic-text-input^='title-']").first();
+  await expect(input).toBeVisible();
+  return input;
+}
+
 test("delayed and failed Content author chunks stay isolated to the editor", async ({ browser }) => {
   test.setTimeout(120_000);
   const host = await registerHost(browser, "graphic-boundaries-editor");
   const scripts = watchAuthorChunks(host);
   try {
-    await createDeckWithSlide(host, "content", "Graphic boundaries editor", { legacyContent: true });
-    const body = host.getByRole("textbox", { name: "Body" });
-    await expect(body).toBeVisible();
-    await expect.poll(() => scripts.matches["data-convert-graphic"].size).toBeGreaterThan(0);
-    const chunkUrl = [...scripts.matches["data-convert-graphic"]][0];
+    await createDeckWithGraphicSlide(host, "title", "Graphic boundaries editor");
+    await host.locator("[data-gesture-id^='title-']").first().click();
+    await expect.poll(() => scripts.matches["data-graphic-number-field"].size).toBeGreaterThan(0);
+    const chunkUrl = [...scripts.matches["data-graphic-number-field"]][0];
     if (!chunkUrl) throw new Error("Content editor chunk missing");
 
+    let text = await openGraphicText(host);
     let saved = waitForSave(host);
-    await body.fill("Slide A");
+    await text.fill("Slide A");
     await saved;
-    await addLegacyContentSlide(host);
-    const secondBody = host.getByRole("textbox", { name: "Body" });
-    await expect(secondBody).toBeVisible();
+    await addGraphicSlide(host, "title");
+    text = await openGraphicText(host);
     saved = waitForSave(host);
-    await secondBody.fill("Slide B");
+    await text.fill("Slide B");
     await saved;
     await addSlide(host, "pickanswer");
 
@@ -177,14 +183,16 @@ test("delayed and failed Content author chunks stay isolated to the editor", asy
     await host.locator(`[data-slide-row='${second.id}']`).click();
     releaseDelay();
     await reloading;
-    await expect(host.getByRole("textbox", { name: "Body" })).toHaveValue("Slide B");
+    text = await openGraphicText(host);
+    await expect(text).toHaveValue("Slide B");
 
     await host.locator(`[data-slide-row='${quiz.id}']`).click();
     await expect(host.getByText("New question").first()).toBeVisible();
-    await expect(host.getByRole("textbox", { name: "Body" })).toHaveCount(0);
+    await expect(host.locator("[data-graphic-text-input^='title-']")).toHaveCount(0);
 
     await host.locator(`[data-slide-row='${first.id}']`).click();
-    await expect(host.getByRole("textbox", { name: "Body" })).toHaveValue("Slide A");
+    text = await openGraphicText(host);
+    await expect(text).toHaveValue("Slide A");
     await host.unroute("**/*");
     await host.route("**/*", (route) => {
       if (route.request().url() === chunkUrl) return route.abort();
@@ -194,7 +202,8 @@ test("delayed and failed Content author chunks stay isolated to the editor", asy
     await expect(host.getByText("The content editor could not be loaded. Your draft is unchanged.")).toBeVisible();
     await host.unroute("**/*");
     await host.getByRole("button", { name: "Retry", exact: true }).click();
-    await expect(host.getByRole("textbox", { name: "Body" })).toHaveValue("Slide A");
+    text = await openGraphicText(host);
+    await expect(text).toHaveValue("Slide A");
 
     const reportPath = "test-results/content-rendering-boundaries/editor-browser.json";
     await mkdir(dirname(reportPath), { recursive: true });
@@ -214,19 +223,7 @@ test("delayed and failed Content author chunks stay isolated to the editor", asy
 test("player and projector render the first graphic without author chunks", async ({ browser }) => {
   test.setTimeout(120_000);
   const host = await registerHost(browser, "graphic-boundaries-player");
-  await createDeckWithSlide(host, "content", "Graphic boundaries player", { legacyContent: true });
-  const body = host.getByRole("textbox", { name: "Body" });
-  await expect(body).toBeVisible();
-  let saved = waitForSave(host);
-  await host.getByRole("main").getByRole("textbox", { name: "Title", exact: true }).fill("Presentation title");
-  await saved;
-  saved = waitForSave(host);
-  await body.fill("Supporting subtitle");
-  await saved;
-  await host.locator("[data-convert-graphic]").click();
-  const converted = waitForSave(host);
-  await host.locator("[data-graphic-preset='title']").click();
-  await converted;
+  await createDeckWithGraphicSlide(host, "title", "Graphic boundaries player");
   await expect(host.locator("[data-gesture-id^='title-']")).toBeVisible();
   const pin = await startSession(host);
   await host.getByRole("button", { name: "Start", exact: true }).click();

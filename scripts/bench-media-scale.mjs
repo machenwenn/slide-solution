@@ -66,7 +66,9 @@ function graphicData(index, assetId) {
     id,
     element.kind === "image" ? { ...element, assetId } : element,
   ]));
-  return contentDataFromGraphic({ ...graphic, elements });
+  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(
+    contentGraphic.validateGraphic({ ...graphic, elements }),
+  ));
 }
 
 async function createMedia(ownerId, count, bytes) {
@@ -97,21 +99,42 @@ async function createFixture(cookie, ownerId, count, mode, bytes) {
   const assetIds = mode === "none"
     ? []
     : await createMedia(ownerId, mode === "repeated" ? 1 : count, bytes);
+  const fixtures = Array.from({ length: count }, (_, index) => {
+    const assetId = mode === "none" ? null : mode === "repeated" ? assetIds[0] : assetIds[index];
+    const data = graphicData(index, assetId ?? null);
+    const image = Object.values(data.graphic.elements).find((element) => element.kind === "image");
+    return {
+      id: `bench-${randomUUID()}-${index}`,
+      deckId: deck.id,
+      position: index,
+      type: "content",
+      data,
+      assetId: assetId ?? null,
+      elementId: image?.id ?? null,
+      timerSeconds: null,
+      speakerNotes: null,
+      version: 0,
+    };
+  });
   await prisma.slide.createMany({
-    data: Array.from({ length: count }, (_, index) => {
-      const assetId = mode === "none" ? null : mode === "repeated" ? assetIds[0] : assetIds[index];
-      return {
-        id: `bench-${randomUUID()}-${index}`,
-        deckId: deck.id,
-        position: index,
-        type: "content",
-        data: graphicData(index, assetId ?? null),
-        timerSeconds: null,
-        speakerNotes: null,
-        imageId: assetId ?? null,
-        version: 0,
-      };
-    }),
+    data: fixtures.map((fixture) => ({
+      id: fixture.id,
+      deckId: fixture.deckId,
+      position: fixture.position,
+      type: fixture.type,
+      data: fixture.data,
+      timerSeconds: fixture.timerSeconds,
+      speakerNotes: fixture.speakerNotes,
+      version: fixture.version,
+      imageId: null,
+    })),
+  });
+  await prisma.slideMediaReference.createMany({
+    data: fixtures.flatMap((fixture) => fixture.assetId && fixture.elementId ? [{
+      slideId: fixture.id,
+      elementId: fixture.elementId,
+      mediaId: fixture.assetId,
+    }] : []),
   });
   return deck;
 }

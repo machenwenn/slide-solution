@@ -7,7 +7,7 @@ import {
   parseSlideData,
   type ContentSlideData,
 } from "../../packages/shared/src/index.ts";
-import { createDeckWithSlide, registerHost } from "../support/test-utils";
+import { addGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
 
 const PHOTO = "e2e/visual/visual.spec.ts-snapshots/login-projector-hd-chromium-linux.png";
 
@@ -19,7 +19,6 @@ interface SlideWrite {
 interface UpdateSlideWireInput {
   readonly data: unknown;
   readonly imageId?: string | null;
-  readonly graphicConversionUndo?: boolean;
   readonly version: number;
 }
 
@@ -67,11 +66,11 @@ function graphicData(row: { readonly data: unknown }) {
   return { data, graphic };
 }
 
-async function convertClassicToTextImage(host: Page): Promise<void> {
-  await host.locator("[data-convert-graphic]").click();
-  const converted = waitForSave(host);
-  await host.locator("[data-graphic-preset='text-image']").click();
-  await converted;
+function imageAsset(row: { readonly data: unknown }): string {
+  const { graphic } = graphicData(row);
+  const image = Object.values(graphic.elements).find((element) => element.kind === "image");
+  if (image?.kind !== "image" || !image.assetId) throw new Error("Image asset missing");
+  return image.assetId;
 }
 
 async function importPhoto(host: Page): Promise<void> {
@@ -86,11 +85,44 @@ async function importPhoto(host: Page): Promise<void> {
   await expect(host.locator("[data-media-picker]")).toHaveCount(0);
 }
 
-async function addCanonicalContentSlide(host: Page): Promise<void> {
-  await host.getByRole("button", { name: "Add slide", exact: true }).click();
-  const dialog = host.getByRole("dialog");
-  await dialog.locator("button[data-slide-type='content']").click();
-  await expect(dialog).toHaveCount(0);
+async function replaceWithClassic(
+  prisma: PrismaClient,
+  slideId: string,
+  data: ContentSlideData,
+  imageId: string | null,
+) {
+  return prisma.$transaction(async (tx) => {
+    await tx.slideMediaReference.deleteMany({ where: { slideId } });
+    return tx.slide.update({
+      where: { id: slideId },
+      data: { data, imageId, version: { increment: 1 } },
+    });
+  });
+}
+
+async function replaceWithReadyV1(
+  prisma: PrismaClient,
+  row: { readonly id: string; readonly data: unknown },
+  assetId: string,
+) {
+  const current = graphicData(row).graphic;
+  if (current.schemaVersion !== 2) throw new Error("Canonical fixture expected");
+  const ids = new Map<string, string>();
+  for (const element of Object.values(current.elements)) {
+    if (element.kind === "image") ids.set("image", element.id);
+    else if (element.role === "title" || element.role === "text") ids.set(element.role, element.id);
+  }
+  const historical = contentGraphic.createGraphicPreset("text-image", {
+    labels: { title: "", text: "", imageAlt: "" },
+    createId: (role) => ids.get(role) ?? `${role}-historical`,
+  });
+  const image = historical.elements.image;
+  if (image?.kind !== "image") throw new Error("V1 image fixture missing");
+  const graphic = contentGraphic.validateGraphic({
+    ...historical,
+    elements: { ...historical.elements, image: { ...image, assetId } },
+  });
+  return replaceWithClassic(prisma, row.id, contentDataFromGraphic(graphic), assetId);
 }
 
 test("ready V1 opens as V2 without writes and persists media and history atomically on the first edit", async ({ browser }) => {
@@ -102,7 +134,7 @@ test("ready V1 opens as V2 without writes and persists media and history atomica
   const prisma = new PrismaClient();
   try {
     await createDeckWithSlide(host, "content", "Ready V1 normalization", { legacyContent: true });
-    await convertClassicToTextImage(host);
+    await addGraphicSlide(host, "text-image");
     await host.locator("[data-gesture-id^='image-']").click();
     await importPhoto(host);
     const noted = host.waitForResponse((response) =>
@@ -110,13 +142,11 @@ test("ready V1 opens as V2 without writes and persists media and history atomica
     );
     await host.locator("#speaker-note").fill("Private normalization note");
     await noted;
-    await addCanonicalContentSlide(host);
 
     const id = deckId(host);
-    const before = (await prisma.slide.findMany({ where: { deckId: id } })).find((row) =>
-      contentData(row).graphic?.schemaVersion === 1,
-    );
-    if (!before) throw new Error("V1 fixture missing");
+    const canonical = await prisma.slide.findFirstOrThrow({ where: { deckId: id, position: 1 } });
+    const assetId = imageAsset(canonical);
+    const before = await replaceWithReadyV1(prisma, canonical, assetId);
     const beforeGraphic = graphicData(before).graphic;
     const beforeIds = Object.keys(beforeGraphic.elements);
     const title = Object.values(beforeGraphic.elements).find((element) => element.role === "title");
@@ -124,8 +154,7 @@ test("ready V1 opens as V2 without writes and persists media and history atomica
     if (!title || !image || image.kind !== "image" || !image.assetId) {
       throw new Error("V1 title and media fixtures missing");
     }
-    const assetId = image.assetId;
-    const other = await prisma.slide.findFirstOrThrow({ where: { deckId: id, id: { not: before.id } } });
+    const other = await prisma.slide.findFirstOrThrow({ where: { deckId: id, position: 0 } });
     const writes = watchSlideWrites(host);
 
     await host.reload();
@@ -154,7 +183,7 @@ test("ready V1 opens as V2 without writes and persists media and history atomica
     expect(writes).toHaveLength(1);
     const firstInput = updateInput(writes[0]);
     expect(firstInput.imageId).toBeNull();
-    expect(firstInput.graphicConversionUndo).toBe(false);
+    expect(firstInput).not.toHaveProperty("graphicConversionUndo");
     expect(graphicData(firstInput).graphic.schemaVersion).toBe(2);
 
     const persisted = await prisma.slide.findUniqueOrThrow({ where: { id: before.id } });
@@ -188,28 +217,27 @@ test("ready V1 opens as V2 without writes and persists media and history atomica
     for (const write of writes) {
       const input = updateInput(write);
       expect(graphicData(input).graphic.schemaVersion).toBe(2);
-      expect(input.graphicConversionUndo).toBe(false);
+      expect(input).not.toHaveProperty("graphicConversionUndo");
     }
   } finally {
     await prisma.$disconnect();
   }
 });
 
-test("surface-layout shows a read-only candidate while explicit classic editing and conversion remain available", async ({ browser }) => {
+test("surface-layout shows a read-only candidate and classic source without conversion controls", async ({ browser }) => {
   const host = await registerHost(browser, "content-surface-review", {
     viewport: { width: 1600, height: 900 },
   });
   const prisma = new PrismaClient();
   try {
     await createDeckWithSlide(host, "content", "Surface review", { legacyContent: true });
-    let saved = waitForSave(host);
-    await host.getByRole("main").getByRole("textbox", { name: "Title", exact: true }).fill("Classic title");
-    await saved;
-    saved = waitForSave(host);
-    await host.getByRole("textbox", { name: "Body", exact: true }).fill("Classic body");
-    await saved;
     const id = deckId(host);
-    const before = await prisma.slide.findFirstOrThrow({ where: { deckId: id } });
+    const seeded = await prisma.slide.findFirstOrThrow({ where: { deckId: id } });
+    const before = await replaceWithClassic(prisma, seeded.id, {
+      type: "content",
+      title: "Classic title",
+      body: "Classic body",
+    }, null);
     const writes = watchSlideWrites(host);
 
     await host.reload();
@@ -218,36 +246,23 @@ test("surface-layout shows a read-only candidate while explicit classic editing 
     await expect(host.locator("[data-add-graphic-text]").first()).toBeDisabled();
     await expect(host.locator("[data-gesture-id^='legacy-title-']")).toHaveAttribute("aria-disabled", "true");
     const body = host.getByRole("textbox", { name: "Body", exact: true });
-    await expect(body).toBeEnabled();
+    await expect(body).toBeDisabled();
     await expect(body).toHaveValue("Classic body");
+    await expect(host.getByRole("textbox", { name: "Title", exact: true })).toBeDisabled();
+    await expect(host.locator("[data-convert-graphic]")).toHaveCount(0);
+    await expect(host.locator("[data-convert-graphic-v2]")).toHaveCount(0);
     await host.waitForTimeout(1200);
     expect(writes).toHaveLength(0);
-    expect(contentData(await prisma.slide.findUniqueOrThrow({ where: { id: before.id } })).graphic).toBeUndefined();
-
-    saved = waitForSave(host);
-    await body.fill("Explicit classic edit");
-    await saved;
-    expect(writes).toHaveLength(1);
-    const edited = await prisma.slide.findUniqueOrThrow({ where: { id: before.id } });
-    expect(contentData(edited)).toMatchObject({
-      title: "Classic title",
-      body: "Explicit classic edit",
-    });
-    expect(contentData(edited).graphic).toBeUndefined();
-    expect(contentData(updateInput(writes[0])).graphic).toBeUndefined();
-
-    await host.locator("[data-convert-graphic]").click();
-    saved = waitForSave(host);
-    await host.locator("[data-graphic-preset='title']").click();
-    await saved;
-    expect(writes).toHaveLength(2);
-    expect(graphicData(await prisma.slide.findUniqueOrThrow({ where: { id: before.id } })).graphic.schemaVersion).toBe(1);
+    const opened = await prisma.slide.findUniqueOrThrow({ where: { id: before.id } });
+    expect(opened.version).toBe(before.version);
+    expect(contentData(opened)).toMatchObject({ title: "Classic title", body: "Classic body" });
+    expect(contentData(opened).graphic).toBeUndefined();
   } finally {
     await prisma.$disconnect();
   }
 });
 
-test("image-layout keeps the classic source and alias without a candidate or opening write", async ({ browser }) => {
+test("image-layout keeps the classic source and alias read-only without a candidate or opening write", async ({ browser }) => {
   test.setTimeout(120_000);
   const host = await registerHost(browser, "content-image-review", {
     viewport: { width: 1600, height: 900 },
@@ -255,28 +270,25 @@ test("image-layout keeps the classic source and alias without a candidate or ope
   const prisma = new PrismaClient();
   try {
     await createDeckWithSlide(host, "content", "Image review", { legacyContent: true });
-    await convertClassicToTextImage(host);
+    await addGraphicSlide(host, "text-image");
     await host.locator("[data-gesture-id^='image-']").click();
     await importPhoto(host);
     const id = deckId(host);
-    const seeded = await prisma.slide.findFirstOrThrow({ where: { deckId: id } });
-    const assetId = seeded.imageId;
-    if (!assetId) throw new Error("Classic image fixture missing");
-    await prisma.slide.update({
-      where: { id: seeded.id },
-      data: {
-        data: { type: "content", title: "Classic image", body: "Classic body" },
-        version: { increment: 1 },
-      },
-    });
-    const before = await prisma.slide.findUniqueOrThrow({ where: { id: seeded.id } });
+    const canonical = await prisma.slide.findFirstOrThrow({ where: { deckId: id, position: 1 } });
+    const assetId = imageAsset(canonical);
+    const before = await replaceWithClassic(prisma, canonical.id, {
+      type: "content",
+      title: "Classic image",
+      body: "Classic body",
+    }, assetId);
     const writes = watchSlideWrites(host);
 
     await host.reload();
+    await host.locator(`[data-slide-row="${before.id}"]`).click();
     await expect(host.locator("[data-content-review='image-layout']").first()).toBeVisible();
     await expect(host.locator("[data-graphic-object-actions]:visible")).toHaveCount(0);
-    await expect(host.getByRole("textbox", { name: "Body", exact: true })).toBeEnabled();
-    await expect(host.locator("[data-convert-graphic]")).toBeVisible();
+    await expect(host.getByRole("textbox", { name: "Body", exact: true })).toBeDisabled();
+    await expect(host.locator("[data-convert-graphic]")).toHaveCount(0);
     await host.waitForTimeout(1200);
     expect(writes).toHaveLength(0);
     const opened = await prisma.slide.findUniqueOrThrow({ where: { id: before.id } });
@@ -284,18 +296,12 @@ test("image-layout keeps the classic source and alias without a candidate or ope
     expect(opened.imageId).toBe(assetId);
     expect(contentData(opened)).toMatchObject({ title: "Classic image" });
     expect(contentData(opened).graphic).toBeUndefined();
-
-    await host.locator("[data-convert-graphic]").click();
-    await expect(host.getByRole("heading", { name: "Choose a graphic model" })).toBeVisible();
-    await host.getByRole("button", { name: "Back", exact: true }).click();
-    await host.waitForTimeout(700);
-    expect(writes).toHaveLength(0);
   } finally {
     await prisma.$disconnect();
   }
 });
 
-test("derived-fields blocks candidate normalization but keeps explicit V1 source editing enabled", async ({ browser }) => {
+test("derived-fields blocks candidate normalization and keeps the V1 source read-only", async ({ browser }) => {
   const host = await registerHost(browser, "content-derived-review", {
     viewport: { width: 1600, height: 900 },
   });
@@ -323,40 +329,29 @@ test("derived-fields blocks candidate normalization but keeps explicit V1 source
     });
     const id = deckId(host);
     const seeded = await prisma.slide.findFirstOrThrow({ where: { deckId: id } });
-    await prisma.slide.update({
-      where: { id: seeded.id },
-      data: { data: contentDataFromGraphic(graphic), imageId: null, version: { increment: 1 } },
-    });
-    const before = await prisma.slide.findUniqueOrThrow({ where: { id: seeded.id } });
+    const before = await replaceWithClassic(prisma, seeded.id, contentDataFromGraphic(graphic), null);
     const writes = watchSlideWrites(host);
 
     await host.reload();
     await expect(host.locator("[data-content-review='derived-fields']").first()).toBeVisible();
     await expect(host.locator("[data-graphic-object-actions]:visible")).toHaveCount(1);
     await expect(host.locator("[data-add-graphic-text]").first()).toBeDisabled();
-    await expect(host.locator("[data-convert-graphic-v2]")).toBeDisabled();
+    await expect(host.locator("[data-convert-graphic-v2]")).toHaveCount(0);
     await host.getByRole("combobox", { name: "Object to edit" }).selectOption("title");
     const sourceText = host.locator("[data-graphic-text-input='title']");
-    await expect(sourceText).toBeEnabled();
+    await expect(sourceText).toBeDisabled();
     await expect(sourceText).toHaveValue("Title");
     await host.waitForTimeout(1200);
     expect(writes).toHaveLength(0);
-    expect(graphicData(await prisma.slide.findUniqueOrThrow({ where: { id: before.id } })).graphic.schemaVersion).toBe(1);
-
-    const saved = waitForSave(host);
-    await sourceText.fill("Explicit V1 title");
-    await saved;
-    expect(writes).toHaveLength(1);
-    const edited = await prisma.slide.findUniqueOrThrow({ where: { id: before.id } });
-    expect(edited.version).toBe(before.version + 1);
-    expect(graphicData(edited).graphic.schemaVersion).toBe(1);
-    expect(graphicData(updateInput(writes[0])).graphic.schemaVersion).toBe(1);
+    const opened = await prisma.slide.findUniqueOrThrow({ where: { id: before.id } });
+    expect(opened.version).toBe(before.version);
+    expect(graphicData(opened).graphic.schemaVersion).toBe(1);
   } finally {
     await prisma.$disconnect();
   }
 });
 
-test("conversion-failed preserves the editable classic source without inventing a candidate", async ({ browser }) => {
+test("conversion-failed preserves the read-only classic source without inventing a candidate", async ({ browser }) => {
   const host = await registerHost(browser, "content-conversion-failed", {
     viewport: { width: 1600, height: 900 },
   });
@@ -364,17 +359,21 @@ test("conversion-failed preserves the editable classic source without inventing 
   try {
     await createDeckWithSlide(host, "content", "Conversion failed review", { legacyContent: true });
     const bodyText = Array.from({ length: 201 }, () => "x").join("\n");
-    const saved = waitForSave(host);
-    await host.getByRole("textbox", { name: "Body", exact: true }).fill(bodyText);
-    await saved;
     const id = deckId(host);
-    const before = await prisma.slide.findFirstOrThrow({ where: { deckId: id } });
+    const seeded = await prisma.slide.findFirstOrThrow({ where: { deckId: id } });
+    const before = await replaceWithClassic(prisma, seeded.id, {
+      type: "content",
+      title: "Classic",
+      body: bodyText,
+    }, null);
     const writes = watchSlideWrites(host);
 
     await host.reload();
     await expect(host.locator("[data-content-review='conversion-failed']").first()).toBeVisible();
     await expect(host.locator("[data-graphic-object-actions]:visible")).toHaveCount(0);
+    await expect(host.getByRole("textbox", { name: "Body", exact: true })).toBeDisabled();
     await expect(host.getByRole("textbox", { name: "Body", exact: true })).toHaveValue(bodyText);
+    await expect(host.locator("[data-convert-graphic]")).toHaveCount(0);
     await host.waitForTimeout(1200);
     expect(writes).toHaveLength(0);
     const opened = await prisma.slide.findUniqueOrThrow({ where: { id: before.id } });
@@ -393,13 +392,13 @@ test("deleting and undoing a review slide restores its raw source rather than th
   const prisma = new PrismaClient();
   try {
     await createDeckWithSlide(host, "content", "Review restore", { legacyContent: true });
-    let saved = waitForSave(host);
-    await host.getByRole("main").getByRole("textbox", { name: "Title", exact: true }).fill("Raw title");
-    await saved;
-    saved = waitForSave(host);
-    await host.getByRole("textbox", { name: "Body", exact: true }).fill("Raw body");
-    await saved;
     const id = deckId(host);
+    const seeded = await prisma.slide.findFirstOrThrow({ where: { deckId: id } });
+    await replaceWithClassic(prisma, seeded.id, {
+      type: "content",
+      title: "Raw title",
+      body: "Raw body",
+    }, null);
     const writes = watchSlideWrites(host);
     await host.reload();
     await expect(host.locator("[data-content-review='surface-layout']").first()).toBeVisible();
@@ -418,7 +417,9 @@ test("deleting and undoing a review slide restores its raw source rather than th
     await host.keyboard.press("Control+z");
     await restored;
     await expect(host.locator("[data-slide-row]")).toHaveCount(1);
-    await expect(host.getByRole("textbox", { name: "Body", exact: true })).toHaveValue("Raw body");
+    const body = host.getByRole("textbox", { name: "Body", exact: true });
+    await expect(body).toBeDisabled();
+    await expect(body).toHaveValue("Raw body");
     const rows = await prisma.slide.findMany({ where: { deckId: id } });
     expect(rows).toHaveLength(1);
     const restoredRow = rows[0];

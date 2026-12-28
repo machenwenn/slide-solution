@@ -878,38 +878,20 @@ async function measureHistorical(browser, cookie, deckId, slideIds, expectedData
       const gesture = page.locator("[data-gesture-id]:visible").first();
       await expect(gesture).toBeVisible({ timeout: 120_000 });
       const selection = [];
-      const moves = [];
-      const undos = [];
-      const redos = [];
       for (let repetition = 0; repetition < HISTORICAL_REPETITIONS; repetition += 1) {
-        selection.push(await timed(page, () => gesture.click()));
-        const box = await gesture.boundingBox();
-        if (!box) throw new Error(`Historical target missing for ${preset}`);
-        const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-        await page.mouse.move(start.x, start.y);
         network.reset();
-        await page.mouse.down();
-        moves.push(await timed(page, () => page.mouse.move(start.x + 24, start.y + 18, { steps: 3 })));
-        if (network.snapshot().writes !== 0) throw new Error(`Historical ${preset} move emitted a write`);
-        const saved = waitForSave(page);
-        await page.mouse.up();
-        await saved;
-        if (network.snapshot().writes !== 1) throw new Error(`Historical ${preset} release did not commit once`);
-        const undoMs = await undo(page);
-        const redoMs = await redo(page);
-        await undo(page);
+        selection.push(await timed(page, () => gesture.click()));
+        if (network.snapshot().writes !== 0) throw new Error(`Historical ${preset} selection emitted a write`);
         const deck = await trpcQuery("decks.get", { id: deckId }, cookie);
         const stored = deck.slides.find((slide) => slide.id === slideId);
-        if (!isDeepStrictEqual(stored.data, expectedData[index])) throw new Error(`Historical ${preset} restoration drifted`);
-        undos.push(undoMs);
-        redos.push(redoMs);
+        if (!isDeepStrictEqual(stored.data, expectedData[index])) throw new Error(`Historical ${preset} opening changed the source`);
       }
       presets.push({
         preset,
         selectionMs: summarizeSamples(selection),
-        movePreviewMs: summarizeSamples(moves),
-        undoLocalMs: summarizeSamples(undos),
-        redoLocalMs: summarizeSamples(redos),
+        movePreviewMs: null,
+        undoLocalMs: null,
+        redoLocalMs: null,
         selectSixteenMs: null,
         groupMovePreviewMs: null,
         resizePreviewMs: null,
@@ -921,7 +903,7 @@ async function measureHistorical(browser, cookie, deckId, slideIds, expectedData
       await context.close();
     }
   }
-  return { scope: "current-code-v1-reference", repetitions: HISTORICAL_REPETITIONS, presets };
+  return { scope: "read-only-v1-reference", repetitions: HISTORICAL_REPETITIONS, presets };
 }
 
 async function measureStress() {
@@ -1088,8 +1070,18 @@ async function main() {
       const expectedData = ["title", "quote", "text-image"].map((preset) => presetData(preset, preset === "text-image" ? imported.assetId : null));
       const slideIds = [];
       for (const [index, data] of expectedData.entries()) {
-        const added = await trpc("decks.addSlide", { id: deckId, type: "content", data, imageId: index === 2 ? imported.assetId : null, structureVersion: index, operationKey: randomUUID() }, registration.cookie);
-        slideIds.push(added.data.id);
+        const slide = await prisma.slide.create({
+          data: {
+            id: randomUUID(),
+            deckId,
+            position: index,
+            type: "content",
+            data,
+            imageId: index === 2 ? imported.assetId : null,
+            timerSeconds: null,
+          },
+        });
+        slideIds.push(slide.id);
       }
       historical = await measureHistorical(browser, registration.cookie, deckId, slideIds, expectedData);
     }

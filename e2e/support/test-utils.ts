@@ -1,7 +1,12 @@
 import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 
 import { randomUUID } from "node:crypto";
-import type { ContentSlideData } from "../../packages/shared/src/index";
+import { PrismaClient } from "@prisma/client";
+import {
+  contentDataFromGraphic,
+  contentGraphic,
+  type ContentSlideData,
+} from "../../packages/shared/src/index";
 
 // Shared flows for the E2E specs, one helper per user action, so each spec file
 // reads as its test case. English UI (default locale) is assumed.
@@ -65,60 +70,44 @@ async function createDeck(host: Page, title: string): Promise<string> {
   return id;
 }
 
-interface DeckStructure {
-  readonly id: string;
-  readonly structureVersion: number;
-  readonly slides: Array<{ readonly id: string }>;
-}
-
-async function readDeckStructure(host: Page, deckId: string): Promise<DeckStructure> {
-  const cookies = await host.context().cookies();
-  const cookie = cookies.map((entry) => `${entry.name}=${entry.value}`).join("; ");
-  const input = encodeURIComponent(JSON.stringify({ "0": { json: { id: deckId } } }));
-  const response = await host.request.get(`/api/trpc/decks.get?batch=1&input=${input}`, {
-    headers: { cookie },
-  });
-  const body = await response.json() as Array<{
-    result?: { data?: { json?: DeckStructure } };
-  }>;
-  const deck = body[0]?.result?.data?.json;
-  if (!deck) throw new Error("Deck response missing");
-  return deck;
-}
-
-async function postContentSlide(
-  host: Page,
+async function seedContentSlide(
   deckId: string,
   data: ContentSlideData,
   imageId: string | null = null,
-): Promise<void> {
-  const deck = await readDeckStructure(host, deckId);
-  const cookies = await host.context().cookies();
-  const cookie = cookies.map((entry) => `${entry.name}=${entry.value}`).join("; ");
-  const created = await host.request.post("/api/trpc/decks.addSlide?batch=1", {
-    headers: { cookie, "content-type": "application/json" },
-    data: {
-      "0": {
-        json: {
-          id: deckId,
-          type: "content",
-          data,
-          imageId,
-          structureVersion: deck.structureVersion,
-          operationKey: randomUUID(),
-        },
+): Promise<string> {
+  const prisma = new PrismaClient();
+  try {
+    const deck = await prisma.deck.findUniqueOrThrow({
+      where: { id: deckId },
+      include: { _count: { select: { slides: true } } },
+    });
+    const slide = await prisma.slide.create({
+      data: {
+        id: randomUUID(),
+        deckId,
+        position: deck._count.slides,
+        type: "content",
+        data,
+        imageId,
+        timerSeconds: null,
       },
-    },
-  });
-  expect(created.ok()).toBeTruthy();
+    });
+    return slide.id;
+  } finally {
+    await prisma.$disconnect();
+  }
 }
 
-async function createLegacyContentSlide(host: Page, deckId: string): Promise<void> {
-  await postContentSlide(host, deckId, { type: "content", title: "", body: "" });
+async function reloadDeck(host: Page): Promise<void> {
   const read = host.waitForResponse((response) => response.url().includes("decks.get") && response.ok());
   await host.reload();
   await read;
   await expect(host.locator("main")).toBeVisible();
+}
+
+async function createLegacyContentSlide(host: Page, deckId: string): Promise<void> {
+  await seedContentSlide(deckId, { type: "content", title: "", body: "" });
+  await reloadDeck(host);
 }
 
 /** On /presentations: creates a deck with one slide of the given type (default data). */
@@ -144,39 +133,59 @@ export async function createDeckWithSlide(
 export async function addLegacyContentSlide(host: Page): Promise<void> {
   const deckId = new URL(host.url()).pathname.split("/").pop();
   if (!deckId) throw new Error("Deck id missing");
-  await postContentSlide(host, deckId, { type: "content", title: "", body: "" });
-  const deck = await readDeckStructure(host, deckId);
-  const slide = deck.slides.at(-1);
-  if (!slide) throw new Error("Created content slide missing");
-  const read = host.waitForResponse((response) => response.url().includes("decks.get") && response.ok());
-  await host.reload();
-  await read;
-  await host.locator(`[data-slide-row="${slide.id}"]`).click();
+  const slideId = await seedContentSlide(deckId, { type: "content", title: "", body: "" });
+  await reloadDeck(host);
+  await host.locator(`[data-slide-row="${slideId}"]`).click();
 }
 
-export async function addLegacyGraphicSlide(
+export async function addCanonicalContentSlide(host: Page): Promise<void> {
+  await host.getByRole("button", { name: "Add slide", exact: true }).click();
+  const dialog = host.getByRole("dialog");
+  const created = host.waitForResponse((response) =>
+    response.url().includes("decks.addSlide") && response.ok(),
+  );
+  await dialog.locator("button[data-slide-type='content']").click();
+  await created;
+  await expect(dialog).toHaveCount(0);
+}
+
+function graphicSlideData(
+  preset: "title" | "text-image" | "quote",
+  overrides?: contentGraphic.GraphicPresetLabels,
+): ContentSlideData {
+  const defaults: contentGraphic.GraphicPresetLabels = preset === "quote"
+    ? { quote: "Enter a memorable quote", attribution: "Quote author" }
+    : preset === "title"
+      ? { title: "Presentation title", subtitle: "Supporting subtitle" }
+      : { title: "Presentation title", text: "Write your text here", imageAlt: "Presentation title" };
+  const historical = contentGraphic.createGraphicPreset(preset, {
+    labels: { ...defaults, ...overrides },
+    createId: (role) => `${role}-${randomUUID()}`,
+  });
+  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(historical));
+}
+
+export async function createDeckWithGraphicSlide(
+  host: Page,
+  preset: "title" | "text-image" | "quote",
+  title = "E2E graphic deck",
+  labels?: contentGraphic.GraphicPresetLabels,
+): Promise<void> {
+  const deckId = await createDeck(host, title);
+  const slideId = await seedContentSlide(deckId, graphicSlideData(preset, labels));
+  await reloadDeck(host);
+  await host.locator(`[data-slide-row="${slideId}"]`).click();
+}
+
+export async function addGraphicSlide(
   host: Page,
   preset: "title" | "text-image" | "quote",
 ): Promise<void> {
   const deckId = new URL(host.url()).pathname.split("/").pop();
   if (!deckId) throw new Error("Deck id missing");
-  const legacy = preset === "quote"
-    ? { title: "Quote author", body: "Enter a memorable quote" }
-    : preset === "title"
-      ? { title: "Presentation title", body: "Supporting subtitle" }
-      : { title: "Presentation title", body: "Write your text here" };
-  await postContentSlide(host, deckId, { type: "content", ...legacy });
-  const deck = await readDeckStructure(host, deckId);
-  const slide = deck.slides.at(-1);
-  if (!slide) throw new Error("Created graphic slide missing");
-  await host.reload();
-  await host.locator(`[data-slide-row="${slide.id}"]`).click();
-  await host.locator("[data-convert-graphic]").click();
-  const converted = host.waitForResponse((response) =>
-    response.url().includes("decks.updateSlide") && response.ok(),
-  );
-  await host.locator(`[data-graphic-preset='${preset}']`).click();
-  await converted;
+  const slideId = await seedContentSlide(deckId, graphicSlideData(preset));
+  await reloadDeck(host);
+  await host.locator(`[data-slide-row="${slideId}"]`).click();
 }
 
 /** On /presentations: creates a deck with one pickanswer slide (default data) and returns. */

@@ -99,14 +99,15 @@ async function trpc(path, input, cookie, method = "POST") {
 }
 
 function presetData() {
-  return contentDataFromGraphic(contentGraphic.createGraphicPreset("text-image", {
+  const historical = contentGraphic.createGraphicPreset("text-image", {
     labels: {
       title: "Restart frozen title",
       text: "Restart frozen body é和 😀",
       imageAlt: "Restart frozen image",
     },
     createId: (role) => `${role}-${randomUUID()}`,
-  }));
+  });
+  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(historical));
 }
 
 function withImage(data, id) {
@@ -187,10 +188,14 @@ try {
     slideId: slide.id,
     data: withImage(slide.data, assetId),
     timerSeconds: null,
-    imageId: assetId,
+    imageId: null,
     version: slide.version,
   }, cookie);
-  check(result.data?.imageId === assetId, "graphic and media identity associated");
+  const associated = await prisma.slideMediaReference.findMany({ where: { slideId: slide.id } });
+  check(
+    result.data?.imageId === null && associated.length === 1 && associated[0]?.mediaId === assetId,
+    "graphic and media identity associated through a V2 relation",
+  );
   const deck = await readDeck(deckId, cookie);
   result = await trpc("sessions.create", {
     deckId,
@@ -238,7 +243,13 @@ try {
     const frozen = await restarted.sessionSlide.findUniqueOrThrow({
       where: { sessionId_id: { sessionId, id: slide.id } },
     });
-    check(frozen.imageId === assetId && frozen.mediaId === assetId, "new client reads the durable session media binding");
+    const frozenReferences = await restarted.sessionSlideMediaReference.count({
+      where: { sessionId, slideId: slide.id },
+    });
+    check(
+      frozen.imageId === null && frozen.mediaId === null && frozenReferences === 1,
+      "new client reads the durable frozen V2 media relation",
+    );
   } finally {
     await restarted.$disconnect();
   }

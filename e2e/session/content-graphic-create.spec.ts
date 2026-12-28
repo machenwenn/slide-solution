@@ -1,5 +1,4 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { PrismaClient } from "@prisma/client";
 import { createDeckWithSlide, registerHost } from "../support/test-utils";
 
 interface GraphicSlideData {
@@ -227,77 +226,6 @@ test("mobile Content creation waits for the first touch before focusing a zone",
   await expect(invitation).toBeVisible();
   await invitation.tap();
   await expect(host.locator("[data-graphic-stage-text-input^='title-']")).toBeFocused();
-});
-
-test("conversion preview is read-only and undo and redo normalize content duration", async ({ browser }) => {
-  const host = await registerHost(browser, "graphic-convert");
-  await createDeckWithSlide(host, "content", "Graphic conversion", { legacyContent: true });
-  await expect(host.getByRole("dialog")).toHaveCount(0);
-  await host.getByRole("main").getByRole("textbox", { name: "Title", exact: true }).fill("Exact legacy title");
-  await host.getByRole("textbox", { name: "Body" }).fill("First line\nSecond line é和 😀");
-  await host.locator("#speaker-note").fill("Private note");
-  await expect(host.getByText("All changes saved")).toBeVisible();
-  await expect.poll(async () => (await readDeck(host)).slides[0]?.speakerNotes).toBe("Private note");
-  const initial = (await readDeck(host)).slides[0];
-  if (!initial) throw new Error("Legacy slide missing");
-  const prisma = new PrismaClient();
-  try {
-    await prisma.slide.update({ where: { id: initial.id }, data: { timerSeconds: 45 } });
-  } finally {
-    await prisma.$disconnect();
-  }
-  const openingWrites = watchWrites(host);
-  await host.reload();
-  await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
-  await host.waitForTimeout(1200);
-  expect(openingWrites.writes).toEqual([]);
-  openingWrites.stop();
-  const before = (await readDeck(host)).slides[0];
-  if (!before) throw new Error("Legacy slide missing");
-  expect(before.timerSeconds).toBe(45);
-
-  const watched = watchWrites(host);
-  await host.locator("[data-convert-graphic]").click();
-  await expect(host.getByRole("heading", { name: "Choose a graphic model" })).toBeVisible();
-  await expect(host.locator("[data-graphic-preset]")).toHaveCount(3);
-  await host.getByRole("button", { name: "Back", exact: true }).click();
-  await host.waitForTimeout(1200);
-  expect(watched.writes).toEqual([]);
-  watched.stop();
-
-  await host.locator("[data-convert-graphic]").click();
-  const converted = host.waitForResponse((response) =>
-    response.url().includes("decks.updateSlide") && response.ok(),
-  );
-  await host.locator("[data-graphic-preset='quote']").click();
-  await converted;
-  await expect(host.getByText("All changes saved")).toBeVisible();
-  const convertedSlide = (await readDeck(host)).slides[0];
-  expect(convertedSlide?.data.graphic?.preset).toBe("quote");
-  expect(convertedSlide?.timerSeconds).toBeNull();
-  expect(convertedSlide?.speakerNotes).toBe("Private note");
-  await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
-
-  const undone = host.waitForResponse((response) =>
-    response.url().includes("decks.updateSlide") && response.ok(),
-  );
-  await host.keyboard.press("Control+z");
-  await undone;
-  await expect(host.getByText("All changes saved")).toBeVisible();
-  const legacySlide = (await readDeck(host)).slides[0];
-  expect(legacySlide?.data).toEqual(before.data);
-  expect(legacySlide?.timerSeconds).toBeNull();
-  expect(legacySlide?.speakerNotes).toBe("Private note");
-  expect(legacySlide?.imageId).toBe(before.imageId);
-
-  const redone = host.waitForResponse((response) =>
-    response.url().includes("decks.updateSlide") && response.ok(),
-  );
-  await host.keyboard.press("Control+Shift+z");
-  await redone;
-  await expect(host.getByText("All changes saved")).toBeVisible();
-  expect((await readDeck(host)).slides[0]?.data.graphic?.preset).toBe("quote");
-  expect((await readDeck(host)).slides[0]?.timerSeconds).toBeNull();
 });
 
 test("empty invitations open and close without writes and empty layouts present without media requests", async ({ browser }) => {
