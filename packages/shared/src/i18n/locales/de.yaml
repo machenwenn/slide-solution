@@ -78,7 +78,6 @@ editor.graphic_thumbnail_unavailable: Grafik nicht verfügbar
 editor.graphic_unsupported: Diese Grafik verwendet ein neueres Format. Das Lesen bleibt erhalten, Bearbeiten und Präsentieren sind deaktiviert.
 editor.content_editor_loading: Inhalt-Editor wird geladen…
 editor.content_editor_load_error: Der Inhalt-Editor konnte nicht geladen werden. Der Entwurf bleibt unverändert.
-editor.graphic_readonly: Die Grafikbearbeitung ist nicht aktiviert. Das vorhandene Layout bleibt schreibgeschützt.
 editor.media_unavailable: Dieses Bild ist nicht verfügbar. Der Rest der Folie kann weiterhin präsentiert werden.
 editor.media_launch_unavailable: Ein erforderliches Bild ist nicht verfügbar. Importieren Sie es vor dem Präsentieren erneut.
 editor.graphic_models: Grafikmodelle
@@ -92,6 +91,8 @@ editor.content_layout_blank: Leer
 editor.content_layout_text_image: Text und Bild
 editor.content_layout_quote: Zitat
 editor.content_creation_activation_required: Aktivieren Sie die Inhaltsbearbeitung, um eine Folie zu erstellen.
+editor.content_editing_activation_required: Aktivieren Sie die Inhaltsbearbeitung, um diesen Inhalt zu ändern.
+editor.content_media_activation_required: Aktivieren Sie die Inhaltsbearbeitung und persistenten Medienspeicher, um Bilder zu importieren oder zu ändern.
 editor.content_empty_title: Klicken Sie, um einen Titel hinzuzufügen
 editor.content_empty_subtitle: Klicken Sie, um einen Untertitel hinzuzufügen
 editor.content_empty_text: Klicken Sie, um Inhalt hinzuzufügen
@@ -111,7 +112,6 @@ editor.graphic_empty_image_allowed: Jetzt erstellen und bei Bedarf später ein B
 editor.graphic_back: Zurück
 editor.graphic_convert: In Grafik umwandeln
 editor.graphic_convert_v2: In Version 2 umwandeln
-editor.graphic_v2_activation_required: Aktivieren Sie Grafikschreibzugriffe für Version 2, um dieses Graphic umzuwandeln.
 editor.graphic_blank_composition: Leere Komposition
 editor.graphic_blank_composition_note: Mit einer leeren Version-2-Arbeitsfläche beginnen.
 editor.graphic_object_actions: Inhaltsobjekte
@@ -162,12 +162,11 @@ editor.graphic_arrange_negative: Der Platz reicht für eine überlappungsfreie V
 editor.graphic_arrange_bounds: Dieser Befehl würde die technischen Grenzen überschreiten; keine Objekte wurden geändert.
 editor.graphic_element_limit: Die Grenze von 32 Objekten ist erreicht.
 editor.graphic_image_limit: Die Grenze von 8 Bildbereichen ist erreicht.
-editor.graphic_v2_editing_activation_required: Aktivieren Sie Grafikschreibzugriffe für Version 2, um diese Komposition zu bearbeiten.
 editor.graphic_empty_text_hint: Leerer Text — beginnen Sie mit der Eingabe in den Eigenschaften.
 editor.graphic_empty_image_hint: Leerer Bildbereich — verwenden Sie „Bild hinzufügen“ oder wählen Sie diesen Bereich aus.
 editor.graphic_conversion_note: Freiwillige Umwandlung vor ansehen. Zurück lässt das Original unverändert.
 editor.graphic_conversion_image_incompatible: Ein vorhandenes Bild bleibt nur mit Text und Bild erhalten.
-editor.graphic_activation_required: Aktivieren Sie persistenten Speicher und Grafikschreibzugriff, um Grafiken zu erstellen oder umzuwandeln.
+editor.graphic_activation_required: Aktivieren Sie Inhaltsbearbeitung und persistenten Medienspeicher, um Grafikfolien zu erstellen oder umzuwandeln.
 editor.graphic_launch_unsupported: Diese Grafik kann mit dem aktuellen Medium oder Format nicht präsentiert werden.
 editor.graphic_role_title: Titel
 editor.graphic_role_subtitle: Untertitel

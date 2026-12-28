@@ -78,7 +78,6 @@ editor.graphic_thumbnail_unavailable: 图形不可用
 editor.graphic_unsupported: 此图形使用了更高版本的格式。保留读取，但禁止编辑和演示。
 editor.content_editor_loading: 正在加载内容编辑器…
 editor.content_editor_load_error: 无法加载内容编辑器。您的草稿未更改。
-editor.graphic_readonly: 图形编辑尚未启用。现有布局保持只读。
 editor.media_unavailable: 此图片不可用。仍可演示幻灯片的其余内容。
 editor.media_launch_unavailable: 所需图片不可用。请在演示前重新导入。
 editor.graphic_models: 图形模型
@@ -92,6 +91,8 @@ editor.content_layout_blank: 空白
 editor.content_layout_text_image: 图文
 editor.content_layout_quote: 引用
 editor.content_creation_activation_required: 启用内容编辑后才能创建幻灯片。
+editor.content_editing_activation_required: 启用内容编辑后才能修改此内容。
+editor.content_media_activation_required: 启用内容编辑和持久媒体存储后才能导入或修改图片。
 editor.content_empty_title: 单击添加标题
 editor.content_empty_subtitle: 单击添加副标题
 editor.content_empty_text: 单击添加内容
@@ -111,7 +112,6 @@ editor.graphic_empty_image_allowed: 现在即可创建，之后可按需添加�
 editor.graphic_back: 返回
 editor.graphic_convert: 转换为图形
 editor.graphic_convert_v2: 转换为版本 2
-editor.graphic_v2_activation_required: 启用版本 2 图形写入后才能转换此图形。
 editor.graphic_blank_composition: 空白组合
 editor.graphic_blank_composition_note: 从空白的版本 2 画布开始。
 editor.graphic_object_actions: 内容对象
@@ -162,12 +162,11 @@ editor.graphic_arrange_negative: 可用空间不足，无法在不重叠的情�
 editor.graphic_arrange_bounds: 此命令会超出技术边界，未更改任何对象。
 editor.graphic_element_limit: 已达到 32 个对象的上限。
 editor.graphic_image_limit: 已达到 8 个图片区域的上限。
-editor.graphic_v2_editing_activation_required: 启用版本 2 图形写入后才能编辑此组合。
 editor.graphic_empty_text_hint: 空文本 — 请在“属性”中开始输入。
 editor.graphic_empty_image_hint: 空图片区域 — 请使用“添加图片”或选择此区域。
 editor.graphic_conversion_note: 预览自愿转换。返回不会更改原始内容。
 editor.graphic_conversion_image_incompatible: 现有图片只能通过“图文”模型保留。
-editor.graphic_activation_required: 启用持久媒体存储和图形写入后，才能创建或转换图形幻灯片。
+editor.graphic_activation_required: 启用内容编辑和持久媒体存储后，才能创建或转换图形幻灯片。
 editor.graphic_launch_unsupported: 当前媒体或格式无法演示此图形。
 editor.graphic_role_title: 标题
 editor.graphic_role_subtitle: 副标题

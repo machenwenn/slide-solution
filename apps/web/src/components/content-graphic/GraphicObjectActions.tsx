@@ -43,23 +43,27 @@ export function GraphicObjectActions({
   if (!graphic || graphic.schemaVersion !== 2) return null;
 
   const disabled = !editor.writesEnabled;
+  const mediaDisabled = disabled || !editor.mediaWritesEnabled;
   const elementCount = Object.keys(graphic.elements).length;
   const imageCount = Object.values(graphic.elements).filter((element) => element.kind === "image").length;
   const elementLimit = elementCount >= contentGraphic.GRAPHIC_ELEMENTS_MAX;
   const imageLimit = imageCount >= contentGraphic.GRAPHIC_IMAGES_MAX;
-  const disabledReason = disabled
-    ? t("editor.graphic_v2_editing_activation_required")
-    : elementLimit
-      ? t("editor.graphic_element_limit")
-      : imageLimit
-        ? t("editor.graphic_image_limit")
-        : null;
+  const activationDisabledReason = !editor.contentWritesEnabled
+    ? t("editor.content_editing_activation_required")
+    : t("editor.content_media_activation_required");
+  const capacityDisabledReason = elementLimit
+    ? t("editor.graphic_element_limit")
+    : imageLimit
+      ? t("editor.graphic_image_limit")
+      : null;
+  const disabledReason = disabled ? activationDisabledReason : capacityDisabledReason;
+  const mediaDisabledReason = mediaDisabled ? activationDisabledReason : capacityDisabledReason;
   const selectedIds = editor.selectedElementIds.filter((id) => graphic.elements[id]);
   const selectedImageCount = selectedIds.filter((id) => graphic.elements[id]?.kind === "image").length;
   const duplicationElementLimit = elementCount + selectedIds.length > contentGraphic.GRAPHIC_ELEMENTS_MAX;
   const duplicationImageLimit = imageCount + selectedImageCount > contentGraphic.GRAPHIC_IMAGES_MAX;
   const duplicationDisabledReason = disabled
-    ? t("editor.graphic_v2_editing_activation_required")
+    ? activationDisabledReason
     : duplicationElementLimit || duplicationImageLimit
       ? t("editor.graphic_selection_capacity")
       : null;
@@ -105,7 +109,7 @@ export function GraphicObjectActions({
   const associateImage = (descriptor: MediaPickerDescriptor): Promise<void> => {
     const elementId = newImageId;
     const current = latestGraphic();
-    if (disabled || !elementId || !current) {
+    if (mediaDisabled || !elementId || !current) {
       return Promise.reject(new Error("MEDIA_OPERATION_CONFLICT"));
     }
     const result = contentGraphic.insertGraphicImage(current, elementId, descriptor);
@@ -140,7 +144,7 @@ export function GraphicObjectActions({
           size="sm"
           data-add-graphic-image
           disabled={disabled || elementLimit || imageLimit}
-          aria-describedby={disabledReason ? noteId : undefined}
+          aria-describedby={mediaDisabledReason ? noteId : undefined}
           onClick={openImagePicker}
         >
           {t("editor.graphic_add_image")}
@@ -187,9 +191,9 @@ export function GraphicObjectActions({
           </>
         )}
       </div>
-      {(disabledReason || duplicationDisabledReason) && (
+      {(disabledReason || mediaDisabledReason || duplicationDisabledReason) && (
         <p id={noteId} role="note" className="text-xs text-ink-muted">
-          {duplicationDisabledReason ?? disabledReason}
+          {duplicationDisabledReason ?? mediaDisabledReason ?? disabledReason}
         </p>
       )}
       {pickerOpen && createPortal(
@@ -197,7 +201,7 @@ export function GraphicObjectActions({
           key={`${slide.id}:${newImageId ?? "new-image"}`}
           texts={texts}
           capabilities={capabilities}
-          readOnly={disabled}
+          readOnly={mediaDisabled}
           onClose={closeImagePicker}
           onUpload={upload}
           onAssociate={associateImage}

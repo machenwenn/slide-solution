@@ -18,7 +18,8 @@ export interface GraphicElementCommands {
 export interface GraphicEditorContextValue {
   readonly slideId: string | null;
   readonly writesEnabled: boolean;
-  readonly version2WritesEnabled: boolean;
+  readonly contentWritesEnabled: boolean;
+  readonly mediaWritesEnabled: boolean;
   readonly selectedElementId: string | null;
   readonly selectedElementIds: readonly string[];
   readonly primaryElementId: string | null;

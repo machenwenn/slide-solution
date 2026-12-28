@@ -35,6 +35,7 @@ export function ImagePropertiesPanel({
   commit: GraphicCommitState["commit"];
 }) {
   const editor = useGraphicEditor();
+  const mediaDisabled = disabled || !editor.mediaWritesEnabled;
   const { store, history } = useDeckDraft();
   const [pickerOpen, setPickerOpen] = useState(false);
   const targetKey = `${slide.id}:${element.id}`;
@@ -79,7 +80,7 @@ export function ImagePropertiesPanel({
   };
 
   const associate = (descriptor: MediaPickerDescriptor): Promise<void> => {
-    if (disabled || !latestImage()) {
+    if (mediaDisabled || !latestImage()) {
       return Promise.reject(new Error("MEDIA_OPERATION_CONFLICT"));
     }
     commitPatch(
@@ -102,6 +103,11 @@ export function ImagePropertiesPanel({
         >
           {element.assetId ? t("editor.graphic_replace_image") : t("editor.graphic_import_image")}
         </Button>
+        {!disabled && mediaDisabled && (
+          <p role="note" className="text-sm text-ink-muted">
+            {t("editor.content_media_activation_required")}
+          </p>
+        )}
         {(element.assetId || slide.imageId) && (
           <Button
             type="button"
@@ -160,7 +166,7 @@ export function ImagePropertiesPanel({
           texts={texts}
           capabilities={capabilities}
           currentAssetId={element.assetId}
-          readOnly={disabled}
+          readOnly={mediaDisabled}
           onClose={() => setPickerOpen(false)}
           onUpload={upload}
           onAssociate={associate}

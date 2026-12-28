@@ -35,7 +35,7 @@ export function AddSlideModal({
   dialogRef,
   addSlide,
   id,
-  graphicV2WritesEnabled,
+  contentWritesEnabled,
   onContentCreated,
 }: {
   open: boolean;
@@ -48,7 +48,7 @@ export function AddSlideModal({
     mutate: (v: AddSlideInput, opts?: { onSuccess?: (created: { id: string }) => void }) => void;
   };
   id: string;
-  graphicV2WritesEnabled: boolean;
+  contentWritesEnabled: boolean;
   onContentCreated?: (slideId: string) => void;
 }) {
   useLocale();
@@ -101,7 +101,7 @@ export function AddSlideModal({
           )}
           {graphicPickerOpen ? (
             <ContentLayoutPicker
-              disabled={!graphicV2WritesEnabled}
+              disabled={!contentWritesEnabled}
               pending={addSlide.isPending}
               onBack={() => setGraphicPickerOpen(false)}
               onSelect={(contentLayout) => {
@@ -123,7 +123,7 @@ export function AddSlideModal({
                           data-slide-type={st}
                           aria-label={t("editor.add_slide", { type: slideTypeName(st) })}
                           aria-describedby={`slide-type-desc-${st}`}
-                          disabled={addSlide.isPending || (st === "content" && !graphicV2WritesEnabled)}
+                          disabled={addSlide.isPending || (st === "content" && !contentWritesEnabled)}
                           onClick={() => {
                             if (st === "content") {
                               addSlide.mutate(
@@ -150,7 +150,7 @@ export function AddSlideModal({
                             variant="outline"
                             data-graphic-models
                             data-content-layouts
-                            disabled={addSlide.isPending || !graphicV2WritesEnabled}
+                            disabled={addSlide.isPending || !contentWritesEnabled}
                             onClick={() => setGraphicPickerOpen(true)}
                           >
                             {t("editor.content_layouts")}

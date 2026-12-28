@@ -35,8 +35,8 @@ import { persistSlideOrder } from "../deck-order-persistence";
 import {
   assertGraphicDataWritable,
   assertGraphicTransitionWritable,
-  contentGraphicV2WritesEnabled,
-  graphicWritesEnabled,
+  contentWritesEnabled,
+  mediaWritesEnabled,
 } from "../graphic-writes";
 import {
   slideMediaAssetIds,
@@ -287,8 +287,8 @@ export const decksRouter = router({
     if (!deck) throw new TRPCError({ code: "NOT_FOUND" });
     return {
       ...deck,
-      graphicWritesEnabled: graphicWritesEnabled(),
-      graphicV2WritesEnabled: contentGraphicV2WritesEnabled(),
+      contentWritesEnabled: contentWritesEnabled(),
+      mediaWritesEnabled: mediaWritesEnabled(),
       mediaCapabilities: getMediaLibraryCapabilities(getMediaConfig()),
       slides: deck.slides.map((s) => ({ ...s, data: parseSlideData(s.data) })),
     };

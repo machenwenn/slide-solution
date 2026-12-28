@@ -15,7 +15,7 @@ import type { SlideEditorProps } from "./types";
 export function ContentEditor({ deckId, slide }: SlideEditorProps) {
   const state = useGraphicCommit(deckId, slide);
   const editor = state.editor;
-  const { store, history, graphicWritesEnabled } = useDeckDraft();
+  const { store, history, contentWritesEnabled, mediaWritesEnabled } = useDeckDraft();
   const [converting, setConverting] = useState(false);
   const data = state.data;
   if (data.graphic !== undefined) {
@@ -33,7 +33,7 @@ export function ContentEditor({ deckId, slide }: SlideEditorProps) {
           mode="convert"
           legacyData={data}
           legacyImageId={draft?.imageId ?? slide.imageId}
-          disabled={!graphicWritesEnabled}
+          disabled={!contentWritesEnabled || !mediaWritesEnabled}
           onBack={() => setConverting(false)}
           onSelect={(_preset, nextData, imageId) => {
             const current = store.getSnapshot().slides[slide.id];
