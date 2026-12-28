@@ -9,6 +9,7 @@ interface GraphicSlideData {
   graphic?: {
     schemaVersion?: number;
     preset?: string;
+    originPreset?: string;
     elements?: Record<string, {
       id?: string;
       kind?: string;
@@ -212,6 +213,7 @@ test("mobile Content creation waits for the first touch before focusing a zone",
     isMobile: true,
   });
   await createDeckWithSlide(host, "content", "Graphic mobile creation", { legacyContent: true });
+  await host.getByRole("button", { name: "Slides", exact: true }).click();
   await host.getByRole("button", { name: "Add slide", exact: true }).click();
   const dialog = host.getByRole("dialog");
   const created = host.waitForResponse((response) =>
@@ -324,7 +326,7 @@ test("empty invitations open and close without writes and empty layouts present 
     }
   }
   const deck = await readDeck(host);
-  const textImage = deck.slides.find((slide) => slide.data.graphic?.preset === "text-image");
+  const textImage = deck.slides.find((slide) => slide.data.graphic?.originPreset === "text-image");
   if (!textImage) throw new Error("Missing empty text-image slide");
   await host.locator(`[data-slide-row="${textImage.id}"]`).click();
   const emptyImage = host.locator("[data-element-id^='image-'][data-media-state='empty']");
