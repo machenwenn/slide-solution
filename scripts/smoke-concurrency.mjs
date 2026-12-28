@@ -1,6 +1,6 @@
 // Smoke test: cross-tab concurrency.
 // Runs against a real migrated PostgreSQL (CI integration job):
-// Usage: start the app, then `SMOKE_URL=http://localhost:3001 node scripts/smoke-concurrency.mjs`
+// Usage: start the app, then `SMOKE_URL=http://localhost:3001 node --import tsx scripts/smoke-concurrency.mjs`
 //
 // Verifies: conditional writes return the version THEY produced (atomic
 // UPDATE ... RETURNING, no independent re-read), a stale version is refused

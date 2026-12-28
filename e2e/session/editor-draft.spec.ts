@@ -56,7 +56,7 @@ test("opening and navigating between slide types without input writes nothing", 
   // Watch from before the reload so mount-time emissions are caught too.
   const writes = watchWrites(host);
   await host.reload();
-  await expect(host.getByRole("textbox", { name: "Title", exact: true })).toBeVisible();
+  await expect(host.getByRole("main").getByRole("textbox", { name: "Title", exact: true })).toBeVisible();
 
   const rows = slideRows(host);
   const count = await rows.count();
@@ -149,7 +149,7 @@ test("content hides duration and opens classic values read-only without writes",
 test("a save never remounts the fields: focus and cursor survive", async ({ browser }) => {
   const host = await registerHost(browser, "draft-focus");
   await createDeckWithSlide(host, "opentext", "Focus deck");
-  const body = host.getByRole("textbox", { name: "Title", exact: true });
+  const body = host.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
   await expect(body).toBeVisible();
 
   const firstSave = host.waitForResponse(
@@ -180,11 +180,11 @@ test("an explicit conflict reload updates form, note and preview immediately", a
   // draft store holds the stale version.
   const other = await host.context().newPage();
   await other.goto(host.url());
-  const otherBody = other.getByRole("textbox", { name: "Title", exact: true });
+  const otherBody = other.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
   await expect(otherBody).toBeVisible();
 
   // Page A edits the body and the private note; both saves succeed.
-  const bodyA = host.getByRole("textbox", { name: "Title", exact: true });
+  const bodyA = host.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
   const savedBody = host.waitForResponse(
     (r) => r.url().includes("decks.updateSlide") && r.ok(),
   );
@@ -228,7 +228,7 @@ test("a structural change from another tab is refused, announced and resynced", 
   // change: it holds the stale structure token.
   const other = await host.context().newPage();
   await other.goto(host.url());
-  await expect(other.getByRole("textbox", { name: "Title", exact: true })).toBeVisible();
+  await expect(other.getByRole("main").getByRole("textbox", { name: "Title", exact: true })).toBeVisible();
   await expect(slideRows(other).first()).toHaveAccessibleName("1. Open Response");
 
   // Page A moves the first slide down: the move succeeds (fresh token).
@@ -281,7 +281,7 @@ test("present immediately after typing launches the validated latest text", asyn
 }) => {
   const host = await registerHost(browser, "draft-launch");
   await createDeckWithSlide(host, "opentext", "Launch deck");
-  const body = host.getByRole("textbox", { name: "Title", exact: true });
+  const body = host.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
   await body.click();
   // Type and click Present IMMEDIATELY, without waiting for the debounce:
   // the launch must integrate the latest keystroke (flush before create).
@@ -302,10 +302,10 @@ test("a launch from a stale revision is refused, announced and retryable", async
   // Second editor page holding the stale revision.
   const other = await host.context().newPage();
   await other.goto(host.url());
-  await expect(other.getByRole("textbox", { name: "Title", exact: true })).toBeVisible();
+  await expect(other.getByRole("main").getByRole("textbox", { name: "Title", exact: true })).toBeVisible();
 
   // Page A edits and saves; page B still holds the previous slide version.
-  const bodyA = host.getByRole("textbox", { name: "Title", exact: true });
+  const bodyA = host.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
   const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
   await bodyA.click();
   await bodyA.pressSequentially("Newer revision");
@@ -348,7 +348,7 @@ test("undo/redo buttons round-trip an edit and disable on empty stacks", async (
   // The history is in-memory: a reload resets it (the deck-creation add is
   // no longer undoable), so the stacks start empty here.
   await host.reload();
-  const body = host.getByRole("textbox", { name: "Title", exact: true });
+  const body = host.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
   await expect(body).toBeVisible();
 
   const undo = host.getByRole("button", { name: "Undo", exact: true });
@@ -384,7 +384,7 @@ test("keyboard shortcuts undo and redo: Ctrl+Z, Ctrl+Shift+Z, Ctrl+Y", async ({
 }) => {
   const host = await registerHost(browser, "undo-keys");
   await createDeckWithSlide(host, "opentext", "Undo keys deck");
-  const body = host.getByRole("textbox", { name: "Title", exact: true });
+  const body = host.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
   await expect(body).toBeVisible();
   const undo = host.getByRole("button", { name: "Undo", exact: true });
 
@@ -411,7 +411,7 @@ test("successive keystrokes fold into one undo step, a pause starts a new one", 
   await expect(slideRows(host)).toHaveCount(1);
   // Reload: the in-memory history starts empty (see the buttons test).
   await host.reload();
-  const body = host.getByRole("textbox", { name: "Title", exact: true });
+  const body = host.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
   await expect(body).toBeVisible();
   const undo = host.getByRole("button", { name: "Undo", exact: true });
 
@@ -441,7 +441,7 @@ test("undo selects the concerned slide and announces the action", async ({
 
   // Edit the second slide, then go back to the first one.
   await rows.nth(1).click();
-  const body = host.getByRole("textbox", { name: "Title", exact: true });
+  const body = host.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
   await body.click();
   await body.pressSequentially("second slide text");
   await rows.nth(0).click();
@@ -451,7 +451,7 @@ test("undo selects the concerned slide and announces the action", async ({
   // receives focus, whatever field currently has focus.
   await host.keyboard.press("Control+z");
   await expect(rows.nth(1)).toBeFocused();
-  await expect(host.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("");
+  await expect(host.getByRole("main").getByRole("textbox", { name: "Title", exact: true })).toHaveValue("");
 
   // Screen readers get a polite announcement of the action undone.
   const announcement = host.locator('p[aria-live="polite"]');
@@ -462,7 +462,7 @@ test("undo selects the concerned slide and announces the action", async ({
 test("the add-slide dialog blocks the undo shortcuts", async ({ browser }) => {
   const host = await registerHost(browser, "undo-modal");
   await createDeckWithSlide(host, "opentext", "Undo modal deck");
-  const body = host.getByRole("textbox", { name: "Title", exact: true });
+  const body = host.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
   await expect(body).toBeVisible();
 
   await body.click();
@@ -485,7 +485,7 @@ test("keyboard undo restores a deleted slide with its full content", async ({
 }) => {
   const host = await registerHost(browser, "undo-delete");
   await createDeckWithSlide(host, "opentext", "Undo delete deck");
-  const body = host.getByRole("textbox", { name: "Title", exact: true });
+  const body = host.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
   await expect(body).toBeVisible();
 
   const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
@@ -505,7 +505,7 @@ test("keyboard undo restores a deleted slide with its full content", async ({
   // still works and restores the slide with its content.
   await host.keyboard.press("Control+z");
   await expect(slideRows(host)).toHaveCount(1);
-  await expect(host.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("precious");
+  await expect(host.getByRole("main").getByRole("textbox", { name: "Title", exact: true })).toHaveValue("precious");
 
   // And redo deletes it again.
   await host.keyboard.press("Control+Shift+z");
@@ -543,7 +543,7 @@ test("reference scenario: edit, move, undo both, present immediately launches th
 
   // Original content, saved.
   await rows.nth(0).click();
-  const body = host.getByRole("textbox", { name: "Title", exact: true });
+  const body = host.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
   const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
   await body.fill("Original question");
   await saved;
@@ -590,7 +590,7 @@ test("a launch waits for an in-flight undo: delayed restore then Present", async
 
   // Edit the second slide and save.
   await rows.nth(1).click();
-  const body = host.getByRole("textbox", { name: "Title", exact: true });
+  const body = host.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
   const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
   await body.fill("precious");
   await saved;
@@ -672,7 +672,7 @@ test("a restore whose response is lost replays on retry without duplicating the 
 
   // Edit the second slide and save.
   await rows.nth(1).click();
-  const body = host.getByRole("textbox", { name: "Title", exact: true });
+  const body = host.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
   const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
   await body.fill("precious");
   await saved;
@@ -703,7 +703,7 @@ test("a restore whose response is lost replays on retry without duplicating the 
   await host.keyboard.press("Control+z");
   await expect(rows).toHaveCount(2);
   await rows.nth(1).click();
-  await expect(host.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("precious");
+  await expect(host.getByRole("main").getByRole("textbox", { name: "Title", exact: true })).toHaveValue("precious");
 });
 
 test("a quiz and its automatic leaderboard undo and redo together", async ({
@@ -784,7 +784,7 @@ test("a deleted slide with an invalid draft is restored from its last valid repr
   await rows.nth(0).click();
 
   // A valid edit is saved: it becomes the last valid representation.
-  const body = host.getByRole("textbox", { name: "Title", exact: true });
+  const body = host.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
   const saved = host.waitForResponse((r) => r.url().includes("decks.updateSlide") && r.ok());
   await body.fill("precious");
   await saved;
@@ -808,7 +808,7 @@ test("a deleted slide with an invalid draft is restored from its last valid repr
   await pressAndSettle(host, "Control+z", "decks.restoreSlide");
   await expect(rows).toHaveCount(1);
   await rows.nth(0).click();
-  await expect(host.getByRole("textbox", { name: "Title", exact: true })).toHaveValue(invalidBody);
+  await expect(host.getByRole("main").getByRole("textbox", { name: "Title", exact: true })).toHaveValue(invalidBody);
   await expect(host.getByText("Some fields need attention")).toBeVisible();
 });
 

@@ -309,7 +309,7 @@ test("association and replacement undo restore exact media and legacy focal snap
   const replacement = image((await readDeck(host)).slides[1]).assetId;
   expect(replacement).toBeTruthy();
   expect(replacement).not.toBe(firstAsset);
-  expect(image((await readDeck(host)).slides[1]).assetId).toBeNull();
+  expect(image((await readDeck(host)).slides[1]).assetId).toBe(replacement);
   expect(image((await readDeck(host)).slides[1]).focal).toEqual({ x: 0.5, y: 0.5 });
 
   saved = waitForSave(host);
