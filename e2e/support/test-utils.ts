@@ -105,12 +105,11 @@ async function reloadDeck(host: Page): Promise<void> {
   await expect(host.locator("main")).toBeVisible();
 }
 
-async function createLegacyContentSlide(host: Page, deckId: string): Promise<void> {
-  const preset = contentGraphic.createGraphicPreset("title", {
+async function createSeededContentSlide(host: Page, deckId: string): Promise<void> {
+  const graphic = contentGraphic.createGraphicV2("title", {
     labels: { title: "", subtitle: "" },
     createId: (role) => role,
   });
-  const graphic = contentGraphic.convertGraphicV1ToV2(preset);
   await seedContentSlide(deckId, contentDataFromGraphic(graphic));
   await reloadDeck(host);
 }
@@ -124,7 +123,7 @@ export async function createDeckWithSlide(
 ): Promise<void> {
   const deckId = await createDeck(host, title);
   if (type === "content" && options?.legacyContent) {
-    await createLegacyContentSlide(host, deckId);
+    await createSeededContentSlide(host, deckId);
     return;
   }
   await host.getByRole("button", { name: "Add slide", exact: true }).click();
@@ -133,19 +132,6 @@ export async function createDeckWithSlide(
   const card = host.getByRole("dialog").locator(`button[data-slide-type="${type}"]`);
   await expect(card).toHaveAccessibleName(/^Add .+ slide$/);
   await card.click();
-}
-
-export async function addLegacyContentSlide(host: Page): Promise<void> {
-  const deckId = new URL(host.url()).pathname.split("/").pop();
-  if (!deckId) throw new Error("Deck id missing");
-  const preset = contentGraphic.createGraphicPreset("title", {
-    labels: { title: "", subtitle: "" },
-    createId: (role) => role,
-  });
-  const graphic = contentGraphic.convertGraphicV1ToV2(preset);
-  const slideId = await seedContentSlide(deckId, contentDataFromGraphic(graphic));
-  await reloadDeck(host);
-  await host.locator(`[data-slide-row="${slideId}"]`).click();
 }
 
 export async function addCanonicalContentSlide(host: Page): Promise<void> {
@@ -161,25 +147,25 @@ export async function addCanonicalContentSlide(host: Page): Promise<void> {
 
 function graphicSlideData(
   preset: "title" | "text-image" | "quote",
-  overrides?: contentGraphic.GraphicPresetLabels,
+  overrides?: contentGraphic.GraphicV2Labels,
 ): ContentSlideData {
-  const defaults: contentGraphic.GraphicPresetLabels = preset === "quote"
+  const defaults: contentGraphic.GraphicV2Labels = preset === "quote"
     ? { quote: "Enter a memorable quote", attribution: "Quote author" }
     : preset === "title"
       ? { title: "Presentation title", subtitle: "Supporting subtitle" }
       : { title: "Presentation title", text: "Write your text here", imageAlt: "Presentation title" };
-  const historical = contentGraphic.createGraphicPreset(preset, {
+  const graphic = contentGraphic.createGraphicV2(preset, {
     labels: { ...defaults, ...overrides },
     createId: (role) => `${role}-${randomUUID()}`,
   });
-  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(historical));
+  return contentDataFromGraphic(graphic);
 }
 
 export async function createDeckWithGraphicSlide(
   host: Page,
   preset: "title" | "text-image" | "quote",
   title = "E2E graphic deck",
-  labels?: contentGraphic.GraphicPresetLabels,
+  labels?: contentGraphic.GraphicV2Labels,
 ): Promise<void> {
   const deckId = await createDeck(host, title);
   const slideId = await seedContentSlide(deckId, graphicSlideData(preset, labels));

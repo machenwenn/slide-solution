@@ -17,7 +17,7 @@ export interface RendererFixtures {
 }
 
 function textImage(orientation: "landscape" | "portrait", longText = false): RendererFixture {
-  const document = contentGraphic.createGraphicPreset("text-image", {
+  const document = contentGraphic.createGraphicV2("text-image", {
     labels: {
       title: "Présentation 世界",
       text: longText ? "x".repeat(5000) : "Accents : éàç\n\nDeuxième paragraphe 中文",
@@ -42,11 +42,11 @@ function textImage(orientation: "landscape" | "portrait", longText = false): Ren
 }
 
 export function createRendererFixtures(): RendererFixtures {
-  const title = contentGraphic.createGraphicPreset("title", {
+  const title = contentGraphic.createGraphicV2("title", {
     labels: { title: "Titre accentué 世界", subtitle: "Sous-titre avec éàç" },
     createId: (role) => role,
   });
-  const quote = contentGraphic.createGraphicPreset("quote", {
+  const quote = contentGraphic.createGraphicV2("quote", {
     labels: { quote: "Une citation avec des accents : éàç", attribution: "Autrice 或作者" },
     createId: (role) => role,
   });

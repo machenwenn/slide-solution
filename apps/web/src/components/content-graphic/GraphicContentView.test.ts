@@ -5,11 +5,10 @@ import { describe, expect, it } from "vitest";
 import { GraphicContentView } from "./GraphicContentView";
 
 function v2Data() {
-  const graphic = contentGraphic.createGraphicPreset("text-image", {
+  const converted = contentGraphic.createGraphicV2("text-image", {
     labels: { title: "V2 title", text: "V2 body", imageAlt: "V2 image" },
     createId: (role) => role,
   });
-  const converted = contentGraphic.convertGraphicV1ToV2(graphic);
   const title = converted.elements.title;
   const image = converted.elements.image;
   if (title?.kind !== "text" || image?.kind !== "image") throw new Error("Missing V2 elements");

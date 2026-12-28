@@ -57,7 +57,7 @@ async function register(email) {
 }
 
 function historicalPresetData(preset) {
-  return contentDataFromGraphic(contentGraphic.createGraphicPreset(preset, {
+  return contentDataFromGraphic(contentGraphic.createGraphicV2(preset, {
     labels: {
       title: `${preset} title`,
       subtitle: `${preset} subtitle`,
@@ -71,18 +71,14 @@ function historicalPresetData(preset) {
 }
 
 function presetData(preset) {
-  const historical = historicalPresetData(preset);
-  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(
-    contentGraphic.validateGraphic(historical.graphic),
-  ));
+  return historicalPresetData(preset);
 }
 
 function emptyPresetData(preset) {
-  const historical = contentGraphic.createGraphicPreset(preset, {
+  return contentDataFromGraphic(contentGraphic.createGraphicV2(preset, {
     labels: {},
     createId: (role) => `empty-${preset}-${role}`,
-  });
-  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(historical));
+  }));
 }
 
 function graphicWithImage(data, assetId) {
@@ -253,16 +249,47 @@ async function main() {
     classicUpdate.error,
   );
 
-  const historicalGraphic = contentGraphic.createGraphicPreset("quote", {
-    labels: { quote: legacy.body, attribution: legacy.title },
-    createId: (role) => `smoke-${role}`,
-  });
+  const historicalGraphic = {
+    schemaVersion: 1,
+    preset: "quote",
+    background: "#FFFFFF",
+    elements: {
+      "smoke-quote": {
+        id: "smoke-quote",
+        kind: "text",
+        role: "quote",
+        rect: { x: 160, y: 200, width: 1280, height: 360 },
+        paragraphs: [{ segments: [{ text: legacy.body, bold: false, italic: false }] }],
+        fontSize: 52,
+        color: "#282E3E",
+        align: "center",
+        fontFamily: "dm-sans",
+        lineHeight: 1.2,
+      },
+      "smoke-attribution": {
+        id: "smoke-attribution",
+        kind: "text",
+        role: "attribution",
+        rect: { x: 160, y: 600, width: 1280, height: 100 },
+        paragraphs: [{ segments: [{ text: legacy.title, bold: false, italic: false }] }],
+        fontSize: 28,
+        color: "#282E3E",
+        align: "right",
+        fontFamily: "dm-sans",
+        lineHeight: 1.2,
+      },
+    },
+    elementOrder: ["smoke-quote", "smoke-attribution"],
+  };
   const historicalData = contentDataFromGraphic(historicalGraphic);
   await prisma.slide.update({
     where: { id: legacySlideId },
     data: { data: historicalData, version: { increment: 1 } },
   });
-  const convertedData = contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(historicalGraphic));
+  const convertedData = contentDataFromGraphic(contentGraphic.createGraphicV2("quote", {
+    labels: { quote: legacy.body, attribution: legacy.title },
+    createId: (role) => `smoke-${role}`,
+  }));
   const readyV1 = await prisma.slide.findUniqueOrThrow({ where: { id: legacySlideId } });
   result = await trpc("decks.updateSlide", {
     deckId,

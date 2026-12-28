@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { ContentGraphicRenderer } from "./ContentGraphicRenderer";
 
 function fixture() {
-  const graphic = contentGraphic.createGraphicPreset("text-image", {
+  const graphic = contentGraphic.createGraphicV2("text-image", {
     labels: { title: "Bonjour 世界", text: "Accents : éàç", imageAlt: "Image locale" },
     createId: (role) => role,
   });
@@ -19,7 +19,7 @@ function fixture() {
 }
 
 function v2Fixture() {
-  const graphic = contentGraphic.convertGraphicV1ToV2(fixture());
+  const graphic = fixture();
   const title = graphic.elements.title;
   const image = graphic.elements.image;
   if (title?.kind !== "text" || image?.kind !== "image") throw new Error("Missing V2 elements");
@@ -52,28 +52,6 @@ describe("ContentGraphicRenderer", () => {
     expect(html).toContain("世界");
     expect(html).toContain("<br/>");
   });
-
-  it.each(["editor", "projector", "player", "thumbnail"] as const)(
-    "paints images before text on %s while preserving order within each family",
-    (surface) => {
-      const graphic = fixture();
-      graphic.elementOrder = ["title", "text", "image"];
-      const html = renderToStaticMarkup(
-        React.createElement(ContentGraphicRenderer, {
-          document: graphic,
-          resolveMedia,
-          surface,
-          viewport: { width: 1600, height: 900 },
-        }),
-      );
-      const image = html.indexOf('data-element-id="image"');
-      const title = html.indexOf('data-element-id="title"');
-      const text = html.indexOf('data-element-id="text"');
-      expect(image).toBeGreaterThanOrEqual(0);
-      expect(image).toBeLessThan(title);
-      expect(title).toBeLessThan(text);
-    },
-  );
 
   it.each(["editor", "projector", "player", "thumbnail"] as const)(
     "uses V2 reading order for DOM and paint order for depth on %s",

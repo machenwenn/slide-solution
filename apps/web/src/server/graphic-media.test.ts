@@ -13,14 +13,14 @@ import {
 } from "./graphic-media";
 
 function fixture(): ContentSlideData {
-  const base = contentGraphic.convertGraphicV1ToV2(contentGraphic.createGraphicPreset("title", {
+  const base = contentGraphic.createGraphicV2("title", {
     labels: { title: "Title", subtitle: "Body" },
     createId: (role) => role,
-  }));
-  const image = contentGraphic.convertGraphicV1ToV2(contentGraphic.createGraphicPreset("text-image", {
+  });
+  const image = contentGraphic.createGraphicV2("text-image", {
     labels: { imageAlt: "Image" },
     createId: (role) => role,
-  })).elements.image;
+  }).elements.image;
   if (image?.kind !== "image") throw new Error("Missing image fixture");
   const elements: contentGraphic.GraphicContentV2["elements"] = { ...base.elements };
   const elementOrder = [...base.elementOrder];

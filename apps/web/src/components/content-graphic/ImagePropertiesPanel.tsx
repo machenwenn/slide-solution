@@ -105,7 +105,7 @@ export function ImagePropertiesPanel({
         </Button>
         {!disabled && mediaDisabled && (
           <p role="note" className="text-sm text-ink-muted">
-            {t("editor.content_media_activation_required")}
+            {t("editor.media_writes_unavailable")}
           </p>
         )}
         {(element.assetId || slide.imageId) && (

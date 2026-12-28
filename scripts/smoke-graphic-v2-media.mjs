@@ -6,7 +6,6 @@ import { PrismaClient } from "@prisma/client";
 import {
   contentDataFromGraphic,
   contentGraphic,
-  currentGraphic,
   currentGraphicDocument,
 } from "../packages/shared/src/index.ts";
 import { authorizeMediaRead } from "../apps/web/src/server/media/access.ts";
@@ -30,28 +29,19 @@ async function expectCode(promise, code, message) {
   throw new Error(`Expected ${code}: ${message}`);
 }
 
-function v1WithAsset(assetId) {
-  const preset = contentGraphic.createGraphicPreset("text-image", {
+function v2WithImages(baseAssetId, additional) {
+  const base = contentGraphic.createGraphicV2("text-image", {
     labels: { title: "Frozen title", text: "Frozen body", imageAlt: "Frozen image" },
     createId: (role) => role,
   });
-  const image = preset.elements.image;
-  if (image?.kind !== "image") throw new Error("Missing V1 image");
-  return contentDataFromGraphic(contentGraphic.validateGraphic({
-    ...preset,
-    elements: { ...preset.elements, image: { ...image, assetId } },
-  }));
-}
-
-function convertedWithImages(data, additional) {
-  const current = currentGraphic(data.graphic);
-  if (!current) throw new Error("Missing V1 document");
-  const converted = contentGraphic.convertGraphicV1ToV2(current);
-  const image = converted.elements.image;
-  if (image?.kind !== "image") throw new Error("Missing converted image");
-  const elements = { ...converted.elements };
-  const elementOrder = [...converted.elementOrder];
-  const readingOrder = [...converted.readingOrder];
+  const image = base.elements.image;
+  if (image?.kind !== "image") throw new Error("Missing image");
+  const elements = {
+    ...base.elements,
+    image: { ...image, assetId: baseAssetId },
+  };
+  const elementOrder = [...base.elementOrder];
+  const readingOrder = [...base.readingOrder];
   additional.forEach(([id, assetId], index) => {
     elements[id] = {
       ...image,
@@ -62,7 +52,7 @@ function convertedWithImages(data, additional) {
     elementOrder.push(id);
     readingOrder.push(id);
   });
-  return contentDataFromGraphic({ ...converted, elements, elementOrder, readingOrder });
+  return contentDataFromGraphic({ ...base, elements, elementOrder, readingOrder });
 }
 
 function replaceAssets(data, replacements) {
@@ -78,12 +68,10 @@ function replaceAssets(data, replacements) {
 }
 
 function emptyV2() {
-  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(
-    contentGraphic.createGraphicPreset("title", {
-      labels: { title: "Empty V2", subtitle: "No media" },
-      createId: (role) => role,
-    }),
-  ));
+  return contentDataFromGraphic(contentGraphic.createGraphicV2("title", {
+    labels: { title: "Empty V2", subtitle: "No media" },
+    createId: (role) => role,
+  }));
 }
 
 async function main() {
@@ -92,7 +80,6 @@ async function main() {
   process.env.MEDIA_STORAGE_DIR = directory;
   process.env.MEDIA_API_ENABLED = "true";
   process.env.MEDIA_STORAGE_PERSISTENT = "true";
-  process.env.CONTENT_WRITES_ENABLED = "true";
   const prisma = new PrismaClient({ log: [{ emit: "event", level: "query" }] });
   globalThis.prisma = prisma;
   const second = new PrismaClient();
@@ -158,8 +145,7 @@ async function main() {
     const y = await createMedia(owner.id, "y", deck.id);
     const z = await createMedia(owner.id, "z", deck.id);
     const foreign = await createMedia(other.id, "foreign");
-    const v1 = v1WithAsset(x.row.id);
-    const v2 = convertedWithImages(v1, [
+    const v2 = v2WithImages(x.row.id, [
       ["b", x.row.id],
       ["c", y.row.id],
       ["empty-zone", null],

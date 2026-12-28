@@ -17,12 +17,10 @@ const LAYOUT_LABEL_KEYS = {
 } as const;
 
 export function ContentLayoutPicker({
-  disabled = false,
   pending = false,
   onBack,
   onSelect,
 }: {
-  readonly disabled?: boolean;
   readonly pending?: boolean;
   readonly onBack: () => void;
   readonly onSelect: (layout: ContentCompositionLayout) => void;
@@ -45,7 +43,6 @@ export function ContentLayoutPicker({
           {t("editor.graphic_back")}
         </Button>
       </div>
-      {disabled && <p role="note" className="text-sm text-warning">{t("editor.content_creation_activation_required")}</p>}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map(({ layout, data }) => (
           <div key={layout} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
@@ -61,7 +58,7 @@ export function ContentLayoutPicker({
               type="button"
               variant="outline"
               data-content-layout={layout}
-              disabled={disabled || pending}
+              disabled={pending}
               onClick={() => onSelect(layout)}
             >
               {t(LAYOUT_LABEL_KEYS[layout])}

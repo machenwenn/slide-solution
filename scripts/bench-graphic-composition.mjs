@@ -846,7 +846,7 @@ async function measureNavigation(browser, cookie, sizes, deckIds) {
 }
 
 function presetData(preset, assetId) {
-  const data = contentDataFromGraphic(contentGraphic.createGraphicPreset(preset, {
+  const data = contentDataFromGraphic(contentGraphic.createGraphicV2(preset, {
     labels: {
       title: `${preset} title`,
       subtitle: `${preset} subtitle`,

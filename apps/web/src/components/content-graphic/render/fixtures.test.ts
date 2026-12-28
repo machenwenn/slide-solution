@@ -7,7 +7,7 @@ describe("renderer fixtures", () => {
     const fixtures = createRendererFixtures();
     const all = [fixtures.title, fixtures.quote, fixtures.landscape, fixtures.portrait, fixtures.longText];
     for (const fixture of all) {
-      expect(() => contentGraphic.validateGraphic(fixture.document)).not.toThrow();
+      expect(() => contentGraphic.validateGraphicDocument(fixture.document)).not.toThrow();
       const image = fixture.document.elementOrder
         .map((id) => fixture.document.elements[id])
         .find((element): element is contentGraphic.GraphicImageElement => element?.kind === "image");

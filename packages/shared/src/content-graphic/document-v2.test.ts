@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import graphicV1TitleFixture from "./fixtures/graphic-v1-title.json";
 import graphicV2CompositionFixture from "./fixtures/graphic-v2-composition.json";
 import {
   contentDataFromGraphic,
@@ -7,14 +6,11 @@ import {
   currentGraphicDocument,
   deriveContentLegacyFields,
 } from "../slides/content";
-import { createGraphicPreset } from "./presets";
-import { graphicPaintOrder } from "./order";
+import { createGraphicV2 } from "./factory";
 import {
-  convertGraphicV1ToV2,
   graphicContentV2Schema,
   graphicMediaReferences,
   validateGraphicDocument,
-  type GraphicContentV1,
   type GraphicContentV2,
   type GraphicContentV2Element,
   type GraphicContentV2ImageElement,
@@ -69,20 +65,6 @@ function document(
   };
 }
 
-function preset(kind: "title" | "text-image" | "quote"): GraphicContentV1 {
-  return createGraphicPreset(kind, {
-    labels: {
-      title: "Title",
-      subtitle: "Subtitle",
-      text: "Body",
-      quote: "Quote",
-      attribution: "Author",
-      imageAlt: "Alt",
-    },
-    createId: (role) => role,
-  });
-}
-
 describe("GraphicContentV2 contract", () => {
   it("accepts empty compositions and multiple object roles without mutation", () => {
     expect(validateGraphicDocument(document({}))).toEqual(document({}));
@@ -94,7 +76,6 @@ describe("GraphicContentV2 contract", () => {
 
   it("reads versioned JSON fixtures without changing their documents", () => {
     const fixture = graphicV2CompositionFixture as GraphicContentV2;
-    expect(validateGraphicDocument(graphicV1TitleFixture)).toEqual(graphicV1TitleFixture);
     expect(validateGraphicDocument(fixture)).toEqual(fixture);
     expect(contentDataFromGraphic(fixture)).toMatchObject({
       title: "Fixture title",
@@ -198,29 +179,33 @@ describe("GraphicContentV2 contract", () => {
   });
 });
 
-describe("GraphicContentV2 conversion and compatibility", () => {
-  it.each(["title", "text-image", "quote"] as const)("converts the %s preset without mutation", (kind) => {
-    const current = preset(kind);
-    const before = structuredClone(current);
-    const converted = convertGraphicV1ToV2(current);
-    expect(converted.schemaVersion).toBe(2);
-    expect(converted.originPreset).toBe(kind);
-    expect(converted.elementOrder).toEqual(graphicPaintOrder(current));
-    expect(converted.readingOrder).toEqual(current.elementOrder);
-    expect(converted.background).toBe(current.background);
-    expect(converted.elements).toEqual(Object.fromEntries(
-      Object.entries(current.elements).map(([id, element]) => [id, {
-        ...element,
-        rotation: 0,
-        ...(kind === "quote" && element.kind === "text" && element.role === "quote"
-          ? { linkedQuote: { quoteId: "quote", attributionId: "attribution" } }
-          : {}),
-      }]),
-    ));
-    expect(graphicContentV2Schema.safeParse(converted).success).toBe(true);
-    expect(current).toEqual(before);
-    expect(deriveContentLegacyFields(converted)).toEqual(deriveContentLegacyFields(current));
-    expect(contentDataFromGraphic(converted).graphic).toEqual(converted);
+describe("GraphicContentV2 factory", () => {
+  it.each(["title", "text-image", "quote"] as const)("creates the %s preset directly as V2", (kind) => {
+    const graphic = createGraphicV2(kind, {
+      labels: {
+        title: "Title",
+        subtitle: "Subtitle",
+        text: "Body",
+        quote: "Quote",
+        attribution: "Author",
+        imageAlt: "Alt",
+      },
+      createId: (role) => role,
+    });
+    expect(graphic.schemaVersion).toBe(2);
+    expect(graphic.originPreset).toBe(kind);
+    expect(graphicContentV2Schema.safeParse(graphic).success).toBe(true);
+    for (const element of Object.values(graphic.elements)) {
+      expect(element.rotation).toBe(0);
+    }
+    if (kind === "quote") {
+      const quote = graphic.elements.quote;
+      expect(quote?.kind === "text" && quote.linkedQuote).toEqual({
+        quoteId: "quote",
+        attributionId: "attribution",
+      });
+    }
+    expect(contentDataFromGraphic(graphic).graphic).toEqual(graphic);
   });
 
   it("derives title and body in reading order without truncating", () => {

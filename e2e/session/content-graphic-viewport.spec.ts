@@ -36,7 +36,7 @@ async function readDeck(host: Page): Promise<DeckResponse> {
 }
 
 function cornerGraphic() {
-  const base = contentGraphic.createGraphicPreset("title", {
+  const base = contentGraphic.createGraphicV2("title", {
     labels: { title: "TL", subtitle: "TR" },
     createId: (role) => `base-${role}`,
   });
@@ -65,12 +65,13 @@ function cornerGraphic() {
       paragraphs: contentGraphic.paragraphsFromText(label),
     }];
   }));
-  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(contentGraphic.validateGraphic({
+  return contentDataFromGraphic(contentGraphic.graphicContentV2Schema.parse({
     ...base,
     background: "#112233",
     elements,
     elementOrder: ids,
-  })));
+    readingOrder: ids,
+  }));
 }
 
 async function addCornerGraphic(host: Page): Promise<string> {

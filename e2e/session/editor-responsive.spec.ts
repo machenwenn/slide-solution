@@ -36,7 +36,7 @@ async function readEditorDeck(host: Page): Promise<EditorDeck> {
 
 async function addSharedGraphic(host: Page): Promise<string> {
   const deck = await readEditorDeck(host);
-  const graphic = contentGraphic.createGraphicPreset("title", {
+  const graphic = contentGraphic.createGraphicV2("title", {
     labels: { title: "Shared title", subtitle: "Shared subtitle" },
     createId: (role) => `shared-${role}`,
   });
@@ -49,7 +49,7 @@ async function addSharedGraphic(host: Page): Promise<string> {
         json: {
           id: deck.id,
           type: "content",
-          data: contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(graphic)),
+          data: contentDataFromGraphic(graphic),
           imageId: null,
           structureVersion: deck.structureVersion,
           operationKey: randomUUID(),
