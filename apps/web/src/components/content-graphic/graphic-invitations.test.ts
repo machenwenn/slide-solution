@@ -73,13 +73,31 @@ describe("graphicInvitationPlacements", () => {
     expect(title?.rect.x).toBeGreaterThan(600);
   });
 
-  it("prioritizes another selected object but restores the selected empty invitation", () => {
+  it("uses free positions around another selected object's handles", () => {
     const base = composition();
     const blocker = textElement(base, "blocker", "");
     const graphic = addElement(base, blocker);
-    const placements = graphicInvitationPlacements(graphic, { selectedElementIds: ["blocker"] });
-    expect(placements.map((placement) => placement.id)).toEqual(["text", "blocker"]);
-    expect(placements.some((placement) => placement.id === "title")).toBe(false);
+    const placements = graphicInvitationPlacements(graphic, { selectedElementIds: ["blocker"], handleMargin: 8 });
+    const title = placements.find((placement) => placement.id === "title")?.rect;
+    const selected = placements.find((placement) => placement.id === "blocker")?.rect;
+    expect(title).toBeDefined();
+    expect(selected).toBeDefined();
+    expect(placements.some((placement) => placement.id === "text")).toBe(true);
+    if (!title || !selected) return;
+    const intersects = title.x < selected.x + selected.width && title.x + title.width > selected.x &&
+      title.y < selected.y + selected.height && title.y + title.height > selected.y;
+    expect(intersects).toBe(false);
+  });
+
+  it("keeps a nearby empty subtitle available when the title is selected", () => {
+    const base = composition("title-subtitle");
+    const title = textElement(base, "title", "Existing title");
+    const graphic = contentGraphic.graphicContentV2Schema.parse({
+      ...base,
+      elements: { ...base.elements, title },
+    });
+    const placements = graphicInvitationPlacements(graphic, { selectedElementIds: ["title"] });
+    expect(placements.some((placement) => placement.id === "subtitle")).toBe(true);
   });
 
   it("hides an invitation only while its zone is being edited", () => {

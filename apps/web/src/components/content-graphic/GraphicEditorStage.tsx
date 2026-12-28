@@ -128,7 +128,7 @@ export function GraphicEditorStage({
   useEffect(() => {
     if (!focusTitle || !graphic || handledFocusRef.current === scopeId) return;
     handledFocusRef.current = scopeId;
-    const desktop = window.matchMedia("(min-width: 900px) and (pointer: fine)").matches;
+    const desktop = window.matchMedia("(min-width: 900px)").matches;
     const titleId = desktop && graphic.schemaVersion === 2
       ? graphic.readingOrder.find((id) => {
           const element = graphic.elements[id];

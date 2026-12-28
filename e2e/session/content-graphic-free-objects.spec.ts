@@ -164,6 +164,7 @@ test("free V2 objects persist composition, media relations, and exact history", 
     const photoB = await addPhoto(host, PHOTO_B);
     const empty = await addEmptyImage(host);
     expect(new Set([textA, textB, textC, photoA, photoB, empty]).size).toBe(6);
+    await setRect(host, empty, { x: 1160, y: 340, width: 360, height: 203 });
     await expect(host.locator(`[data-graphic-invitation='${empty}']`)).toBeVisible();
 
     row = await latestSlide(prisma, id);

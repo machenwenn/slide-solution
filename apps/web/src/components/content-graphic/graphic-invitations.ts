@@ -75,16 +75,6 @@ function candidateBounds(rect: GraphicRect, elementRect: GraphicRect, rotation: 
   ));
 }
 
-function expandedBounds(rect: GraphicRect, rotation: number, margin: number): GraphicRect {
-  const rotated = contentGraphic.graphicRotatedBounds(rect, rotation);
-  return {
-    x: rotated.x - margin,
-    y: rotated.y - margin,
-    width: rotated.width + margin * 2,
-    height: rotated.height + margin * 2,
-  };
-}
-
 function selectionHandleBounds(
   rect: GraphicRect,
   rotation: number,
@@ -151,10 +141,13 @@ export function graphicInvitationPlacements(
       : [];
   });
   const selectedBounds = [...selected].flatMap((id) => {
+    const element = graphic.elements[id];
     const rect = rectOf(graphic, id, options);
-    return rect
-      ? [{ id, bounds: expandedBounds(rect, rotationOf(graphic, id, options), handleMargin) }]
-      : [];
+    if (!element || !rect) return [];
+    const rotation = rotationOf(graphic, id, options);
+    const visible = isVisible(element) ? [contentGraphic.graphicRotatedBounds(rect, rotation)] : [];
+    const handles = selectionHandleBounds(rect, rotation, handleMargin, options.rotationOffset ?? 96);
+    return [...visible, ...handles].map((bounds) => ({ id, bounds }));
   });
   const placements: GraphicInvitationPlacement[] = [];
   const placedBounds: GraphicRect[] = [];
