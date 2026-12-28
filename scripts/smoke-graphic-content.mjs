@@ -254,7 +254,7 @@ async function main() {
     preset: "quote",
     background: "#FFFFFF",
     elements: {
-      quote: {
+      "smoke-quote": {
         id: "smoke-quote",
         kind: "text",
         role: "quote",
@@ -266,7 +266,7 @@ async function main() {
         fontFamily: "dm-sans",
         lineHeight: 1.2,
       },
-      attribution: {
+      "smoke-attribution": {
         id: "smoke-attribution",
         kind: "text",
         role: "attribution",
