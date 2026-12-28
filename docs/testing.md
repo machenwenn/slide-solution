@@ -82,16 +82,17 @@ Run the CLI safety tests without a database:
 node --test scripts/content-migration-writer.test.mjs scripts/ci-workflow.test.mjs
 ```
 
-The writer smoke requires an explicitly disposable, empty, migrated PostgreSQL database. Its confirmation must equal `current_database()`; the command creates and removes synthetic owner, deck, slide, media, and frozen-session rows, then exercises the real apply CLI in bounded batches:
+The writer smoke requires a dedicated, explicitly disposable, empty PostgreSQL database; never reuse the integration database that contains other smoke fixtures. Create and migrate that database first, then set its exact name in both `DATABASE_URL` and the confirmation. The command creates and removes synthetic owner, deck, slide, media, and frozen-session rows, then exercises the real apply CLI in bounded batches:
 
 ```bash
+export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/slide_solution_content_migration
 pnpm exec prisma migrate deploy
 CONTENT_MIGRATION_DISPOSABLE=true \
-CONTENT_MIGRATION_DATABASE_CONFIRMATION=slide_solution \
+CONTENT_MIGRATION_DATABASE_CONFIRMATION=slide_solution_content_migration \
 node --import tsx scripts/smoke-content-migration.mjs
 ```
 
-Never set `CONTENT_MIGRATION_DISPOSABLE=true` for a production or shared database. The smoke proves blocked and wrong-database refusal, cursor resume, idempotent replay, relation creation, and preservation of notes, positions, deck data, and frozen snapshots. It reads no media bytes and performs no backup or restore. CI runs it only in its disposable integration database. Operational apply and rollback requirements are owned by [Content graphic integration](content-graphic-integration.md#bounded-migration-execution) and [Media storage](media-storage.md).
+Drop the dedicated database afterward. Never set `CONTENT_MIGRATION_DISPOSABLE=true` for a production or shared database. The smoke proves blocked and wrong-database refusal, cursor resume, idempotent replay, relation creation, and preservation of notes, positions, deck data, and frozen snapshots. It reads no media bytes and performs no backup or restore. CI creates, migrates, and drops a dedicated `slide_solution_content_migration` database in the same step, with an EXIT trap for cleanup. Operational apply and rollback requirements are owned by [Content graphic integration](content-graphic-integration.md#bounded-migration-execution) and [Media storage](media-storage.md).
 
 ## Local outputs
 

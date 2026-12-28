@@ -30,7 +30,10 @@ test("content migration inventory proves its read-only CLI on empty PostgreSQL",
 test("content migration writer proves resumable apply only on a disposable database", () => {
   const step = stepNamed(workflow.jobs.integration, "Content migration writer smoke test (disposable database)");
   assert.equal(step.env.CONTENT_MIGRATION_DISPOSABLE, "true");
-  assert.equal(step.env.CONTENT_MIGRATION_DATABASE_CONFIRMATION, "slide_solution");
+  assert.equal(step.env.CONTENT_MIGRATION_DATABASE_CONFIRMATION, "slide_solution_content_migration");
+  assert.match(step.run, /createdb -h localhost -U postgres slide_solution_content_migration/);
+  assert.match(step.run, /prisma migrate deploy/);
+  assert.match(step.run, /trap 'dropdb --if-exists --force/);
   assert.match(step.run, /smoke-content-migration\.mjs/);
 });
 
