@@ -6,8 +6,9 @@ import test from "node:test";
 const root = resolve(import.meta.dirname, "..");
 const script = resolve(root, "scripts/migrate-content.mjs");
 const smokeScripts = [
-  ["writer", resolve(root, "scripts/smoke-content-migration.mjs")],
-  ["concurrency", resolve(root, "scripts/smoke-content-migration-concurrency.mjs")],
+  ["writer", resolve(root, "scripts/smoke-content-migration.mjs"), "CONTENT_MIGRATION_DISPOSABLE"],
+  ["concurrency", resolve(root, "scripts/smoke-content-migration-concurrency.mjs"), "CONTENT_MIGRATION_DISPOSABLE"],
+  ["restore", resolve(root, "scripts/smoke-content-migration-restore.mjs"), "CONTENT_MIGRATION_RESTORE_DISPOSABLE"],
 ];
 
 function runCli(args, applyEnabled = false) {
@@ -23,13 +24,13 @@ function runCli(args, applyEnabled = false) {
   });
 }
 
-for (const [name, smokeScript] of smokeScripts) {
+for (const [name, smokeScript, guard] of smokeScripts) {
   test(`content migration ${name} smoke resolves imports before its disposable guard`, () => {
     const result = spawnSync(process.execPath, ["--import", "tsx", smokeScript], {
       cwd: root,
       encoding: "utf8",
       timeout: 30_000,
-      env: { ...process.env, CONTENT_MIGRATION_DISPOSABLE: "false" },
+      env: { ...process.env, [guard]: "false" },
     });
     assert.equal(result.status, 1);
     assert.match(result.stderr, /requires an explicitly disposable database/);
