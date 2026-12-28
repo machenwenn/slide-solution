@@ -61,7 +61,11 @@ describe("readHistoricalDocument", () => {
 
   it("preserves the stable media reference and normalizes notes", () => {
     const doc = readHistoricalDocument({ id: "d", title: "T" }, [
-      row("a", 0, "content", { imageId: "media-1", speakerNotes: "   " }),
+      row("a", 0, "content", {
+        data: { type: "content", title: "", body: "" },
+        imageId: "media-1",
+        speakerNotes: "   ",
+      }),
     ]);
     expect(doc.slides.a?.imageId).toBe("media-1");
     expect(doc.slides.a?.speakerNotes).toBeNull();
@@ -257,7 +261,7 @@ describe("fixture round-trips without business loss", () => {
   // media reference and a quiz whose answer order matters.
   const historicalRows = (): HistoricalSlideRow[] => [
     row("s1", 0, "content", {
-      data: { ...defaultData("content"), title: "标题", body: "第一段" },
+      data: { type: "content", title: "标题", body: "第一段" },
       speakerNotes: ".note privée",
       imageId: "media-1",
     }),

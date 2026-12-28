@@ -1,8 +1,11 @@
 import { Prisma } from "@prisma/client";
 import {
+  CONTENT_COMPOSITION_LAYOUTS,
   contentDataFromGraphic,
   contentGraphic,
+  currentGraphicDocument,
   getSlideDefinition,
+  parseSlideData,
   type ContentSlideData,
   type SlideData,
 } from "@slide-solution/shared";
@@ -686,6 +689,118 @@ describe("deck structural operation contracts", () => {
     expect(orderedSlides(state).map((row) => row.position)).toEqual([0, 1]);
     expect(state.deck.structureVersion).toBe(1);
     expect(state.sessionSlides).toEqual(frozen);
+  });
+});
+
+describe("canonical content creation contracts", () => {
+  function enableContentWrites(): void {
+    vi.stubEnv("GRAPHIC_WRITES_ENABLED", "true");
+    vi.stubEnv("CONTENT_GRAPHIC_V2_WRITES_ENABLED", "true");
+  }
+
+  it("creates one empty V2 content slide and replays the same IDs without media activation", async () => {
+    enableContentWrites();
+    const state = useFakeDatabase([]);
+    const input = {
+      id: "deck1",
+      type: "content" as const,
+      structureVersion: 0,
+      operationKey: "op-canonical-content",
+    };
+    const created = await caller().addSlide(input);
+    const createdData = parseSlideData(created.data);
+    expect(createdData).toMatchObject({
+      type: "content",
+      title: "",
+      body: "",
+      graphic: { schemaVersion: 2 },
+    });
+    const graphic = createdData.type === "content" ? currentGraphicDocument(createdData.graphic) : null;
+    expect(graphic?.elementOrder).toHaveLength(2);
+    expect(created.imageId).toBeNull();
+    expect(created.timerSeconds).toBeNull();
+    expect(state.slides).toHaveLength(1);
+
+    const replayed = await caller().addSlide(input);
+    expect(replayed.id).toBe(created.id);
+    expect(replayed.data).toEqual(created.data);
+    expect(state.slides).toHaveLength(1);
+    expect(state.deck.structureVersion).toBe(1);
+    expect(state.lockCount).toBe(1);
+
+    const independent = await caller().addSlide({
+      ...input,
+      structureVersion: 1,
+      operationKey: "op-independent-content",
+    });
+    expect(independent.id).not.toBe(created.id);
+    expect(independent.data).not.toEqual(created.data);
+    expect(state.slides).toHaveLength(2);
+  });
+
+  it.each(CONTENT_COMPOSITION_LAYOUTS)("accepts the %s layout without initial data", async (contentLayout) => {
+    enableContentWrites();
+    const state = useFakeDatabase([]);
+    const created = await caller().addSlide({
+      id: "deck1",
+      type: "content",
+      contentLayout,
+      structureVersion: 0,
+      operationKey: `op-layout-${contentLayout}`,
+    });
+    const createdData = parseSlideData(created.data);
+    if (createdData.type !== "content") throw new Error("Expected content data");
+    const graphic = currentGraphicDocument(createdData.graphic);
+    expect(graphic?.schemaVersion).toBe(2);
+    expect(graphic?.elementOrder).toHaveLength(contentLayout === "blank" ? 0 : contentLayout === "text-image" ? 3 : 2);
+    expect(createdData.title).toBe("");
+    expect(createdData.body).toBe("");
+    expect(state.slides).toHaveLength(1);
+  });
+
+  it("refuses to reuse one operation key for a different layout", async () => {
+    enableContentWrites();
+    const state = useFakeDatabase([]);
+    const input = {
+      id: "deck1",
+      type: "content" as const,
+      contentLayout: "title-content" as const,
+      structureVersion: 0,
+      operationKey: "op-layout-conflict",
+    };
+    await caller().addSlide(input);
+    await expect(caller().addSlide({ ...input, contentLayout: "blank" })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    expect(state.slides).toHaveLength(1);
+  });
+
+  it("keeps explicitly supplied legacy requests readable during transition", async () => {
+    enableV2Writes();
+    const state = useFakeDatabase([]);
+    const created = await caller().addSlide({
+      id: "deck1",
+      type: "content",
+      data: graphicV1(null),
+      imageId: null,
+      structureVersion: 0,
+      operationKey: "op-explicit-legacy",
+    });
+    const createdData = parseSlideData(created.data);
+    expect(createdData.type === "content" && createdData.graphic?.schemaVersion).toBe(1);
+    expect(state.slides).toHaveLength(1);
+  });
+
+  it("rejects a content layout for a question slide", async () => {
+    const state = useFakeDatabase([]);
+    await expect(caller().addSlide({
+      id: "deck1",
+      type: "poll",
+      contentLayout: "blank",
+      structureVersion: 0,
+      operationKey: "op-invalid-layout",
+    })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(state.slides).toHaveLength(0);
   });
 });
 

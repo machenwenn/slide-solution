@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
   assetIdSchema,
+  CONTENT_COMPOSITION_LAYOUTS,
   contentMediaConcordanceError,
   effectiveSlideTimer,
   hasSlideTimer,
@@ -20,6 +21,7 @@ import {
   slideTimerSchema,
   speakerNoteSchema,
   type SlideData,
+  type SlideDefaultDataOptions,
   type SlideTypeName,
 } from "@slide-solution/shared";
 import { stableStringify } from "../../lib/deck-draft-store";
@@ -58,12 +60,12 @@ const versionSchema = z.number().int().min(0);
 
 // Default authoring data comes from the slide type's own definition
 // (SlideTypeDefinition.defaultData); no per-type switch here.
-function defaultSlideData(type: SlideTypeName): SlideData {
+function defaultSlideData(type: SlideTypeName, options?: SlideDefaultDataOptions): SlideData {
   const def = getSlideDefinition(type);
   if (!def) {
     throw new TRPCError({ code: "BAD_REQUEST", message: `Unknown slide type: ${type}` });
   }
-  return def.defaultData();
+  return def.defaultData(options);
 }
 
 async function ownedDeck(userId: string, deckId: string) {
@@ -315,6 +317,7 @@ export const decksRouter = router({
       idSchema.extend({
         type: z.enum(SLIDE_TYPES),
         data: slideDataSchema.optional(),
+        contentLayout: z.enum(CONTENT_COMPOSITION_LAYOUTS).optional(),
         imageId: assetIdSchema.nullish(),
         structureVersion: versionSchema,
         // Idempotency key: reused when the same send is
@@ -323,15 +326,18 @@ export const decksRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const initialData = input.data ?? defaultSlideData(input.type);
-      if (input.type !== "content" && (input.data !== undefined || input.imageId != null)) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Initial data and images are content-only" });
+      const suppliedData = input.data;
+      if (input.type !== "content" && (
+        suppliedData !== undefined || input.imageId != null || input.contentLayout !== undefined
+      )) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Initial data, layouts and images are content-only" });
       }
-      if (initialData.type !== input.type) {
+      if (suppliedData !== undefined && input.contentLayout !== undefined) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Initial data and content layout are mutually exclusive" });
+      }
+      if (suppliedData !== undefined && suppliedData.type !== input.type) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
       }
-      assertGraphicDataWritable(initialData);
-      assertMediaConcordance(initialData, input.imageId ?? null);
       const deck = await ownedDeck(ctx.user.id, input.id);
       return prisma.$transaction(async (tx) => {
         const claim = await claimOperationKey(tx, {
@@ -339,7 +345,12 @@ export const decksRouter = router({
           deckId: deck.id,
           ownerId: ctx.user.id,
           kind: "add",
-          payload: { type: input.type, data: input.data, imageId: input.imageId },
+          payload: {
+            type: input.type,
+            data: input.data,
+            contentLayout: input.contentLayout,
+            imageId: input.imageId,
+          },
         });
         if (claim.replayed && "slideIds" in claim.replayed) {
           // Identical retry of an already-committed add: return the original
@@ -355,6 +366,14 @@ export const decksRouter = router({
             structureVersion: claim.replayed.structureVersion,
           };
         }
+        const initialData = suppliedData ?? defaultSlideData(input.type, {
+          contentLayout: input.contentLayout,
+        });
+        if (initialData.type !== input.type) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
+        }
+        assertGraphicDataWritable(initialData);
+        assertMediaConcordance(initialData, input.imageId ?? null);
         // Token verified and incremented in the same transaction as the
         // creation: two tabs cannot interleave adds silently.
         const newVersion = await claimStructureVersion(
@@ -454,7 +473,7 @@ export const decksRouter = router({
         assertGraphicTransitionWritable(
           slide.data,
           input.data,
-          graphicWritesEnabled(),
+          undefined,
           input.graphicConversionUndo === true,
         );
         const imageId = input.imageId === undefined ? slide.imageId : input.imageId;
