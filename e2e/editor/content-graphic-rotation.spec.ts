@@ -11,7 +11,7 @@ import {
   currentGraphicDocument,
   parseSlideData,
 } from "../../packages/shared/src/index.ts";
-import { registerHost, startSession } from "../support/test-utils";
+import { registerHost, startSession, waitForSlideSaved } from "../support/test-utils";
 
 interface ElementSpec {
   readonly rect: contentGraphic.GraphicRect;
@@ -29,9 +29,6 @@ function deckId(page: Page): string {
   return id;
 }
 
-function waitForSave(host: Page) {
-  return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
-}
 
 function makeGraphic(specs: Readonly<Record<string, ElementSpec>>): contentGraphic.GraphicContentV2 {
   let graphic = contentGraphic.createEmptyGraphicV2();
@@ -125,7 +122,7 @@ async function importSelectedImage(host: Page, path: string): Promise<{ assetId:
   const imported = host.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST",
   );
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.locator("[data-import-image]:visible").click();
   await host.locator("[data-image-file-input]").setInputFiles(path);
   const response = await imported;
@@ -211,7 +208,7 @@ test("numeric rotation normalizes, resets, replays, and leaves collective select
       if (request.url().includes("decks.updateSlide")) writes.push(request.url());
     });
 
-    let saved = waitForSave(host);
+    let saved = waitForSlideSaved(host);
     await field.fill("-1");
     await saved;
     await expect(field).toHaveValue("-1");
@@ -219,7 +216,7 @@ test("numeric rotation normalizes, resets, replays, and leaves collective select
     await field.evaluate((element: HTMLElement) => element.blur());
     await expect(field).toHaveValue("359");
 
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await field.fill("360");
     await saved;
     expect((await readGraphic(prisma, slideId)).elements.a?.rotation).toBe(0);
@@ -230,7 +227,7 @@ test("numeric rotation normalizes, resets, replays, and leaves collective select
     await field.evaluate((element: HTMLElement) => element.blur());
     await expect(field).toHaveValue("0");
 
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await field.fill("89.9");
     await saved;
     expect((await readGraphic(prisma, slideId)).elements.a?.rotation).toBe(89.9);
@@ -239,16 +236,16 @@ test("numeric rotation normalizes, resets, replays, and leaves collective select
     await expect(field).toBeInViewport();
     await expect(reset).toBeInViewport();
     await capture(host, "editor-rotation");
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await reset.click();
     await saved;
     expect((await readGraphic(prisma, slideId)).elements.a?.rotation).toBe(0);
     await expect(reset).toBeDisabled();
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+z");
     await saved;
     expect((await readGraphic(prisma, slideId)).elements.a?.rotation).toBe(89.9);
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+Shift+z");
     await saved;
     const final = await readGraphic(prisma, slideId);
@@ -297,7 +294,7 @@ test("pointer rotation supports Shift, Escape, full-turn no-op, and the 359 to 1
     await capture(host, "editor-pointer-shift");
     await host.keyboard.up("Shift");
     expect(await rotationValue(host)).toBeCloseTo(16, 3);
-    let saved = waitForSave(host);
+    let saved = waitForSlideSaved(host);
     await host.mouse.up();
     await saved;
     expect((await readGraphic(prisma, slideId)).elements.a?.rotation).toBeCloseTo(16, 3);
@@ -329,7 +326,7 @@ test("pointer rotation supports Shift, Escape, full-turn no-op, and the 359 to 1
     expect((await readGraphic(prisma, slideId)).elements.a?.rotation).toBeCloseTo(16, 3);
 
     const field = host.locator("[data-graphic-number-field='a.rotation']:visible");
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await field.fill("359");
     await saved;
     expect(writes).toHaveLength(2);
@@ -340,7 +337,7 @@ test("pointer rotation supports Shift, Escape, full-turn no-op, and the 359 to 1
     await host.mouse.move(current.x, current.y, { steps: 4 });
     current = rotatedPoint(geometry.center, geometry.vector, 2);
     await host.mouse.move(current.x, current.y, { steps: 4 });
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.mouse.up();
     await saved;
     expect((await readGraphic(prisma, slideId)).elements.a?.rotation).toBeCloseTo(1, 3);
@@ -377,7 +374,7 @@ test("oriented resize preserves rotation and content and keeps an off-plan handl
       if (request.url().includes("decks.updateSlide")) writes.push(request.url());
     });
     const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
-    const saved = waitForSave(host);
+    const saved = waitForSlideSaved(host);
     await host.mouse.move(start.x, start.y);
     await host.mouse.down();
     await host.mouse.move(start.x, start.y + 40 * expected.scaleY, { steps: 8 });
@@ -397,11 +394,11 @@ test("oriented resize preserves rotation and content and keeps an off-plan handl
     expect(resized.elementOrder).toEqual(initial.elementOrder);
     expect(resized.readingOrder).toEqual(initial.readingOrder);
 
-    let replayed = waitForSave(host);
+    let replayed = waitForSlideSaved(host);
     await host.keyboard.press("Control+z");
     await replayed;
     expect(await readGraphic(prisma, slideId)).toEqual(initial);
-    replayed = waitForSave(host);
+    replayed = waitForSlideSaved(host);
     await host.keyboard.press("Control+Shift+z");
     await replayed;
     expect(await readGraphic(prisma, slideId)).toEqual(resized);
@@ -416,7 +413,7 @@ test("oriented resize preserves rotation and content and keeps an off-plan handl
     await capture(host, "editor-off-plan-handle");
     const offBox = await offHandle.boundingBox();
     if (!offBox) throw new Error("Off-plan handle missing");
-    replayed = waitForSave(host);
+    replayed = waitForSlideSaved(host);
     await host.mouse.move(offBox.x + offBox.width / 2, offBox.y + offBox.height / 2);
     await host.mouse.down();
     await host.mouse.move(offBox.x + offBox.width / 2 + 12, offBox.y + offBox.height / 2 + 8, { steps: 5 });
@@ -425,7 +422,7 @@ test("oriented resize preserves rotation and content and keeps an off-plan handl
     const moved = await readGraphic(prisma, slideId);
     expect(moved.elements.image?.rect).not.toEqual(offPlan.elements.image?.rect);
     expect(moved.elements.image?.rotation).toBe(45);
-    replayed = waitForSave(host);
+    replayed = waitForSlideSaved(host);
     await host.keyboard.press("Control+z");
     await replayed;
     expect(await readGraphic(prisma, slideId)).toEqual(offPlan);
@@ -469,7 +466,7 @@ test("rotated hit testing rejects empty bounds corners and preserves editor thum
     await expect(host.locator("[data-gesture-id][aria-pressed='true']")).toHaveCount(0);
 
     await selectObject(host, "top");
-    const saved = waitForSave(host);
+    const saved = waitForSlideSaved(host);
     await host.locator("[data-graphic-number-field='top.rotation']:visible").fill("30");
     await saved;
     await expect(host.locator("[data-element-id='top']:visible")).toHaveCSS("transform", /matrix/);
@@ -556,7 +553,7 @@ test("rich text cover and GIF preserve oriented rendering and media relations th
 
     await selectObject(host, "cover");
     const field = host.locator("[data-graphic-number-field='cover.rotation']:visible");
-    let saved = waitForSave(host);
+    let saved = waitForSlideSaved(host);
     await field.fill("135");
     await saved;
     current = await readGraphic(prisma, slideId);
@@ -566,11 +563,11 @@ test("rich text cover and GIF preserve oriented rendering and media relations th
     expect(rotatedCover.assetId).toBe(coverAsset.assetId);
     expect(rotatedCover.fit).toBe("cover");
     await host.locator("[data-gesture-id='cover']:visible").click();
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+z");
     await saved;
     expect((await readGraphic(prisma, slideId)).elements.cover?.rotation).toBe(45);
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+Shift+z");
     await saved;
     expect((await readGraphic(prisma, slideId)).elements.cover?.rotation).toBe(135);
@@ -633,12 +630,12 @@ test("mobile exposes the rotation target and accessible numeric controls without
     expect(box.x + box.width).toBeLessThanOrEqual(390);
     expect(box.y).toBeGreaterThanOrEqual(0);
     expect(box.y + box.height).toBeLessThanOrEqual(844);
-    let saved = waitForSave(host);
+    let saved = waitForSlideSaved(host);
     await field.fill("45");
     await saved;
     expect((await readGraphic(prisma, slideId)).elements.a?.rotation).toBe(45);
     await expect(reset).toBeEnabled();
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await reset.tap();
     await saved;
     expect((await readGraphic(prisma, slideId)).elements.a?.rotation).toBe(0);

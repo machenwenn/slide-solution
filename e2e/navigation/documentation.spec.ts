@@ -85,3 +85,17 @@ test("no footer in the player, editor, host console or projector", async ({ brow
   const player = await joinPlayer(browser, pin, "NoFooter");
   await expect(player.getByTestId("site-footer")).toHaveCount(0);
 });
+
+test("documentation page is responsive on mobile: all sections, no horizontal scroll", async ({
+  browser,
+}) => {
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  const page = await ctx.newPage();
+  await page.goto("/documentation");
+  await expect(page.getByRole("heading", { name: "Documentation", level: 1 })).toBeVisible();
+  await expect(page.locator('[id^="doc-"]')).toHaveCount(11);
+  const noHScroll = await page.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+  );
+  expect(noHScroll).toBe(true);
+});

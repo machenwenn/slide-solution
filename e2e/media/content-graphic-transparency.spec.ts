@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { addGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
+import { addGraphicSlide, createDeckWithSlide, registerHost, waitForSlideSaved } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png";
 
@@ -82,15 +82,12 @@ async function addTextImage(host: Page): Promise<void> {
   await expect(host.locator("[data-import-image]")).toBeVisible();
 }
 
-function waitForSave(host: Page) {
-  return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
-}
 
 async function importPhoto(host: Page, path: string): Promise<void> {
   const imported = host.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST",
   );
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.locator("[data-import-image]").click();
   await host.locator("[data-image-file-input]").setInputFiles(path);
   expect((await imported).status()).toBe(201);
@@ -175,7 +172,7 @@ test("transparent pixels and contain bands reveal the real background without re
     await expect(host.getByRole("dialog")).toHaveCount(0);
     await addTextImage(host);
     await host.locator("[data-gesture-id^='text-']").dblclick();
-    const savedText = waitForSave(host);
+    const savedText = waitForSlideSaved(host);
     await host.locator("[data-graphic-text-input^='text-']").fill("OVERLAY");
     await savedText;
     await mutateGraphic(host, (graphic) => {
@@ -329,7 +326,7 @@ test("editor read states retry without losing media identity or creating saves",
   expect(image((await readDeck(host)).slides[1]).assetId).toBe(assetId);
 
   await host.locator("[data-gesture-id^='image-']").click();
-  const removed = waitForSave(host);
+  const removed = waitForSlideSaved(host);
   await host.locator("[data-remove-image]").click();
   await removed;
   await expect(host.locator("[data-element-id^='image-'][data-media-state='empty']")).toBeVisible();

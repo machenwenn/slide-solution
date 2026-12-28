@@ -7,7 +7,7 @@ import {
   currentGraphicDocument,
   parseSlideData,
 } from "../../packages/shared/src/index.ts";
-import { createDeckWithGraphicSlide, registerHost, startSession } from "../support/test-utils";
+import { createDeckWithGraphicSlide, registerHost, startSession, waitForSlideSaved } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-projector-hd-chromium-linux.png";
 const PHOTO_B = "e2e/visual/visual.spec.ts-snapshots/register-projector-hd-chromium-linux.png";
@@ -18,9 +18,6 @@ function deckId(page: Page): string {
   return id;
 }
 
-function waitForSave(host: Page) {
-  return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
-}
 
 function graphicFromSlide(slide: { readonly data: unknown }) {
   const data = parseSlideData(slide.data);
@@ -40,7 +37,7 @@ function imageAsset(slide: { readonly data: unknown }): string {
 async function importPhoto(host: Page, path: string): Promise<void> {
   const imported = host.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST");
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.locator("[data-import-image]").click();
   await host.locator("[data-image-file-input]").setInputFiles(path);
   expect((await imported).status()).toBe(201);
@@ -87,7 +84,7 @@ test("V2 media history and frozen multi-media work in the browser", async ({ bro
     await expect(host.getByRole("combobox", { name: "Object to edit" })).toBeVisible();
     await expect(host.locator("[data-graphic-object-actions]:visible")).toHaveCount(1);
 
-    const undone = waitForSave(host);
+    const undone = waitForSlideSaved(host);
     await host.keyboard.press("Control+z");
     await undone;
     const undoneRow = await prisma.slide.findUniqueOrThrow({ where: { id: slideId } });
@@ -98,7 +95,7 @@ test("V2 media history and frozen multi-media work in the browser", async ({ bro
     expect(Object.keys(graphicFromSlide(undoneRow).graphic.elements)).toEqual(beforeIds);
     expect(await prisma.slideMediaReference.count({ where: { slideId } })).toBe(1);
 
-    const redone = waitForSave(host);
+    const redone = waitForSlideSaved(host);
     await host.keyboard.press("Control+Shift+z");
     await redone;
     const redoneRow = await prisma.slide.findUniqueOrThrow({ where: { id: slideId } });

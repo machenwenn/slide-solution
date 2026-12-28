@@ -37,3 +37,12 @@ test("old /decks/<id> redirects to /presentations/<id>; other user gets 404", as
   await host.goto("/presentations");
   await expect(host.getByRole("link", { name: /Presentation #1/ })).toBeVisible();
 });
+
+test("presentations page fits a mobile viewport (no horizontal scroll)", async ({ browser }) => {
+  const host = await registerHost(browser, "pres", { viewport: { width: 390, height: 844 } });
+  await expect(host).toHaveURL(/\/presentations$/);
+  const noHScroll = await host.evaluate(
+    () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+  );
+  expect(noHScroll).toBe(true);
+});

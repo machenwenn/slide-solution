@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { addGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
+import { addGraphicSlide, createDeckWithSlide, registerHost, waitForSlideSaved } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png";
 const PHOTO_B = "e2e/visual/visual.spec.ts-snapshots/register-phone-chromium-linux.png";
@@ -55,9 +55,6 @@ function waitForImport(host: Page) {
   );
 }
 
-function waitForSave(host: Page) {
-  return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
-}
 
 async function chooseImageFile(host: Page, path: string): Promise<void> {
   await host.locator("[data-import-image]").click();
@@ -72,7 +69,7 @@ async function cancelAndCloseImagePicker(host: Page): Promise<void> {
 
 async function importPhoto(host: Page, path: string): Promise<void> {
   const imported = waitForImport(host);
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await chooseImageFile(host, path);
   const response = await imported;
   expect(response.status()).toBe(201);
@@ -136,10 +133,10 @@ test("real import, alt, fit, centered replacement and reload preserve media iden
   expect(slide?.imageId).toBeNull();
   await expect(host.locator("[data-element-id^='image-'][data-media-state='ready']")).toBeVisible();
 
-  let saved = waitForSave(host);
+  let saved = waitForSlideSaved(host);
   await host.locator("[data-image-alt]").fill("Phone mockup");
   await saved;
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.locator("[data-image-fit]").selectOption("cover");
   await saved;
   await expect(host.locator("[data-focal-point]")).toHaveCount(0);
@@ -189,7 +186,7 @@ test("localized import failure preserves the target and retry succeeds", async (
   await expect(host.getByText(/Import failed. The previous image is preserved/)).toBeVisible();
   expect(image((await readDeck(host)).slides[1]).assetId).toBeNull();
   const retried = waitForImport(host);
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.getByRole("button", { name: "Retry", exact: true }).click();
   expect((await retried).status()).toBe(201);
   await saved;
@@ -250,7 +247,7 @@ test("double file and slide change after cancellation prevent late associations"
   await host.waitForTimeout(200);
   expect(requests).toBe(1);
   const firstImport = waitForImport(host);
-  const firstSave = waitForSave(host);
+  const firstSave = waitForSlideSaved(host);
   releaseFirst();
   expect((await firstImport).status()).toBe(201);
   await firstSave;
@@ -287,12 +284,12 @@ test("association and replacement undo restore exact media and legacy focal snap
   await addTextImage(host);
   await importPhoto(host, PHOTO_A);
   const firstAsset = image((await readDeck(host)).slides[1]).assetId;
-  let saved = waitForSave(host);
+  let saved = waitForSlideSaved(host);
   await host.keyboard.press("Control+z");
   await saved;
   expect(image((await readDeck(host)).slides[1]).assetId).toBeNull();
   expect(image((await readDeck(host)).slides[1]).assetId).toBeNull();
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.keyboard.press("Control+Shift+z");
   await saved;
   expect(image((await readDeck(host)).slides[1]).assetId).toBe(firstAsset);
@@ -312,14 +309,14 @@ test("association and replacement undo restore exact media and legacy focal snap
   expect(image((await readDeck(host)).slides[1]).assetId).toBe(replacement);
   expect(image((await readDeck(host)).slides[1]).focal).toEqual({ x: 0.5, y: 0.5 });
 
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.keyboard.press("Control+z");
   await saved;
   let slide = (await readDeck(host)).slides[1];
   expect(slide?.imageId).toBeNull();
   expect(image(slide).assetId).toBe(firstAsset);
   expect(image(slide).focal).toEqual(legacyFocal);
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.keyboard.press("Control+Shift+z");
   await saved;
   slide = (await readDeck(host)).slides[1];
@@ -347,7 +344,7 @@ test("remove image is atomic, reversible, retained, and launchable while empty",
     if (request.method() === "DELETE") deletions.push(request.url());
   });
 
-  let saved = waitForSave(host);
+  let saved = waitForSlideSaved(host);
   await host.locator("[data-remove-image]").click();
   await saved;
   let slide = (await readDeck(host)).slides[1];
@@ -358,14 +355,14 @@ test("remove image is atomic, reversible, retained, and launchable while empty",
   await expect(empty).not.toHaveClass(/bg-surface-muted/);
   expect(mediaReads).toEqual([]);
 
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.keyboard.press("Control+z");
   await saved;
   slide = (await readDeck(host)).slides[1];
   expect(image(slide).assetId).toBe(assetId);
   expect(image(slide).assetId).toBe(assetId);
 
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.keyboard.press("Control+Shift+z");
   await saved;
   slide = (await readDeck(host)).slides[1];

@@ -7,7 +7,7 @@ import {
   currentGraphicDocument,
   parseSlideData,
 } from "../../packages/shared/src/index.ts";
-import { registerHost, startSession } from "../support/test-utils";
+import { registerHost, startSession, waitForSlideSaved } from "../support/test-utils";
 
 interface ElementSpec {
   readonly rect: contentGraphic.GraphicRect;
@@ -27,9 +27,6 @@ function deckId(page: Page): string {
   return id;
 }
 
-function waitForSave(host: Page) {
-  return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
-}
 
 function makeGraphic(specs: Readonly<Record<string, ElementSpec>>): contentGraphic.GraphicContentV2 {
   let graphic = contentGraphic.createEmptyGraphicV2();
@@ -129,7 +126,7 @@ async function importSelectedImage(host: Page, path: string): Promise<{ assetId:
   const imported = host.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST",
   );
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.locator("[data-import-image]:visible").click();
   await host.locator("[data-image-file-input]").setInputFiles(path);
   const response = await imported;
@@ -152,7 +149,7 @@ async function planPoint(host: Page, x: number, y: number) {
 }
 
 async function arrange(host: Page, selector: string): Promise<void> {
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.locator(selector).click();
   await saved;
 }
@@ -254,11 +251,11 @@ test("six alignments use oriented slide bounds at 0, 45, and 90 degrees with one
     await arrange(host, "[data-graphic-align='left']");
     const aligned = await readGraphic(prisma, slideId);
     expect(writes).toHaveLength(1);
-    let saved = waitForSave(host);
+    let saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+z");
     await saved;
     expect(await readGraphic(prisma, slideId)).toEqual(beforeNoop);
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+Shift+z");
     await saved;
     expect(await readGraphic(prisma, slideId)).toEqual(aligned);
@@ -281,7 +278,7 @@ test("collective alignment freezes its reference and preserves a real image and 
       host,
       "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png",
     );
-    const altSaved = waitForSave(host);
+    const altSaved = waitForSlideSaved(host);
     await host.locator("[data-image-alt]:visible").fill("Real cover");
     await altSaved;
     const before = await readGraphic(prisma, slideId);
@@ -321,11 +318,11 @@ test("collective alignment freezes its reference and preserves a real image and 
     expect(alignedImage.alt).toBe("Real cover");
     expect(writes).toHaveLength(1);
     await expect(host.locator("[data-element-id='b']:visible").first().locator("img")).toHaveAttribute("data-media-mime", "image/png");
-    let saved = waitForSave(host);
+    let saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+z");
     await saved;
     expect(await readGraphic(prisma, slideId)).toEqual(before);
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+Shift+z");
     await saved;
     expect(await readGraphic(prisma, slideId)).toEqual(aligned);
@@ -363,11 +360,11 @@ test("horizontal and vertical distribution match exact selection and slide examp
     await host.waitForTimeout(300);
     expect(writes).toHaveLength(0);
     expect(await readGraphic(prisma, slideId)).toEqual(selection);
-    let saved = waitForSave(host);
+    let saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+z");
     await saved;
     expect(await readGraphic(prisma, slideId)).toEqual(horizontal);
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+Shift+z");
     await saved;
     expect(await readGraphic(prisma, slideId)).toEqual(selection);
@@ -541,7 +538,7 @@ test("pointer guides attach, hold, release, suspend with Alt, cancel cleanly, an
         expect(writes).toHaveLength(0);
       }
     }
-    const saved = waitForSave(host);
+    const saved = waitForSlideSaved(host);
     await host.mouse.up();
     await saved;
     await expect(host.locator("[data-movement-guide]")).toHaveCount(0);
@@ -550,11 +547,11 @@ test("pointer guides attach, hold, release, suspend with Alt, cancel cleanly, an
     expect(moved.elements.a?.rect.x).toBeCloseTo(700, 5);
     expect(moved.elements.a?.rect.y).toBeCloseTo(400, 5);
     expect(moved.elements.b).toEqual(initial.elements.b);
-    let replayed = waitForSave(host);
+    let replayed = waitForSlideSaved(host);
     await host.keyboard.press("Control+z");
     await replayed;
     expect(await readGraphic(prisma, slideId)).toEqual(initial);
-    replayed = waitForSave(host);
+    replayed = waitForSlideSaved(host);
     await host.keyboard.press("Control+Shift+z");
     await replayed;
     expect(await readGraphic(prisma, slideId)).toEqual(moved);
@@ -592,7 +589,7 @@ for (const [width, density] of [[1100, 1], [1500, 2], [1900, 1]] as const) {
       await expectGuide(host, "y", "plan:y:center", 450);
       await expectElementCenter(host, "a", 800, 450);
       expect(writes).toHaveLength(0);
-      const saved = waitForSave(host);
+      const saved = waitForSlideSaved(host);
       await host.mouse.up();
       await saved;
       const moved = await readGraphic(prisma, slideId);
@@ -618,13 +615,13 @@ test("numeric fields, arrows, resize, and rotation never display movement guides
     host.on("request", (request) => {
       if (request.url().includes("decks.updateSlide")) writes.push(request.url());
     });
-    let saved = waitForSave(host);
+    let saved = waitForSlideSaved(host);
     await host.locator("[data-graphic-number-field='a.x']:visible").fill("710");
     await saved;
     await expect(host.locator("[data-movement-guide]")).toHaveCount(0);
     const object = host.locator("[data-gesture-id='a']:visible");
     await object.focus();
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.keyboard.press("ArrowRight");
     await saved;
     await expect(host.locator("[data-movement-guide]")).toHaveCount(0);
@@ -633,7 +630,7 @@ test("numeric fields, arrows, resize, and rotation never display movement guides
     const resize = await host.locator("[data-resize-handle='e']:visible").boundingBox();
     if (!resize) throw new Error("Resize handle missing");
     const resizeStart = { x: resize.x + resize.width / 2, y: resize.y + resize.height / 2 };
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.mouse.move(resizeStart.x, resizeStart.y);
     await host.mouse.down();
     await host.mouse.move(resizeStart.x + 30, resizeStart.y + 10, { steps: 5 });
@@ -649,7 +646,7 @@ test("numeric fields, arrows, resize, and rotation never display movement guides
     if (!rotation) throw new Error("Rotation handle missing");
     const rotationStart = { x: rotation.x + rotation.width / 2, y: rotation.y + rotation.height / 2 };
     const center = await planPoint(host, currentRect.x + currentRect.width / 2, currentRect.y + currentRect.height / 2);
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.mouse.move(rotationStart.x, rotationStart.y);
     await host.mouse.down();
     await host.mouse.move(center.x + (rotationStart.x - center.x) * 0.8, center.y + (rotationStart.y - center.y) + 30, { steps: 5 });
@@ -687,7 +684,7 @@ test("the accessible magnetism switch suspends snapping without writing the docu
     await host.mouse.move(current.x, current.y, { steps: 5 });
     await expect(host.locator("[data-movement-guide]")).toHaveCount(0);
     await expectElementCenter(host, "a", rawX, 450);
-    const saved = waitForSave(host);
+    const saved = waitForSlideSaved(host);
     await host.mouse.up();
     await saved;
     const moved = await readGraphic(prisma, slideId);
@@ -764,14 +761,14 @@ test("mobile touch supports arrangement, the magnetism switch, and collective gu
     await host.locator("[data-graphic-selection-checkbox='c']:visible").tap();
     await expect(host.locator("[data-graphic-selected-count]:visible")).toHaveText("Selected objects: 3");
     await expect(host.locator("[data-graphic-arrangement-target]:visible")).toHaveValue("selection");
-    let saved = waitForSave(host);
+    let saved = waitForSlideSaved(host);
     await host.locator("[data-graphic-distribute='x']:visible").tap();
     await saved;
     let current = await readGraphic(prisma, slideId);
     expect(current.elements.a?.rect.x).toBeCloseTo(100, 5);
     expect(current.elements.b?.rect.x).toBeCloseTo(400, 5);
     expect(current.elements.c?.rect.x).toBeCloseTo(800, 5);
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.locator("[data-graphic-align='top']:visible").tap();
     await saved;
     current = await readGraphic(prisma, slideId);
@@ -816,7 +813,7 @@ test("mobile touch supports arrangement, the magnetism switch, and collective gu
     await expectGuide(host, "y", "plan:y:center", 450);
     expect(writes).toHaveLength(0);
     await capture(host, "mobile-collective-guides");
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await saved;
     await expect(host.locator("[data-movement-guide]")).toHaveCount(0);
