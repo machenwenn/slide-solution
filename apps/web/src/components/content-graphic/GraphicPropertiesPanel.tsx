@@ -437,9 +437,7 @@ export function GraphicPropertiesPanel({
   return (
     <div data-graphic-properties-panel className="flex flex-col gap-4">
       {graphic.schemaVersion === 2 && (
-        <div className="min-[900px]:hidden">
-          <GraphicObjectActions deckId={deckId} slide={slide} />
-        </div>
+        <GraphicObjectActions deckId={deckId} slide={slide} />
       )}
       {disabled && (
         <p
