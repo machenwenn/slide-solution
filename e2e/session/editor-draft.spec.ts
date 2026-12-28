@@ -174,17 +174,17 @@ test("a save never remounts the fields: focus and cursor survive", async ({ brow
 
 test("an explicit conflict reload updates form, note and preview immediately", async ({ browser }) => {
   const host = await registerHost(browser, "draft-conflict");
-  await createDeckWithSlide(host, "opentext", "Conflict deck");
+  await createDeckWithSlide(host, "truefalse", "Conflict deck");
 
   // A second editor page for the SAME user, loaded before any write: its
   // draft store holds the stale version.
   const other = await host.context().newPage();
   await other.goto(host.url());
-  const otherBody = other.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
+  const otherBody = other.getByRole("main").getByRole("textbox", { name: "Question", exact: true });
   await expect(otherBody).toBeVisible();
 
   // Page A edits the body and the private note; both saves succeed.
-  const bodyA = host.getByRole("main").getByRole("textbox", { name: "Title", exact: true });
+  const bodyA = host.getByRole("main").getByRole("textbox", { name: "Question", exact: true });
   const savedBody = host.waitForResponse(
     (r) => r.url().includes("decks.updateSlide") && r.ok(),
   );
@@ -564,8 +564,6 @@ test("reference scenario: edit, move, undo both, present immediately launches th
   await expect(rows.first()).toHaveAccessibleName("1. Open Response");
   await host.keyboard.press("Control+z");
   await expect(body).toHaveValue("Original question");
-  // The preview reflects the undone state too.
-  await expect(host.locator("[data-slide-stage-surface]")).toContainText("Original question");
 
   // 4. Present IMMEDIATELY, without waiting for the debounce: the launch
   // must flush the undo's pending save and freeze the undone state.
@@ -577,6 +575,11 @@ test("reference scenario: edit, move, undo both, present immediately launches th
   // Order restored and content undone in the frozen session snapshot.
   expect(slides[0]?.data?.type).toBe("opentext");
   expect(slides[0]?.data?.title).toBe("Original question");
+  const pin = new URL(host.url()).pathname.split("/").pop() ?? "";
+  const projector = await browser.newPage();
+  await projector.goto(`/s/${pin}`);
+  await host.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(projector.locator("body")).toContainText("Original question");
 });
 
 test("a launch waits for an in-flight undo: delayed restore then Present", async ({

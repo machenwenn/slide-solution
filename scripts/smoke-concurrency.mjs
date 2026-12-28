@@ -639,6 +639,7 @@ async function main() {
     data: { path: "/tmp/foreign.png", mime: "image/png", size: 1, ownerDeckId: otherDeck.data?.id },
   });
   const countBeforeForeign = g.data.slides.length;
+  const foreignData = { type: "content", title: "Foreign", body: "Foreign" };
   const foreignRestore = await trpc("decks.restoreSlides", {
     deckId,
     structureVersion: svGroup,
@@ -646,8 +647,8 @@ async function main() {
     slides: [
       {
         position: 0,
-        type: survivor.type,
-        data: survivor.data,
+        type: "content",
+        data: foreignData,
         timerSeconds: survivor.timerSeconds,
         speakerNotes: null,
         imageId: foreignMedia.id,
@@ -659,8 +660,8 @@ async function main() {
     structureVersion: svGroup,
     operationKey: randomUUID(),
     position: 0,
-    type: survivor.type,
-    data: survivor.data,
+    type: "content",
+    data: foreignData,
     timerSeconds: survivor.timerSeconds,
     speakerNotes: null,
     imageId: foreignMedia.id,
