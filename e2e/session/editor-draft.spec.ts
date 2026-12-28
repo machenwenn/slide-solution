@@ -188,8 +188,7 @@ test("an explicit conflict reload updates form, note and preview immediately", a
   const savedBody = host.waitForResponse(
     (r) => r.url().includes("decks.updateSlide") && r.ok(),
   );
-  await bodyA.click();
-  await bodyA.pressSequentially("From A");
+  await bodyA.fill("From A");
   await savedBody;
   const savedNote = host.waitForResponse(
     (r) => r.url().includes("decks.updateSpeakerNote") && r.ok(),
@@ -198,8 +197,7 @@ test("an explicit conflict reload updates form, note and preview immediately", a
   await savedNote;
 
   // Page B edits from its stale version: the server refuses the write.
-  await otherBody.click();
-  await otherBody.pressSequentially("From B");
+  await otherBody.fill("From B");
   await other.waitForResponse((r) => r.url().includes("decks.updateSlide"));
   // The conflict banner (with its reload action) appears; the sr-only status
   // and the Next.js route announcer also carry alert roles, so target the
