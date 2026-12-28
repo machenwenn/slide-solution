@@ -82,9 +82,24 @@ interface NormalizedApplyOptions {
 const maxTransactionAttempts = 3;
 const retryableTransactionCodes = new Set(["P2034", "40001", "40P01"]);
 
-function transactionErrorCode(error: unknown): string | null {
-  if (typeof error !== "object" || error === null || !("code" in error)) return null;
-  return typeof error.code === "string" ? error.code : null;
+function nestedErrorCode(value: unknown, path: readonly string[]): string | null {
+  let current = value;
+  for (const key of path) {
+    if (typeof current !== "object" || current === null || !(key in current)) return null;
+    current = Reflect.get(current, key);
+  }
+  return typeof current === "string" ? current : null;
+}
+
+function transactionErrorCodes(error: unknown): string[] {
+  return [
+    nestedErrorCode(error, ["code"]),
+    nestedErrorCode(error, ["cause", "code"]),
+    nestedErrorCode(error, ["cause", "originalCode"]),
+    nestedErrorCode(error, ["meta", "code"]),
+    nestedErrorCode(error, ["meta", "driverAdapterError", "originalCode"]),
+    nestedErrorCode(error, ["meta", "driverAdapterError", "cause", "originalCode"]),
+  ].filter((code): code is string => code !== null);
 }
 
 export async function runContentMigrationTransaction<T>(
@@ -94,11 +109,9 @@ export async function runContentMigrationTransaction<T>(
     try {
       return await operation();
     } catch (error) {
-      const code = transactionErrorCode(error);
-      if (attempt >= maxTransactionAttempts ||
-        code === null || !retryableTransactionCodes.has(code)) {
-        throw error;
-      }
+      const retryable = transactionErrorCodes(error)
+        .some((code) => retryableTransactionCodes.has(code));
+      if (attempt >= maxTransactionAttempts || !retryable) throw error;
     }
   }
 }
