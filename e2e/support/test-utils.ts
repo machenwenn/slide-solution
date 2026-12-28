@@ -106,7 +106,12 @@ async function reloadDeck(host: Page): Promise<void> {
 }
 
 async function createLegacyContentSlide(host: Page, deckId: string): Promise<void> {
-  await seedContentSlide(deckId, { type: "content", title: "", body: "" });
+  const preset = contentGraphic.createGraphicPreset("title", {
+    labels: { title: "", subtitle: "" },
+    createId: (role) => role,
+  });
+  const graphic = contentGraphic.convertGraphicV1ToV2(preset);
+  await seedContentSlide(deckId, contentDataFromGraphic(graphic));
   await reloadDeck(host);
 }
 
@@ -133,7 +138,12 @@ export async function createDeckWithSlide(
 export async function addLegacyContentSlide(host: Page): Promise<void> {
   const deckId = new URL(host.url()).pathname.split("/").pop();
   if (!deckId) throw new Error("Deck id missing");
-  const slideId = await seedContentSlide(deckId, { type: "content", title: "", body: "" });
+  const preset = contentGraphic.createGraphicPreset("title", {
+    labels: { title: "", subtitle: "" },
+    createId: (role) => role,
+  });
+  const graphic = contentGraphic.convertGraphicV1ToV2(preset);
+  const slideId = await seedContentSlide(deckId, contentDataFromGraphic(graphic));
   await reloadDeck(host);
   await host.locator(`[data-slide-row="${slideId}"]`).click();
 }
