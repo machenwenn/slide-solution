@@ -42,10 +42,13 @@ function dummyResults(slide: EditorSlide): ResultsPayload | null {
         slideId: slide.id,
         aggregate: { type: "opentext", total: 3 },
         extras: {
+          // Complete OpenTextAnswerView shapes with unique ids: AnswerWall
+          // keys rows by answer id, so missing ids produced duplicate-key
+          // warnings and empty rows in the editor preview.
           answers: [
-            { displayName: "", score: 0 },
-            { displayName: "", score: 0 },
-            { displayName: "", score: 0 },
+            { id: "demo-answer-1", displayName: "", text: "", receivedAt: 0, highlighted: false },
+            { id: "demo-answer-2", displayName: "", text: "", receivedAt: 0, highlighted: false },
+            { id: "demo-answer-3", displayName: "", text: "", receivedAt: 0, highlighted: true },
           ],
         },
       };

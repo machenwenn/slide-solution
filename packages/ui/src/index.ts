@@ -1,5 +1,6 @@
 export { Badge, type BadgeProps } from "./Badge";
-export { Button, IconButton, buttonClassName, type ButtonProps, type ButtonVariant, type ButtonSize, type IconButtonProps, type IconButtonSize } from "./Button";
+export { buttonClassName, type ButtonVariant, type ButtonSize } from "./button-styles";
+export { Button, IconButton, type ButtonProps, type IconButtonProps, type IconButtonSize } from "./Button";
 export { Card, Panel, type CardProps, type PanelProps, type CardPadding } from "./Card";
 export { Dialog, DialogHeader, DialogBody, DialogFooter, type DialogProps, type DialogHeaderProps } from "./Dialog";
 export { DndKit, DragOverlayCard, useDndSensors, useSlideListSensors, type DndKitProps } from "./dnd";

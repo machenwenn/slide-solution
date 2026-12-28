@@ -1,24 +1,19 @@
 "use client";
 
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
+import {
+  buttonClassName,
+  type ButtonSize,
+  type ButtonVariant,
+} from "./button-styles";
 
 // Base button of the design system (see DESIGN.md §5). Presentational only:
 // no Socket.IO, no business logic. Variants and sizes follow the design system;
-// the loading state keeps the button's size to avoid layout shifts.
-//
-// Radius policy (DESIGN.md §4): primary action buttons (primary, destructive,
-// success) are fully rounded pills; secondary controls (secondary, outline,
-// ghost) use the 12px control radius. Shadows are reserved for floating
-// elements, so no variant carries a shadow.
+// the loading state keeps the button's size to avoid layout shifts. The class
+// builder lives in ./button-styles (no "use client") so server components can
+// style Link-rendered actions with the same buttonClassName().
 
-export type ButtonVariant =
-  | "primary"
-  | "secondary"
-  | "outline"
-  | "ghost"
-  | "destructive"
-  | "success";
-export type ButtonSize = "sm" | "md" | "lg";
+export type { ButtonVariant, ButtonSize } from "./button-styles";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -27,46 +22,6 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   icon?: ReactNode;
   /** React 19: ref is a regular prop. */
   ref?: Ref<HTMLButtonElement>;
-}
-
-const VARIANTS: Record<ButtonVariant, string> = {
-  primary: "bg-primary text-on-primary hover:bg-primary-hover active:bg-primary-active",
-  secondary: "bg-surface-muted text-ink hover:bg-line",
-  outline:
-    "border border-primary text-primary hover:bg-primary-soft bg-transparent",
-  ghost: "text-ink-muted hover:bg-surface-muted hover:text-ink bg-transparent",
-  destructive: "bg-danger text-on-primary hover:opacity-90 active:opacity-80",
-  success: "bg-success text-on-primary hover:opacity-90 active:opacity-80",
-};
-
-// Primary action variants are pills; secondary controls use the control radius.
-const RADII: Record<ButtonVariant, string> = {
-  primary: "rounded-pill",
-  secondary: "rounded-control",
-  outline: "rounded-control",
-  ghost: "rounded-control",
-  destructive: "rounded-pill",
-  success: "rounded-pill",
-};
-
-const SIZES: Record<ButtonSize, string> = {
-  sm: "h-9 px-3 text-sm",
-  md: "h-11 px-5 text-base",
-  lg: "h-13 px-6 text-base",
-};
-
-// Shared class builder so Link-rendered actions (navigation links styled as
-// buttons) can reuse the exact Button styling instead of duplicating it.
-export function buttonClassName({
-  variant = "primary",
-  size = "md",
-  className = "",
-}: {
-  variant?: ButtonVariant;
-  size?: ButtonSize;
-  className?: string;
-} = {}): string {
-  return `inline-flex items-center justify-center gap-2 font-semibold transition-colors duration-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:pointer-events-none ${VARIANTS[variant]} ${RADII[variant]} ${SIZES[size]} ${className}`;
 }
 
 export function Button({

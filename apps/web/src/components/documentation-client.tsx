@@ -83,7 +83,14 @@ function DocSection({ type, position }: { type: string; position: number }) {
     position,
     type,
     timerSeconds: isQuizCategory(type) ? 30 : null,
-    data: definition?.defaultData() ?? ({ type } as EditorSlide["data"]),
+    // Deterministic composition element ids: this page is server-rendered,
+    // and the default random ids would differ between the server HTML and
+    // the client hydration render (hydration mismatch on data-element-id).
+    data: definition?.defaultData(
+      type === "content"
+        ? { createId: (role) => `doc-example-${role}` }
+        : undefined,
+    ) ?? ({ type } as EditorSlide["data"]),
     speakerNotes: null,
     version: 0,
     imageId: null,
