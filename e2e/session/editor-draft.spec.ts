@@ -214,7 +214,7 @@ test("an explicit conflict reload updates form, note and preview immediately", a
   await expect(otherBody).toHaveValue("From A");
   await expect(other.locator("#speaker-note")).toHaveValue("Note from A");
   // The stage preview (projector rendering) shows the reloaded value too.
-  await expect(other.locator("[data-slide-stage-surface] p.text-2xl").filter({ hasText: "From A" })).toBeVisible();
+  await expect(other.locator("[data-slide-stage-surface]")).toContainText("From A");
   await expect(other.getByText("All changes saved")).toBeVisible();
 });
 

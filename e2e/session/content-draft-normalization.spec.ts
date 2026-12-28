@@ -144,7 +144,8 @@ test("ready V1 opens as V2 without writes and persists media and history atomica
     expect(graphicData(opened).graphic.schemaVersion).toBe(1);
     expect(await prisma.slideMediaReference.count({ where: { slideId: before.id } })).toBe(0);
 
-    await host.locator(`[data-gesture-id="${title.id}"]`).dblclick();
+    await expect(host.locator(`[data-gesture-id="${image.id}"]`)).toHaveAttribute("aria-disabled", "false");
+    await host.locator(`[data-graphic-invitation="${title.id}"]`).click();
     const text = host.locator(`[data-graphic-text-input="${title.id}"]`);
     await expect(text).toBeVisible();
     const saved = waitForSave(host);
@@ -202,7 +203,7 @@ test("surface-layout shows a read-only candidate while explicit classic editing 
   try {
     await createDeckWithSlide(host, "content", "Surface review", { legacyContent: true });
     let saved = waitForSave(host);
-    await host.getByRole("textbox", { name: "Title", exact: true }).fill("Classic title");
+    await host.getByRole("main").getByRole("textbox", { name: "Title", exact: true }).fill("Classic title");
     await saved;
     saved = waitForSave(host);
     await host.getByRole("textbox", { name: "Body", exact: true }).fill("Classic body");
@@ -281,7 +282,8 @@ test("image-layout keeps the classic source and alias without a candidate or ope
     const opened = await prisma.slide.findUniqueOrThrow({ where: { id: before.id } });
     expect(opened.version).toBe(before.version);
     expect(opened.imageId).toBe(assetId);
-    expect(contentData(opened)).toMatchObject({ title: "Classic image", graphic: undefined });
+    expect(contentData(opened)).toMatchObject({ title: "Classic image" });
+    expect(contentData(opened).graphic).toBeUndefined();
 
     await host.locator("[data-convert-graphic]").click();
     await expect(host.getByRole("heading", { name: "Choose a graphic model" })).toBeVisible();
@@ -377,7 +379,8 @@ test("conversion-failed preserves the editable classic source without inventing 
     expect(writes).toHaveLength(0);
     const opened = await prisma.slide.findUniqueOrThrow({ where: { id: before.id } });
     expect(opened.version).toBe(before.version);
-    expect(contentData(opened)).toMatchObject({ body: bodyText, graphic: undefined });
+    expect(contentData(opened)).toMatchObject({ body: bodyText });
+    expect(contentData(opened).graphic).toBeUndefined();
   } finally {
     await prisma.$disconnect();
   }
@@ -391,7 +394,7 @@ test("deleting and undoing a review slide restores its raw source rather than th
   try {
     await createDeckWithSlide(host, "content", "Review restore", { legacyContent: true });
     let saved = waitForSave(host);
-    await host.getByRole("textbox", { name: "Title", exact: true }).fill("Raw title");
+    await host.getByRole("main").getByRole("textbox", { name: "Title", exact: true }).fill("Raw title");
     await saved;
     saved = waitForSave(host);
     await host.getByRole("textbox", { name: "Body", exact: true }).fill("Raw body");
