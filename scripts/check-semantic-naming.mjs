@@ -85,9 +85,10 @@ export function findOpaquePath(filePath) {
 export function validateBranchName(branch, baseRef = "") {
   if (!branch || branch === "dev" || branch === "main") return [];
   const violations = [];
+  const sessionBranch = /^vibe\/([a-z]+)-(.+)-(\d{6})$/.exec(branch);
   const slash = branch.indexOf("/");
-  const prefix = slash === -1 ? "" : branch.slice(0, slash);
-  const slug = slash === -1 ? "" : branch.slice(slash + 1);
+  const prefix = sessionBranch?.[1] ?? (slash === -1 ? "" : branch.slice(0, slash));
+  const slug = sessionBranch?.[2] ?? (slash === -1 ? "" : branch.slice(slash + 1));
   if (!branchPrefixes.has(prefix)) {
     violations.push(`branch "${branch}" must use one approved prefix`);
   }

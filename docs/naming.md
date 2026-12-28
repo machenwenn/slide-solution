@@ -17,6 +17,10 @@ measurement artifacts.
   [ADR 0007](decisions/0007-branch-and-deployment-strategy.md#branch-prefixes).
   Single-letter, numeric-only, temporary, and specification-derived slug
   segments are not semantic names.
+- An automated session branch may use `vibe/<approved-prefix>-<slug>-<suffix>`
+  with exactly six digits in `<suffix>`. The embedded prefix and the complete
+  semantic slug follow every rule above; the numeric session suffix is the only
+  exempt segment. Other `vibe/` forms remain invalid.
 - Keep Conventional Commit subjects semantic. Merge commits may retain Git's
   default message.
 - Name active visual references for their content and scenario. Keep generated

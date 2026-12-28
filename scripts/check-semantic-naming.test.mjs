@@ -48,8 +48,21 @@ test("still checks comments in locale source files", () => {
 test("accepts semantic branch names and rejects opaque or unapproved ones", () => {
   assert.deepEqual(validateBranchName("ci/semantic-naming-guard", "dev"), []);
   assert.deepEqual(validateBranchName("fix/session-isolation-capacity", "dev"), []);
+  assert.deepEqual(validateBranchName("vibe/refactor-content-document-normalization-702197", "dev"), []);
   assert.deepEqual(validateBranchName("dev", "main"), []);
-  for (const branch of ["feat/d", "feat/lot-9", "docs/recette", "random/semantic-name", "feat/spec-commit-2", "ci/tmp"]) {
+  for (const branch of [
+    "feat/d",
+    "feat/lot-9",
+    "docs/recette",
+    "random/semantic-name",
+    "feat/spec-commit-2",
+    "ci/tmp",
+    "vibe/random-content-document-normalization-702197",
+    "vibe/refactor-content-document-normalization-123",
+    "vibe/refactor-content-123456-normalization-702197",
+    "vibe/refactor-content-d-normalization-702197",
+    "vibe/refactor/content-document-normalization-702197",
+  ]) {
     assert.ok(validateBranchName(branch, "dev").length > 0, branch);
   }
 });

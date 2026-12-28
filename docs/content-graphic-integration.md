@@ -20,6 +20,42 @@ Exact base SHAs, recorded results, and limits are indexed in [Acceptance coverag
 - Opaque versions are restricted to integers from 3 through 1000 and retain the existing depth, node and string bounds. They remain preserved but unsupported by current editors and presentation.
 - `CONTENT_GRAPHIC_V2_WRITES_ENABLED` is false by default and is subordinate to `GRAPHIC_WRITES_ENABLED`, `MEDIA_API_ENABLED`, `MEDIA_STORAGE_PERSISTENT` and an absolute `MEDIA_STORAGE_DIR`. Valid V2 documents are readable on every surface. The write flag controls V1→V2 conversion, free-object creation and mutation, and V2 history restoration; it does not disable reading or presenting an existing V2 whose frozen relations are concordant. Frozen multi-media snapshots use additive relations and do not rewrite existing graphic JSON.
 
+## Read-only content normalization
+
+`readContentSlide` is the pure normalization boundary for content reading. It accepts the slide identity, content data, an optional source image alias and an optional element-ID factory. It has no store, router, database or session dependency and never constructs a mutation. Opening, navigating, rendering or replaying a read does not change the source data, its version, its notes or its media relations.
+
+| Result | Source | Behavior |
+| --- | --- | --- |
+| `ready`, `normalized: false` | Valid V2 | Returns the validated V2 composition without conversion or a new revision. A non-null singular alias is refused when the owner alias is supplied. |
+| `ready`, `normalized: true` | Valid V1 | Converts in memory with `convertGraphicV1ToV2`, preserving IDs, rectangles, rich text, styles, media, actual paint order and historical reading order. The normalized result uses per-element media identity and a null singular alias. |
+| `review` | Classic content | Preserves the source and its alias. A two-text-object V2 candidate is available for simulation only when no image is present; it is not automatically rendered or persisted. |
+| `review`, `derived-fields` | Valid V1 whose V2 derivation changes `title` or `body` | Keeps every source object readable through the normalized candidate while preserving the source data and alias. Automatic writing remains blocked pending review of the derived-field change. |
+| `blocked` | Invalid, future or discordant content | Returns an explicit `invalid`, `unsupported` or `media-mismatch` diagnostic and preserves the original instead of substituting an empty composition. |
+
+`GraphicContentView` consumes the normalized V2 result on editor, projector, player and thumbnail surfaces. Owner surfaces supply `imageId` for concordance checking; public surfaces rely on the existing server launch and frozen-session checks. Classic content remains with `ContentStaticView` while its result is `review`. A V1 `derived-fields` review remains readable but is not a write authorization. Creation, update, Undo, Redo and restoration still use the existing versioned write guards; this normalization step does not enable canonical writes.
+
+### Creation, restoration and historical-read inventory
+
+| Path | Current responsibility | Boundary for this step |
+| --- | --- | --- |
+| `packages/shared/src/slides/content.ts` | Classic `defaultData`, derived fields and voluntary classic-to-graphic conversion | Unchanged; canonical creation is a later write change. |
+| `components/editor/add-slide-modal.tsx`, `GraphicPresetPicker.tsx` and `lib/graphic-presets.ts` | Direct classic creation, V1 presets and blank V2 creation | Unchanged; picker previews use the normalized reader. |
+| `server/routers/decks.ts` | `addSlide`, `updateSlide`, `restoreSlide` and `restoreSlides`, including idempotent replay and media checks | Unchanged; no creation or restoration payload is normalized implicitly. |
+| `components/editor/useSlideStructure.ts`, `lib/deck-draft-store.ts` and `lib/document-v1-adapter.ts` | Draft updates, structural Undo/Redo, single/group restoration and restore-input construction | Unchanged; opening a draft constructs no write. |
+| `decks.get`, `readHistoricalDocument`, `server/realtime/store.ts` and `server/routers/sessions.ts` | Owner reads, historical document adapters, frozen-session recovery and launch | Source rows and `SessionSlide` snapshots remain untouched. |
+| `GraphicContentView.tsx`, `slides/content.tsx`, `slide-tile-visual.tsx` and `slide-tile-kind.ts` | Structured and classic reading on owner and public surfaces | Structured views share the normalized reader; classic classification and fallback remain explicit. |
+| `server/graphic-writes.ts` and `server/graphic-media.ts` | Write transitions, launch concordance and source/frozen media relations | Remain version-aware write and authorization boundaries, not editor normalization shortcuts. |
+
+### Characterization and rendering limits
+
+- `content-classic.json`, `graphic-v1-title.json` and `graphic-v2-composition.json` are active fixtures for classic multilingual text, V1 geometry and V2 repeated media/order. `content-reading.test.ts` covers repeated reads, stable IDs, frozen inputs, empty lines, accents, Chinese, emoji, future and malformed documents, derived-field mismatches and media concordance.
+- Classic projector, player and thumbnail adapters do not share one fixed text geometry or typography. The simulated classic candidate therefore has `surface-layout` review status and is not evidence of visual equivalence.
+- Classic content with `imageId` has no proven structured rectangle, fit or focal equivalent in the current reading adapter. Its result is `image-layout` with no candidate; the file reference and text remain unchanged and no crop is invented.
+- Classic text remains bounded by the existing 5000-character field, while V2 also limits a text element to 200 paragraphs. A source exceeding that structural limit returns `conversion-failed` with no candidate and no truncation.
+- V1 reading conversion requires the source derived fields and supplied media identity to agree. Additional valid V1 text roles can change the V2-derived `title` or `body`; this produces a readable `derived-fields` review rather than a refused render or an automatic write. Invalid or future documents remain blocked and readable through their explicit fallback, never through a newly generated empty slide.
+
+These are read simulations and characterization results, not a data-migration report. No PostgreSQL migration, VPS operation, media migration or production activation is performed.
+
 ## Interface adaptations
 
 - The structured graphic model imported `assetIdSchema` from `document-v1`. Using it directly from the content variant would create a module cycle. The schema now lives in `asset-id.ts` and is re-exported by `document-v1`; its public name and validation are unchanged.
