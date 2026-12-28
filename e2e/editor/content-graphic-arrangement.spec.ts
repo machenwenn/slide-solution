@@ -195,15 +195,19 @@ async function scenario(
 
 const desktop = { viewport: { width: 1500, height: 900 }, reducedMotion: "reduce" } as const;
 
-test("six alignments use oriented slide bounds at 0, 45, and 90 degrees with one-step history", async ({ browser }) => {
+test("six alignments use oriented slide bounds at 45 degrees with one-step history", async ({ browser }) => {
   test.setTimeout(240_000);
   await scenario(browser, "graphic-arrangement-alignment", desktop, async (host, prisma) => {
+    // Exhaustive alignment math at 0, 45, and 90 degrees is unit-tested in
+    // packages/shared/src/content-graphic/arrangement.test.ts. This browser
+    // test uses 45 degrees as the representative oriented case and verifies
+    // UI wiring, persistence, property preservation, and undo/redo.
     const commands = [
       ["left", 0], ["center-x", 800], ["right", 1600],
       ["top", 0], ["center-y", 450], ["bottom", 900],
     ] as const;
     let slideId = "";
-    for (const rotation of [0, 45, 90]) {
+    for (const rotation of [45]) {
       const initial = makeGraphic({ a: { rect: rect(100, 100), rotation, text: `Rotate ${rotation}` } });
       if (!slideId) slideId = await createGraphicDeck(host, prisma, initial);
       else slideId = await seedGraphic(host, prisma, initial);
@@ -260,7 +264,7 @@ test("six alignments use oriented slide bounds at 0, 45, and 90 degrees with one
     await saved;
     expect(await readGraphic(prisma, slideId)).toEqual(aligned);
     expect(writes).toHaveLength(3);
-    await capture(host, "editor-alignment-90");
+    await capture(host, "editor-alignment-45");
   });
 });
 
