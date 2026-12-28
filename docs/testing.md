@@ -80,13 +80,23 @@ Run the CLI safety tests without a database:
 
 ```bash
 pnpm --filter @slide-solution/web exec vitest run src/server/content-migration-verification.test.ts
-node --test scripts/content-migration-writer.test.mjs scripts/ci-workflow.test.mjs
+node --test scripts/content-migration-restore-sql.test.mjs \
+  scripts/content-migration-writer.test.mjs scripts/ci-workflow.test.mjs
 ```
 
-The writer smoke requires a dedicated, explicitly disposable, empty PostgreSQL database; never reuse the integration database that contains other smoke fixtures. Create and migrate that database first, then set its exact name in both `DATABASE_URL` and the confirmation. The command creates and removes synthetic owner, deck, slide, media, and frozen-session rows, then exercises the real apply CLI in bounded batches:
+The writer smokes require dedicated, explicitly disposable, empty PostgreSQL databases; never reuse the integration database that contains other smoke fixtures. Create separate source and restore databases, migrate only the source, and confirm both exact names. The commands create and remove synthetic owner, deck, slide, media, and frozen-session rows, exercise the real apply CLI in bounded batches, then prove a coordinated restore without apply:
 
 ```bash
+export PGPASSWORD=postgres
+createdb -h localhost -U postgres slide_solution_content_migration
+createdb -h localhost -U postgres slide_solution_content_restore
 export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/slide_solution_content_migration
+export SOURCE_DATABASE_URL="$DATABASE_URL"
+export RESTORE_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/slide_solution_content_restore
+export SOURCE_DATABASE_CONFIRMATION=slide_solution_content_migration
+export RESTORE_DATABASE_CONFIRMATION=slide_solution_content_restore
+export SOURCE_MEDIA_STORAGE_DIR=/tmp/slide-solution-content-restore-source
+export RESTORE_MEDIA_STORAGE_DIR=/tmp/slide-solution-content-restore-target
 pnpm exec prisma migrate deploy
 CONTENT_MIGRATION_DISPOSABLE=true \
 CONTENT_MIGRATION_DATABASE_CONFIRMATION=slide_solution_content_migration \
@@ -94,9 +104,13 @@ node --import tsx scripts/smoke-content-migration.mjs
 CONTENT_MIGRATION_DISPOSABLE=true \
 CONTENT_MIGRATION_DATABASE_CONFIRMATION=slide_solution_content_migration \
 node --import tsx scripts/smoke-content-migration-concurrency.mjs
+CONTENT_MIGRATION_RESTORE_DISPOSABLE=true \
+node --import tsx scripts/smoke-content-migration-restore.mjs
 ```
 
-Drop the dedicated database afterward. Never set `CONTENT_MIGRATION_DISPOSABLE=true` for a production or shared database. The smokes prove blocked and wrong-database refusal, cursor resume, idempotent replay, relation creation, and preservation of notes, positions, deck data, and frozen snapshots. Two decks share one synthetic media row: one slide migrates from V1 while an existing V2 slide in the other deck retains its pre-existing relation. Full owner snapshots are compared before apply and after replay with semantic SHA-256 fingerprints for normalized data, versions, aliases, durations, notes, positions, decks, relations, media metadata, import reservations, per-owner quotas, sessions, and frozen rows. The report exposes only counts and technical mismatch categories, never source values or hashes. The expected healthy result is two migrations, four current documents after replay, two slide relations, three unchanged frozen rows, and `GO`. The concurrency smoke then forces a non-retryable relation-insert rollback, a committed concurrent note edit, and two simultaneous writers. It verifies complete rollback, preservation of the edited note and version, at most three attempts limited to serialization/deadlock codes, exactly one migration per document, and no duplicate relations. The smokes read no media bytes and perform no backup or restore. CI creates, migrates, and drops a dedicated `slide_solution_content_migration` database in the same step, with an EXIT trap for cleanup. Operational apply and rollback requirements are owned by [Content graphic integration](content-graphic-integration.md#bounded-migration-execution) and [Media storage](media-storage.md).
+Drop both dedicated databases afterward. Never set `CONTENT_MIGRATION_DISPOSABLE=true` or `CONTENT_MIGRATION_RESTORE_DISPOSABLE=true` for a production or shared database or storage root. The apply and concurrency smokes prove blocked and wrong-database refusal, cursor resume, idempotent replay, relation creation, and preservation of notes, positions, deck data, and frozen snapshots. Two decks share one synthetic media row: one slide migrates from V1 while an existing V2 slide in the other deck retains its pre-existing relation. Full owner snapshots are compared before apply and after replay with semantic SHA-256 fingerprints for normalized data, versions, aliases, durations, notes, positions, decks, relations, media metadata, import reservations, per-owner quotas, sessions, and frozen rows. The report exposes only counts and technical mismatch categories, never source values or hashes. The expected healthy result is two migrations, four current documents after replay, two slide relations, three unchanged frozen rows, and `GO`. The concurrency smoke then forces a non-retryable relation-insert rollback, a committed concurrent note edit, and two simultaneous writers. It verifies complete rollback, preservation of the edited note and version, at most three attempts limited to serialization/deadlock codes, exactly one migration per document, and no duplicate relations.
+
+The restore smoke uses the second empty database and distinct absolute storage parents. A custom `pg_dump` and `tar` archive share one backup ID and SHA-256 manifest. `pg_restore` emits plain SQL, a tested helper removes only the exact PostgreSQL 17 `transaction_timeout` header setting for PostgreSQL 16 compatibility, and `psql` stops on every error. Without apply, the proof verifies migration status, three current V2 documents, two shared-media relations, two frozen rows and one frozen relation, media plus reserved-byte quotas, manifest and generated-byte identity, semantic snapshot equality, and a final `GO` inventory. Apply and concurrency read no media bytes; restore reads only generated synthetic bytes. CI creates and migrates the source, creates the target, and drops both with an EXIT trap. This synthetic restore is not evidence for a production backup or restore. Operational apply and rollback requirements are owned by [Content graphic integration](content-graphic-integration.md#bounded-migration-execution) and [Media storage](media-storage.md).
 
 ## Local outputs
 
