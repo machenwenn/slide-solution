@@ -1,33 +1,46 @@
+import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, join, resolve, sep } from "node:path";
 import { PrismaClient } from "@prisma/client";
 import { DecodeLimiter, processImage } from "../apps/web/src/server/media/image-pipeline.ts";
 import { MediaDerivativeService } from "../apps/web/src/server/media/derivative-service.ts";
 import { animatedGif } from "../apps/web/src/server/media/testing/gif-fixtures.ts";
 import { MediaStorage } from "../apps/web/src/server/media/storage.ts";
 
+if (process.env.MEDIA_DERIVATIVE_RESTORE_DISPOSABLE !== "true") {
+  throw new Error("Media derivative restore smoke requires an explicitly disposable environment");
+}
+
 const sourceUrl = process.env.SOURCE_DATABASE_URL;
 const restoreUrl = process.env.RESTORE_DATABASE_URL;
-const sourceRoot = process.env.SOURCE_MEDIA_STORAGE_DIR;
-const restoreRoot = process.env.RESTORE_MEDIA_STORAGE_DIR;
-if (!sourceUrl || !restoreUrl || !sourceRoot || !restoreRoot) {
-  throw new Error("SOURCE_DATABASE_URL, RESTORE_DATABASE_URL, SOURCE_MEDIA_STORAGE_DIR and RESTORE_MEDIA_STORAGE_DIR are required");
+const sourceParent = process.env.SOURCE_MEDIA_STORAGE_DIR;
+const restoreParent = process.env.RESTORE_MEDIA_STORAGE_DIR;
+const sourceConfirmation = process.env.SOURCE_DATABASE_CONFIRMATION;
+const restoreConfirmation = process.env.RESTORE_DATABASE_CONFIRMATION;
+if (!sourceUrl || !restoreUrl || !sourceParent || !restoreParent ||
+  !sourceConfirmation || !restoreConfirmation) {
+  throw new Error("Distinct source and restore database and storage attestations are required");
 }
-if (sourceUrl === restoreUrl || sourceRoot === restoreRoot) {
-  throw new Error("Restore targets must differ from the source");
-}
-if (!isAbsolute(sourceRoot) || !isAbsolute(restoreRoot)) {
+if (!isAbsolute(sourceParent) || !isAbsolute(restoreParent)) {
   throw new Error("Media storage directories must be absolute");
+}
+
+function isNestedPath(parent, child) {
+  const rel = resolve(child).startsWith(resolve(parent) + sep);
+  return rel;
 }
 
 const backup = await mkdtemp(join(tmpdir(), "media-derivative-restore-"));
 const dump = join(backup, "fixture.dump");
 const archive = join(backup, "media.tar");
-const source = new PrismaClient({ datasources: { db: { url: sourceUrl } } });
+let source;
 let target;
+let targetConfirmation;
+let sourceRoot;
+let restoreRoot;
 let ownerId;
 let deckId;
 let mediaId;
@@ -39,26 +52,60 @@ function check(condition, message) {
 }
 
 async function run(command, args) {
-  await new Promise((resolve, reject) => {
+  await new Promise((resolvePromise, reject) => {
     const child = spawn(command, args, { stdio: ["ignore", "ignore", "inherit"] });
     child.once("error", reject);
     child.once("exit", (code) => {
-      if (code === 0) resolve(undefined);
+      if (code === 0) resolvePromise(undefined);
       else reject(new Error(`${command} exited with ${code}`));
     });
   });
 }
 
+async function confirmDatabase(client, expected) {
+  const rows = await client.$queryRaw`SELECT current_database() AS name`;
+  assert.equal(rows[0]?.name, expected, "Connected database name does not match the confirmed attestation");
+  return rows[0]?.name;
+}
+
+async function assertTargetEmpty(client) {
+  const userCount = await client.user.count();
+  const deckCount = await client.deck.count();
+  const mediaCount = await client.media.count();
+  assert.equal(userCount, 0, "Restore target contains existing users; refusing destructive restore on a non-disposable database");
+  assert.equal(deckCount, 0, "Restore target contains existing decks; refusing destructive restore on a non-disposable database");
+  assert.equal(mediaCount, 0, "Restore target contains existing media; refusing destructive restore on a non-disposable database");
+}
+
 async function cleanup(client) {
-  if (!client) return;
+  if (!client || !ownerId) return;
   try {
     if (mediaId) await client.media.deleteMany({ where: { id: mediaId } });
     if (deckId) await client.deck.deleteMany({ where: { id: deckId } });
-    if (ownerId) await client.user.deleteMany({ where: { id: ownerId } });
+    await client.user.deleteMany({ where: { id: ownerId } });
   } catch {}
 }
 
 try {
+  source = new PrismaClient({ datasources: { db: { url: sourceUrl } } });
+  targetConfirmation = new PrismaClient({ datasources: { db: { url: restoreUrl } } });
+  const sourceDatabase = await confirmDatabase(source, sourceConfirmation);
+  const restoreDatabase = await confirmDatabase(targetConfirmation, restoreConfirmation);
+  assert.notEqual(sourceDatabase, restoreDatabase, "Source and restore databases must be distinct");
+  await assertTargetEmpty(targetConfirmation);
+  await targetConfirmation.$disconnect();
+  targetConfirmation = null;
+
+  await mkdir(sourceParent, { recursive: true });
+  await mkdir(restoreParent, { recursive: true });
+  const resolvedSourceParent = await realpath(sourceParent);
+  const resolvedRestoreParent = await realpath(restoreParent);
+  assert.notEqual(resolvedSourceParent, resolvedRestoreParent, "Source and restore storage parents must resolve to distinct directories");
+  assert.equal(isNestedPath(resolvedSourceParent, resolvedRestoreParent), false, "Restore storage must not be nested inside source storage");
+  assert.equal(isNestedPath(resolvedRestoreParent, resolvedSourceParent), false, "Source storage must not be nested inside restore storage");
+  sourceRoot = await mkdtemp(join(resolvedSourceParent, "case-"));
+  restoreRoot = await mkdtemp(join(resolvedRestoreParent, "case-"));
+
   const normalized = await processImage(await animatedGif(64, 32), {
     maxInputBytes: 10 * 1024 * 1024,
     maxInputPixels: 24_000_000,
@@ -71,7 +118,7 @@ try {
   await sourceStorage.writeAtomic(storageKey, normalized.data);
   const owner = await source.user.create({
     data: {
-      email: `derivative-restore-${Date.now()}@example.test`,
+      email: `derivative-restore-${randomUUID()}@example.test`,
       passwordHash: "disabled",
       decks: { create: { title: "Derivative restore fixture" } },
     },
@@ -110,11 +157,11 @@ try {
 
   await run("pg_dump", ["--format=custom", `--dbname=${sourceUrl}`, `--file=${dump}`]);
   await run("tar", ["--create", `--file=${archive}`, "--directory", sourceRoot, "."]);
-  await mkdir(restoreRoot, { recursive: true });
   await run("pg_restore", ["--clean", "--if-exists", `--dbname=${restoreUrl}`, dump]);
   await run("tar", ["--extract", `--file=${archive}`, "--directory", restoreRoot]);
 
   target = new PrismaClient({ datasources: { db: { url: restoreUrl } } });
+  await confirmDatabase(target, restoreConfirmation);
   const restored = await target.media.findUniqueOrThrow({ where: { id: mediaId } });
   check(restored.ownerId === ownerId && restored.ownerDeckId === deckId, "database ownership and provenance survive coordinated restore");
   check(restored.size === normalized.data.byteLength, "database quota bytes survive coordinated restore");
@@ -137,10 +184,9 @@ try {
   await cleanup(target);
   await cleanup(source);
   if (target) await target.$disconnect();
-  await source.$disconnect();
-  if (storageKey) {
-    await rm(join(sourceRoot, storageKey), { force: true });
-    await rm(join(restoreRoot, storageKey), { force: true });
-  }
+  if (source) await source.$disconnect();
+  if (targetConfirmation) await targetConfirmation.$disconnect();
+  if (sourceRoot) await rm(sourceRoot, { recursive: true, force: true });
+  if (restoreRoot) await rm(restoreRoot, { recursive: true, force: true });
   await rm(backup, { recursive: true, force: true });
 }
