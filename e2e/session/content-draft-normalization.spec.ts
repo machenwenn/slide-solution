@@ -116,11 +116,13 @@ async function replaceWithReadyV1(
     labels: { title: "", text: "", imageAlt: "" },
     createId: (role) => ids.get(role) ?? `${role}-historical`,
   });
-  const image = historical.elements.image;
-  if (image?.kind !== "image") throw new Error("V1 image fixture missing");
+  const imageEntry = Object.entries(historical.elements).find(([, element]) => element.kind === "image");
+  if (!imageEntry) throw new Error("V1 image fixture missing");
+  const [imageKey, image] = imageEntry;
+  if (image.kind !== "image") throw new Error("V1 image fixture missing");
   const graphic = contentGraphic.validateGraphic({
     ...historical,
-    elements: { ...historical.elements, image: { ...image, assetId } },
+    elements: { ...historical.elements, [imageKey]: { ...image, assetId } },
   });
   return replaceWithClassic(prisma, row.id, contentDataFromGraphic(graphic), assetId);
 }
@@ -248,7 +250,7 @@ test("surface-layout shows a read-only candidate and classic source without conv
     const body = host.getByRole("textbox", { name: "Body", exact: true });
     await expect(body).toBeDisabled();
     await expect(body).toHaveValue("Classic body");
-    await expect(host.getByRole("textbox", { name: "Title", exact: true })).toBeDisabled();
+    await expect(host.getByRole("main").getByRole("textbox", { name: "Title", exact: true })).toBeDisabled();
     await expect(host.locator("[data-convert-graphic]")).toHaveCount(0);
     await expect(host.locator("[data-convert-graphic-v2]")).toHaveCount(0);
     await host.waitForTimeout(1200);
