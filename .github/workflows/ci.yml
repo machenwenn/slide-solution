@@ -308,6 +308,7 @@ jobs:
           export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/slide_solution_content_migration
           pnpm exec prisma migrate deploy
           node --import tsx scripts/smoke-content-migration.mjs
+          node --import tsx scripts/smoke-content-migration-concurrency.mjs
 
   # Playwright E2E: three clean runners with independent Postgres databases,
   # Redis logical DBs, media directories, seeds, installs and production builds.
