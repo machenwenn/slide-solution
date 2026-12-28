@@ -127,7 +127,6 @@ export function GraphicEditorStage({
 
   useEffect(() => {
     if (!focusTitle || !graphic || handledFocusRef.current === scopeId) return;
-    handledFocusRef.current = scopeId;
     const desktop = window.matchMedia("(min-width: 900px)").matches;
     const titleId = desktop && graphic.schemaVersion === 2
       ? graphic.readingOrder.find((id) => {
@@ -135,11 +134,18 @@ export function GraphicEditorStage({
           return element?.kind === "text" && element.role === "title";
         })
       : undefined;
-    if (titleId) {
+    if (!titleId) {
+      handledFocusRef.current = scopeId;
+      onFocusTitleHandled?.();
+      return;
+    }
+    const frame = requestAnimationFrame(() => {
+      handledFocusRef.current = scopeId;
       setStageEditingId(titleId);
       editor.editElement(titleId, { openProperties: false });
-    }
-    onFocusTitleHandled?.();
+      onFocusTitleHandled?.();
+    });
+    return () => cancelAnimationFrame(frame);
   }, [editor, focusTitle, graphic, onFocusTitleHandled, scopeId]);
 
   useEffect(() => {

@@ -197,9 +197,6 @@ function DeckEditorInner({
     trackStructural,
     onHistoryChange: forceHistoryRender,
     onSlideAdded: () => {
-      // A creation from the grid opens the new slide for editing; the
-      // existing flow is unchanged when the grid is not open.
-      if (!gridOpenRef.current) return;
       setGridOpen(false);
       setSlidesDrawerOpen(false);
       setMobileView((current) => (current === "slides" ? lastWorkViewRef.current : current));
