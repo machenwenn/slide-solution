@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { PrismaClient } from "@prisma/client";
 import {
   createDeckWithSlide,
+  fillEmptyGraphicZone,
   registerHost,
   startSession,
 } from "../support/test-utils";
@@ -56,7 +57,7 @@ function waitForSave(host: Page) {
 }
 
 async function convertToTextImage(host: Page, title: string): Promise<void> {
-  await createDeckWithSlide(host, "content", title);
+  await createDeckWithSlide(host, "content", title, { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   const titled = waitForSave(host);
   await host.getByRole("main").getByRole("textbox", { name: "Title", exact: true }).fill("Acceptance graphic title");
@@ -99,6 +100,13 @@ async function addGraphic(host: Page, preset: "title" | "quote"): Promise<void> 
   await dialog.locator(`[data-graphic-preset='${preset}']`).click();
   await created;
   await expect(dialog).toHaveCount(0);
+  if (preset === "title") {
+    await fillEmptyGraphicZone(host, "title", "Presentation title");
+    await fillEmptyGraphicZone(host, "subtitle", "Supporting subtitle");
+  } else {
+    await fillEmptyGraphicZone(host, "quote", "Enter a memorable quote");
+    await fillEmptyGraphicZone(host, "attribution", "Quote author");
+  }
 }
 
 async function editGraphicText(host: Page, prefix: "title" | "quote", value: string): Promise<void> {
@@ -323,7 +331,7 @@ test("HTTP and socket payloads preserve notes, storage paths and quiz solutions"
 test("classic and graphic content ignore legacy timers without question audio or automatic advance", async ({ browser }) => {
   test.setTimeout(120_000);
   const host = await registerHost(browser, "graphic-acceptance-content-timer");
-  await createDeckWithSlide(host, "content", "Content timer acceptance");
+  await createDeckWithSlide(host, "content", "Content timer acceptance", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await expect(host.getByRole("spinbutton", { name: /Duration/ })).toHaveCount(0);
   await addGraphic(host, "title");

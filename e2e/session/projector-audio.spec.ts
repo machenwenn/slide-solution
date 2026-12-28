@@ -322,7 +322,7 @@ test("late projector opening resumes countdown at the server position", async ({
 
 test("content slide is silent after the lobby", async ({ browser }) => {
   const host = await registerHost(browser, "audio-content");
-  await createDeckWithSlide(host, "content", "Content deck");
+  await createDeckWithSlide(host, "content", "Content deck", { legacyContent: true });
   const pin = await startSession(host);
   const projector = await openLobbyProjector(browser, pin);
 

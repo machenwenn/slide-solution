@@ -7,8 +7,18 @@ interface GraphicSlideData {
   title: string;
   body: string;
   graphic?: {
+    schemaVersion?: number;
     preset?: string;
-    elements?: Record<string, { id?: string; kind?: string; assetId?: string | null }>;
+    elements?: Record<string, {
+      id?: string;
+      kind?: string;
+      role?: string;
+      assetId?: string | null;
+      rect?: { x: number; y: number; width: number; height: number };
+      paragraphs?: Array<{ segments: Array<{ text: string }> }>;
+    }>;
+    elementOrder?: string[];
+    readingOrder?: string[];
   };
 }
 
@@ -45,15 +55,17 @@ async function readDeck(host: Page): Promise<DeckResponse> {
   return deck;
 }
 
-async function addGraphic(host: Page, preset: "title" | "text-image" | "quote"): Promise<void> {
+type ContentLayout = "title-content" | "title-subtitle" | "blank" | "text-image" | "quote";
+
+async function addGraphic(host: Page, layout: ContentLayout): Promise<void> {
   await host.getByRole("button", { name: "Add slide", exact: true }).click();
   const dialog = host.getByRole("dialog");
   await dialog.locator("[data-graphic-models]").click();
-  await expect(dialog.getByRole("heading", { name: "Choose a graphic model" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Choose a content layout" })).toBeVisible();
   const created = host.waitForResponse((response) =>
     response.url().includes("decks.addSlide") && response.ok(),
   );
-  await dialog.locator(`[data-graphic-preset="${preset}"]`).click();
+  await dialog.locator(`[data-content-layout="${layout}"]`).click();
   await created;
   await expect(dialog).toHaveCount(0);
 }
@@ -75,9 +87,15 @@ function watchWrites(host: Page): { writes: string[]; stop: () => void } {
   return { writes, stop: () => host.off("request", listener) };
 }
 
-test("graphic picker cancel writes nothing and all three V1 presets survive reload", async ({ browser }) => {
+function graphicRoles(slide: DeckSlide | undefined): Array<string | undefined> {
+  const graphic = slide?.data.graphic;
+  if (!graphic) return [];
+  return (graphic.elementOrder ?? []).map((id) => graphic.elements?.[id]?.role);
+}
+
+test("layout picker cancel writes nothing and five canonical layouts survive reload without placeholder text", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-create");
-  await createDeckWithSlide(host, "content", "Graphic creation");
+  await createDeckWithSlide(host, "content", "Graphic creation", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await expect(host.getByRole("textbox", { name: "Body" })).toBeVisible();
 
@@ -85,8 +103,8 @@ test("graphic picker cancel writes nothing and all three V1 presets survive relo
   await host.getByRole("button", { name: "Add slide", exact: true }).click();
   const dialog = host.getByRole("dialog");
   await dialog.locator("[data-graphic-models]").click();
-  await expect(dialog.locator("[data-graphic-preset]:not([data-graphic-preset='blank'])")).toHaveCount(3);
-  await expect(dialog.locator("[data-graphic-preset='blank']")).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Choose a content layout" })).toBeVisible();
+  await expect(dialog.locator("[data-content-layout]")).toHaveCount(5);
   await dialog.getByRole("button", { name: "Back", exact: true }).click();
   await expect(dialog.locator("[data-slide-type='content']")).toBeVisible();
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
@@ -94,30 +112,45 @@ test("graphic picker cancel writes nothing and all three V1 presets survive relo
   expect(watched.writes).toEqual([]);
   watched.stop();
 
-  await addGraphic(host, "title");
-  await addGraphic(host, "text-image");
-  await addGraphic(host, "quote");
+  const layouts: ContentLayout[] = ["title-content", "title-subtitle", "blank", "text-image", "quote"];
+  for (const layout of layouts) await addGraphic(host, layout);
   await host.reload();
   await expect(host.getByRole("textbox", { name: "Body" })).toBeVisible();
 
   const deck = await readDeck(host);
-  expect(deck.slides).toHaveLength(4);
+  expect(deck.slides).toHaveLength(6);
   expect(deck.slides[0]?.data.graphic).toBeUndefined();
-  expect(deck.slides.slice(1).map((slide) => slide.data.graphic?.preset)).toEqual([
-    "title",
-    "text-image",
-    "quote",
+  const created = deck.slides.slice(1);
+  expect(created.map((slide) => slide.data.graphic?.schemaVersion)).toEqual([2, 2, 2, 2, 2]);
+  expect(created.map(graphicRoles)).toEqual([
+    ["title", "text"],
+    ["title", "subtitle"],
+    [],
+    ["image", "title", "text"],
+    ["quote", "attribution"],
   ]);
-  expect(deck.slides.slice(1).map((slide) => [slide.data.title, slide.data.body])).toEqual([
-    ["Presentation title", "Supporting subtitle"],
-    ["Presentation title", "Write your text here"],
-    ["Quote author", "Enter a memorable quote"],
+  expect(created.map((slide) => [slide.data.title, slide.data.body])).toEqual([
+    ["", ""],
+    ["", ""],
+    ["", ""],
+    ["", ""],
+    ["", ""],
   ]);
-  const textImage = deck.slides[2];
-  expect(textImage?.imageId).toBeNull();
+  for (const slide of created) {
+    expect(slide.imageId).toBeNull();
+    expect(JSON.stringify(slide.data)).not.toContain("Click to add");
+    for (const element of Object.values(slide.data.graphic?.elements ?? {})) {
+      if (element.kind !== "text") continue;
+      const text = (element.paragraphs ?? []).flatMap((paragraph) =>
+        paragraph.segments.map((segment) => segment.text),
+      ).join("");
+      expect(text).toBe("");
+    }
+  }
+  const textImage = created[3];
   expect(Object.values(textImage?.data.graphic?.elements ?? {}).find((element) => element.kind === "image")?.assetId).toBeNull();
 
-  for (const slide of deck.slides.slice(1)) {
+  for (const slide of created) {
     await host.locator(`[data-slide-row="${slide.id}"]`).click();
     await expect(host.getByText("Select an object on the slide to edit its properties.")).toBeVisible();
   }
@@ -125,9 +158,78 @@ test("graphic picker cancel writes nothing and all three V1 presets survive relo
   await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
 });
 
+test("main Content creation focuses the empty title and edits both zones directly on desktop", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-main-create", { viewport: { width: 1600, height: 900 } });
+  await createDeckWithSlide(host, "content", "Graphic main creation", { legacyContent: true });
+  await host.getByRole("button", { name: "Add slide", exact: true }).click();
+  const dialog = host.getByRole("dialog");
+  const createdResponse = host.waitForResponse((response) =>
+    response.url().includes("decks.addSlide") && response.ok(),
+  );
+  await dialog.locator("button[data-slide-type='content']").click();
+  await createdResponse;
+  await expect(dialog).toHaveCount(0);
+
+  const titleInput = host.locator("[data-graphic-stage-text-input^='title-']");
+  await expect(titleInput).toBeFocused();
+  await expect(titleInput).toHaveValue("");
+  const created = (await readDeck(host)).slides.at(-1);
+  expect(created?.data.graphic?.schemaVersion).toBe(2);
+  expect(Object.keys(created?.data.graphic?.elements ?? {})).toHaveLength(2);
+  expect(created?.data.title).toBe("");
+  expect(created?.data.body).toBe("");
+  expect(JSON.stringify(created?.data)).not.toContain("Click to add");
+
+  const focusedWrites = watchWrites(host);
+  await host.waitForTimeout(1200);
+  expect(focusedWrites.writes).toEqual([]);
+  focusedWrites.stop();
+
+  const titleSaved = waitForSave(host);
+  await titleInput.fill("Exact title é和 😀");
+  await titleSaved;
+  await titleInput.press("Tab");
+  const bodyGesture = host.locator("[data-gesture-id^='text-']");
+  await expect(bodyGesture).toBeFocused();
+  await bodyGesture.press("Enter");
+  const bodyInput = host.locator("[data-graphic-stage-text-input^='text-']");
+  await expect(bodyInput).toBeFocused();
+  const bodySaved = waitForSave(host);
+  await bodyInput.fill("First line\nSecond line é和 😀");
+  await bodySaved;
+  await bodyInput.press("Escape");
+
+  await host.reload();
+  const reloaded = (await readDeck(host)).slides.at(-1);
+  expect(reloaded?.data.title).toBe("Exact title é和 😀");
+  expect(reloaded?.data.body).toBe("First line\nSecond line é和 😀");
+});
+
+test("mobile Content creation waits for the first touch before focusing a zone", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-mobile-create", {
+    viewport: { width: 390, height: 844 },
+    hasTouch: true,
+    isMobile: true,
+  });
+  await createDeckWithSlide(host, "content", "Graphic mobile creation", { legacyContent: true });
+  await host.getByRole("button", { name: "Add slide", exact: true }).click();
+  const dialog = host.getByRole("dialog");
+  const created = host.waitForResponse((response) =>
+    response.url().includes("decks.addSlide") && response.ok(),
+  );
+  await dialog.locator("button[data-slide-type='content']").click();
+  await created;
+  await expect(dialog).toHaveCount(0);
+  await expect(host.locator("[data-graphic-stage-text-input]")).toHaveCount(0);
+  const invitation = host.locator("[data-graphic-invitation^='title-']");
+  await expect(invitation).toBeVisible();
+  await invitation.tap();
+  await expect(host.locator("[data-graphic-stage-text-input^='title-']")).toBeFocused();
+});
+
 test("conversion preview is read-only and undo and redo normalize content duration", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-convert");
-  await createDeckWithSlide(host, "content", "Graphic conversion");
+  await createDeckWithSlide(host, "content", "Graphic conversion", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await host.getByRole("main").getByRole("textbox", { name: "Title", exact: true }).fill("Exact legacy title");
   await host.getByRole("textbox", { name: "Body" }).fill("First line\nSecond line é和 😀");
@@ -196,27 +298,28 @@ test("conversion preview is read-only and undo and redo normalize content durati
   expect((await readDeck(host)).slides[0]?.timerSeconds).toBeNull();
 });
 
-test("all empty presets present without media requests or a gray empty image", async ({ browser }) => {
+test("empty invitations open and close without writes and empty layouts present without media requests", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-empty-launch");
-  await createDeckWithSlide(host, "content", "Graphic empty launch");
+  await createDeckWithSlide(host, "content", "Graphic empty launch", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
-  for (const preset of ["title", "text-image", "quote"] as const) {
-    await addGraphic(host, preset);
+  for (const layout of ["title-subtitle", "text-image", "quote"] as const) {
+    await addGraphic(host, layout);
     const slide = (await readDeck(host)).slides.at(-1);
     for (const element of Object.values(slide?.data.graphic?.elements ?? {})) {
       if (element.kind !== "text" || !element.id) continue;
-      const gesture = host.locator(`[data-gesture-id='${element.id}']`);
-      await gesture.dblclick();
-      const input = host.locator(`[data-graphic-text-input^='${element.id}']`);
+      const invitation = host.locator(`[data-graphic-invitation='${element.id}']`);
+      await expect(invitation).toBeVisible();
+      const writes = watchWrites(host);
+      await invitation.click();
+      const input = host.locator(`[data-graphic-stage-text-input='${element.id}']`);
       await expect(input).toBeFocused();
-      const saved = waitForSave(host);
-      await input.fill("");
-      await saved;
-      const selector = host.locator("[data-graphic-object-selector]");
-      await selector.selectOption("");
-      await selector.selectOption(element.id);
-      await expect(input).toBeVisible();
-      await expect(gesture).toBeVisible();
+      await expect(input).toHaveValue("");
+      await expect(host.locator(`[data-graphic-invitation='${element.id}']`)).toHaveCount(0);
+      await input.press("Escape");
+      await expect(invitation).toBeVisible();
+      await host.waitForTimeout(700);
+      expect(writes.writes).toEqual([]);
+      writes.stop();
     }
   }
   const deck = await readDeck(host);

@@ -92,7 +92,7 @@ async function headerActionsVisible(page: Page) {
 
 test("1366×768: full header, slides aside, no global scroll", async ({ browser }) => {
   const host = await registerHost(browser, "resp-1366");
-  await createDeckWithSlide(host, "content", "Responsive 1366");
+  await createDeckWithSlide(host, "content", "Responsive 1366", { legacyContent: true });
   await host.setViewportSize({ width: 1366, height: 768 });
   await headerActionsVisible(host);
   await expect(host.getByRole("button", { name: /^1\. Content$/ })).toBeVisible();
@@ -101,7 +101,7 @@ test("1366×768: full header, slides aside, no global scroll", async ({ browser 
 
 test("1024×768: header kept, slides in the drawer, no global scroll", async ({ browser }) => {
   const host = await registerHost(browser, "resp-1024");
-  await createDeckWithSlide(host, "content", "Responsive 1024");
+  await createDeckWithSlide(host, "content", "Responsive 1024", { legacyContent: true });
   await host.setViewportSize({ width: 1024, height: 768 });
   await headerActionsVisible(host);
   // Below 1200px the aside is replaced by the drawer trigger.
@@ -116,7 +116,7 @@ test("1024×768: header kept, slides in the drawer, no global scroll", async ({ 
 
 test("390×844 portrait: title shrinks, identity hidden, actions kept", async ({ browser }) => {
   const host = await registerHost(browser, "resp-390p");
-  await createDeckWithSlide(host, "content", "Responsive 390 portrait");
+  await createDeckWithSlide(host, "content", "Responsive 390 portrait", { legacyContent: true });
   await host.setViewportSize({ width: 390, height: 844 });
   await headerActionsVisible(host);
   // The identity is hidden below md and the mobile view switcher appears.
@@ -130,7 +130,7 @@ test("390×844 portrait: title shrinks, identity hidden, actions kept", async ({
 
 test("844×390 landscape: header actions kept, no global scroll", async ({ browser }) => {
   const host = await registerHost(browser, "resp-390l");
-  await createDeckWithSlide(host, "content", "Responsive 390 landscape");
+  await createDeckWithSlide(host, "content", "Responsive 390 landscape", { legacyContent: true });
   await host.setViewportSize({ width: 844, height: 390 });
   await headerActionsVisible(host);
   await noGlobalScroll(host);
@@ -143,7 +143,7 @@ test("grid view captures the button, open grid, and restored column", async ({ b
     viewport: { width: 1440, height: 900 },
     reducedMotion: "reduce",
   });
-  await createDeckWithSlide(host, "content", "Grid view capture deck");
+  await createDeckWithSlide(host, "content", "Grid view capture deck", { legacyContent: true });
   await addSlideOfType(host, "truefalse");
   await addSlideOfType(host, "content");
 
@@ -181,7 +181,7 @@ test("grid view captures the button, open grid, and restored column", async ({ b
 
 test("grid navigation clears graphic gestures when slides reuse object ids", async ({ browser }) => {
   const host = await registerHost(browser, "graphic-grid-shared-ids", { viewport: { width: 1440, height: 900 } });
-  await createDeckWithSlide(host, "content", "Graphic grid shared ids");
+  await createDeckWithSlide(host, "content", "Graphic grid shared ids", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   const firstId = await addSharedGraphic(host);
   const secondId = await addSharedGraphic(host);

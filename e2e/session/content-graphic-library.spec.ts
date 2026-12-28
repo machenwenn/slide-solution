@@ -3,7 +3,7 @@ import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { createDeckWithSlide, registerHost } from "../support/test-utils";
+import { addLegacyGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png";
 const PHOTO_B = "e2e/visual/visual.spec.ts-snapshots/register-phone-chromium-linux.png";
@@ -79,19 +79,13 @@ function waitForLibrary(host: Page) {
 }
 
 async function addTextImage(host: Page): Promise<void> {
-  await host.getByRole("button", { name: "Add slide", exact: true }).click();
-  const dialog = host.getByRole("dialog");
-  await dialog.locator("[data-graphic-models]").click();
-  const created = host.waitForResponse((response) => response.url().includes("decks.addSlide") && response.ok());
-  await dialog.locator("[data-graphic-preset='text-image']").click();
-  await created;
-  await expect(dialog).toHaveCount(0);
+  await addLegacyGraphicSlide(host, "text-image");
   await host.locator("[data-gesture-id^='image-']").click();
   await expect(host.locator("[data-import-image]")).toBeVisible();
 }
 
 async function createGraphicDeck(host: Page, title: string): Promise<void> {
-  await createDeckWithSlide(host, "content", title);
+  await createDeckWithSlide(host, "content", title, { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addTextImage(host);
 }

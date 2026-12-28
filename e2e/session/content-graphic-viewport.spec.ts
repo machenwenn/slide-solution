@@ -133,7 +133,7 @@ async function expectPlan(page: Page, expected: Rect) {
 test("graphic editor and projector share edge-to-edge geometry and stable overlays", async ({ browser }) => {
   const viewport = { width: 1440, height: 900 };
   const host = await registerHost(browser, "graphic-viewport", { viewport });
-  await createDeckWithSlide(host, "content", "Graphic viewport");
+  await createDeckWithSlide(host, "content", "Graphic viewport", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
   const slideId = await addCornerGraphic(host);
   await host.reload();

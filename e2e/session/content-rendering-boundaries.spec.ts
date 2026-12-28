@@ -130,7 +130,7 @@ test("delayed and failed Content author chunks stay isolated to the editor", asy
   const host = await registerHost(browser, "graphic-boundaries-editor");
   const scripts = watchAuthorChunks(host);
   try {
-    await createDeckWithSlide(host, "content", "Graphic boundaries editor");
+    await createDeckWithSlide(host, "content", "Graphic boundaries editor", { legacyContent: true });
     const body = host.getByRole("textbox", { name: "Body" });
     await expect(body).toBeVisible();
     await expect.poll(() => scripts.matches["data-convert-graphic"].size).toBeGreaterThan(0);
@@ -213,7 +213,7 @@ test("delayed and failed Content author chunks stay isolated to the editor", asy
 test("player and projector render the first graphic without author chunks", async ({ browser }) => {
   test.setTimeout(120_000);
   const host = await registerHost(browser, "graphic-boundaries-player");
-  await createDeckWithSlide(host, "content", "Graphic boundaries player");
+  await createDeckWithSlide(host, "content", "Graphic boundaries player", { legacyContent: true });
   const body = host.getByRole("textbox", { name: "Body" });
   await expect(body).toBeVisible();
   let saved = waitForSave(host);
