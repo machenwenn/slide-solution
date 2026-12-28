@@ -31,11 +31,14 @@ test("content migration writer proves resumable apply only on a disposable datab
   const step = stepNamed(workflow.jobs.integration, "Content migration writer smoke test (disposable database)");
   assert.equal(step.env.CONTENT_MIGRATION_DISPOSABLE, "true");
   assert.equal(step.env.CONTENT_MIGRATION_DATABASE_CONFIRMATION, "slide_solution_content_migration");
+  assert.equal(step.env.CONTENT_MIGRATION_RESTORE_DISPOSABLE, "true");
   assert.match(step.run, /createdb -h localhost -U postgres slide_solution_content_migration/);
+  assert.match(step.run, /createdb -h localhost -U postgres slide_solution_content_restore/);
   assert.match(step.run, /prisma migrate deploy/);
   assert.match(step.run, /trap 'dropdb --if-exists --force/);
   assert.match(step.run, /smoke-content-migration\.mjs/);
   assert.match(step.run, /smoke-content-migration-concurrency\.mjs/);
+  assert.match(step.run, /smoke-content-migration-restore\.mjs/);
 });
 
 test("merge downloads every blob, verifies the union and fails closed", () => {

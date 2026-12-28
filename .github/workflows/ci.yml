@@ -300,15 +300,25 @@ jobs:
         env:
           CONTENT_MIGRATION_DISPOSABLE: "true"
           CONTENT_MIGRATION_DATABASE_CONFIRMATION: slide_solution_content_migration
+          CONTENT_MIGRATION_RESTORE_DISPOSABLE: "true"
         run: |
           export PGPASSWORD=postgres
           dropdb --if-exists --force -h localhost -U postgres slide_solution_content_migration
+          dropdb --if-exists --force -h localhost -U postgres slide_solution_content_restore
           createdb -h localhost -U postgres slide_solution_content_migration
-          trap 'dropdb --if-exists --force -h localhost -U postgres slide_solution_content_migration' EXIT
+          createdb -h localhost -U postgres slide_solution_content_restore
+          trap 'dropdb --if-exists --force -h localhost -U postgres slide_solution_content_migration; dropdb --if-exists --force -h localhost -U postgres slide_solution_content_restore' EXIT
           export DATABASE_URL=postgresql://postgres:postgres@localhost:5432/slide_solution_content_migration
+          export SOURCE_DATABASE_URL="$DATABASE_URL"
+          export RESTORE_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/slide_solution_content_restore
+          export SOURCE_DATABASE_CONFIRMATION=slide_solution_content_migration
+          export RESTORE_DATABASE_CONFIRMATION=slide_solution_content_restore
+          export SOURCE_MEDIA_STORAGE_DIR=/tmp/slide-solution-content-restore-source
+          export RESTORE_MEDIA_STORAGE_DIR=/tmp/slide-solution-content-restore-target
           pnpm exec prisma migrate deploy
           node --import tsx scripts/smoke-content-migration.mjs
           node --import tsx scripts/smoke-content-migration-concurrency.mjs
+          node --import tsx scripts/smoke-content-migration-restore.mjs
 
   # Playwright E2E: three clean runners with independent Postgres databases,
   # Redis logical DBs, media directories, seeds, installs and production builds.
