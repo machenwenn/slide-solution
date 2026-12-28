@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { APP_NAME, currentGraphicDocument, slideTypeName, t } from "@slide-solution/shared";
 import { GraphicEditorContext } from "@/lib/graphic-editor-context";
 import { effectiveContentWritesEnabled } from "@/lib/content-write-capabilities";
+import { GraphicObjectActions } from "@/components/content-graphic/GraphicObjectActions";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { EditorHeader } from "@/components/editor/editor-header";
 import { SpeakerNotesEditor } from "@/components/editor/speaker-notes-editor";
@@ -664,6 +665,11 @@ function DeckEditorInner({
                 <div
                   className={`${mobileView === "notes" ? "hidden" : "flex"} relative min-h-0 min-w-0 flex-1 flex-col min-[900px]:flex`}
                 >
+                  {selected?.contentReview && selectedGraphic?.schemaVersion === 2 && (
+                    <div className="hidden min-[900px]:flex">
+                      <GraphicObjectActions deckId={id} slide={stageSelected ?? selected} />
+                    </div>
+                  )}
                   <SlideStage
                     graphic={stageSelected?.data.type === "content" && stageSelected.data.graphic !== undefined}
                     workspaceRef={stageWorkspaceRef}
