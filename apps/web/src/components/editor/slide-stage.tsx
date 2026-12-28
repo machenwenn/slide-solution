@@ -9,10 +9,13 @@ import {
 } from "./slide-stage-geometry";
 
 // Reactive 16:9 preview fitted against both width and height, with notes
-// outside the observed box. Every slide type shares one outer frame
-// (rounded-card, 1px line border, white background, card shadow): the border
-// wraps a 16:9 content box, so classic slides keep their 1280×720 reference
-// and graphics fill the same inner rectangle with their own fit.
+// outside the observed box. Every slide type shares one outer frame (12px
+// radius, 1px line border, white background, no shadow — the structural
+// border provides the separation): the border wraps a 16:9 content box, so
+// classic slides keep their 1280×720 reference and graphics fill the same
+// inner rectangle with their own fit. The decorative frame stays independent
+// from the graphical coordinate system: only the clipping radius changes,
+// never the content box dimensions.
 export function SlideStage({
   children,
   graphic = false,
@@ -54,7 +57,7 @@ export function SlideStage({
         <div
           data-slide-stage-surface
           data-slide-stage-graphic={graphic ? "true" : undefined}
-          className="relative shrink-0 overflow-hidden rounded-card border border-line bg-white shadow-card"
+          className="relative shrink-0 overflow-hidden rounded-md border border-line bg-white"
           style={{ width: frameWidth, height: frameHeight }}
         >
           {graphic ? (
