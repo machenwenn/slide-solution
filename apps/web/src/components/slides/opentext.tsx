@@ -8,6 +8,7 @@ import {
   type OpenTextSlideData,
   slideHeadingTitle,
 } from "@slide-solution/shared";
+import { Button, Textarea } from "@slide-solution/ui";
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 import { AnswerWall } from "./shared";
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
@@ -24,12 +25,12 @@ function OpenTextEditor({ deckId, slide }: SlideEditorProps) {
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon editor={editor}>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm font-medium text-ink">
           {t("editor.prompt")}
-          <textarea
+          <Textarea
+            size="sm"
             value={data.prompt}
             onChange={(e) => editor.update({ prompt: e.target.value })}
-            className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
         </label>
@@ -81,19 +82,16 @@ function OpenTextPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
               }
             }}
           >
-            <textarea
+            <Textarea
+              size="md"
               value={text}
               onChange={(e) => setText(e.target.value)}
               maxLength={280}
               rows={3}
-              className="rounded-control border border-line-strong bg-surface px-3 py-3 text-ink"
             />
-            <button
-              type="submit"
-              className="self-start rounded bg-gray-100 px-3 py-3 text-gray-900"
-            >
+            <Button type="submit" className="self-start">
               {t("play.submit")}
-            </button>
+            </Button>
           </form>
         )}
         {wall.length > 0 && <AnswerWall answers={wall} compact />}
@@ -108,26 +106,27 @@ function OpenTextHost({ results, onAction, busy }: SlideViewProps) {
   return (
     <div className="mt-3">
       <p className="text-sm font-semibold">{tPlural("host.answers_header", wall.length)}</p>
-      <ul className="mt-2 flex flex-col gap-1">
+      <ul className="mt-2 flex flex-col gap-2">
         {wall.map((a) => (
           <li
             key={a.id}
-            className="flex items-center justify-between gap-2 rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-sm"
+            className="flex items-center justify-between gap-2 rounded-control border border-line bg-surface px-2 py-1 text-ink text-sm"
           >
             <span>
               {a.text} <span className="text-ink-muted">— {a.displayName}</span>
               {a.highlighted && (
-                <span className="ml-1 text-yellow-600">{t("host.highlighted")}</span>
+                <span className="ml-1 text-warning">{t("host.highlighted")}</span>
               )}
             </span>
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               disabled={busy}
               onClick={() => onAction?.("highlight", { answerId: a.id })}
-              className="rounded border px-2 py-0.5 text-xs disabled:opacity-50"
             >
               {t("host.highlight")}
-            </button>
+            </Button>
           </li>
         ))}
       </ul>

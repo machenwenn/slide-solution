@@ -13,7 +13,12 @@ export interface DialogProps {
   label?: string;
   /** id of the visible title element, when the dialog has one. */
   labelledBy?: string;
-  onClose: () => void;
+  /** Overlay click close. Omit when the dialog must be dismissed only
+   *  through its explicit actions (e.g. an alertdialog). */
+  onClose?: () => void;
+  /** ARIA role, defaults to "dialog"; use "alertdialog" for blocking
+   *  confirmations that demand an explicit choice. */
+  role?: "dialog" | "alertdialog";
   dialogRef?: RefObject<HTMLDivElement | null>
   children: ReactNode;
   /** Width constraint, e.g. "max-w-md" or "max-w-5xl". */
@@ -24,6 +29,7 @@ export function Dialog({
   label,
   labelledBy,
   onClose,
+  role = "dialog",
   dialogRef,
   children,
   className = "",
@@ -36,7 +42,7 @@ export function Dialog({
       <div
         ref={dialogRef}
         tabIndex={-1}
-        role="dialog"
+        role={role}
         aria-modal="true"
         aria-label={label}
         aria-labelledby={labelledBy}

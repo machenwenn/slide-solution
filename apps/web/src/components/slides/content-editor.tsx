@@ -4,7 +4,7 @@ import { useState } from "react";
 import {
   t,
 } from "@slide-solution/shared";
-import { Button } from "@slide-solution/ui";
+import { Button, Textarea } from "@slide-solution/ui";
 import { GraphicPresetPicker } from "@/components/content-graphic/GraphicPresetPicker";
 import { GraphicPropertiesPanel } from "@/components/content-graphic/GraphicPropertiesPanel";
 import { useGraphicCommit } from "@/components/content-graphic/useGraphicCommit";
@@ -74,12 +74,12 @@ export function ContentEditor({ deckId, slide }: SlideEditorProps) {
     <SlideEditorFrame slide={slide}>
       {reviewNote}
       <EditorCommon editor={editor}>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm font-medium text-ink">
           {t("editor.body")}
-          <textarea
+          <Textarea
+            size="sm"
             value={data.body}
             onChange={(e) => editor.update({ body: e.target.value })}
-            className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={6}
           />
         </label>

@@ -9,6 +9,8 @@ import {
   slideHeadingTitle,
 } from "@slide-solution/shared";
 
+import { Textarea } from "@slide-solution/ui";
+
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 
 import { optionColor } from "./option-colors";
@@ -24,18 +26,18 @@ function TrueFalseEditor({ deckId, slide }: SlideEditorProps) {
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon editor={editor} showTitle={false}>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm font-medium text-ink">
           {t("editor.question")}
-          <textarea
+          <Textarea
+            size="sm"
             value={question}
             onChange={(e) => editor.update({ question: e.target.value })}
-            className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
         </label>
-        <div className="flex flex-col gap-1 text-sm">
+        <div className="flex flex-col gap-2 text-sm font-medium text-ink">
           {t("editor.correct_answer")}
-          <div className="flex gap-4">
+          <div className="flex gap-3">
             <label className="flex items-center gap-2">
               <input
                 type="radio"
@@ -85,9 +87,9 @@ function TrueFalseProjector({ slide, phase, results }: SlideViewProps) {
                 </span>
                 <span>{row.count}</span>
               </div>
-              <div className="mt-1 h-4 rounded bg-surface-muted">
+              <div className="mt-1 h-4 rounded-sm bg-surface-muted">
                 <div
-                  className={`h-4 rounded ${row.color.bar}`}
+                  className={`h-4 rounded-sm ${row.color.bar}`}
                   style={{ width: `${agg.total > 0 ? (row.count / agg.total) * 100 : 0}%` }}
                 />
               </div>
@@ -101,10 +103,10 @@ function TrueFalseProjector({ slide, phase, results }: SlideViewProps) {
     <>
       <h1 className="text-3xl font-bold sm:text-5xl">{slideHeadingTitle(slide.data, tf.question)}</h1>
       <div className="mt-8 grid w-full max-w-2xl grid-cols-2 gap-4">
-        <div className={`rounded border px-4 py-6 text-center text-lg sm:px-6 sm:py-8 sm:text-2xl ${optionColor(2).box}`}>
+        <div className={`rounded-control border px-4 py-6 text-center text-lg sm:px-6 sm:py-8 sm:text-2xl ${optionColor(2).box}`}>
           {t("play.true")}
         </div>
-        <div className={`rounded border px-4 py-6 text-center text-lg sm:px-6 sm:py-8 sm:text-2xl ${optionColor(3).box}`}>
+        <div className={`rounded-control border px-4 py-6 text-center text-lg sm:px-6 sm:py-8 sm:text-2xl ${optionColor(3).box}`}>
           {t("play.false")}
         </div>
       </div>
@@ -125,16 +127,16 @@ function TrueFalsePlayer({ slide, phase, results, onAnswer, answered }: SlideVie
             { label: t("play.true"), count: agg.trueCount, correct: agg.correctAnswer, color: optionColor(2) },
             { label: t("play.false"), count: agg.falseCount, correct: !agg.correctAnswer, color: optionColor(3) },
           ].map((row) => (
-            <div key={row.label} className={`rounded-control border border-line bg-surface p-3 text-ink ${row.color.box}`}>
+            <div key={row.label} className={`rounded-control border p-3 text-ink ${row.color.box}`}>
               <div className="flex justify-between">
                 <span>
                   {row.label} {row.correct && "✓"}
                 </span>
                 <span className="text-sm opacity-70">{tPlural("play.votes", row.count)}</span>
               </div>
-              <div className="mt-1 h-2 rounded bg-surface-muted">
+              <div className="mt-1 h-2 rounded-sm bg-surface-muted">
                 <div
-                  className={`h-2 rounded ${row.color.bar}`}
+                  className={`h-2 rounded-sm ${row.color.bar}`}
                   style={{ width: `${agg.total > 0 ? (row.count / agg.total) * 100 : 0}%` }}
                 />
               </div>
@@ -153,7 +155,7 @@ function TrueFalsePlayer({ slide, phase, results, onAnswer, answered }: SlideVie
           type="button"
           disabled={answered}
           onClick={() => onAnswer?.({ answer: true })}
-          className={`rounded border px-4 py-6 text-xl ${optionColor(2).box}`}
+          className={`rounded-control border px-4 py-6 text-xl ${optionColor(2).box}`}
         >
           {t("play.true")}
         </button>
@@ -161,7 +163,7 @@ function TrueFalsePlayer({ slide, phase, results, onAnswer, answered }: SlideVie
           type="button"
           disabled={answered}
           onClick={() => onAnswer?.({ answer: false })}
-          className={`rounded border px-4 py-6 text-xl ${optionColor(3).box}`}
+          className={`rounded-control border px-4 py-6 text-xl ${optionColor(3).box}`}
         >
           {t("play.false")}
         </button>

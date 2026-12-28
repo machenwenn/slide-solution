@@ -32,6 +32,11 @@ export function Input({ size = "md", className = "", ...rest }: InputProps) {
   return <input className={`${CONTROL_BASE} ${CONTROL_SIZES[size]} ${className}`} {...rest} />;
 }
 
+const TEXTAREA_SIZES: Record<ControlSize, string> = {
+  sm: "min-h-16 py-2 text-sm",
+  md: "min-h-24 py-2 text-base",
+};
+
 export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
   size?: ControlSize;
 }
@@ -39,7 +44,7 @@ export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElemen
 export function Textarea({ size = "md", className = "", ...rest }: TextareaProps) {
   return (
     <textarea
-      className={`${CONTROL_BASE} min-h-24 py-2 ${size === "sm" ? "text-sm" : "text-base"} ${className}`}
+      className={`${CONTROL_BASE} ${TEXTAREA_SIZES[size]} ${className}`}
       {...rest}
     />
   );

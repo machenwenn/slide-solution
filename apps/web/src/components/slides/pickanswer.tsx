@@ -8,6 +8,7 @@ import {
   tPlural,
   type PickAnswerSlideData,
 } from "@slide-solution/shared";
+import { Button, Textarea } from "@slide-solution/ui";
 import { EditorCommon, OptionsEditor, SlideEditorFrame, useSlideEditor } from "./editor";
 import { optionColor } from "./option-colors";
 import { RevealPending } from "./shared";
@@ -30,12 +31,12 @@ function QuizEditor({ deckId, slide }: SlideEditorProps) {
         showTitle={false}
         editor={editor}
       >
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm font-medium text-ink">
           {t("editor.question")}
-          <textarea
+          <Textarea
+            size="sm"
             value={question}
             onChange={(e) => editor.update({ question: e.target.value })}
-            className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
         </label>
@@ -76,9 +77,9 @@ function QuizProjector({ slide, phase, results }: SlideViewProps) {
                   </span>
                   <span>{count}</span>
                 </div>
-                <div className="mt-1 h-4 rounded bg-surface-muted">
+                <div className="mt-1 h-4 rounded-sm bg-surface-muted">
                   <div
-                    className={`h-4 rounded ${optionColor(i).bar}`}
+                    className={`h-4 rounded-sm ${optionColor(i).bar}`}
                     style={{ width: `${agg.total > 0 ? (count / agg.total) * 100 : 0}%` }}
                   />
                 </div>
@@ -96,7 +97,7 @@ function QuizProjector({ slide, phase, results }: SlideViewProps) {
         {quiz.options.map((opt, i) => (
           <div
             key={i}
-            className={`rounded border px-4 py-6 text-lg sm:px-6 sm:py-8 sm:text-2xl ${optionColor(i).box}`}
+            className={`rounded-control border px-4 py-6 text-lg sm:px-6 sm:py-8 sm:text-2xl ${optionColor(i).box}`}
           >
             {opt}
           </div>
@@ -132,9 +133,9 @@ function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProp
                   </span>
                   <span className="text-sm opacity-70">{tPlural("play.votes", count)}</span>
                 </div>
-                <div className="mt-1 h-2 rounded bg-surface-muted">
+                <div className="mt-1 h-2 rounded-sm bg-surface-muted">
                   <div
-                    className={`h-2 rounded ${optionColor(i).bar}`}
+                    className={`h-2 rounded-sm ${optionColor(i).bar}`}
                     style={{ width: `${agg.total > 0 ? (count / agg.total) * 100 : 0}%` }}
                   />
                 </div>
@@ -166,21 +167,21 @@ function QuizPlayer({ slide, phase, results, onAnswer, answered }: SlideViewProp
                 onAnswer?.({ optionIndex: i });
               }
             }}
-            className={`rounded border px-4 py-4 text-left text-lg ${optionColor(i).box}`}
+            className={`rounded-control border px-4 py-4 text-left text-lg ${optionColor(i).box}`}
           >
             {opt}
           </button>
         ))}
       </div>
       {multi && !answered && (
-        <button
+        <Button
           type="button"
+          className="mt-3"
           disabled={selected.length === 0}
           onClick={() => onAnswer?.({ optionIndexes: selected, optionIndex: selected[0] })}
-          className="mt-3 rounded-pill bg-primary px-6 py-3 text-base font-semibold text-white transition-colors duration-fast hover:bg-primary-hover disabled:opacity-50"
         >
           {t("play.submit")}
-        </button>
+        </Button>
       )}
       {answered && <p className="mt-3 text-success">{t("play.answer_submitted")}</p>}
     </div>
@@ -192,7 +193,7 @@ function QuizHost({ slide }: SlideViewProps) {
   return (
     <div className="mt-1">
       <p>{quiz.question}</p>
-      <ul className="mt-2 flex flex-col gap-1">
+      <ul className="mt-2 flex flex-col gap-2">
         {quiz.options.map((opt, i) => (
           <li
             key={i}

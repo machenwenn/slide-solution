@@ -12,7 +12,7 @@ import {
 } from "@slide-solution/shared";
 import { useDeckDraft } from "@/lib/deck-draft-context";
 import { timerTextOf } from "@/lib/deck-draft-store";
-import { Button, Card, Input } from "@slide-solution/ui";
+import { Button, IconButton, Input } from "@slide-solution/ui";
 import type { EditorSlide } from "./types";
 
 // Shared editor plumbing: title + timer fields bound to the draft controller.
@@ -112,12 +112,10 @@ export function SlideEditorFrame({
   children: ReactNode;
 }) {
   // The fixed panel header (icon + localized type name) lives in the editor
-  // page; the frame only wraps the scrolling form body.
-  return (
-    <Card className="flex flex-col gap-3 border-0 p-0 shadow-none">
-      {children}
-    </Card>
-  );
+  // page; the frame only wraps the scrolling form body. No card chrome:
+  // the properties panel already provides the surface and border, and form
+  // fields are separated by 16px whitespace rather than nested containers.
+  return <div className="flex flex-col gap-4">{children}</div>;
 }
 
 export function EditorCommon({
@@ -135,18 +133,20 @@ export function EditorCommon({
   return (
     <>
       {showTitle && (
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-2 text-sm font-medium text-ink">
         {t("editor.title")}
         <Input
+          size="sm"
           value={editor.title}
           onChange={(e) => editor.setTitle(e.target.value)}
         />
       </label>
       )}
       {displayTimer && (
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-2 text-sm font-medium text-ink">
         {t("editor.timer")}
         <Input
+          size="sm"
           value={editor.timer}
           onChange={(e) => editor.setTimer(e.target.value)}
           inputMode="numeric"
@@ -158,7 +158,7 @@ export function EditorCommon({
           aria-invalid={!editor.timerValid}
           className="w-32"
         />
-        <span className={editor.timerValid ? "text-xs text-ink-muted" : "text-xs text-danger"}>
+        <span className={editor.timerValid ? "text-xs font-normal text-ink-muted" : "text-xs font-normal text-danger"}>
           {t("editor.timer_hint")}
         </span>
       </label>
@@ -210,7 +210,7 @@ export function OptionsEditor({
     }
   };
   return (
-    <div className="flex flex-col gap-1 text-sm text-ink">
+    <div className="flex flex-col gap-2 text-sm font-medium text-ink">
       {labels.options}
       {options.map((opt, i) => (
         <div key={i} className="flex items-center gap-2">
@@ -220,10 +220,11 @@ export function OptionsEditor({
               aria-label={t("editor.correct_option", { n: i + 1 })}
               checked={correctIndexes?.includes(i) ?? false}
               onChange={() => toggleCorrect(i)}
-              className="h-4 w-4 accent-primary"
+              className="h-4 w-4 shrink-0 accent-primary"
             />
           )}
           <Input
+            size="sm"
             value={opt}
             onChange={(e) => {
               const next = [...options];
@@ -232,14 +233,19 @@ export function OptionsEditor({
             }}
             className="flex-1"
           />
-          <button
+          <IconButton
             type="button"
+            size="sm"
+            label={t("editor.delete")}
             disabled={options.length <= 2}
             onClick={() => deleteOption(i)}
-            className="rounded-control border border-line-strong px-1 text-danger transition-colors duration-fast hover:bg-danger/10 disabled:opacity-30"
+            className="shrink-0 text-danger hover:bg-danger/10 hover:text-danger"
           >
-            ×
-          </button>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
+              <path d="M18 6L6 18" />
+              <path d="M6 6l12 12" />
+            </svg>
+          </IconButton>
         </div>
       ))}
       <Button
