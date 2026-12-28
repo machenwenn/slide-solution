@@ -25,7 +25,6 @@ function context(overrides: Partial<GraphicEditorContextValue> = {}): GraphicEdi
   return {
     slideId: "slide",
     writesEnabled: true,
-    contentWritesEnabled: true,
     mediaWritesEnabled: true,
     selectedElementId: "object-0",
     selectedElementIds: ["object-0"],

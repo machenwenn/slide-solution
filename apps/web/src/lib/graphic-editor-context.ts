@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import { t, type ContentReadingReviewReason, type contentGraphic } from "@slide-solution/shared";
+import { t, type contentGraphic } from "@slide-solution/shared";
 import type { MediaPickerCapabilities } from "@/components/media-picker/types";
 
 export interface GraphicSelectionSnapshot {
@@ -18,9 +18,7 @@ export interface GraphicElementCommands {
 export interface GraphicEditorContextValue {
   readonly slideId: string | null;
   readonly writesEnabled: boolean;
-  readonly contentWritesEnabled: boolean;
   readonly mediaWritesEnabled: boolean;
-  readonly contentReviewReason?: ContentReadingReviewReason;
   readonly selectedElementId: string | null;
   readonly selectedElementIds: readonly string[];
   readonly primaryElementId: string | null;
