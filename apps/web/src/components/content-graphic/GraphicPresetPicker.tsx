@@ -19,7 +19,6 @@ interface GraphicPresetPickerProps {
   readonly legacyImageId?: string | null;
   readonly disabled?: boolean;
   readonly pending?: boolean;
-  readonly version2WritesEnabled?: boolean;
   readonly onBack: () => void;
   readonly onSelect: (preset: GraphicPresetChoice, data: ContentSlideData, imageId: string | null) => void;
 }
@@ -30,7 +29,6 @@ export function GraphicPresetPicker({
   legacyImageId = null,
   disabled = false,
   pending = false,
-  version2WritesEnabled = false,
   onBack,
   onSelect,
 }: GraphicPresetPickerProps) {
@@ -107,13 +105,13 @@ export function GraphicPresetPicker({
             type="button"
             variant="outline"
             data-graphic-preset="blank"
-            disabled={disabled || pending || !version2WritesEnabled}
+            disabled={disabled || pending}
             onClick={() => onSelect("blank", createLocalizedBlankGraphicData(), null)}
           >
             {t("editor.graphic_blank_composition")}
           </Button>
-          {!version2WritesEnabled && (
-            <p role="note" className="text-xs text-ink-muted">{t("editor.graphic_v2_activation_required")}</p>
+          {disabled && (
+            <p role="note" className="text-xs text-ink-muted">{t("editor.content_media_activation_required")}</p>
           )}
         </div>
       )}

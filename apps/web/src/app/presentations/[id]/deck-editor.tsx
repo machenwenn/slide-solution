@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { APP_NAME, currentGraphicDocument, slideTypeName, t } from "@slide-solution/shared";
 import { GraphicEditorContext } from "@/lib/graphic-editor-context";
+import { effectiveContentWritesEnabled } from "@/lib/content-write-capabilities";
 import { GraphicObjectActions } from "@/components/content-graphic/GraphicObjectActions";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { EditorHeader } from "@/components/editor/editor-header";
@@ -64,7 +65,13 @@ export default function DeckEditor({ id, userLabel }: { id: string; userLabel: s
   }
 
   return (
-    <DeckDraftProvider key={id} deckId={id} deck={draftDeck} graphicWritesEnabled={serverDeck.graphicWritesEnabled}>
+    <DeckDraftProvider
+      key={id}
+      deckId={id}
+      deck={draftDeck}
+      contentWritesEnabled={serverDeck.contentWritesEnabled}
+      mediaWritesEnabled={serverDeck.mediaWritesEnabled}
+    >
       <DeckEditorInner id={id} userLabel={userLabel} serverDeck={serverDeck} />
     </DeckDraftProvider>
   );
@@ -81,8 +88,8 @@ function DeckEditorInner({
     title: string;
     version: number;
     structureVersion: number;
-    graphicWritesEnabled: boolean;
-    graphicV2WritesEnabled: boolean;
+    contentWritesEnabled: boolean;
+    mediaWritesEnabled: boolean;
     mediaCapabilities: MediaPickerCapabilities;
     slides: unknown[];
   };
@@ -212,24 +219,24 @@ function DeckEditorInner({
   const selectedGraphic = selected?.data.type === "content"
     ? currentGraphicDocument(selected.data.graphic)
     : null;
-  const selectedGraphicVersion = selected?.data.type === "content"
-    ? selected.data.graphic?.schemaVersion
-    : null;
   const selectedGraphicElementIds = selected?.data.type === "content" && selected.data.graphic &&
     "elementOrder" in selected.data.graphic && Array.isArray(selected.data.graphic.elementOrder)
     ? selected.data.graphic.elementOrder.flatMap((id) => typeof id === "string" ? [id] : [])
     : [];
-  const graphicWritesEnabled = selectedGraphicVersion === 2
-    ? serverDeck.graphicV2WritesEnabled
-    : serverDeck.graphicWritesEnabled;
+  const writesEnabled = effectiveContentWritesEnabled(
+    selectedGraphic,
+    serverDeck.contentWritesEnabled,
+    serverDeck.mediaWritesEnabled,
+  );
   const {
     context: graphicEditorContext,
     selectedGraphicElementId,
   } = useGraphicSelection({
     selectedSlideId,
     availableElementIds: selectedGraphicElementIds,
-    writesEnabled: graphicWritesEnabled,
-    version2WritesEnabled: serverDeck.graphicV2WritesEnabled,
+    writesEnabled,
+    contentWritesEnabled: serverDeck.contentWritesEnabled,
+    mediaWritesEnabled: serverDeck.mediaWritesEnabled,
     trackOperation: trackStructural,
     onOpenProperties: openGraphicProperties,
     mediaCapabilities: serverDeck.mediaCapabilities,
@@ -788,7 +795,7 @@ function DeckEditorInner({
           dialogRef={addModalRef}
           addSlide={addSlide}
           id={id}
-          graphicV2WritesEnabled={serverDeck.graphicV2WritesEnabled}
+          contentWritesEnabled={serverDeck.contentWritesEnabled}
           onContentCreated={setContentFocusSlideId}
         />
       )}

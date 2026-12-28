@@ -92,8 +92,7 @@ async function main() {
   process.env.MEDIA_STORAGE_DIR = directory;
   process.env.MEDIA_API_ENABLED = "true";
   process.env.MEDIA_STORAGE_PERSISTENT = "true";
-  process.env.GRAPHIC_WRITES_ENABLED = "true";
-  process.env.CONTENT_GRAPHIC_V2_WRITES_ENABLED = "true";
+  process.env.CONTENT_WRITES_ENABLED = "true";
   const prisma = new PrismaClient({ log: [{ emit: "event", level: "query" }] });
   globalThis.prisma = prisma;
   const second = new PrismaClient();

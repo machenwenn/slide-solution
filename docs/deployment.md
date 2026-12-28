@@ -94,9 +94,13 @@ sudo journalctl -u slide-solution -f
 
 ## 2b. Content and media capabilities
 
-Canonical V2 text and layout writes require `GRAPHIC_WRITES_ENABLED=true` and `CONTENT_GRAPHIC_V2_WRITES_ENABLED=true`. They remain usable without media activation only while every media reference is null. Media imports, V1 writes, and V2 writes containing media references additionally require the persistent-volume, ownership, migration, `MEDIA_API_ENABLED`, `MEDIA_STORAGE_PERSISTENT`, and absolute `MEDIA_STORAGE_DIR` controls in `media-storage.md`.
+`CONTENT_WRITES_ENABLED=true` enables canonical Content text and layout writes. It defaults to false, and retired write variables are not aliases: configure the new variable before deploying this artifact, otherwise the service remains explicitly read-only. Text, layouts, and empty image zones remain usable without media activation while every media reference is null.
 
-Both write flags default to false. Activation is operations-owned and requires verification of the real VM configuration; CI activation is not evidence for the VPS. For application rollback, disable the write flags and restart the previous compatible artifact while retaining additive migrations, media relations, frozen sessions, and current readers. Do not strip graphic data or restore a parser that discards unknown fields.
+Media writes are a distinct capability. Media imports, Graphic V1 writes, and mutations of documents containing non-null media references additionally require `MEDIA_API_ENABLED=true`, `MEDIA_STORAGE_PERSISTENT=true`, an absolute private `MEDIA_STORAGE_DIR`, and every ownership, migration, storage, and concordance control in `media-storage.md`. Content read-only always overrides media availability.
+
+Activation is operations-owned and requires verification of the real VM configuration; CI activation is not evidence for the VPS. Back up the service environment, set `CONTENT_WRITES_ENABLED=true` before restarting the new artifact, then verify the reported Content capability and a text-only write with media intentionally unavailable. Activate media separately only after its persistent volume and migrations have been proved.
+
+For application rollback, first disable Content writes with the new artifact and restart it in read-only mode. Before starting a previous artifact, apply that artifact's own documented read-only environment; never roll back to an instance whose legacy write controls remain active. Retain additive migrations, media relations, frozen sessions, and current readers. Do not strip graphic data or restore a parser that discards unknown fields.
 
 ## 3. nginx + TLS
 

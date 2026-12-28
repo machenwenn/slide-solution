@@ -35,7 +35,8 @@ interface DeckDraftContextValue {
   store: DeckDraftStore;
   snapshot: DeckDraftSnapshot;
   history: CommandHistory;
-  graphicWritesEnabled: boolean;
+  contentWritesEnabled: boolean;
+  mediaWritesEnabled: boolean;
 }
 
 const DeckDraftContext = createContext<DeckDraftContextValue | null>(null);
@@ -50,12 +51,14 @@ const unwiredMutations = {
 export function DeckDraftProvider({
   deckId,
   deck,
-  graphicWritesEnabled = false,
+  contentWritesEnabled = false,
+  mediaWritesEnabled = false,
   children,
 }: {
   deckId: string;
   deck: DeckDraftServerData;
-  graphicWritesEnabled?: boolean;
+  contentWritesEnabled?: boolean;
+  mediaWritesEnabled?: boolean;
   children: ReactNode;
 }) {
   const utils = trpc.useUtils();
@@ -168,7 +171,7 @@ export function DeckDraftProvider({
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [contextValue] = useState(() => ({ store, history }));
   return (
-    <DeckDraftContext.Provider value={{ ...contextValue, snapshot, graphicWritesEnabled }}>
+    <DeckDraftContext.Provider value={{ ...contextValue, snapshot, contentWritesEnabled, mediaWritesEnabled }}>
       {children}
     </DeckDraftContext.Provider>
   );

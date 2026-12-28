@@ -79,7 +79,6 @@ editor.graphic_thumbnail_unavailable: Graphic unavailable
 editor.graphic_unsupported: This graphic uses a newer format. Reading is preserved, but editing and presenting are disabled.
 editor.content_editor_loading: Loading content editor…
 editor.content_editor_load_error: The content editor could not be loaded. Your draft is unchanged.
-editor.graphic_readonly: Graphic editing is not activated. The existing layout remains read-only.
 editor.media_unavailable: This image is unavailable. The rest of the slide can still be presented.
 editor.media_launch_unavailable: A required image is unavailable. Import it again before presenting.
 editor.graphic_models: Graphic models
@@ -93,6 +92,8 @@ editor.content_layout_blank: Blank
 editor.content_layout_text_image: Text and image
 editor.content_layout_quote: Quote
 editor.content_creation_activation_required: Activate content editing to create a slide.
+editor.content_editing_activation_required: Activate content editing to modify this content.
+editor.content_media_activation_required: Activate content editing and persistent media storage to import or modify images.
 editor.content_empty_title: Click to add a title
 editor.content_empty_subtitle: Click to add a subtitle
 editor.content_empty_text: Click to add content
@@ -112,7 +113,6 @@ editor.graphic_empty_image_allowed: Create now and add an image later if needed.
 editor.graphic_back: Back
 editor.graphic_convert: Convert to graphic
 editor.graphic_convert_v2: Convert to version 2
-editor.graphic_v2_activation_required: Activate version 2 graphic writes to convert this graphic.
 editor.graphic_blank_composition: Blank composition
 editor.graphic_blank_composition_note: Start with an empty version 2 canvas.
 editor.graphic_object_actions: Content objects
@@ -163,12 +163,11 @@ editor.graphic_arrange_negative: There is not enough space for non-overlapping d
 editor.graphic_arrange_bounds: This command would exceed the technical bounds; no object was changed.
 editor.graphic_element_limit: The 32-object limit has been reached.
 editor.graphic_image_limit: The 8-image-zone limit has been reached.
-editor.graphic_v2_editing_activation_required: Activate version 2 graphic writes to edit this composition.
 editor.graphic_empty_text_hint: Empty text — start typing in Properties.
 editor.graphic_empty_image_hint: Empty image zone — use Add image or select this zone.
 editor.graphic_conversion_note: Preview a voluntary conversion. Back leaves the original unchanged.
 editor.graphic_conversion_image_incompatible: An existing image can only be preserved with Text and image.
-editor.graphic_activation_required: Activate persistent media and graphic writes to create or convert graphic slides.
+editor.graphic_activation_required: Activate Content editing and persistent media storage to create or convert graphic slides.
 editor.graphic_launch_unsupported: This graphic cannot be presented with the current media or format.
 editor.graphic_role_title: Title
 editor.graphic_role_subtitle: Subtitle

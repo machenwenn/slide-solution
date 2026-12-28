@@ -437,7 +437,7 @@ export function GraphicPropertiesPanel({
           type="button"
           variant="outline"
           data-convert-graphic-v2
-          disabled={!editor.version2WritesEnabled}
+          disabled={disabled}
           onClick={() => commit(
             contentGraphic.convertGraphicV1ToV2(graphic),
             ["graphic:conversion"],
@@ -447,12 +447,22 @@ export function GraphicPropertiesPanel({
         >
           {t("editor.graphic_convert_v2")}
         </Button>
-        {!editor.version2WritesEnabled && (
-          <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_v2_activation_required")}</p>
+        {disabled && (
+          <p role="note" className="text-sm text-ink-muted">
+            {t(editor.contentWritesEnabled
+              ? "editor.content_media_activation_required"
+              : "editor.content_editing_activation_required")}
+          </p>
         )}
       </div>
       )}
-      {disabled && <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_readonly")}</p>}
+      {disabled && (
+        <p role="note" className="text-sm text-ink-muted">
+          {t(editor.contentWritesEnabled
+            ? "editor.content_media_activation_required"
+            : "editor.content_editing_activation_required")}
+        </p>
+      )}
       {!currentGraphicDocument(data.graphic) && <p role="alert" className="text-sm text-danger">{t("editor.graphic_invalid")}</p>}
       <div className="flex flex-col gap-2">
         <Button

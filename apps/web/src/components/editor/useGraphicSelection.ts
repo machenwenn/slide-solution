@@ -33,7 +33,8 @@ export function useGraphicSelection({
   selectedSlideId,
   availableElementIds,
   writesEnabled,
-  version2WritesEnabled,
+  contentWritesEnabled,
+  mediaWritesEnabled,
   trackOperation,
   onOpenProperties,
   mediaCapabilities,
@@ -41,7 +42,8 @@ export function useGraphicSelection({
   selectedSlideId: string | null;
   availableElementIds: readonly string[];
   writesEnabled: boolean;
-  version2WritesEnabled: boolean;
+  contentWritesEnabled: boolean;
+  mediaWritesEnabled: boolean;
   trackOperation: <T>(promise: Promise<T>) => Promise<T | null>;
   onOpenProperties: () => void;
   mediaCapabilities: MediaPickerCapabilities;
@@ -355,7 +357,8 @@ export function useGraphicSelection({
   const context = useMemo<GraphicEditorContextValue>(() => ({
     slideId: selectedSlideId,
     writesEnabled,
-    version2WritesEnabled,
+    contentWritesEnabled,
+    mediaWritesEnabled,
     selectedElementId: primaryElementId,
     selectedElementIds,
     primaryElementId,
@@ -381,6 +384,7 @@ export function useGraphicSelection({
     registerImagePicker,
   }), [
     alignmentTarget,
+    contentWritesEnabled,
     deleteElements,
     duplicateElements,
     editGraphicElement,
@@ -388,6 +392,7 @@ export function useGraphicSelection({
     escapeGraphicSelection,
     magnetismEnabled,
     mediaCapabilities,
+    mediaWritesEnabled,
     multiSelectMode,
     onOpenProperties,
     openImagePicker,
@@ -402,7 +407,6 @@ export function useGraphicSelection({
     setAlignmentTarget,
     setMultiSelectMode,
     trackOperation,
-    version2WritesEnabled,
     writesEnabled,
   ]);
 

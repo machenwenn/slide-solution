@@ -1,6 +1,6 @@
 # Media storage and retention
 
-Status: schema, lifecycle, import, authorized reading, frozen-session integration, and V2 per-element media relations are implemented. Both dedicated endpoints and graphic writes are disabled by default; activation requires the explicit flags and an attested persistent volume documented in `content-graphic-integration.md`.
+Status: schema, lifecycle, import, authorized reading, frozen-session integration, and V2 per-element media relations are implemented. Dedicated endpoints and Content/media writes are disabled by default; activation requires the explicit capabilities and an attested persistent volume documented in `content-graphic-integration.md`.
 
 ## Ownership and compatibility
 
@@ -37,7 +37,7 @@ For legacy metadata completeness, `listMediaMetadataInventory` and `pnpm exec ts
 
 ## Rollback
 
-A rolling application rollback is safe for classic content and V1: the previous writer can still use `path` and `ownerDeckId`, while the new columns, including `reservedBytes`, are nullable or have defaults. Do not roll back the database by restoring the deck cascade, because that can delete media still referenced by frozen sessions. Keep the additive schema, V2 relations, capture trigger, compatible readers, and frozen media, and roll back only the application. Disable both graphic write flags so old instances cannot overwrite V2; valid existing V2 reading and launch remain independent of the V2 write flag. A full database rollback requires restoring a coordinated backup into a separate environment, not reinstating the destructive foreign key in place.
+A rolling application rollback is safe for classic content and V1: the previous writer can still use `path` and `ownerDeckId`, while the new columns, including `reservedBytes`, are nullable or have defaults. Do not roll back the database by restoring the deck cascade, because that can delete media still referenced by frozen sessions. Keep the additive schema, V2 relations, capture trigger, compatible readers, and frozen media, and roll back only the application. Disable Content and media writes with the departing artifact and apply the target artifact's documented read-only environment so old instances cannot overwrite V2; valid existing V2 reading and launch remain independent of write capabilities. A full database rollback requires restoring a coordinated backup into a separate environment, not reinstating the destructive foreign key in place.
 
 ## Verification
 
@@ -52,8 +52,7 @@ Sharp 0.35.5 (Apache-2.0) is a direct, self-hosted dependency. JPEG, PNG, static
 | Variable | Default | Purpose |
 | --- | ---: | --- |
 | `MEDIA_API_ENABLED` | `false` | Enables the route only when set to `true`; otherwise it returns 404. |
-| `GRAPHIC_WRITES_ENABLED` | `false` | Enables Content writes. Media imports, V1 writes, and V2 writes with non-null media references also require every media prerequisite below. |
-| `CONTENT_GRAPHIC_V2_WRITES_ENABLED` | `false` | With `GRAPHIC_WRITES_ENABLED=true`, allows canonical V2 text and layout writes while every media reference is null. It does not enable media routes, snapshots, V1 writes, or media-reference mutations by itself. |
+| `CONTENT_WRITES_ENABLED` | `false` | Enables canonical Content text, layout, and empty-zone writes without media while every reference is null. Media imports, Graphic V1 writes, and documents with non-null media references also require every media prerequisite below. |
 | `MEDIA_STORAGE_PERSISTENT` | `false` | Must be `true` after the operations team verifies a persistent volume. |
 | `MEDIA_STORAGE_DIR` | unset | Absolute directory outside every public directory, for example `/var/lib/slide-solution/media`. |
 | `MEDIA_MAX_INPUT_BYTES` | `10485760` | Maximum input size (10 MiB). |
@@ -66,6 +65,8 @@ Sharp 0.35.5 (Apache-2.0) is a direct, self-hosted dependency. JPEG, PNG, static
 | `MEDIA_IMPORT_WAIT_MS` | `30000` | Maximum wait for an identical in-flight retry. |
 | `MEDIA_IMPORT_POLL_MS` | `50` | Retry polling interval. |
 | `MEDIA_IMPORT_STALE_MS` | `300000` | Abandoned operation lease before controlled takeover. |
+
+`decks.get` reports `contentWritesEnabled` and `mediaWritesEnabled` separately. The media capability includes the Content capability, the enabled API, persistent storage, and an absolute storage directory. Canonical text, layouts, and empty image zones remain writable without it when all media references are null. Retired write variables are not aliases; configure `CONTENT_WRITES_ENABLED` before deploying the artifact or the service remains read-only.
 
 Without configuration, both `POST /api/media` and `GET /api/media/{assetId}` return 404 with `MEDIA_API_DISABLED`. Setting `MEDIA_API_ENABLED=true` without both persistent-storage flags returns 503 with `MEDIA_STORAGE_UNAVAILABLE`; enabling the API alone never makes files available. Setting these variables is an operations-owned activation decision, not enabled by this repository change. Ephemeral or public directories must not be used.
 

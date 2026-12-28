@@ -38,7 +38,7 @@ async function startServer() {
     NEXT_PUBLIC_APP_URL: base,
     NEXT_PUBLIC_APP_NAME: "Graphic restart smoke",
     AUTH_RATE_LIMIT_MAX: "100",
-    GRAPHIC_WRITES_ENABLED: "true",
+    CONTENT_WRITES_ENABLED: "true",
     MEDIA_API_ENABLED: "true",
     MEDIA_STORAGE_PERSISTENT: "true",
     MEDIA_STORAGE_DIR: mediaRoot,

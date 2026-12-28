@@ -10,17 +10,13 @@ import {
 import { getMediaConfig } from "./media/config";
 
 export function contentWritesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.GRAPHIC_WRITES_ENABLED === "true";
+  return env.CONTENT_WRITES_ENABLED === "true";
 }
 
-export function graphicWritesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+export function mediaWritesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
   if (!contentWritesEnabled(env)) return false;
   const media = getMediaConfig(env);
   return media.apiEnabled && media.storagePersistent && isAbsolute(media.storageDir);
-}
-
-export function contentGraphicV2WritesEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.CONTENT_GRAPHIC_V2_WRITES_ENABLED === "true" && contentWritesEnabled(env);
 }
 
 function assertMediaWriteCapability(
@@ -29,15 +25,14 @@ function assertMediaWriteCapability(
 ): void {
   const required = graphic.schemaVersion === 1 || contentGraphic.graphicMediaReferences(graphic).length > 0;
   if (required && !enabled) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Graphic media writes are disabled" });
+    throw new TRPCError({ code: "FORBIDDEN", message: "Content media writes are disabled" });
   }
 }
 
 export function assertGraphicDataWritable(
   data: SlideData,
-  enabled?: boolean,
-  version2Enabled = contentGraphicV2WritesEnabled(),
-  mediaEnabled = graphicWritesEnabled(),
+  enabled = contentWritesEnabled(),
+  mediaEnabled = mediaWritesEnabled(),
 ): void {
   if (data.type !== "content" || data.graphic === undefined) return;
   const graphic = currentGraphicDocument(data.graphic);
@@ -47,14 +42,8 @@ export function assertGraphicDataWritable(
       message: "Unsupported graphic schema versions cannot be written",
     });
   }
-  const writeEnabled = enabled ?? (graphic.schemaVersion === 2
-    ? contentWritesEnabled()
-    : graphicWritesEnabled());
-  if (!writeEnabled) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "Graphic writes are disabled" });
-  }
-  if (graphic.schemaVersion === 2 && !version2Enabled) {
-    throw new TRPCError({ code: "FORBIDDEN", message: "GraphicContentV2 writes are disabled" });
+  if (!enabled) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Content writes are disabled" });
   }
   assertMediaWriteCapability(graphic, mediaEnabled);
 }
@@ -62,10 +51,9 @@ export function assertGraphicDataWritable(
 export function assertGraphicTransitionWritable(
   existing: unknown,
   next: SlideData,
-  enabled?: boolean,
+  enabled = contentWritesEnabled(),
   graphicConversionUndo = false,
-  version2Enabled = contentGraphicV2WritesEnabled(),
-  mediaEnabled = graphicWritesEnabled(),
+  mediaEnabled = mediaWritesEnabled(),
 ): void {
   const previous = parseSlideData(existing);
   if (previous.type === "content" && previous.graphic !== undefined) {
@@ -76,12 +64,9 @@ export function assertGraphicTransitionWritable(
         message: "Unsupported graphic schema versions cannot be rewritten",
       });
     }
-    const writeEnabled = enabled ?? (previousGraphic.schemaVersion === 2
-      ? contentWritesEnabled()
-      : graphicWritesEnabled());
     if (previousGraphic.schemaVersion === 2) {
-      if (!writeEnabled || !version2Enabled) {
-        throw new TRPCError({ code: "FORBIDDEN", message: "GraphicContentV2 writes are disabled" });
+      if (!enabled) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Content writes are disabled" });
       }
       const nextGraphic = next.type === "content" && next.graphic !== undefined
         ? currentGraphicDocument(next.graphic)
@@ -101,13 +86,13 @@ export function assertGraphicTransitionWritable(
           message: "An existing graphic field cannot be removed",
         });
       }
-      if (!writeEnabled) {
-        throw new TRPCError({ code: "FORBIDDEN", message: "Graphic writes are disabled" });
+      if (!enabled) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Content writes are disabled" });
       }
     }
     assertMediaWriteCapability(previousGraphic, mediaEnabled);
   }
-  assertGraphicDataWritable(next, enabled, version2Enabled, mediaEnabled);
+  assertGraphicDataWritable(next, enabled, mediaEnabled);
 }
 
 export function assertGraphicLaunchReadable(data: SlideData): void {
