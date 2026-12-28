@@ -317,6 +317,7 @@ test("empty invitations open and close without writes and empty layouts present 
       await expect(host.locator(`[data-graphic-invitation='${element.id}']`)).toHaveCount(0);
       await input.press("Escape");
       await expect(invitation).toBeVisible();
+      await host.getByRole("combobox", { name: "Object to edit" }).selectOption("");
       await host.waitForTimeout(700);
       expect(writes.writes).toEqual([]);
       writes.stop();
