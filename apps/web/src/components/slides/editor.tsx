@@ -145,19 +145,23 @@ export function EditorCommon({
       {displayTimer && (
       <label className="flex flex-col gap-2 text-sm font-medium text-ink">
         {t("editor.timer")}
-        <Input
-          size="sm"
-          value={editor.timer}
-          onChange={(e) => editor.setTimer(e.target.value)}
-          inputMode="numeric"
-          min={SLIDE_TIMER_MIN_SECONDS}
-          max={SLIDE_TIMER_MAX_SECONDS}
-          type="number"
-          required
-          step={1}
-          aria-invalid={!editor.timerValid}
-          className="w-32"
-        />
+        {/* Width lives on a wrapper: the shared Input is w-full by default
+            and a conflicting width utility in className would resolve by
+            stylesheet order, not class order. */}
+        <div className="w-32">
+          <Input
+            size="sm"
+            value={editor.timer}
+            onChange={(e) => editor.setTimer(e.target.value)}
+            inputMode="numeric"
+            min={SLIDE_TIMER_MIN_SECONDS}
+            max={SLIDE_TIMER_MAX_SECONDS}
+            type="number"
+            required
+            step={1}
+            aria-invalid={!editor.timerValid}
+          />
+        </div>
         <span className={editor.timerValid ? "text-xs font-normal text-ink-muted" : "text-xs font-normal text-danger"}>
           {t("editor.timer_hint")}
         </span>

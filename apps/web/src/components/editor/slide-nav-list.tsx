@@ -109,7 +109,7 @@ function SortableSlideItem({
             <SlideTileVisual slide={slide} className="h-full w-full" />
           </span>
           {showTypeName ? (
-            <span className="min-w-0 flex-1 break-words text-sm font-medium leading-snug text-ink">
+            <span className="min-w-0 flex-1 truncate text-sm font-medium leading-snug text-ink">
               {slideTypeName(slide.type)}
             </span>
           ) : (
