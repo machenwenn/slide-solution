@@ -79,6 +79,43 @@ interface NormalizedApplyOptions {
   readonly cursor: string | null;
 }
 
+const maxTransactionAttempts = 3;
+const retryableTransactionCodes = new Set(["P2034", "40001", "40P01"]);
+
+function nestedErrorCode(value: unknown, path: readonly string[]): string | null {
+  let current = value;
+  for (const key of path) {
+    if (typeof current !== "object" || current === null || !(key in current)) return null;
+    current = Reflect.get(current, key);
+  }
+  return typeof current === "string" ? current : null;
+}
+
+function transactionErrorCodes(error: unknown): string[] {
+  return [
+    nestedErrorCode(error, ["code"]),
+    nestedErrorCode(error, ["cause", "code"]),
+    nestedErrorCode(error, ["cause", "originalCode"]),
+    nestedErrorCode(error, ["meta", "code"]),
+    nestedErrorCode(error, ["meta", "driverAdapterError", "originalCode"]),
+    nestedErrorCode(error, ["meta", "driverAdapterError", "cause", "originalCode"]),
+  ].filter((code): code is string => code !== null);
+}
+
+export async function runContentMigrationTransaction<T>(
+  operation: () => Promise<T>,
+): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      const retryable = transactionErrorCodes(error)
+        .some((code) => retryableTransactionCodes.has(code));
+      if (attempt >= maxTransactionAttempts || !retryable) throw error;
+    }
+  }
+}
+
 function normalizeOptions(options: ContentMigrationApplyOptions): NormalizedApplyOptions {
   const backupId = options.backupId.trim();
   const databaseConfirmation = options.databaseConfirmation.trim();
@@ -266,10 +303,10 @@ export async function applyContentMigration(
 
   if (inventory.decision === "GO") {
     while (batches < normalized.maxBatches) {
-      const outcome = await prisma.$transaction(
+      const outcome = await runContentMigrationTransaction(() => prisma.$transaction(
         (tx) => migrateBatch(tx, scanCursor, normalized.batchSize),
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      );
+      ));
       batches += 1;
       scannedDocuments += outcome.scanned;
       migratedDocuments += outcome.migrated;

@@ -35,6 +35,7 @@ test("content migration writer proves resumable apply only on a disposable datab
   assert.match(step.run, /prisma migrate deploy/);
   assert.match(step.run, /trap 'dropdb --if-exists --force/);
   assert.match(step.run, /smoke-content-migration\.mjs/);
+  assert.match(step.run, /smoke-content-migration-concurrency\.mjs/);
 });
 
 test("merge downloads every blob, verifies the union and fails closed", () => {
