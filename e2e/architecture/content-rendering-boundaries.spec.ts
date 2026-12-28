@@ -6,6 +6,7 @@ import {
   createDeckWithGraphicSlide,
   registerHost,
   startSession,
+  waitForSlideSaved,
 } from "../support/test-utils";
 
 const authorMarkers = ["data-graphic-number-field"] as const;
@@ -70,11 +71,6 @@ async function addSlide(host: Page, type: "pickanswer"): Promise<void> {
   await expect(dialog).toHaveCount(0);
 }
 
-function waitForSave(host: Page) {
-  return host.waitForResponse((response) =>
-    response.url().includes("decks.updateSlide") && response.ok(),
-  );
-}
 
 function resourceSnapshot(page: Page) {
   return page.evaluate(() => ({
@@ -145,12 +141,12 @@ test("delayed and failed Content author chunks stay isolated to the editor", asy
     if (!chunkUrl) throw new Error("Content editor chunk missing");
 
     let text = await openGraphicText(host);
-    let saved = waitForSave(host);
+    let saved = waitForSlideSaved(host);
     await text.fill("Slide A");
     await saved;
     await addGraphicSlide(host, "title");
     text = await openGraphicText(host);
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await text.fill("Slide B");
     await saved;
     await addSlide(host, "pickanswer");

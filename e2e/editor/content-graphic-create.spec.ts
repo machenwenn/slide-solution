@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { createDeckWithSlide, registerHost } from "../support/test-utils";
+import { createDeckWithSlide, registerHost, waitForSlideSaved } from "../support/test-utils";
 
 interface GraphicSlideData {
   type: string;
@@ -70,11 +70,6 @@ async function addGraphic(host: Page, layout: ContentLayout): Promise<void> {
   await expect(dialog).toHaveCount(0);
 }
 
-function waitForSave(host: Page) {
-  return host.waitForResponse((response) =>
-    response.url().includes("decks.updateSlide") && response.ok(),
-  );
-}
 
 function watchWrites(host: Page): { writes: string[]; stop: () => void } {
   const writes: string[] = [];
@@ -185,7 +180,7 @@ test("main Content creation focuses the empty title and edits both zones directl
   expect(focusedWrites.writes).toEqual([]);
   focusedWrites.stop();
 
-  const titleSaved = waitForSave(host);
+  const titleSaved = waitForSlideSaved(host);
   await titleInput.fill("Exact title é和 😀");
   await titleSaved;
   await titleInput.press("Tab");
@@ -194,7 +189,7 @@ test("main Content creation focuses the empty title and edits both zones directl
   await bodyGesture.press("Enter");
   const bodyInput = host.locator("[data-graphic-stage-text-input^='text-']");
   await expect(bodyInput).toBeFocused();
-  const bodySaved = waitForSave(host);
+  const bodySaved = waitForSlideSaved(host);
   await bodyInput.fill("First line\nSecond line é和 😀");
   await bodySaved;
   await bodyInput.press("Escape");

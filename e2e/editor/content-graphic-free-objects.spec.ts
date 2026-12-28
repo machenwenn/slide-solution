@@ -7,7 +7,7 @@ import {
   currentGraphicDocument,
   parseSlideData,
 } from "../../packages/shared/src/index.ts";
-import { createDeckWithSlide, registerHost, startSession } from "../support/test-utils";
+import { createDeckWithSlide, registerHost, startSession, waitForSlideSaved } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-projector-hd-chromium-linux.png";
 const PHOTO_B = "e2e/visual/visual.spec.ts-snapshots/register-projector-hd-chromium-linux.png";
@@ -18,9 +18,6 @@ function deckId(page: Page): string {
   return id;
 }
 
-function waitForSave(host: Page) {
-  return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
-}
 
 function visibleAction(host: Page, selector: string) {
   return host.locator(`${selector}:visible`);
@@ -36,7 +33,7 @@ async function setRect(
     const input = host.locator(`[data-graphic-number-field='${elementId}.${field}']:visible`);
     const value = String(rect[field]);
     if (await input.inputValue() === value) continue;
-    const saved = waitForSave(host);
+    const saved = waitForSlideSaved(host);
     await input.fill(value);
     await saved;
   }
@@ -73,12 +70,12 @@ async function relationSnapshot(prisma: PrismaClient, slideId: string) {
 }
 
 async function addText(host: Page, value: string): Promise<string> {
-  const created = waitForSave(host);
+  const created = waitForSlideSaved(host);
   await visibleAction(host, "[data-add-graphic-text]").click();
   await created;
   const input = host.locator("[data-graphic-text-input]:visible");
   await expect(input).toBeFocused();
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await input.fill(value);
   await saved;
   const elementId = await input.getAttribute("data-graphic-text-input");
@@ -87,7 +84,7 @@ async function addText(host: Page, value: string): Promise<string> {
 }
 
 async function addEmptyImage(host: Page): Promise<string> {
-  const created = waitForSave(host);
+  const created = waitForSlideSaved(host);
   await visibleAction(host, "[data-add-graphic-empty-image]").click();
   await created;
   return host.getByRole("combobox", { name: "Object to edit" }).inputValue();
@@ -96,7 +93,7 @@ async function addEmptyImage(host: Page): Promise<string> {
 async function addPhoto(host: Page, path: string): Promise<string> {
   const imported = host.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST");
-  const created = waitForSave(host);
+  const created = waitForSlideSaved(host);
   await visibleAction(host, "[data-add-graphic-image]").click();
   await host.locator("[data-image-file-input]").setInputFiles(path);
   expect((await imported).status()).toBe(201);
@@ -108,7 +105,7 @@ async function addPhoto(host: Page, path: string): Promise<string> {
 async function replacePhoto(host: Page, path: string): Promise<void> {
   const imported = host.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST");
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await visibleAction(host, "[data-import-image]").click();
   await host.locator("[data-image-file-input]").setInputFiles(path);
   expect((await imported).status()).toBe(201);
@@ -117,20 +114,20 @@ async function replacePhoto(host: Page, path: string): Promise<void> {
 }
 
 async function duplicateSelected(host: Page): Promise<string> {
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await visibleAction(host, "[data-duplicate-graphic-element]").click();
   await saved;
   return host.getByRole("combobox", { name: "Object to edit" }).inputValue();
 }
 
 async function undo(host: Page): Promise<void> {
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.keyboard.press("Control+z");
   await saved;
 }
 
 async function redo(host: Page): Promise<void> {
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.keyboard.press("Control+Shift+z");
   await saved;
 }
@@ -177,10 +174,10 @@ test("free V2 objects persist composition, media relations, and exact history", 
     expect(await relationSnapshot(prisma, slideId)).toHaveLength(2);
 
     await host.getByRole("combobox", { name: "Object to edit" }).selectOption(photoB);
-    let saved = waitForSave(host);
+    let saved = waitForSlideSaved(host);
     await host.locator("[data-image-fit]:visible").selectOption("cover");
     await saved;
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.locator("[data-image-alt]:visible").fill("Source alt");
     await saved;
     const beforeDuplicate = graphicOf(await latestSlide(prisma, id));
@@ -219,7 +216,7 @@ test("free V2 objects persist composition, media relations, and exact history", 
     const replacedRelations = await relationSnapshot(prisma, slideId);
     expect(replacedRelations).toHaveLength(3);
 
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await visibleAction(host, "[data-recenter-graphic-element]").click();
     await saved;
     const recentered = graphicOf(await latestSlide(prisma, id));
@@ -308,7 +305,7 @@ test("canceling image creation and deleting the last object preserve exact histo
 
     const elementId = await addEmptyImage(host);
     const inserted = graphicOf(await latestSlide(prisma, id));
-    const saved = waitForSave(host);
+    const saved = waitForSlideSaved(host);
     await visibleAction(host, "[data-delete-graphic-element]").click();
     await saved;
     const deleted = graphicOf(await latestSlide(prisma, id));
@@ -327,7 +324,7 @@ test("canceling image creation and deleting the last object preserve exact histo
     const photo = photoGraphic.elements[photoId];
     if (photo?.kind !== "image" || !photo.assetId) throw new Error("Created photo missing");
     const assetId = photo.assetId;
-    const removed = waitForSave(host);
+    const removed = waitForSlideSaved(host);
     await visibleAction(host, "[data-delete-graphic-element]").click();
     await removed;
     expect(await relationSnapshot(prisma, row.id)).toEqual([]);

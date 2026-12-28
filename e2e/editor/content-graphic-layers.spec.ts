@@ -6,7 +6,7 @@ import {
   currentGraphicDocument,
   parseSlideData,
 } from "../../packages/shared/src/index.ts";
-import { registerHost, startSession } from "../support/test-utils";
+import { registerHost, startSession, waitForSlideSaved } from "../support/test-utils";
 
 function deckId(page: Page): string {
   const id = new URL(page.url()).pathname.split("/").pop();
@@ -14,9 +14,6 @@ function deckId(page: Page): string {
   return id;
 }
 
-function waitForSave(host: Page) {
-  return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
-}
 
 function makeGraphic(ids: readonly string[], imageId?: string): contentGraphic.GraphicContentV2 {
   let graphic = contentGraphic.createEmptyGraphicV2();
@@ -168,7 +165,7 @@ test("layer commands preserve reading order and content, respect boundaries, and
     await openLayers(host);
     await expect(host.locator("[data-graphic-layer-select='b']:visible")).toHaveAttribute("aria-pressed", "true");
     await expect(host.locator("[data-graphic-layer-select='c']:visible")).toHaveAttribute("aria-pressed", "true");
-    let saved = waitForSave(host);
+    let saved = waitForSlideSaved(host);
     await host.locator("[data-graphic-layer-command='forward']:visible").click();
     await saved;
     await expect(host.locator("[data-graphic-layer-command='forward']:visible")).toBeFocused();
@@ -176,17 +173,17 @@ test("layer commands preserve reading order and content, respect boundaries, and
     expect(forward.elementOrder).toEqual(["a", "d", "b", "c", "e"]);
     expect(forward.readingOrder).toEqual(initial.readingOrder);
     expect(forward.elements).toEqual(initial.elements);
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.locator("[data-graphic-layer-command='backward']:visible").click();
     await saved;
     expect((await readGraphic(prisma, slideId)).elementOrder).toEqual(initial.elementOrder);
     expect(writes).toHaveLength(2);
     expect(moves).toEqual([]);
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+z");
     await saved;
     expect((await readGraphic(prisma, slideId)).elementOrder).toEqual(forward.elementOrder);
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+Shift+z");
     await saved;
     expect((await readGraphic(prisma, slideId)).elementOrder).toEqual(initial.elementOrder);
@@ -195,7 +192,7 @@ test("layer commands preserve reading order and content, respect boundaries, and
     await expect(host.locator("[data-graphic-layer-command='back']:visible")).toBeDisabled();
     await selectLayer(host, "e");
     await expect(host.locator("[data-graphic-layer-command='front']:visible")).toBeDisabled();
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.locator("[data-graphic-layer-command='back']:visible").click();
     await saved;
     const covered = await readGraphic(prisma, slideId);
@@ -241,7 +238,7 @@ test("group drag previews insertion, restores focus, and persists the same order
     await host.mouse.move(handleBox.x + handleBox.width / 2, topBox.y + 2, { steps: 12 });
     await expect(host.locator("[data-graphic-layer-list]")).toHaveAttribute("data-graphic-layer-dragging", "true");
     await expect(host.locator("[data-graphic-layer-insertion='0']:visible")).toBeVisible();
-    const saved = waitForSave(host);
+    const saved = waitForSlideSaved(host);
     await host.mouse.up();
     await saved;
     const dropped = await readGraphic(prisma, slideId);
@@ -410,7 +407,7 @@ test("empty layers show add guidance and mobile exposes all four commands", asyn
       await expect(host.locator(`[data-graphic-layer-command='${command}']:visible`)).toBeVisible();
     }
     await host.locator("[data-graphic-layer-select='a']:visible").tap();
-    const saved = waitForSave(host);
+    const saved = waitForSlideSaved(host);
     await host.locator("[data-graphic-layer-command='forward']:visible").tap();
     await saved;
     expect((await readGraphic(prisma, slideId)).elementOrder).toEqual(["b", "a", "c"]);

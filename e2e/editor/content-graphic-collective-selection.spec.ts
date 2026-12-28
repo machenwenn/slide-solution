@@ -7,7 +7,7 @@ import {
   currentGraphicDocument,
   parseSlideData,
 } from "../../packages/shared/src/index.ts";
-import { registerHost } from "../support/test-utils";
+import { registerHost, waitForSlideSaved } from "../support/test-utils";
 
 interface RectSpec {
   readonly x: number;
@@ -29,9 +29,6 @@ function deckId(page: Page): string {
   return id;
 }
 
-function waitForSave(host: Page) {
-  return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
-}
 
 function makeGraphic(rectangles: Record<string, RectSpec>): contentGraphic.GraphicContentV2 {
   let graphic = contentGraphic.createEmptyGraphicV2();
@@ -252,7 +249,7 @@ test("reverse and Shift marquees, off-plan collective drag, arrows and technical
     await host.mouse.down();
     await host.mouse.move(start.x + 40, start.y + 20, { steps: 8 });
     expect(writes).toHaveLength(0);
-    const saved = waitForSave(host);
+    const saved = waitForSlideSaved(host);
     await host.mouse.up();
     await saved;
     expect(writes).toHaveLength(1);
@@ -270,12 +267,12 @@ test("reverse and Shift marquees, off-plan collective drag, arrows and technical
       animations: "disabled",
     });
 
-    let replayed = waitForSave(host);
+    let replayed = waitForSlideSaved(host);
     await host.keyboard.press("Control+z");
     await replayed;
     expect(await readGraphic(prisma, slideId)).toEqual(before);
     expect(await selectedIds(host)).toEqual(["alpha", "gamma"]);
-    replayed = waitForSave(host);
+    replayed = waitForSlideSaved(host);
     await host.keyboard.press("Control+Shift+z");
     await replayed;
     expect(await readGraphic(prisma, slideId)).toEqual(moved);
@@ -285,7 +282,7 @@ test("reverse and Shift marquees, off-plan collective drag, arrows and technical
     await alpha.click({ modifiers: ["Shift"] });
     expect(await selectedIds(host)).toEqual(["alpha", "gamma"]);
     await expect(alpha).toBeFocused();
-    const arrowSaved = waitForSave(host);
+    const arrowSaved = waitForSlideSaved(host);
     await host.keyboard.down("Shift");
     await host.keyboard.down("ArrowRight");
     await host.keyboard.down("ArrowDown");
@@ -326,7 +323,7 @@ test("reverse and Shift marquees, off-plan collective drag, arrows and technical
     await host.keyboard.press("ArrowRight");
     await host.waitForTimeout(300);
     expect(writes).toHaveLength(beforeLimitWrites);
-    const limitSaved = waitForSave(host);
+    const limitSaved = waitForSlideSaved(host);
     await host.keyboard.press("ArrowDown");
     await limitSaved;
     await host.keyboard.up("Shift");
@@ -357,7 +354,7 @@ test("block duplication and deletion replay selection with one transaction and e
     host.on("request", (request) => {
       if (request.url().includes("decks.updateSlide")) writes.push(request.url());
     });
-    let saved = waitForSave(host);
+    let saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+d");
     await saved;
     expect(writes).toHaveLength(1);
@@ -365,12 +362,12 @@ test("block duplication and deletion replay selection with one transaction and e
     const copies = duplicated.elementOrder.filter((id) => !initial.elements[id]);
     expect(copies).toHaveLength(2);
     expect(await selectedIds(host)).toEqual(copies.sort());
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+z");
     await saved;
     expect(await readGraphic(prisma, slideId)).toEqual(initial);
     expect(await selectedIds(host)).toEqual([]);
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+Shift+z");
     await saved;
     expect(await readGraphic(prisma, slideId)).toEqual(duplicated);
@@ -383,12 +380,12 @@ test("block duplication and deletion replay selection with one transaction and e
     expect(writes).toHaveLength(3);
     expect(await readGraphic(prisma, slideId)).toEqual(duplicated);
     await host.locator("[data-graphic-workspace]").focus();
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.keyboard.press("Delete");
     await saved;
     expect(await readGraphic(prisma, slideId)).toEqual(initial);
     expect(await selectedIds(host)).toEqual([]);
-    saved = waitForSave(host);
+    saved = waitForSlideSaved(host);
     await host.keyboard.press("Control+z");
     await saved;
     expect(await readGraphic(prisma, slideId)).toEqual(duplicated);
@@ -446,7 +443,7 @@ test("selection changes during an in-flight autosave stay local and preserve the
     host.on("request", (request) => {
       if (request.url().includes("decks.updateSlide")) writes.push(request.url());
     });
-    const saved = waitForSave(host);
+    const saved = waitForSlideSaved(host);
     await host.locator("[data-graphic-number-field='alpha.x']:visible").fill("140");
     await started;
     await host.locator("[data-gesture-id='beta']").click({ modifiers: ["Shift"] });

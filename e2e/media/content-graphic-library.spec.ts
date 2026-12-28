@@ -3,7 +3,7 @@ import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { addGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
+import { addGraphicSlide, createDeckWithSlide, registerHost, waitForSlideSaved } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png";
 const PHOTO_B = "e2e/visual/visual.spec.ts-snapshots/register-phone-chromium-linux.png";
@@ -68,9 +68,6 @@ async function readDeck(host: Page, deckId = new URL(host.url()).pathname.split(
   return deck;
 }
 
-function waitForSave(host: Page) {
-  return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
-}
 
 function waitForLibrary(host: Page) {
   return host.waitForResponse((response) =>
@@ -99,7 +96,7 @@ async function importPhoto(host: Page, path = PHOTO_A): Promise<void> {
   const imported = host.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST",
   );
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.locator("[data-import-image]").click();
   await host.locator("[data-image-file-input]").setInputFiles(path);
   expect((await imported).status()).toBe(201);
@@ -214,7 +211,7 @@ test("library reuse across decks preserves identity and quota, current selection
     await expect.poll(() => card.locator("img").evaluate((image: HTMLImageElement) =>
       image.complete && image.naturalWidth > 0 && image.naturalWidth <= 320,
     )).toBe(true);
-    const saved = waitForSave(host);
+    const saved = waitForSlideSaved(host);
     await card.locator("button").first().click();
     await saved;
     await expect(host.locator("[data-media-picker]")).toHaveCount(0);
@@ -234,15 +231,15 @@ test("library reuse across decks preserves identity and quota, current selection
     expect(afterCurrent).toEqual(beforeCurrent);
     expect(mutations).toBe(mutationsBeforeCurrent);
 
-    let removed = waitForSave(host);
+    let removed = waitForSlideSaved(host);
     await host.locator("[data-remove-image]").click();
     await removed;
     expect(graphicImage((await readDeck(host)).slides[1]).assetId).toBeNull();
-    removed = waitForSave(host);
+    removed = waitForSlideSaved(host);
     await host.keyboard.press("Control+z");
     await removed;
     expect(graphicImage((await readDeck(host)).slides[1]).assetId).toBe(assetId);
-    removed = waitForSave(host);
+    removed = waitForSlideSaved(host);
     await host.keyboard.press("Control+Shift+z");
     await removed;
     expect(graphicImage((await readDeck(host)).slides[1]).assetId).toBeNull();
@@ -274,7 +271,7 @@ test("media remains reusable after its source deck is deleted", async ({ browser
       if (new URL(request.url()).pathname === "/api/media" && request.method() === "POST") uploads += 1;
     });
     await openLibrary(host);
-    const saved = waitForSave(host);
+    const saved = waitForSlideSaved(host);
     await host.locator(`[data-library-image='${assetId}'] button`).first().click();
     await saved;
     const target = await readDeck(host);
@@ -400,7 +397,7 @@ test("picker captures cover desktop, phone, landscape and all four locales", asy
   await listed;
   await expect(host.locator("[data-library-image]").first()).toBeVisible();
   await dialog.screenshot({ path: `${PROOFS}/image-picker-library-phone-360x800.png` });
-  const touched = waitForSave(host);
+  const touched = waitForSlideSaved(host);
   await host.locator(`[data-library-image='${firstAsset}'] button`).first().tap();
   await touched;
   await expect(dialog).toHaveCount(0);

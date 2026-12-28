@@ -8,6 +8,7 @@ import {
   joinPlayer,
   registerHost,
   startSession,
+  waitForSlideSaved,
 } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png";
@@ -82,9 +83,6 @@ async function deleteDeck(host: Page, deckId: string): Promise<void> {
   expect(response.status()).toBe(200);
 }
 
-function waitForSave(host: Page) {
-  return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
-}
 
 async function createTextImage(host: Page, title: string): Promise<void> {
   await createDeckWithGraphicSlide(host, "text-image", title, {
@@ -100,7 +98,7 @@ async function importPhoto(host: Page, path: string): Promise<void> {
   const imported = host.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST",
   );
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.locator("[data-import-image]").click();
   await host.locator("[data-image-file-input]").setInputFiles(path);
   expect((await imported).status()).toBe(201);

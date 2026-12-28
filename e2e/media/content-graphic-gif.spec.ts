@@ -5,7 +5,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { animatedGif } from "../../apps/web/src/server/media/testing/gif-fixtures";
-import { addGraphicSlide, createDeckWithSlide, registerHost, startSession } from "../support/test-utils";
+import { addGraphicSlide, createDeckWithSlide, registerHost, startSession, waitForSlideSaved } from "../support/test-utils";
 
 interface MediaDescriptor {
   assetId: string;
@@ -73,9 +73,6 @@ async function readDeck(host: Page): Promise<DeckResponse> {
   return deck;
 }
 
-function waitForSave(host: Page) {
-  return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
-}
 
 async function createGraphicDeck(host: Page): Promise<void> {
   await createDeckWithSlide(host, "content", "Animated graphic GIF", { legacyContent: true });
@@ -88,7 +85,7 @@ async function importGif(host: Page, path: string): Promise<MediaDescriptor> {
   const imported = host.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST",
   );
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.locator("[data-import-image]").click();
   await host.locator("[data-image-file-input]").setInputFiles(path);
   const response = await imported;
@@ -218,7 +215,7 @@ test("a local animated GIF drop imports exactly once", async ({ browser }) => {
     const imported = host.waitForResponse((response) =>
       new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST",
     );
-    const saved = waitForSave(host);
+    const saved = waitForSlideSaved(host);
     await host.locator("[data-import-image]").click();
     await host.evaluate((data) => {
       const transfer = new DataTransfer();

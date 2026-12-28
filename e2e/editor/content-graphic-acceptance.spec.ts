@@ -7,6 +7,7 @@ import {
   createDeckWithSlide,
   registerHost,
   startSession,
+  waitForSlideSaved,
 } from "../support/test-utils";
 
 const PHOTO = "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png";
@@ -53,9 +54,6 @@ async function readDeck(host: Page): Promise<DeckResponse> {
   return deck;
 }
 
-function waitForSave(host: Page) {
-  return host.waitForResponse((response) => response.url().includes("decks.updateSlide") && response.ok());
-}
 
 async function createTextImage(host: Page, title: string): Promise<void> {
   await createDeckWithGraphicSlide(host, "text-image", title, {
@@ -70,7 +68,7 @@ async function importPhoto(host: Page): Promise<void> {
   const imported = host.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST",
   );
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.locator("[data-import-image]").click();
   await host.locator("[data-image-file-input]").setInputFiles(PHOTO);
   expect((await imported).status()).toBe(201);
@@ -94,7 +92,7 @@ async function editGraphicText(host: Page, prefix: "title" | "quote", value: str
   await host.locator(`[data-gesture-id^='${prefix}-']`).dblclick();
   const input = host.locator(`[data-graphic-text-input^='${prefix}-']`);
   await expect(input).toBeVisible();
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await input.fill(value);
   await saved;
 }
@@ -209,7 +207,7 @@ test("touch selection, text input and movement preserve mobile layout without se
   await properties.click();
   const alt = host.locator("[data-image-alt]");
   await expect(alt).toBeVisible();
-  const savedAlt = waitForSave(host);
+  const savedAlt = waitForSlideSaved(host);
   await alt.fill("Mobile alt é和 😀");
   await savedAlt;
   await host.getByRole("button", { name: "Preview", exact: true }).click();
@@ -226,7 +224,7 @@ test("touch selection, text input and movement preserve mobile layout without se
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
   const cdp = await host.context().newCDPSession(host);
-  const savedMove = waitForSave(host);
+  const savedMove = waitForSlideSaved(host);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
   for (let step = 1; step <= 5; step++) {
     await cdp.send("Input.dispatchTouchEvent", {

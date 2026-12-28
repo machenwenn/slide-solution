@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { mkdir } from "node:fs/promises";
-import { addGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
+import { addGraphicSlide, createDeckWithSlide, registerHost, waitForSlideSaved } from "../support/test-utils";
 
 interface Rect {
   x: number;
@@ -67,18 +67,13 @@ async function addGraphic(host: Page, preset: "title" | "text-image" | "quote"):
   await addGraphicSlide(host, preset);
 }
 
-function waitForSave(host: Page) {
-  return host.waitForResponse((response) =>
-    response.url().includes("decks.updateSlide") && response.ok(),
-  );
-}
 
 async function setNumericRect(host: Page, id: string, rect: Rect): Promise<void> {
   for (const field of ["x", "y", "width", "height"] as const) {
     const input = host.locator(`[data-graphic-number-field='${id}.${field}']`);
     const value = String(rect[field]);
     if (await input.inputValue() === value) continue;
-    const saved = waitForSave(host);
+    const saved = waitForSlideSaved(host);
     await input.fill(value);
     await saved;
   }
@@ -108,36 +103,36 @@ test("direct text, style and numeric editing persist with isolated undo and redo
   const text = host.locator("[data-graphic-text-input^='title-']");
   await expect(text).toBeVisible();
   await expect(text).toBeFocused();
-  let saved = waitForSave(host);
+  let saved = waitForSlideSaved(host);
   await text.fill("Hello 和 😀\nSecond line");
   await saved;
   await expect(text).toBeFocused();
   await expect(text).toHaveValue("Hello 和 😀\nSecond line");
 
   await text.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(0, 5));
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.getByRole("button", { name: "Bold", exact: true }).click();
   await saved;
   const partial = element((await readDeck(host)).slides[1], "title");
   expect(partial.paragraphs?.[0]?.segments[0]).toMatchObject({ text: "Hello", bold: true });
   expect(partial.paragraphs?.flatMap((paragraph) => paragraph.segments).every((segment) => segment.bold)).toBe(false);
   await text.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(element.value.length, element.value.length));
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.getByRole("button", { name: "Bold", exact: true }).click();
   await saved;
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.getByRole("button", { name: "Italic", exact: true }).click();
   await saved;
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.getByRole("combobox", { name: "Alignment" }).selectOption("right");
   await saved;
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.getByLabel("Color", { exact: true }).fill("#112233");
   await saved;
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.locator("[data-graphic-number-field$='.fontSize']").fill("64");
   await saved;
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   const x = host.locator("[data-graphic-number-field^='title-'][data-graphic-number-field$='.x']");
   await x.fill("140");
   await saved;
@@ -152,14 +147,14 @@ test("direct text, style and numeric editing persist with isolated undo and redo
   expect(title.paragraphs?.flatMap((paragraph) => paragraph.segments).every((segment) => segment.bold && segment.italic)).toBe(true);
   expect(slide?.data.title).toBe("Hello 和 😀\nSecond line");
 
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.keyboard.press("Control+z");
   await saved;
   slide = (await readDeck(host)).slides[1];
   expect(element(slide, "title").rect.x).toBe(120);
   expect(element(slide, "title").fontSize).toBe(64);
   await expect(x).toHaveValue("120");
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.keyboard.press("Control+Shift+z");
   await saved;
   expect(element((await readDeck(host)).slides[1], "title").rect.x).toBe(140);
@@ -193,7 +188,7 @@ test("pointer and numeric geometry save on commit and recenter is reversible", a
   await host.mouse.down();
   await host.mouse.move(start.x + 60, start.y + 35, { steps: 8 });
   expect(writes).toEqual([]);
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.mouse.up();
   await saved;
   expect(writes).toHaveLength(1);
@@ -204,7 +199,7 @@ test("pointer and numeric geometry save on commit and recenter is reversible", a
   const image = element((await readDeck(host)).slides[1], "image");
   await host.getByRole("combobox", { name: "Object to edit" }).selectOption(image.id);
   for (const [field, value] of [["x", -120], ["y", -60], ["width", 1800], ["height", 1000]] as const) {
-    const saved = waitForSave(host);
+    const saved = waitForSlideSaved(host);
     await host.locator(`[data-graphic-number-field='${image.id}.${field}']`).fill(String(value));
     await saved;
   }
@@ -215,12 +210,12 @@ test("pointer and numeric geometry save on commit and recenter is reversible", a
     height: 1000,
   });
 
-  const recentered = waitForSave(host);
+  const recentered = waitForSlideSaved(host);
   await host.locator("[data-recenter-graphic-element]").click();
   await recentered;
   const centered = element((await readDeck(host)).slides[1], "image").rect;
   expect(centered).toEqual({ x: -100, y: -50, width: 1800, height: 1000 });
-  const undone = waitForSave(host);
+  const undone = waitForSlideSaved(host);
   await host.keyboard.press("Control+z");
   await undone;
   expect(element((await readDeck(host)).slides[1], "image").rect).toEqual({
@@ -229,7 +224,7 @@ test("pointer and numeric geometry save on commit and recenter is reversible", a
     width: 1800,
     height: 1000,
   });
-  const redone = waitForSave(host);
+  const redone = waitForSlideSaved(host);
   await host.keyboard.press("Control+Shift+z");
   await redone;
   expect(element((await readDeck(host)).slides[1], "image").rect).toEqual(centered);
@@ -242,7 +237,7 @@ test("pointer and numeric geometry save on commit and recenter is reversible", a
   await host.mouse.down();
   await host.mouse.move(startOffPlanDrag.x - 120, startOffPlanDrag.y - 80, { steps: 8 });
   expect(writes).toHaveLength(writesBeforeDrag);
-  const dragSaved = waitForSave(host);
+  const dragSaved = waitForSlideSaved(host);
   await host.mouse.up();
   await dragSaved;
   expect(writes).toHaveLength(writesBeforeDrag + 1);
@@ -292,7 +287,7 @@ test("eight handles resize outside the plan without an off-center jump", async (
   await host.mouse.down();
   await host.mouse.move(start.x + 6, start.y, { steps: 2 });
   expect(writes).toHaveLength(0);
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.mouse.up();
   await saved;
   expect(writes).toHaveLength(1);
@@ -303,7 +298,7 @@ test("eight handles resize outside the plan without an off-center jump", async (
   expect(after.width).toBeCloseTo(before.width + 6 * 1600 / plan.width, 3);
   await host.screenshot({ path: "test-results/content-graphic-handles/after-outside-resize.png", animations: "disabled" });
 
-  const undone = waitForSave(host);
+  const undone = waitForSlideSaved(host);
   await host.keyboard.press("Control+z");
   await undone;
   expect(element((await readDeck(host)).slides[1], "image").rect).toEqual(before);
@@ -333,7 +328,7 @@ test("viewport changes cancel temporary gestures without a save", async ({ brows
   expect(element((await readDeck(host)).slides[1], "title").rect).toEqual(before.rect);
 
   await host.locator("[data-graphic-object-selector]").selectOption(before.id);
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.locator(`[data-graphic-number-field='${before.id}.x']`).fill("-120");
   await saved;
   expect(element((await readDeck(host)).slides[1], "title").rect.x).toBe(-120);
@@ -352,7 +347,7 @@ test("quote gesture moves attribution by the same logical delta", async ({ brows
   const gesture = host.locator("[data-gesture-id^='quote-']");
   const box = await gesture.boundingBox();
   if (!box) throw new Error("Missing quote gesture box");
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await host.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await host.mouse.down();
   await host.mouse.move(box.x + box.width / 2 + 50, box.y + box.height / 2 + 25, { steps: 8 });
@@ -367,7 +362,7 @@ test("quote gesture moves attribution by the same logical delta", async ({ brows
   expect(afterAttribution.rect.x - beforeAttribution.rect.x).toBeCloseTo(delta.x, 10);
   expect(afterAttribution.rect.y - beforeAttribution.rect.y).toBeCloseTo(delta.y, 10);
 
-  const numericSave = waitForSave(host);
+  const numericSave = waitForSlideSaved(host);
   await host.locator(`[data-graphic-number-field='${afterQuote.id}.x']`).fill(String(afterQuote.rect.x + 25));
   await numericSave;
   const individuallyMoved = (await readDeck(host)).slides[1];
@@ -383,7 +378,7 @@ test("present allows visible text overflow on an unselected slide", async ({ bro
   await host.locator("[data-gesture-id^='title-']").dblclick();
   const text = host.locator("[data-graphic-text-input^='title-']");
   await expect(text).toBeFocused();
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await text.fill("W".repeat(200));
   await saved;
   await expect(host.getByText("All changes saved")).toBeVisible();
@@ -423,7 +418,7 @@ test("invalid numeric input stays local and recovers without an invalid save", a
   await expect(host.getByText(/Some graphic fields need attention/)).toBeVisible();
   await host.waitForTimeout(1200);
   expect(writes).toEqual([]);
-  const saved = waitForSave(host);
+  const saved = waitForSlideSaved(host);
   await x.fill("140");
   await saved;
   expect(writes).toHaveLength(1);
@@ -461,7 +456,7 @@ test("off-plan pointer, keyboard and numeric geometry agree across history and r
 
   const gesture = host.locator(`[data-gesture-id='${initial.id}']`);
   await gesture.click();
-  const keyboardSaved = waitForSave(host);
+  const keyboardSaved = waitForSlideSaved(host);
   await host.keyboard.down("Shift");
   for (let index = 0; index < 12; index += 1) await host.keyboard.down("ArrowLeft");
   for (let index = 0; index < 6; index += 1) await host.keyboard.down("ArrowUp");
@@ -480,21 +475,21 @@ test("off-plan pointer, keyboard and numeric geometry agree across history and r
   await host.mouse.move(start.x, start.y);
   await host.mouse.down();
   await host.mouse.move(start.x - 120 * plan.width / 1600, start.y - 60 * plan.height / 900, { steps: 8 });
-  const pointerSaved = waitForSave(host);
+  const pointerSaved = waitForSlideSaved(host);
   await host.mouse.up();
   await host.keyboard.up("Alt");
   await pointerSaved;
   expectRectClose(element((await readDeck(host)).slides[1], "title").rect, target);
 
-  let saved = waitForSave(host);
+  let saved = waitForSlideSaved(host);
   await host.keyboard.press("Control+z");
   await saved;
   expect(element((await readDeck(host)).slides[1], "title").rect).toEqual(origin);
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.keyboard.press("Control+Shift+z");
   await saved;
   expectRectClose(element((await readDeck(host)).slides[1], "title").rect, target);
-  saved = waitForSave(host);
+  saved = waitForSlideSaved(host);
   await host.keyboard.press("Control+z");
   await saved;
   await setNumericRect(host, initial.id, target);
