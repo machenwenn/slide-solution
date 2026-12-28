@@ -665,7 +665,7 @@ function DeckEditorInner({
                 <div
                   className={`${mobileView === "notes" ? "hidden" : "flex"} relative min-h-0 min-w-0 flex-1 flex-col min-[900px]:flex`}
                 >
-                  {selectedGraphic?.schemaVersion === 2 && (
+                  {selected?.contentReview && selectedGraphic?.schemaVersion === 2 && (
                     <div className="hidden min-[900px]:flex">
                       <GraphicObjectActions deckId={id} slide={stageSelected ?? selected} />
                     </div>
@@ -719,7 +719,9 @@ function DeckEditorInner({
                   </h2>
                 </div>
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
-                  <SlideDetails slide={selected} />
+                  {!(selected.data.type === "content" && selected.data.graphic !== undefined) && (
+                    <SlideDetails slide={selected} />
+                  )}
                   <SlideEditor key={selected.id} deckId={id} slide={selected} />
                 </div>
               </>
