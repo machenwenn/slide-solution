@@ -652,7 +652,10 @@ test("numeric fields, arrows, resize, and rotation never display movement guides
     saved = waitForSave(host);
     await host.mouse.move(rotationStart.x, rotationStart.y);
     await host.mouse.down();
-    await host.mouse.move(center.x + (rotationStart.x - center.x) * 0.8, center.y + (rotationStart.y - center.y) + 30, { steps: 5 });
+    // The horizontal offset keeps the drag off the center axis: a drag that
+    // stays exactly collinear with the center produces a zero angle delta,
+    // no rotation change and therefore no commit to wait for.
+    await host.mouse.move(center.x + (rotationStart.x - center.x) * 0.8 + 40, center.y + (rotationStart.y - center.y) + 30, { steps: 5 });
     await expect(host.locator("[data-movement-guide]")).toHaveCount(0);
     expect(writes).toHaveLength(3);
     await host.mouse.up();
