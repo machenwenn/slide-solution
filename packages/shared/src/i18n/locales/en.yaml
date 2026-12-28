@@ -84,6 +84,15 @@ editor.media_unavailable: This image is unavailable. The rest of the slide can s
 editor.media_launch_unavailable: A required image is unavailable. Import it again before presenting.
 editor.graphic_models: Graphic models
 editor.graphic_models_title: Choose a graphic model
+editor.content_layouts: Layouts
+editor.content_layouts_title: Choose a content layout
+editor.content_layouts_note: Empty-zone invitations are editing aids only and never appear in the presentation.
+editor.content_layout_title_content: Title and content
+editor.content_layout_title_subtitle: Title and subtitle
+editor.content_layout_blank: Blank
+editor.content_layout_text_image: Text and image
+editor.content_layout_quote: Quote
+editor.content_creation_activation_required: Activate content editing to create a slide.
 editor.graphic_preset_title: Title
 editor.graphic_preset_text_image: Text and image
 editor.graphic_preset_quote: Quote

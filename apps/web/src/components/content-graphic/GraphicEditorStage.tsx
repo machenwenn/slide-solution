@@ -5,10 +5,11 @@ import { createPortal } from "react-dom";
 import { contentGraphic, currentGraphicDocument, t } from "@slide-solution/shared";
 import { graphicRoleName, useGraphicEditor } from "@/lib/graphic-editor-context";
 import { useDeckDraft } from "@/lib/deck-draft-context";
-import { graphicElementText, patchGraphicRects } from "@/lib/graphic-editing";
+import { graphicElementText, patchGraphicRects, patchGraphicTextElement } from "@/lib/graphic-editing";
 import type { EditorSlide } from "@/components/slides/types";
 import { GraphicContentView } from "./GraphicContentView";
 import { GraphicGestureOverlay } from "./gestures/GraphicGestureOverlay";
+import { GraphicStageTextEditor } from "./GraphicStageTextEditor";
 import type { GestureHandle, GestureRectangles, GestureRotations, GestureViewport } from "./gestures/types";
 import { useGraphicCommit } from "./useGraphicCommit";
 
@@ -44,10 +45,14 @@ export function GraphicEditorStage({
   deckId,
   slide,
   workspaceRef,
+  focusTitle = false,
+  onFocusTitleHandled,
 }: {
   deckId: string;
   slide: EditorSlide;
   workspaceRef?: RefObject<HTMLDivElement | null>;
+  focusTitle?: boolean;
+  onFocusTitleHandled?: () => void;
 }) {
   const { stageData, commit } = useGraphicCommit(deckId, slide);
   const editor = useGraphicEditor();
@@ -64,6 +69,7 @@ export function GraphicEditorStage({
   const suspended = editor.suspended === true;
   const scopeId = `${deckId}:${slide.id}`;
   const selectionKey = editor.selectedElementIds.join("\u0000");
+  const handledFocusRef = useRef<string | null>(null);
 
   useEffect(() => {
     const latestGraphic = (): contentGraphic.GraphicContentDocument | null => {
@@ -115,6 +121,20 @@ export function GraphicEditorStage({
     setTemporaryRotations(null);
     setGeometry(null);
   }, [deckId, slide.id]);
+
+  useEffect(() => {
+    if (!focusTitle || !graphic || handledFocusRef.current === scopeId) return;
+    handledFocusRef.current = scopeId;
+    const desktop = window.matchMedia("(min-width: 900px) and (pointer: fine)").matches;
+    const titleId = desktop && graphic.schemaVersion === 2
+      ? graphic.readingOrder.find((id) => {
+          const element = graphic.elements[id];
+          return element?.kind === "text" && element.role === "title";
+        })
+      : undefined;
+    if (titleId) editor.editElement(titleId, { openProperties: false });
+    onFocusTitleHandled?.();
+  }, [editor, focusTitle, graphic, onFocusTitleHandled, scopeId]);
 
   useEffect(() => {
     // While a layer above the editor owns input, no hit target may stay
@@ -285,7 +305,11 @@ export function GraphicEditorStage({
   const selectedElement = editor.selectedElementIds.length === 1 && editor.primaryElementId
     ? graphic.elements[editor.primaryElementId]
     : undefined;
-  const emptyPlaceholder = geometry && selectedElement && (
+  const editingElement = editor.editingElementId ? graphic.elements[editor.editingElementId] : undefined;
+  const editingTextElement = graphic.schemaVersion === 2 && editingElement?.kind === "text"
+    ? editingElement
+    : null;
+  const emptyPlaceholder = geometry && selectedElement && editor.editingElementId !== selectedElement.id && (
     selectedElement.kind === "text"
       ? graphicElementText(selectedElement).trim().length === 0
       : selectedElement.assetId === null
@@ -327,6 +351,29 @@ export function GraphicEditorStage({
         pointerEvents: "none",
       }}
     >
+      {editingTextElement ? (
+        <GraphicStageTextEditor
+          key={editingTextElement.id}
+          element={editingTextElement}
+          rect={temporaryRects?.[editingTextElement.id] ?? editingTextElement.rect}
+          rotation={temporaryRotations?.[editingTextElement.id] ?? (
+            "rotation" in editingTextElement && typeof editingTextElement.rotation === "number"
+              ? editingTextElement.rotation
+              : 0
+          )}
+          viewport={geometry.viewport}
+          background={graphic.background}
+          label={roleName(editingTextElement.id)}
+          onChange={(text) => {
+            commit(
+              patchGraphicTextElement(graphic, editingTextElement.id, { text }),
+              [`graphic:${editingTextElement.id}:text`],
+              false,
+            );
+          }}
+          onClose={() => editor.editElement(null)}
+        />
+      ) : null}
       {emptyPlaceholder}
       <GraphicGestureOverlay
         items={items}
@@ -357,7 +404,9 @@ export function GraphicEditorStage({
         }}
         onEditRequest={(elementId) => {
           if (graphic.elements[elementId]?.kind === "image") editor.openImagePicker(elementId);
-          else editor.editElement(elementId);
+          else editor.editElement(elementId, {
+            openProperties: graphic.schemaVersion !== 2,
+          });
         }}
         onCommit={(gesture) => {
           setTemporaryRects(null);

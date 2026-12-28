@@ -11,7 +11,7 @@ import {
   type SlideTypeName,
 } from "@slide-solution/shared";
 import { Button, useLocale } from "@slide-solution/ui";
-import { GraphicPresetPicker } from "@/components/content-graphic/GraphicPresetPicker";
+import { ContentLayoutPicker } from "@/components/content-graphic/ContentLayoutPicker";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import type { AddSlideInput } from "./editor-types";
 
@@ -35,8 +35,8 @@ export function AddSlideModal({
   dialogRef,
   addSlide,
   id,
-  graphicWritesEnabled,
   graphicV2WritesEnabled,
+  onContentCreated,
 }: {
   open: boolean;
   onClose: () => void;
@@ -48,8 +48,8 @@ export function AddSlideModal({
     mutate: (v: AddSlideInput, opts?: { onSuccess?: (created: { id: string }) => void }) => void;
   };
   id: string;
-  graphicWritesEnabled: boolean;
   graphicV2WritesEnabled: boolean;
+  onContentCreated?: (slideId: string) => void;
 }) {
   useLocale();
   const [graphicPickerOpen, setGraphicPickerOpen] = useState(false);
@@ -67,11 +67,11 @@ export function AddSlideModal({
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-modal="true"
-        aria-label={graphicPickerOpen ? t("editor.graphic_models_title") : t("editor.slide_types")}
+        aria-label={graphicPickerOpen ? t("editor.content_layouts_title") : t("editor.slide_types")}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-line px-6 py-4">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
-            {graphicPickerOpen ? t("editor.graphic_models") : t("editor.slide_types")}
+            {graphicPickerOpen ? t("editor.content_layouts") : t("editor.slide_types")}
           </h2>
           <button
             type="button"
@@ -100,14 +100,12 @@ export function AddSlideModal({
             </p>
           )}
           {graphicPickerOpen ? (
-            <GraphicPresetPicker
-              mode="create"
-              disabled={!graphicWritesEnabled}
+            <ContentLayoutPicker
+              disabled={!graphicV2WritesEnabled}
               pending={addSlide.isPending}
-              version2WritesEnabled={graphicV2WritesEnabled}
               onBack={() => setGraphicPickerOpen(false)}
-              onSelect={(_preset, data, imageId) => {
-                addSlide.mutate({ id, type: "content", data, imageId });
+              onSelect={(contentLayout) => {
+                addSlide.mutate({ id, type: "content", contentLayout });
               }}
             />
           ) : (
@@ -125,8 +123,17 @@ export function AddSlideModal({
                           data-slide-type={st}
                           aria-label={t("editor.add_slide", { type: slideTypeName(st) })}
                           aria-describedby={`slide-type-desc-${st}`}
-                          disabled={addSlide.isPending}
-                          onClick={() => addSlide.mutate({ id, type: st })}
+                          disabled={addSlide.isPending || (st === "content" && !graphicV2WritesEnabled)}
+                          onClick={() => {
+                            if (st === "content") {
+                              addSlide.mutate(
+                                { id, type: st, contentLayout: "title-content" },
+                                { onSuccess: (created) => onContentCreated?.(created.id) },
+                              );
+                            } else {
+                              addSlide.mutate({ id, type: st });
+                            }
+                          }}
                           className="flex w-full flex-col gap-1 rounded-card border border-line bg-surface px-4 py-3 text-left transition-colors duration-fast hover:border-primary hover:bg-primary-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
                         >
                           <span className="flex items-center gap-2">
@@ -142,10 +149,11 @@ export function AddSlideModal({
                             type="button"
                             variant="outline"
                             data-graphic-models
-                            disabled={addSlide.isPending}
+                            data-content-layouts
+                            disabled={addSlide.isPending || !graphicV2WritesEnabled}
                             onClick={() => setGraphicPickerOpen(true)}
                           >
-                            {t("editor.graphic_models")}
+                            {t("editor.content_layouts")}
                           </Button>
                         )}
                       </li>

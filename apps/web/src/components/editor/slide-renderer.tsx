@@ -13,14 +13,26 @@ export function StageProjection({
   slide,
   position,
   workspaceRef,
+  focusTitle = false,
+  onFocusTitleHandled,
 }: {
   deckId: string;
   slide: DeckSlide;
   position: number;
   workspaceRef?: RefObject<HTMLDivElement | null>;
+  focusTitle?: boolean;
+  onFocusTitleHandled?: () => void;
 }) {
   if (slide.data.type === "content" && slide.data.graphic !== undefined) {
-    return <GraphicEditorStage deckId={deckId} slide={slide} workspaceRef={workspaceRef} />;
+    return (
+      <GraphicEditorStage
+        deckId={deckId}
+        slide={slide}
+        workspaceRef={workspaceRef}
+        focusTitle={focusTitle}
+        onFocusTitleHandled={onFocusTitleHandled}
+      />
+    );
   }
   const components = getSlideComponents(slide.type);
   if (!components) return null;

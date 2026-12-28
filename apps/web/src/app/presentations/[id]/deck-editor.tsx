@@ -92,6 +92,7 @@ function DeckEditorInner({
   const { store, snapshot, history } = useDeckDraft();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [contentFocusSlideId, setContentFocusSlideId] = useState<string | null>(null);
   const [showExitDialog, setShowExitDialog] = useState(false);
   // Responsive workspace: one active view below 900px, slides
   // drawer between 900 and 1199px, three columns from 1200px up.
@@ -663,6 +664,8 @@ function DeckEditorInner({
                       slide={selected}
                       position={slides.findIndex((s) => s.id === selected.id) + 1}
                       workspaceRef={stageWorkspaceRef}
+                      focusTitle={contentFocusSlideId === selected.id}
+                      onFocusTitleHandled={() => setContentFocusSlideId(null)}
                     />
                   </SlideStage>
                   {selectedGraphicElementId && (
@@ -787,8 +790,8 @@ function DeckEditorInner({
           dialogRef={addModalRef}
           addSlide={addSlide}
           id={id}
-          graphicWritesEnabled={serverDeck.graphicWritesEnabled}
           graphicV2WritesEnabled={serverDeck.graphicV2WritesEnabled}
+          onContentCreated={setContentFocusSlideId}
         />
       )}
       {showExitDialog && (

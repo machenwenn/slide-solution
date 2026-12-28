@@ -30,7 +30,7 @@ export interface GraphicEditorContextValue {
   readonly setMagnetismEnabled: (enabled: boolean) => void;
   readonly selectElement: (id: string | null, options?: { readonly additive?: boolean }) => void;
   readonly selectElements: (ids: readonly string[], primaryId?: string | null) => void;
-  readonly editElement: (id: string | null) => void;
+  readonly editElement: (id: string | null, options?: { readonly openProperties?: boolean }) => void;
   readonly setMultiSelectMode: (enabled: boolean) => void;
   readonly escapeSelection: () => void;
   readonly selectAllElements: () => void;
