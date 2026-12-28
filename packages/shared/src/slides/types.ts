@@ -1,5 +1,7 @@
 import type { z } from "zod";
 import type { SessionPhase } from "../session";
+import type { GraphicTextElement } from "../content-graphic/schema";
+import type { ContentCompositionLayout } from "./content-compositions";
 
 // Declarative slide-type contract. A slide type is fully described here:
 // schemas, pure aggregate, editor defaults and the behavioral flags the
@@ -24,6 +26,11 @@ export type AnswerPolicy =
  */
 export type SlideCategory = "quiz" | "content" | "interactive";
 
+export interface SlideDefaultDataOptions {
+  readonly createId?: (role: GraphicTextElement["role"] | "image") => string;
+  readonly contentLayout?: ContentCompositionLayout;
+}
+
 export interface SlideTypeDefinition<D = unknown, P = unknown, A = unknown> {
   type: string;
   category: SlideCategory;
@@ -34,7 +41,7 @@ export interface SlideTypeDefinition<D = unknown, P = unknown, A = unknown> {
   /** Pure server-side reducer over all submitted payloads. */
   aggregate(payloads: P[], data: D): A;
   /** Default authoring data when the host adds a slide of this type. */
-  defaultData(): D;
+  defaultData(options?: SlideDefaultDataOptions): D;
   answerPolicy: AnswerPolicy;
   /** Rebroadcast results on every answer while showing (live aggregates). */
   liveResults: boolean;

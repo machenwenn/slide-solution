@@ -19,6 +19,7 @@ import {
   GRAPHIC_JSON_NODES_MAX,
 } from "../input-limits";
 import type { SlideTypeDefinition } from "./types";
+import { createContentComposition } from "./content-compositions";
 
 const titleField = z.string().trim().max(GRAPHIC_TITLE_MAX_LENGTH).default("");
 
@@ -274,7 +275,10 @@ export const contentDefinition: SlideTypeDefinition<
   dataSchema: contentSlideDataObject,
   playerPayloadSchema: null,
   aggregate: () => aggregateContent(),
-  defaultData: () => ({ type: "content", title: "", body: "" }),
+  defaultData: (options = {}) => contentDataFromGraphic(createContentComposition(
+    options.contentLayout ?? "title-content",
+    { createId: options.createId },
+  )),
   answerPolicy: "none",
   liveResults: false,
   revealOnAdvance: false,
