@@ -3,7 +3,7 @@ import { spawnSync } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { PrismaClient } from "@prisma/client";
-import { contentDataFromGraphic, contentGraphic } from "@slide-solution/shared";
+import { contentDataFromGraphic, contentGraphic } from "../packages/shared/src/index.ts";
 import { listContentMigrationInventory } from "../apps/web/src/server/content-migration-inventory.ts";
 
 if (process.env.CONTENT_MIGRATION_DISPOSABLE !== "true") {

@@ -5,6 +5,7 @@ import test from "node:test";
 
 const root = resolve(import.meta.dirname, "..");
 const script = resolve(root, "scripts/migrate-content.mjs");
+const smokeScript = resolve(root, "scripts/smoke-content-migration.mjs");
 
 function runCli(args, applyEnabled = false) {
   return spawnSync(process.execPath, ["--import", "tsx", script, ...args], {
@@ -18,6 +19,18 @@ function runCli(args, applyEnabled = false) {
     },
   });
 }
+
+test("content migration smoke resolves monorepo imports before its disposable guard", () => {
+  const result = spawnSync(process.execPath, ["--import", "tsx", smokeScript], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 30_000,
+    env: { ...process.env, CONTENT_MIGRATION_DISPOSABLE: "false" },
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /requires an explicitly disposable database/);
+  assert.doesNotMatch(result.stderr, /ERR_MODULE_NOT_FOUND/);
+});
 
 test("content migration writer defaults to read-only and documents apply safeguards", () => {
   const result = runCli(["--help"]);
