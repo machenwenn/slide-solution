@@ -200,6 +200,16 @@ A future numeric graphic version above 2 is preserved for reading and receives a
 - `listMediaMetadataInventory` and `pnpm exec tsx scripts/inspect-media-inventory.mjs` provide a read-only metadata and reference-count inventory without reading files or exposing storage keys. Legacy incomplete rows are reported as-is, never assigned invented dimensions or mass-migrated; launch refuses them explicitly without a partial session.
 - [Performance references](performance.md) records the compact five-repetition 10/100/500-slide comparison for no media, repeated media, and distinct media. It separates client preparation, `sessions.create`, transaction, and Host navigation median/max results, and records one typing save and one pointer-movement save per deck. The no-media 500-slide variance is retained explicitly rather than claiming a universal improvement.
 
+### Read-only migration inventory
+
+`pnpm exec tsx scripts/inspect-content-migration.mjs [--dry-run]` reports the editable Content inventory without writing to PostgreSQL, reading media bytes, or accessing the VPS. Dry-run is the default and only accepted mode; write flags are refused. The JSON report always contains `mode: "dry-run"` and `writeAuthorized: false`.
+
+The report counts slides by `classic`, `v1`, `v2`, `future`, and `unknown` source format, current and convertible documents, review documents, exceptions, conflicts, singular aliases, readable element references, stored source relations, and frozen-session reference fields. A ready V1 counts as convertible only when its source and media checks are healthy and no premature source relations exist. Valid V2 documents count as current, never as conversions. Classic candidates, derived-field changes, unsupported or malformed documents, unavailable media, ownership mismatches, and relation discordance remain explicit exceptions or conflicts.
+
+`GO` means that this inventory found no exception or conflict, including the existing source/frozen concordance report; it does not authorize a migration. `NO-GO` exits with status 2. A second inventory with zero convertible documents can therefore be `GO` when only healthy current documents remain. Exceptions and conflicts contain only slide/deck identifiers, source format, and technical reasons. User text, notes, media IDs, element IDs, tokens, URLs, storage keys, and filesystem paths are never printed. The query selects no media `path` and reads no media bytes.
+
+Synthetic Vitest coverage exercises every classification and privacy boundary. The CI integration job also runs the CLI against an empty migrated PostgreSQL database. These proofs do not certify a production inventory or authorize a real migration. Re-run the report before any separately approved operation because concurrent edits can change the inventory; a future writer must still re-read versions and revalidate every row in its own transaction. Frozen `SessionSlide` rows and their relations remain read-only.
+
 ## Acceptance evidence
 
 Current contracts are documented here. [Acceptance coverage](acceptance.md) maps each capability to its reproducible checks, historical SHA/results, immutable reports, and explicit limits. [Performance references](performance.md) keeps compact bundle, editor, and media measurements; [Testing and evidence](testing.md) owns reproduction and artifact retention.
