@@ -79,6 +79,30 @@ interface NormalizedApplyOptions {
   readonly cursor: string | null;
 }
 
+const maxTransactionAttempts = 3;
+const retryableTransactionCodes = new Set(["P2034", "40001", "40P01"]);
+
+function transactionErrorCode(error: unknown): string | null {
+  if (typeof error !== "object" || error === null || !("code" in error)) return null;
+  return typeof error.code === "string" ? error.code : null;
+}
+
+export async function runContentMigrationTransaction<T>(
+  operation: () => Promise<T>,
+): Promise<T> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      const code = transactionErrorCode(error);
+      if (attempt >= maxTransactionAttempts ||
+        code === null || !retryableTransactionCodes.has(code)) {
+        throw error;
+      }
+    }
+  }
+}
+
 function normalizeOptions(options: ContentMigrationApplyOptions): NormalizedApplyOptions {
   const backupId = options.backupId.trim();
   const databaseConfirmation = options.databaseConfirmation.trim();
@@ -266,10 +290,10 @@ export async function applyContentMigration(
 
   if (inventory.decision === "GO") {
     while (batches < normalized.maxBatches) {
-      const outcome = await prisma.$transaction(
+      const outcome = await runContentMigrationTransaction(() => prisma.$transaction(
         (tx) => migrateBatch(tx, scanCursor, normalized.batchSize),
         { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-      );
+      ));
       batches += 1;
       scannedDocuments += outcome.scanned;
       migratedDocuments += outcome.migrated;
