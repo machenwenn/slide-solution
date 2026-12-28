@@ -369,29 +369,63 @@ function useFakeDatabase(initialSlides: SlideRow[], structureVersion = 0): FakeS
 }
 
 function graphicV1(assetId: string | null): ContentSlideData {
-  const preset = contentGraphic.createGraphicPreset("text-image", {
-    labels: { title: "Title", text: "Body", imageAlt: "Image" },
-    createId: (role) => role,
-  });
-  const image = preset.elements.image;
-  if (image?.kind !== "image") throw new Error("Missing image fixture");
-  return contentDataFromGraphic(contentGraphic.validateGraphic({
-    ...preset,
-    elements: { ...preset.elements, image: { ...image, assetId } },
-  }));
+  const v1Graphic = {
+    schemaVersion: 1 as const,
+    preset: "text-image" as const,
+    background: "#FFFFFF",
+    imageSide: "right" as const,
+    elements: {
+      title: {
+        id: "title",
+        kind: "text" as const,
+        role: "title" as const,
+        rect: { x: 80, y: 64, width: 1440, height: 128 },
+        paragraphs: [{ segments: [{ text: "Title", bold: false, italic: false }] }],
+        fontSize: 56,
+        color: "#282E3E",
+        align: "left" as const,
+        fontFamily: "dm-sans",
+        lineHeight: 1.2,
+      },
+      text: {
+        id: "text",
+        kind: "text" as const,
+        role: "text" as const,
+        rect: { x: 80, y: 232, width: 680, height: 600 },
+        paragraphs: [{ segments: [{ text: "Body", bold: false, italic: false }] }],
+        fontSize: 32,
+        color: "#282E3E",
+        align: "left" as const,
+        fontFamily: "dm-sans",
+        lineHeight: 1.2,
+      },
+      image: {
+        id: "image",
+        kind: "image" as const,
+        role: "image" as const,
+        rect: { x: 840, y: 232, width: 680, height: 600 },
+        assetId,
+        alt: "Image",
+        fit: "contain" as const,
+        focal: { x: 0.5, y: 0.5 },
+      },
+    },
+    elementOrder: ["title", "text", "image"],
+  };
+  return contentDataFromGraphic(v1Graphic as contentGraphic.GraphicContentV1);
 }
 
 function graphicV2Media(
   entries: readonly (readonly [string, string | null])[],
 ): ContentSlideData {
-  const base = contentGraphic.convertGraphicV1ToV2(contentGraphic.createGraphicPreset("title", {
+  const base = contentGraphic.createGraphicV2("title", {
     labels: { title: "Title", subtitle: "Body" },
     createId: (role) => role,
-  }));
-  const image = contentGraphic.convertGraphicV1ToV2(contentGraphic.createGraphicPreset("text-image", {
+  });
+  const image = contentGraphic.createGraphicV2("text-image", {
     labels: { imageAlt: "Image" },
     createId: (role) => role,
-  })).elements.image;
+  }).elements.image;
   if (image?.kind !== "image") throw new Error("Missing V2 image fixture");
   const elements: contentGraphic.GraphicContentV2["elements"] = { ...base.elements };
   const elementOrder = [...base.elementOrder];

@@ -6,7 +6,7 @@ import {
   type GraphicContentV2,
   type GraphicContentV2Element,
 } from "./document-v2";
-import { paragraphsFromText } from "./presets";
+import { paragraphsFromText } from "./schema";
 import {
   GRAPHIC_SURFACE_HEIGHT,
   GRAPHIC_SURFACE_WIDTH,

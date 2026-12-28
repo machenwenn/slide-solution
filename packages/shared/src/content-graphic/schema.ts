@@ -212,6 +212,12 @@ export type GraphicElement = z.infer<typeof graphicElementSchema>;
 export type GraphicContentV1 = z.infer<typeof graphicContentV1Schema>;
 export type GraphicPreset = GraphicContentV1["preset"];
 
+export function paragraphsFromText(text: string): GraphicParagraph[] {
+  return text.split("\n").map((line) => ({
+    segments: line ? [{ text: line, bold: false, italic: false }] : [],
+  }));
+}
+
 export type GraphicValidationErrorCode = "INVALID_GRAPHIC" | "UNSUPPORTED_SCHEMA_VERSION";
 
 export class GraphicValidationError extends Error {

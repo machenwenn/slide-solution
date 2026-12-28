@@ -12,7 +12,7 @@ import {
 } from "./graphic-editing";
 
 function preset(kind: "title" | "text-image" | "quote") {
-  return contentGraphic.createGraphicPreset(kind, {
+  return contentGraphic.createGraphicV2(kind, {
     labels: {
       title: "Title",
       subtitle: "Subtitle",
@@ -80,7 +80,7 @@ describe("graphic editing transformations", () => {
       align: "right",
       paragraphs: [{ segments: [{ text: "Title", bold: true, italic: true }] }],
     });
-    expect(() => contentGraphic.validateGraphic(next)).not.toThrow();
+    expect(() => contentGraphic.validateGraphicDocument(next)).not.toThrow();
   });
 
   it("patches rectangles without changing stable element identities", () => {
@@ -112,17 +112,8 @@ describe("graphic editing transformations", () => {
     expect(next.elements.attribution?.rect.width).toBe(attribution.rect.width);
   });
 
-  it("inverts text and image columns as one validated document transformation", () => {
-    const graphic = preset("text-image");
-    const next = contentGraphic.invertTextImageColumns(graphic);
-    expect(next.imageSide).toBe("left");
-    expect(next.elements.image?.rect.x).toBe(contentGraphic.GRAPHIC_COLUMN_LAYOUT.leftX);
-    expect(next.elements.text?.rect.x).toBe(contentGraphic.GRAPHIC_COLUMN_LAYOUT.rightX);
-    expect(next.elementOrder).toEqual(graphic.elementOrder);
-  });
-
   it("preserves version 2 rotation and independent orders during structured edits", () => {
-    const graphic = contentGraphic.convertGraphicV1ToV2(preset("text-image"));
+    const graphic = preset("text-image");
     const title = graphic.elements.title;
     if (title?.kind !== "text") throw new Error("Missing title");
     const rotated = {

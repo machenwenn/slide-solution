@@ -53,7 +53,7 @@ async function waitForDeck(page, count) {
 }
 
 function graphicData(index, assetId) {
-  const graphic = contentGraphic.createGraphicPreset("text-image", {
+  const graphic = contentGraphic.createGraphicV2("text-image", {
     labels: {
       title: `Graphic ${index + 1}`,
       subtitle: `Graphic body ${index + 1} é和 😀`,
@@ -66,9 +66,7 @@ function graphicData(index, assetId) {
     id,
     element.kind === "image" ? { ...element, assetId } : element,
   ]));
-  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(
-    contentGraphic.validateGraphic({ ...graphic, elements }),
-  ));
+  return contentDataFromGraphic(contentGraphic.graphicContentV2Schema.parse({ ...graphic, elements }));
 }
 
 async function createMedia(ownerId, count, bytes) {

@@ -94,15 +94,13 @@ sudo journalctl -u slide-solution -f
 
 ## 2b. Content and media capabilities
 
-`CONTENT_WRITES_ENABLED=true` enables canonical Content text and layout writes. It defaults to false, and retired write variables are not aliases: configure the new variable before deploying this artifact, otherwise the service remains explicitly read-only. Text, layouts, and empty image zones remain usable without media activation while every media reference is null.
+Content slides always use the canonical GraphicContentV2 format. Content text and layout writes are always enabled — there is no Content feature flag. Classic and Graphic V1 authoring is retired; the one-time Prisma cutover migration (`20261228200000_content_canonical_v2_cutover`) converts pre-V2 development data during `prisma migrate deploy`.
 
-Media writes are a distinct capability. Media imports, ready-V1 first normalization, historical V1 restoration, and mutations of documents containing non-null media references additionally require `MEDIA_API_ENABLED=true`, `MEDIA_STORAGE_PERSISTENT=true`, an absolute private `MEDIA_STORAGE_DIR`, and every ownership, migration, storage, and concordance control in `media-storage.md`. Active classic and V1 authoring is retired. Content read-only always overrides media availability.
+Media writes are a distinct capability. Media imports and mutations of documents containing non-null media references require `MEDIA_API_ENABLED=true`, `MEDIA_STORAGE_PERSISTENT=true`, an absolute private `MEDIA_STORAGE_DIR`, and every ownership, storage, and concordance control in `media-storage.md`. Text, layouts, and empty image zones remain usable without media activation while every media reference is null.
 
-Activation is operations-owned and requires verification of the real VM configuration; CI activation is not evidence for the VPS. Back up the service environment, set `CONTENT_WRITES_ENABLED=true` before restarting the new artifact, then verify the reported Content capability and a text-only write with media intentionally unavailable. Activate media separately only after its persistent volume and migrations have been proved.
+Media activation is operations-owned and requires verification of the real VM configuration; CI activation is not evidence for the VPS. Back up the service environment, verify the reported media capability, then activate media only after its persistent volume and migrations have been proved.
 
-The offline Content migration writer is independent of `CONTENT_WRITES_ENABLED` and remains refused unless `CONTENT_MIGRATION_APPLY_ENABLED=true` is combined with the CLI apply flag, a backup attestation, and an exact database-name confirmation. These controls do not replace separate operations approval or a tested coordinated database-plus-files restore. CI proves only synthetic behavior in a disposable database, never the VPS backup or configuration. See [Content graphic integration](content-graphic-integration.md#bounded-migration-execution) for batch, resume, conflict, and rollback contracts before any authorized execution.
-
-For application rollback, first disable Content writes with the new artifact and restart it in read-only mode. Before starting a previous artifact, apply that artifact's own documented read-only environment; never roll back to an instance whose legacy write controls remain active. Retain additive migrations, media relations, frozen sessions, and current readers. Do not strip graphic data or restore a parser that discards unknown fields.
+For application rollback, retain additive migrations, media relations, frozen sessions, and current readers. Do not strip graphic data or restore a parser that discards unknown fields. The pre-V2 cutover is a forward-only migration: rolling back the application does not roll back the data format.
 
 ## 3. nginx + TLS
 

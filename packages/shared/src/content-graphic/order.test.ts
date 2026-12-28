@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   canReorderGraphicElements,
   createEmptyGraphicV2,
-  createGraphicPreset,
+  createGraphicV2,
   graphicHitTestOrder,
   graphicPaintOrder,
   insertGraphicText,
@@ -15,8 +15,8 @@ import {
 const order = ["A", "B", "C", "D", "E"];
 
 describe("graphic paint order", () => {
-  it("paints images before text and hit-tests in reverse without reordering families", () => {
-    const graphic = createGraphicPreset("text-image", {
+  it("uses elementOrder as paint authority and hit-tests in reverse", () => {
+    const graphic = createGraphicV2("text-image", {
       labels: {
         title: "Title",
         subtitle: "Subtitle",
@@ -27,10 +27,10 @@ describe("graphic paint order", () => {
       },
       createId: (role) => role,
     });
-    graphic.elementOrder = ["title", "image", "text"];
+    const ordered = { ...graphic, elementOrder: ["title", "image", "text"] };
 
-    expect(graphicPaintOrder(graphic)).toEqual(["image", "title", "text"]);
-    expect(graphicHitTestOrder(graphic)).toEqual(["text", "title", "image"]);
+    expect(graphicPaintOrder(ordered)).toEqual(["title", "image", "text"]);
+    expect(graphicHitTestOrder(ordered)).toEqual(["text", "image", "title"]);
   });
 
   it("partitions stable selections at the front and back", () => {

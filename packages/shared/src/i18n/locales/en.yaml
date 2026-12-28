@@ -81,6 +81,7 @@ editor.content_editor_loading: Loading content editor…
 editor.content_editor_load_error: The content editor could not be loaded. Your draft is unchanged.
 editor.media_unavailable: This image is unavailable. The rest of the slide can still be presented.
 editor.media_launch_unavailable: A required image is unavailable. Import it again before presenting.
+editor.media_writes_unavailable: Media storage is unavailable. Image import and editing are disabled.
 editor.content_layouts: Layouts
 editor.content_layouts_title: Choose a content layout
 editor.content_layouts_note: Empty-zone invitations are editing aids only and never appear in the presentation.
@@ -89,13 +90,6 @@ editor.content_layout_title_subtitle: Title and subtitle
 editor.content_layout_blank: Blank
 editor.content_layout_text_image: Text and image
 editor.content_layout_quote: Quote
-editor.content_creation_activation_required: Activate content editing to create a slide.
-editor.content_review_surface_layout: This classic layout is open as a canonical candidate for review. Visual equivalence is not proven, so automatic normalization is disabled.
-editor.content_review_image_layout: This classic image has no proven canonical geometry. The original is preserved and automatic normalization is disabled.
-editor.content_review_conversion_failed: This content cannot be converted without losing information. The original is preserved and automatic normalization is disabled.
-editor.content_review_derived_fields: Canonical normalization would change the derived title or body. Review the candidate before any automatic write; the original is preserved.
-editor.content_editing_activation_required: Activate content editing to modify this content.
-editor.content_media_activation_required: Activate content editing and persistent media storage to import or modify images.
 editor.content_empty_title: Click to add a title
 editor.content_empty_subtitle: Click to add a subtitle
 editor.content_empty_text: Click to add content

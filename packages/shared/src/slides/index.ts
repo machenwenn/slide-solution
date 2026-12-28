@@ -199,7 +199,6 @@ export type {
   ContentAggregate,
 } from "./content";
 export * from "./reading";
-export * from "./content-reading";
 export * from "./poll";
 export * from "./wordcloud";
 export * from "./opentext";

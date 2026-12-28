@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { convertGraphicV1ToV2 } from "../content-graphic/conversion";
-import { createGraphicPreset } from "../content-graphic/presets";
-import { validateGraphic } from "../content-graphic/schema";
+import { createGraphicV2 } from "../content-graphic/factory";
+import { graphicContentV2Schema } from "../content-graphic/document-v2";
 import { slideDocumentV1Schema } from "../document-v1";
 import { parseSlideData } from "./index";
 import {
@@ -12,7 +11,7 @@ import {
 } from "./content";
 
 function preset(kind: "title" | "text-image" | "quote") {
-  return createGraphicPreset(kind, {
+  return createGraphicV2(kind, {
     labels: {
       title: "Title",
       subtitle: "Subtitle",
@@ -36,7 +35,7 @@ describe("content graphic integration", () => {
     const data = contentDataFromGraphic(preset("text-image"));
     const parsed = parseSlideData(data);
     expect(parsed).toEqual(data);
-    expect(parsed.type === "content" && parsed.graphic?.schemaVersion).toBe(1);
+    expect(parsed.type === "content" && parsed.graphic?.schemaVersion).toBe(2);
     expect(JSON.parse(JSON.stringify(parsed))).toEqual(parsed);
   });
 
@@ -50,7 +49,7 @@ describe("content graphic integration", () => {
     const graphic = preset("quote");
     const attribution = graphic.elements.attribution;
     if (attribution?.kind !== "text") throw new Error("Missing attribution");
-    const longGraphic = validateGraphic({
+    const longGraphic = graphicContentV2Schema.parse({
       ...graphic,
       elements: {
         ...graphic.elements,
@@ -73,49 +72,42 @@ describe("content graphic integration", () => {
     expect(parsed.type === "content" && parsed.graphic?.schemaVersion).toBe(3);
   });
 
-  it("enforces graphic and Slide image identity while preserving legacy images", () => {
+  it("enforces graphic and Slide image identity for V2", () => {
     const initial = preset("text-image");
     const image = initial.elements.image;
     if (image?.kind !== "image") throw new Error("Missing image");
-    const graphic = validateGraphic({
+    const graphic = graphicContentV2Schema.parse({
       ...initial,
       elements: { ...initial.elements, image: { ...image, assetId: "media-1" } },
     });
     const data = contentDataFromGraphic(graphic);
-    expect(contentMediaConcordanceError(data, "media-1")).toBeNull();
-    expect(contentMediaConcordanceError(data, "media-2")).toMatch(/does not match/);
+    expect(contentMediaConcordanceError(data, null)).toBeNull();
+    expect(contentMediaConcordanceError(data, "media-1")).toMatch(/requires Slide.imageId to be null/);
+    expect(slideDocumentV1Schema.safeParse({
+      id: "slide",
+      data,
+      timerSeconds: 30,
+      speakerNotes: null,
+      imageId: null,
+    }).success).toBe(true);
     expect(slideDocumentV1Schema.safeParse({
       id: "slide",
       data,
       timerSeconds: 30,
       speakerNotes: null,
       imageId: "media-1",
-    }).success).toBe(true);
-    expect(slideDocumentV1Schema.safeParse({
-      id: "slide",
-      data,
-      timerSeconds: 30,
-      speakerNotes: null,
-      imageId: "media-2",
     }).success).toBe(false);
-    expect(slideDocumentV1Schema.safeParse({
-      id: "legacy",
-      data: { type: "content", title: "Old", body: "Legacy" },
-      timerSeconds: 30,
-      speakerNotes: null,
-      imageId: "legacy-media",
-    }).success).toBe(true);
   });
 
   it("launches V2 only with null singular aliases and preserves relational media in the document", () => {
     const initial = preset("text-image");
     const image = initial.elements.image;
     if (image?.kind !== "image") throw new Error("Missing image");
-    const v1 = validateGraphic({
+    const graphic = graphicContentV2Schema.parse({
       ...initial,
       elements: { ...initial.elements, image: { ...image, assetId: "media-1" } },
     });
-    const data = contentDataFromGraphic(convertGraphicV1ToV2(v1));
+    const data = contentDataFromGraphic(graphic);
     expect(data.graphic).toMatchObject({
       schemaVersion: 2,
       elements: { image: { assetId: "media-1" } },
@@ -133,28 +125,27 @@ describe("content graphic integration", () => {
     }).success).toBe(true);
   });
 
-  it("allows an empty launch image but rejects a media identity mismatch", () => {
+  it("allows an empty launch image but rejects a non-null singular alias for V2", () => {
     const empty = contentDataFromGraphic(preset("text-image"));
     expect(contentLaunchError(empty, null)).toBeNull();
-    const emptyImage = preset("text-image");
-    const image = emptyImage.elements.image;
+    expect(contentLaunchError(empty, "media-1")).toBe("media-mismatch");
+    const withImage = preset("text-image");
+    const image = withImage.elements.image;
     if (image?.kind !== "image") throw new Error("Missing image preset");
-    const withImage = contentDataFromGraphic(validateGraphic({
-      ...emptyImage,
+    const withAsset = contentDataFromGraphic(graphicContentV2Schema.parse({
+      ...withImage,
       elements: {
-        ...emptyImage.elements,
+        ...withImage.elements,
         image: { ...image, assetId: "media-1" },
       },
     }));
-    expect(contentLaunchError(withImage, null)).toBe("media-mismatch");
-    expect(contentLaunchError(withImage, "media-2")).toBe("media-mismatch");
-    expect(contentLaunchError(withImage, "media-1")).toBeNull();
-    expect(contentLaunchError({ type: "content", title: "Old", body: "Legacy" }, "legacy-media")).toBeNull();
+    expect(contentLaunchError(withAsset, null)).toBeNull();
+    expect(contentLaunchError(withAsset, "media-1")).toBe("media-mismatch");
   });
 
   it("keeps empty and whitespace text canonical and launchable for every preset", () => {
     for (const kind of ["title", "text-image", "quote"] as const) {
-      const empty = createGraphicPreset(kind, { labels: {}, createId: (role) => role });
+      const empty = createGraphicV2(kind, { labels: {}, createId: (role) => role });
       const data = contentDataFromGraphic(empty);
       expect(parseSlideData(data)).toEqual(data);
       expect(contentLaunchError(data, null)).toBeNull();
@@ -162,7 +153,7 @@ describe("content graphic integration", () => {
         if (element.kind === "text") expect(element.paragraphs).toEqual([{ segments: [] }]);
       }
 
-      const whitespace = createGraphicPreset(kind, {
+      const whitespace = createGraphicV2(kind, {
         labels: { title: " ", subtitle: " ", text: " ", quote: " ", attribution: " " },
         createId: (role) => role,
       });

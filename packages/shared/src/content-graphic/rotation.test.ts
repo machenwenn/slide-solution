@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   createEmptyGraphicV2,
-  createGraphicPreset,
   graphicLocalCoordinates,
   graphicPointFromLocalCoordinates,
   graphicPointInRotatedRect,
@@ -35,7 +34,7 @@ describe("graphic rotation documents", () => {
     expect(() => normalizeGraphicRotation(Number.POSITIVE_INFINITY)).toThrow(RangeError);
   });
 
-  it("patches only V2 rotations and returns identity for no-ops and V1", () => {
+  it("patches only V2 rotations and returns identity for no-ops", () => {
     const graphic = fixture();
     const readingOrder = graphic.readingOrder;
     const elementOrder = graphic.elementOrder;
@@ -46,11 +45,6 @@ describe("graphic rotation documents", () => {
     expect(next.readingOrder).toBe(readingOrder);
     expect(next.elementOrder).toBe(elementOrder);
     expect(patchGraphicRotations(next, { text: 270, image: 0 })).toBe(next);
-    const v1 = createGraphicPreset("title", {
-      labels: { title: "Title" },
-      createId: (role) => role,
-    });
-    expect(patchGraphicRotations(v1, { title: 45 })).toBe(v1);
   });
 });
 

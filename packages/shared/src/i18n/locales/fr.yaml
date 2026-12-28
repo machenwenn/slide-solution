@@ -80,6 +80,7 @@ editor.content_editor_loading: Chargement de l’éditeur de contenu…
 editor.content_editor_load_error: Impossible de charger l’éditeur de contenu. Votre brouillon est inchangé.
 editor.media_unavailable: Cette image est indisponible. Le reste de la diapositive peut encore être présenté.
 editor.media_launch_unavailable: Une image requise est indisponible. Importez-la à nouveau avant de présenter.
+editor.media_writes_unavailable: "Le stockage média est indisponible. L'import et la modification d'images sont désactivés."
 editor.content_layouts: Dispositions
 editor.content_layouts_title: Choisissez une disposition de contenu
 editor.content_layouts_note: Les invitations des zones vides sont des aides à l’édition et n’apparaissent jamais dans la présentation.
@@ -88,13 +89,6 @@ editor.content_layout_title_subtitle: Titre et sous-titre
 editor.content_layout_blank: Vierge
 editor.content_layout_text_image: Texte et image
 editor.content_layout_quote: Citation
-editor.content_creation_activation_required: Activez l’édition du contenu pour créer une diapositive.
-editor.content_review_surface_layout: "Cette mise en page classique est ouverte comme candidat canonique à vérifier. Son équivalence visuelle n’est pas prouvée : la normalisation automatique est désactivée."
-editor.content_review_image_layout: "Cette image classique n’a pas de géométrie canonique prouvée. L’original est préservé et la normalisation automatique est désactivée."
-editor.content_review_conversion_failed: "Ce contenu ne peut pas être converti sans perte d’information. L’original est préservé et la normalisation automatique est désactivée."
-editor.content_review_derived_fields: "La normalisation canonique modifierait le titre ou le corps dérivé. Vérifiez le candidat avant toute écriture automatique ; l’original est préservé."
-editor.content_editing_activation_required: Activez l’édition du contenu pour modifier ce contenu.
-editor.content_media_activation_required: Activez l’édition du contenu et le stockage média persistant pour importer ou modifier des images.
 editor.content_empty_title: Cliquez pour ajouter un titre
 editor.content_empty_subtitle: Cliquez pour ajouter un sous-titre
 editor.content_empty_text: Cliquez pour ajouter du contenu

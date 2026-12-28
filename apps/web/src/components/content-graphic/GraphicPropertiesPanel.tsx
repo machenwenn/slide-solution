@@ -385,7 +385,7 @@ export function GraphicPropertiesPanel({
   const selectionListVisible = editor.multiSelectMode || selectedIds.length > 1;
   const disabled = !editor.writesEnabled;
   const disabledMessage = !editor.mediaWritesEnabled
-    ? t("editor.content_media_activation_required")
+    ? t("editor.media_writes_unavailable")
     : null;
   if (data.graphic !== undefined && !graphic) {
     return <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_unsupported")}</p>;

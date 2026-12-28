@@ -5,19 +5,11 @@ import { slideTileKind, tileShowsTypeName } from "./slide-tile-kind";
 const classicContent: SlideData = { type: "content", title: "Title", body: "Body" };
 
 function graphicContent(): SlideData {
-  const graphic = contentGraphic.createGraphicPreset("title", {
+  const graphic = contentGraphic.createGraphicV2("title", {
     labels: { title: "T", subtitle: "S" },
     createId: (role) => role,
   });
-  return { type: "content", title: "T", body: "S", graphic };
-}
-
-function graphicV2Content(): SlideData {
-  const graphic = contentGraphic.createGraphicPreset("title", {
-    labels: { title: "T", subtitle: "S" },
-    createId: (role) => role,
-  });
-  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(graphic));
+  return contentDataFromGraphic(graphic);
 }
 
 describe("slideTileKind", () => {
@@ -36,7 +28,6 @@ describe("slideTileKind", () => {
   it("distinguishes classic, graphic and unsupported content", () => {
     expect(slideTileKind("content", classicContent)).toBe("classic-content");
     expect(slideTileKind("content", graphicContent())).toBe("graphic-content");
-    expect(slideTileKind("content", graphicV2Content())).toBe("graphic-content");
     const unsupported = {
       type: "content",
       title: "",

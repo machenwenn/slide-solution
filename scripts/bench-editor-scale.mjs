@@ -42,14 +42,14 @@ function slideData(index) {
       prompt: `Body ${index + 1} é和 😀`,
     };
   }
-  const historical = contentGraphic.createGraphicPreset("title", {
+  const graphic = contentGraphic.createGraphicV2("title", {
     labels: {
       title: `Graphic ${index + 1}`,
       subtitle: `Graphic body ${index + 1} é和 😀`,
     },
     createId: (role) => `${role}-scale-${index}`,
   });
-  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(historical));
+  return contentDataFromGraphic(graphic);
 }
 
 try {

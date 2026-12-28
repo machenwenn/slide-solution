@@ -66,11 +66,11 @@ async function register(email) {
 }
 
 function canonicalContent(title, body) {
-  const historical = contentGraphic.createGraphicPreset("title", {
+  const graphic = contentGraphic.createGraphicV2("title", {
     labels: { title, subtitle: body },
     createId: (role) => `${role}-${randomUUID()}`,
   });
-  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(historical));
+  return contentDataFromGraphic(graphic);
 }
 
 async function main() {
@@ -640,19 +640,18 @@ async function main() {
     data: { path: "/tmp/foreign.png", mime: "image/png", size: 1, ownerDeckId: otherDeck.data?.id },
   });
   const countBeforeForeign = g.data.slides.length;
-  const foreignPreset = contentGraphic.createGraphicPreset("text-image", {
+  const foreignGraphic = contentGraphic.createGraphicV2("text-image", {
     labels: { title: "Foreign", text: "Foreign", imageAlt: "Foreign image" },
     createId: (role) => `${role}-${randomUUID()}`,
   });
-  const foreignImageEntry = Object.entries(foreignPreset.elements)
+  const foreignImageEntry = Object.entries(foreignGraphic.elements)
     .find(([, el]) => el.kind === "image");
   if (!foreignImageEntry) throw new Error("Missing image element");
   const [foreignImageKey, foreignImage] = foreignImageEntry;
-  const foreignV1 = contentGraphic.validateGraphic({
-    ...foreignPreset,
-    elements: { ...foreignPreset.elements, [foreignImageKey]: { ...foreignImage, assetId: foreignMedia.id } },
-  });
-  const foreignData = contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(foreignV1));
+  const foreignData = contentDataFromGraphic(contentGraphic.graphicContentV2Schema.parse({
+    ...foreignGraphic,
+    elements: { ...foreignGraphic.elements, [foreignImageKey]: { ...foreignImage, assetId: foreignMedia.id } },
+  }));
   const foreignRestore = await trpc("decks.restoreSlides", {
     deckId,
     structureVersion: svGroup,

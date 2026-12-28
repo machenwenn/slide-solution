@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   contentDataFromGraphic,
   contentGraphic,
-  currentGraphic,
   currentGraphicDocument,
   type ContentSlideData,
   type SlideData,
@@ -12,7 +11,7 @@ import { CommandHistory, createStoreApplier } from "./editor-commands";
 import { patchGraphicTextElement } from "./graphic-editing";
 import { removeGraphicImage } from "./graphic-import";
 
-const initial = contentGraphic.createGraphicPreset("text-image", {
+const initial = contentGraphic.createGraphicV2("text-image", {
   labels: { title: "Title", text: "Body" },
   createId: (role) => role,
 });
@@ -20,7 +19,7 @@ const initial = contentGraphic.createGraphicPreset("text-image", {
 function withAsset(assetId: string): ContentSlideData {
   const image = initial.elements.image;
   if (image?.kind !== "image") throw new Error("Missing image");
-  return contentDataFromGraphic(contentGraphic.validateGraphic({
+  return contentDataFromGraphic(contentGraphic.graphicContentV2Schema.parse({
     ...initial,
     elements: { ...initial.elements, image: { ...image, assetId } },
   }));
@@ -59,7 +58,7 @@ function setup(initialSlide?: {
         data: withAsset("media-1"),
         timerSeconds: 30,
         speakerNotes: null,
-        imageId: "media-1",
+        imageId: null,
       }),
     }],
     mutations,
@@ -69,29 +68,29 @@ function setup(initialSlide?: {
 }
 
 describe("graphic draft persistence", () => {
-  it("saves data and image id in one mutation", async () => {
+  it("saves data with null singular image id in one mutation", async () => {
     const { store, updateSlide } = setup();
-    store.setSlideData("slide", withAsset("media-2"), 30, true, undefined, "media-2");
-    expect(store.getSnapshot().slides.slide?.imageId).toBe("media-2");
+    store.setSlideData("slide", withAsset("media-2"), 30, true, undefined, null);
+    expect(store.getSnapshot().slides.slide?.imageId).toBeNull();
     await expect(store.flushAll()).resolves.toEqual({ ok: true, firstProblemSlideId: null });
     expect(updateSlide).toHaveBeenCalledTimes(1);
     expect(updateSlide.mock.calls[0]?.[0]).toMatchObject({
       data: withAsset("media-2"),
-      imageId: "media-2",
+      imageId: null,
     });
   });
 
-  it("undoes and redoes graphic and image identity as one command", async () => {
+  it("undoes and redoes graphic media identity as one command", async () => {
     const { store, updateSlide } = setup();
     const history = new CommandHistory(createStoreApplier(store));
     const unsubscribe = store.onBusinessChange((change) => history.handle(change));
-    store.setSlideData("slide", withAsset("media-2"), 30, true, undefined, "media-2");
+    store.setSlideData("slide", withAsset("media-2"), 30, true, undefined, null);
     expect(history.undoDepth).toBe(1);
     await history.undo();
-    expect(store.getSnapshot().slides.slide?.imageId).toBe("media-1");
+    expect(store.getSnapshot().slides.slide?.imageId).toBeNull();
     expect(store.getSnapshot().slides.slide?.data).toEqual(withAsset("media-1"));
     await history.redo();
-    expect(store.getSnapshot().slides.slide?.imageId).toBe("media-2");
+    expect(store.getSnapshot().slides.slide?.imageId).toBeNull();
     expect(store.getSnapshot().slides.slide?.data).toEqual(withAsset("media-2"));
     await store.flushAll();
     expect(updateSlide).toHaveBeenCalledTimes(1);
@@ -100,9 +99,9 @@ describe("graphic draft persistence", () => {
 
   it("undoes and redoes image removal with the exact media identity and properties", async () => {
     const initialData = withAsset("media-1");
-    const graphic = currentGraphic(initialData.graphic);
-    const image = graphic?.elements.image;
-    if (!graphic || image?.kind !== "image") throw new Error("Missing image");
+    const graphic = currentGraphicDocument(initialData.graphic);
+    const image = graphic?.schemaVersion === 2 ? graphic.elements.image : undefined;
+    if (!graphic || graphic.schemaVersion !== 2 || image?.kind !== "image") throw new Error("Missing image");
     const customized = contentDataFromGraphic({
       ...graphic,
       elements: {
@@ -114,19 +113,19 @@ describe("graphic draft persistence", () => {
       data: customized,
       timerSeconds: 30,
       speakerNotes: null,
-      imageId: "media-1",
+      imageId: null,
     });
     const history = new CommandHistory(createStoreApplier(store));
     const unsubscribe = store.onBusinessChange((change) => history.handle(change));
     const slide = store.getSnapshot().slides.slide;
     if (slide?.data.type !== "content") throw new Error("Missing content slide");
-    const current = currentGraphic(slide.data.graphic);
-    if (!current) throw new Error("Missing current graphic");
+    const current = currentGraphicDocument(slide.data.graphic);
+    if (!current || current.schemaVersion !== 2) throw new Error("Missing current graphic");
     const removed = removeGraphicImage(current, "image");
     store.setSlideData("slide", contentDataFromGraphic(removed), 30, true, undefined, null);
     expect(store.getSnapshot().slides.slide?.imageId).toBeNull();
     await history.undo();
-    expect(store.getSnapshot().slides.slide?.imageId).toBe("media-1");
+    expect(store.getSnapshot().slides.slide?.imageId).toBeNull();
     expect(store.getSnapshot().slides.slide?.data).toEqual(customized);
     await history.redo();
     expect(store.getSnapshot().slides.slide?.imageId).toBeNull();
@@ -140,8 +139,8 @@ describe("graphic draft persistence", () => {
     const unsubscribe = store.onBusinessChange((change) => history.handle(change));
     const edit = (elementId: "title" | "text", text: string) => {
       const data = store.getSnapshot().slides.slide?.data as ContentSlideData;
-      const graphic = currentGraphic(data.graphic);
-      if (!graphic) throw new Error("Missing current graphic");
+      const graphic = currentGraphicDocument(data.graphic);
+      if (!graphic || graphic.schemaVersion !== 2) throw new Error("Missing current graphic");
       const next = patchGraphicTextElement(graphic, elementId, { text });
       store.setSlideData(
         "slide",
@@ -149,7 +148,7 @@ describe("graphic draft persistence", () => {
         30,
         true,
         undefined,
-        "media-1",
+        null,
         [`graphic:${elementId}:text`],
       );
     };
@@ -163,7 +162,7 @@ describe("graphic draft persistence", () => {
     expect(history.undoDepth).toBe(3);
     await history.undo();
     const data = store.getSnapshot().slides.slide?.data as ContentSlideData;
-    const graphic = currentGraphic(data.graphic);
+    const graphic = currentGraphicDocument(data.graphic);
     expect(graphic?.elements.title).toMatchObject({
       paragraphs: [{ segments: [{ text: "Ab" }] }],
     });
@@ -179,15 +178,15 @@ describe("graphic draft persistence", () => {
     const unsubscribe = store.onBusinessChange((change) => history.handle(change));
     const edit = (text: string) => {
       const data = store.getSnapshot().slides.slide?.data as ContentSlideData;
-      const graphic = currentGraphic(data.graphic);
-      if (!graphic) throw new Error("Missing current graphic");
+      const graphic = currentGraphicDocument(data.graphic);
+      if (!graphic || graphic.schemaVersion !== 2) throw new Error("Missing current graphic");
       store.setSlideData(
         "slide",
         contentDataFromGraphic(patchGraphicTextElement(graphic, "title", { text })),
         30,
         true,
         undefined,
-        "media-1",
+        null,
         ["graphic:title:text"],
       );
     };
@@ -199,7 +198,7 @@ describe("graphic draft persistence", () => {
     expect(history.undoDepth).toBe(1);
     await history.undo();
     const data = store.getSnapshot().slides.slide?.data as ContentSlideData;
-    expect(currentGraphic(data.graphic)?.elements.title).toMatchObject({
+    expect(currentGraphicDocument(data.graphic)?.elements.title).toMatchObject({
       paragraphs: [{ segments: [{ text: "Title" }] }],
     });
     expect(history.redoDepth).toBe(1);

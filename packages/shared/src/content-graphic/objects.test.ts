@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { convertGraphicV1ToV2 } from "./conversion";
 import {
   createEmptyGraphicV2,
   deleteGraphicElement,
@@ -8,7 +7,7 @@ import {
   insertGraphicText,
   recenterGraphicElement,
 } from "./objects";
-import { createGraphicPreset } from "./presets";
+import { createGraphicV2 } from "./factory";
 import { graphicContentV2Schema } from "./document-v2";
 
 describe("free graphic object operations", () => {
@@ -92,11 +91,10 @@ describe("free graphic object operations", () => {
   });
 
   it("does not copy a linked quote ownership reference", () => {
-    const preset = createGraphicPreset("quote", {
+    const graphic = createGraphicV2("quote", {
       labels: { quote: "Quote", attribution: "Author" },
       createId: (role) => role,
     });
-    const graphic = convertGraphicV1ToV2(preset);
     const duplicated = duplicateGraphicElement(graphic, "quote", "quote-copy");
     expect(duplicated.graphic.elements["quote-copy"]).toMatchObject({
       id: "quote-copy",
@@ -110,11 +108,10 @@ describe("free graphic object operations", () => {
   });
 
   it("deletes objects from both orders and removes a dangling quote link", () => {
-    const preset = createGraphicPreset("quote", {
+    const graphic = createGraphicV2("quote", {
       labels: { quote: "Quote", attribution: "Author" },
       createId: (role) => role,
     });
-    const graphic = convertGraphicV1ToV2(preset);
     const next = deleteGraphicElement(graphic, "attribution");
     expect(next.elements.attribution).toBeUndefined();
     expect(next.elementOrder).toEqual(["quote"]);

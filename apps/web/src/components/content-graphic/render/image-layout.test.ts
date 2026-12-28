@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { computeGraphicImageLayout } from "./image-layout";
 
 function imageElement(fit: "contain" | "cover") {
-  const graphic = contentGraphic.createGraphicPreset("text-image", {
+  const graphic = contentGraphic.createGraphicV2("text-image", {
     labels: { title: "Title", text: "Text" },
     createId: (role) => role,
   });

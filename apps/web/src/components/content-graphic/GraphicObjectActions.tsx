@@ -49,7 +49,7 @@ export function GraphicObjectActions({
   const elementLimit = elementCount >= contentGraphic.GRAPHIC_ELEMENTS_MAX;
   const imageLimit = imageCount >= contentGraphic.GRAPHIC_IMAGES_MAX;
   const activationDisabledReason = mediaDisabled
-    ? t("editor.content_media_activation_required")
+    ? t("editor.media_writes_unavailable")
     : null;
   const capacityDisabledReason = elementLimit
     ? t("editor.graphic_element_limit")

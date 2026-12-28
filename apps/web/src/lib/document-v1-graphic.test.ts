@@ -13,20 +13,20 @@ import {
   UnrecognizedHistoricalFormatError,
 } from "./document-v1-adapter";
 
-const initial = contentGraphic.createGraphicPreset("text-image", {
+const initial = contentGraphic.createGraphicV2("text-image", {
   labels: { title: "Title", text: "Body", imageAlt: "Alt" },
   createId: (role) => role,
 });
 const image = initial.elements.image;
 if (image?.kind !== "image") throw new Error("Missing image");
-const graphic = contentGraphic.validateGraphic({
+const graphic = contentGraphic.graphicContentV2Schema.parse({
   ...initial,
   elements: { ...initial.elements, image: { ...image, assetId: "media-1" } },
 });
 const data = contentDataFromGraphic(graphic);
 
 describe("graphic document adapter", () => {
-  it("reads and restores the complete graphic and matching image id", () => {
+  it("reads and restores the complete graphic with null singular image id", () => {
     const slide = parseHistoricalSlideRow({
       id: "slide-1",
       position: 0,
@@ -34,22 +34,22 @@ describe("graphic document adapter", () => {
       data,
       timerSeconds: 30,
       speakerNotes: "Private note",
-      imageId: "media-1",
+      imageId: null,
     });
     expect(slide.data).toEqual(data);
     const document = readHistoricalDocument(
       { id: "deck-1", title: "Deck" },
-      [{ id: "slide-1", position: 0, type: "content", data, timerSeconds: 30, imageId: "media-1" }],
+      [{ id: "slide-1", position: 0, type: "content", data, timerSeconds: 30, imageId: null }],
     );
     expect(buildUpdateSlideInput(document, "slide-1", 4)).toMatchObject({
       data,
-      imageId: "media-1",
+      imageId: null,
       timerSeconds: null,
       version: 4,
     });
     expect(buildRestoreSlideInput(document, "slide-1", 2, undefined, "operation-1")).toMatchObject({
       data,
-      imageId: "media-1",
+      imageId: null,
       timerSeconds: null,
       speakerNotes: null,
       operationKey: "operation-1",
@@ -64,7 +64,7 @@ describe("graphic document adapter", () => {
       data,
       timerSeconds: 30,
       speakerNotes: "Private note",
-      imageId: "media-1",
+      imageId: null,
     });
     const projected = projectPublicSlide(slide, 0, "show", null, "public");
     expect(projected.data).toEqual(data);

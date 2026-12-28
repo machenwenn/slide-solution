@@ -33,11 +33,10 @@ test("V2 reads and selects in editor and thumbnails without mutation", async ({ 
     await host.locator("#speaker-note").fill("V2 private note");
     await noted;
 
-    const preset = contentGraphic.createGraphicPreset("text-image", {
+    const graphic = contentGraphic.createGraphicV2("text-image", {
       labels: { title: "V2 title", text: "V2 body", imageAlt: "V2 image" },
       createId: (role) => role,
     });
-    const graphic = contentGraphic.convertGraphicV1ToV2(preset);
     const title = graphic.elements.title;
     const image = graphic.elements.image;
     if (title?.kind !== "text" || image?.kind !== "image") throw new Error("V2 elements missing");

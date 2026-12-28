@@ -5,7 +5,7 @@ import {
   type GraphicContentV2ImageElement,
   type GraphicContentV2TextElement,
 } from "../content-graphic/document-v2";
-import { paragraphsFromText } from "../content-graphic/presets";
+import { paragraphsFromText } from "../content-graphic/schema";
 import type { GraphicRect, GraphicTextElement } from "../content-graphic/schema";
 
 export const CONTENT_COMPOSITION_LAYOUTS = [

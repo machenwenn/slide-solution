@@ -8,7 +8,7 @@ import {
 } from "./graphic-import";
 
 function preset() {
-  return contentGraphic.createGraphicPreset("text-image", {
+  return contentGraphic.createGraphicV2("text-image", {
     labels: { title: "Title", text: "Body", imageAlt: "Alt" },
     createId: (role) => role,
   });
@@ -33,7 +33,7 @@ describe("graphic image association", () => {
     expect(next.elements.title).toBe(graphic.elements.title);
     expect(next.elements.text).toBe(graphic.elements.text);
     expect(next.elementOrder).toBe(graphic.elementOrder);
-    expect(() => contentGraphic.validateGraphic(next)).not.toThrow();
+    expect(() => contentGraphic.validateGraphicDocument(next)).not.toThrow();
     const original = graphic.elements.image;
     if (original?.kind !== "image") throw new Error("Missing original image");
     expect(original.assetId).toBeNull();
@@ -90,11 +90,10 @@ describe("graphic image association", () => {
   });
 
   it("preserves version 2 rotation, fit, and orders when replacing media", () => {
-    const preset = contentGraphic.createGraphicPreset("text-image", {
+    const graphic = contentGraphic.createGraphicV2("text-image", {
       labels: { title: "Title", text: "Body", imageAlt: "Alt" },
       createId: (role) => role,
     });
-    const graphic = contentGraphic.convertGraphicV1ToV2(preset);
     const image = graphic.elements.image;
     if (image?.kind !== "image") throw new Error("Missing image");
     const rotated = {

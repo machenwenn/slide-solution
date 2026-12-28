@@ -80,6 +80,7 @@ editor.content_editor_loading: Inhalt-Editor wird geladen…
 editor.content_editor_load_error: Der Inhalt-Editor konnte nicht geladen werden. Der Entwurf bleibt unverändert.
 editor.media_unavailable: Dieses Bild ist nicht verfügbar. Der Rest der Folie kann weiterhin präsentiert werden.
 editor.media_launch_unavailable: Ein erforderliches Bild ist nicht verfügbar. Importieren Sie es vor dem Präsentieren erneut.
+editor.media_writes_unavailable: Medienspeicher ist nicht verfügbar. Bildimport und -bearbeitung sind deaktiviert.
 editor.content_layouts: Layouts
 editor.content_layouts_title: Inhaltslayout auswählen
 editor.content_layouts_note: Einladungen in leeren Bereichen sind nur Bearbeitungshilfen und erscheinen nie in der Präsentation.
@@ -88,13 +89,6 @@ editor.content_layout_title_subtitle: Titel und Untertitel
 editor.content_layout_blank: Leer
 editor.content_layout_text_image: Text und Bild
 editor.content_layout_quote: Zitat
-editor.content_creation_activation_required: Aktivieren Sie die Inhaltsbearbeitung, um eine Folie zu erstellen.
-editor.content_review_surface_layout: Dieses klassische Layout ist als kanonischer Kandidat zur Prüfung geöffnet. Die visuelle Gleichwertigkeit ist nicht belegt, daher ist die automatische Normalisierung deaktiviert.
-editor.content_review_image_layout: Für dieses klassische Bild ist keine kanonische Geometrie belegt. Das Original bleibt erhalten und die automatische Normalisierung ist deaktiviert.
-editor.content_review_conversion_failed: Dieser Inhalt kann nicht ohne Informationsverlust konvertiert werden. Das Original bleibt erhalten und die automatische Normalisierung ist deaktiviert.
-editor.content_review_derived_fields: Die kanonische Normalisierung würde den abgeleiteten Titel oder Text ändern. Prüfen Sie den Kandidaten vor automatischen Schreibzugriffen; das Original bleibt erhalten.
-editor.content_editing_activation_required: Aktivieren Sie die Inhaltsbearbeitung, um diesen Inhalt zu ändern.
-editor.content_media_activation_required: Aktivieren Sie die Inhaltsbearbeitung und persistenten Medienspeicher, um Bilder zu importieren oder zu ändern.
 editor.content_empty_title: Klicken Sie, um einen Titel hinzuzufügen
 editor.content_empty_subtitle: Klicken Sie, um einen Untertitel hinzuzufügen
 editor.content_empty_text: Klicken Sie, um Inhalt hinzuzufügen
