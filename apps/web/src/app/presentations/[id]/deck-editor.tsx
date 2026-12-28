@@ -28,7 +28,7 @@ import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-
 import { EffectiveSlideMerge } from "@/lib/effective-slides";
 import { TITLE_KEY } from "@/lib/deck-draft-store";
 import { trpc } from "@/lib/trpc";
-import { Button, useLocale } from "@slide-solution/ui";
+import { Button, IconButton, useLocale } from "@slide-solution/ui";
 
 export default function DeckEditor({ id, userLabel }: { id: string; userLabel: string }) {
   useLocale();
@@ -595,15 +595,15 @@ function DeckEditorInner({
         inert={showAddModal || showExitDialog || slidesDrawerOpen ? true : undefined}
       >
         {/* Fixed workspace grid: no document scroll, local scrolls only.
-            >=1200px: three columns (17% / rest / 29%). 900-1199px: center +
+            >=1200px: three columns with clamped side panels so they never
+            grow excessively wide on large monitors. 900-1199px: center +
             form, slides in a drawer. <900px: one active view. The grid
-            carries the workspace padding so the slides column can bleed
-            to the left/top/bottom edges (negative margins below). */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 sm:p-6 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(320px,29%)] min-[1200px]:grid-cols-[minmax(220px,17%)_minmax(0,1fr)_minmax(320px,29%)]">
-          {/* Full-bleed left column: negative margins cancel the grid
-              padding, inner padding keeps the content in place. Its
-              scrollbar (right edge) replaces the old separator border. */}
-          <aside className="hidden min-h-0 flex-col -ml-4 -mt-4 -mb-4 p-4 sm:-ml-6 sm:-mt-6 sm:-mb-6 sm:p-6 min-[1200px]:flex min-[1200px]:pr-0">
+            carries the workspace padding (24px desktop, 16px mobile) and
+            16px between panels; each panel owns its inner spacing. */}
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 sm:p-6 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(320px,29%)] min-[1200px]:grid-cols-[clamp(220px,17vw,280px)_minmax(0,1fr)_clamp(320px,26vw,400px)]">
+          {/* Slides panel (>=1200px): same surface treatment as the
+              properties panel; the list inside owns its scroll. */}
+          <aside className="hidden min-h-0 flex-col overflow-hidden rounded-card border border-line bg-surface p-3 min-[1200px]:flex">
             {isWide && (
               <SlideNavList
                 slides={slides}
@@ -734,7 +734,7 @@ function DeckEditorInner({
           restores focus to the trigger. Inert while the grid covers it. */}
       {slidesDrawerOpen && isMedium && !isWide && (
         <div
-          className="fixed inset-0 z-30 flex bg-black/40 min-[1200px]:hidden"
+          className="fixed inset-0 z-30 flex bg-scrim/40 min-[1200px]:hidden"
           inert={gridOpen ? true : undefined}
           onClick={() => setSlidesDrawerOpen(false)}
         >
@@ -744,21 +744,20 @@ function DeckEditorInner({
             role="dialog"
             aria-modal="true"
             aria-label={t("editor.view_slides")}
-            className="flex h-full w-80 max-w-[85vw] flex-col gap-2 border-r border-line bg-canvas p-4 shadow-raised focus:outline-none"
+            className="flex h-full w-80 max-w-[85vw] flex-col gap-2 bg-surface p-4 shadow-raised focus:outline-none"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-end">
-              <button
+              <IconButton
                 type="button"
-                aria-label={t("editor.close_panel")}
+                label={t("editor.close_panel")}
                 onClick={() => setSlidesDrawerOpen(false)}
-                className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-ink transition-colors duration-fast hover:bg-surface-muted"
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
                   <path d="M18 6L6 18" />
                   <path d="M6 6l12 12" />
                 </svg>
-              </button>
+              </IconButton>
             </div>
             <SlideNavList
               slides={slides}
