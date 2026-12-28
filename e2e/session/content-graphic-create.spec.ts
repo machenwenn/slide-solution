@@ -97,7 +97,7 @@ test("layout picker cancel writes nothing and five canonical layouts survive rel
   const host = await registerHost(browser, "graphic-create");
   await createDeckWithSlide(host, "content", "Graphic creation", { legacyContent: true });
   await expect(host.getByRole("dialog")).toHaveCount(0);
-  await expect(host.getByRole("textbox", { name: "Body" })).toBeVisible();
+  await expect(host.locator("[data-graphic-properties-panel]")).toBeVisible();
 
   const watched = watchWrites(host);
   await host.getByRole("button", { name: "Add slide", exact: true }).click();
@@ -115,11 +115,11 @@ test("layout picker cancel writes nothing and five canonical layouts survive rel
   const layouts: ContentLayout[] = ["title-content", "title-subtitle", "blank", "text-image", "quote"];
   for (const layout of layouts) await addGraphic(host, layout);
   await host.reload();
-  await expect(host.getByRole("textbox", { name: "Body" })).toBeVisible();
+  await expect(host.locator("[data-graphic-properties-panel]")).toBeVisible();
 
   const deck = await readDeck(host);
   expect(deck.slides).toHaveLength(6);
-  expect(deck.slides[0]?.data.graphic).toBeUndefined();
+  expect(deck.slides[0]?.data.graphic?.schemaVersion).toBe(2);
   const created = deck.slides.slice(1);
   expect(created.map((slide) => slide.data.graphic?.schemaVersion)).toEqual([2, 2, 2, 2, 2]);
   expect(created.map(graphicRoles)).toEqual([
