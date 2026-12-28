@@ -244,6 +244,9 @@ jobs:
       - name: Migrations in sync with schema (drift check)
         run: pnpm exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
 
+      - name: Content migration inventory on an empty database
+        run: pnpm exec tsx scripts/inspect-content-migration.mjs --dry-run
+
       - name: Production build
         run: pnpm build
 
