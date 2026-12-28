@@ -222,8 +222,9 @@ function DeckEditorInner({
     "elementOrder" in selected.data.graphic && Array.isArray(selected.data.graphic.elementOrder)
     ? selected.data.graphic.elementOrder.flatMap((id) => typeof id === "string" ? [id] : [])
     : [];
-  const graphicWritesEnabled = serverDeck.graphicWritesEnabled &&
-    (selectedGraphicVersion !== 2 || serverDeck.graphicV2WritesEnabled);
+  const graphicWritesEnabled = selectedGraphicVersion === 2
+    ? serverDeck.graphicV2WritesEnabled
+    : serverDeck.graphicWritesEnabled;
   const {
     context: graphicEditorContext,
     selectedGraphicElementId,

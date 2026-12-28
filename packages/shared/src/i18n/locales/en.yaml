@@ -93,6 +93,12 @@ editor.content_layout_blank: Blank
 editor.content_layout_text_image: Text and image
 editor.content_layout_quote: Quote
 editor.content_creation_activation_required: Activate content editing to create a slide.
+editor.content_empty_title: Click to add a title
+editor.content_empty_subtitle: Click to add a subtitle
+editor.content_empty_text: Click to add content
+editor.content_empty_quote: Click to add a quote
+editor.content_empty_attribution: Click to add an attribution
+editor.content_empty_image: Click to add an image
 editor.graphic_preset_title: Title
 editor.graphic_preset_text_image: Text and image
 editor.graphic_preset_quote: Quote

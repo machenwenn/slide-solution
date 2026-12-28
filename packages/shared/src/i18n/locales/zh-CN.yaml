@@ -92,6 +92,12 @@ editor.content_layout_blank: 空白
 editor.content_layout_text_image: 图文
 editor.content_layout_quote: 引用
 editor.content_creation_activation_required: 启用内容编辑后才能创建幻灯片。
+editor.content_empty_title: 单击添加标题
+editor.content_empty_subtitle: 单击添加副标题
+editor.content_empty_text: 单击添加内容
+editor.content_empty_quote: 单击添加引用
+editor.content_empty_attribution: 单击添加署名
+editor.content_empty_image: 单击添加图片
 editor.graphic_preset_title: 标题
 editor.graphic_preset_text_image: 图文
 editor.graphic_preset_quote: 引用

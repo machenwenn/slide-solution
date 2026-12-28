@@ -10,6 +10,7 @@ import type { EditorSlide } from "@/components/slides/types";
 import { GraphicContentView } from "./GraphicContentView";
 import { GraphicGestureOverlay } from "./gestures/GraphicGestureOverlay";
 import { GraphicStageTextEditor } from "./GraphicStageTextEditor";
+import { GraphicEmptyInvitations } from "./GraphicEmptyInvitations";
 import type { GestureHandle, GestureRectangles, GestureRotations, GestureViewport } from "./gestures/types";
 import { useGraphicCommit } from "./useGraphicCommit";
 
@@ -302,42 +303,10 @@ export function GraphicEditorStage({
     sw: t("editor.graphic_handle_southwest"),
     w: t("editor.graphic_handle_west"),
   };
-  const selectedElement = editor.selectedElementIds.length === 1 && editor.primaryElementId
-    ? graphic.elements[editor.primaryElementId]
-    : undefined;
   const editingElement = editor.editingElementId ? graphic.elements[editor.editingElementId] : undefined;
   const editingTextElement = graphic.schemaVersion === 2 && editingElement?.kind === "text"
     ? editingElement
     : null;
-  const emptyPlaceholder = geometry && selectedElement && editor.editingElementId !== selectedElement.id && (
-    selectedElement.kind === "text"
-      ? graphicElementText(selectedElement).trim().length === 0
-      : selectedElement.assetId === null
-  ) ? (() => {
-    const scale = geometry.viewport.content.width / contentGraphic.GRAPHIC_SURFACE_WIDTH;
-    const rect = selectedElement.rect;
-    const rotation = temporaryRotations?.[selectedElement.id] ?? (graphic.schemaVersion === 2
-      ? graphic.elements[selectedElement.id]?.rotation ?? 0
-      : 0);
-    return (
-      <div
-        data-graphic-empty-placeholder={selectedElement.id}
-        className="pointer-events-none fixed z-0 flex items-center justify-center overflow-hidden border border-primary bg-surface/90 p-2 text-center text-xs text-ink-muted"
-        style={{
-          left: geometry.viewport.content.x + rect.x * scale,
-          top: geometry.viewport.content.y + rect.y * scale,
-          width: rect.width * scale,
-          height: rect.height * scale,
-          transform: rotation ? `rotate(${rotation}deg)` : undefined,
-          transformOrigin: "center",
-        }}
-      >
-        {selectedElement.kind === "text"
-          ? t("editor.graphic_empty_text_hint")
-          : t("editor.graphic_empty_image_hint")}
-      </div>
-    );
-  })() : null;
   // The geometry is only valid for the slide and viewport node it was
   // measured on; anything else keeps the portal closed.
   const overlay = geometry && geometry.slideId === scopeId && !suspended && typeof document !== "undefined" ? createPortal(
@@ -374,7 +343,20 @@ export function GraphicEditorStage({
           onClose={() => editor.editElement(null)}
         />
       ) : null}
-      {emptyPlaceholder}
+      {editor.writesEnabled ? (
+        <GraphicEmptyInvitations
+          graphic={graphic}
+          viewport={geometry.viewport}
+          selectedElementIds={editor.selectedElementIds}
+          editingElementId={editor.editingElementId}
+          temporaryRects={temporaryRects ?? undefined}
+          temporaryRotations={temporaryRotations ?? undefined}
+          onActivate={(elementId, kind) => {
+            if (kind === "image") editor.openImagePicker(elementId);
+            else editor.editElement(elementId, { openProperties: graphic.schemaVersion !== 2 });
+          }}
+        />
+      ) : null}
       <GraphicGestureOverlay
         items={items}
         selectedIds={editor.selectedElementIds}

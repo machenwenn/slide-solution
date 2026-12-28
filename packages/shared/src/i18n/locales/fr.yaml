@@ -92,6 +92,12 @@ editor.content_layout_blank: Vierge
 editor.content_layout_text_image: Texte et image
 editor.content_layout_quote: Citation
 editor.content_creation_activation_required: Activez l’édition du contenu pour créer une diapositive.
+editor.content_empty_title: Cliquez pour ajouter un titre
+editor.content_empty_subtitle: Cliquez pour ajouter un sous-titre
+editor.content_empty_text: Cliquez pour ajouter du contenu
+editor.content_empty_quote: Cliquez pour ajouter une citation
+editor.content_empty_attribution: Cliquez pour ajouter une attribution
+editor.content_empty_image: Cliquez pour ajouter une image
 editor.graphic_preset_title: Titre
 editor.graphic_preset_text_image: Texte et image
 editor.graphic_preset_quote: Citation
