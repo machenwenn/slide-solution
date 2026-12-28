@@ -18,7 +18,7 @@ interface DeckSlide {
   id: string;
   data: {
     type: string;
-    graphic?: { elements: Record<string, ImageElement> };
+    graphic?: { schemaVersion?: number; elements: Record<string, ImageElement> };
   };
   imageId: string | null;
   version: number;
