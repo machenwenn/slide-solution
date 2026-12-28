@@ -9,7 +9,6 @@ import {
 import { Button, Input, Select, Textarea } from "@slide-solution/ui";
 import { useDeckDraft } from "@/lib/deck-draft-context";
 import { contentReviewMessageKey } from "@/lib/content-draft";
-import { effectiveContentWritesEnabled } from "@/lib/content-write-capabilities";
 import { graphicRoleName, useGraphicEditor } from "@/lib/graphic-editor-context";
 import {
   graphicElementText,
@@ -387,18 +386,14 @@ export function GraphicPropertiesPanel({
     ? selected.rotation
     : null;
   const selectionListVisible = editor.multiSelectMode || selectedIds.length > 1;
-  const disabled = explicitSource
-    ? !effectiveContentWritesEnabled(graphic, editor.contentWritesEnabled, editor.mediaWritesEnabled)
-    : !editor.writesEnabled;
-  const conversionDisabled = !editor.writesEnabled;
+  const disabled = explicitSource || !editor.writesEnabled;
   const capabilityMessage = t(editor.contentWritesEnabled
     ? "editor.content_media_activation_required"
     : "editor.content_editing_activation_required");
   const reviewMessage = editor.contentReviewReason
     ? t(contentReviewMessageKey(editor.contentReviewReason))
     : null;
-  const disabledMessage = explicitSource ? capabilityMessage : reviewMessage ?? capabilityMessage;
-  const conversionDisabledMessage = reviewMessage ?? capabilityMessage;
+  const disabledMessage = reviewMessage ?? capabilityMessage;
   if (data.graphic !== undefined && !graphic) {
     return <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_unsupported")}</p>;
   }
@@ -445,29 +440,6 @@ export function GraphicPropertiesPanel({
         <div className="min-[900px]:hidden">
           <GraphicObjectActions deckId={deckId} slide={slide} />
         </div>
-      )}
-      {graphic.schemaVersion === 1 && (
-      <div className="flex flex-col gap-2 border-b border-line pb-4">
-        <Button
-          type="button"
-          variant="outline"
-          data-convert-graphic-v2
-          disabled={conversionDisabled}
-          onClick={() => commit(
-            contentGraphic.convertGraphicV1ToV2(graphic),
-            ["graphic:conversion"],
-            true,
-            null,
-          )}
-        >
-          {t("editor.graphic_convert_v2")}
-        </Button>
-        {conversionDisabled && (
-          <p role="note" className="text-sm text-ink-muted">
-            {conversionDisabledMessage}
-          </p>
-        )}
-      </div>
       )}
       {disabled && (
         <p

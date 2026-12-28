@@ -80,8 +80,6 @@ editor.content_editor_loading: Chargement de l’éditeur de contenu…
 editor.content_editor_load_error: Impossible de charger l’éditeur de contenu. Votre brouillon est inchangé.
 editor.media_unavailable: Cette image est indisponible. Le reste de la diapositive peut encore être présenté.
 editor.media_launch_unavailable: Une image requise est indisponible. Importez-la à nouveau avant de présenter.
-editor.graphic_models: Modèles graphiques
-editor.graphic_models_title: Choisissez un modèle graphique
 editor.content_layouts: Dispositions
 editor.content_layouts_title: Choisissez une disposition de contenu
 editor.content_layouts_note: Les invitations des zones vides sont des aides à l’édition et n’apparaissent jamais dans la présentation.
@@ -103,21 +101,7 @@ editor.content_empty_text: Cliquez pour ajouter du contenu
 editor.content_empty_quote: Cliquez pour ajouter une citation
 editor.content_empty_attribution: Cliquez pour ajouter une attribution
 editor.content_empty_image: Cliquez pour ajouter une image
-editor.graphic_preset_title: Titre
-editor.graphic_preset_text_image: Texte et image
-editor.graphic_preset_quote: Citation
-editor.graphic_label_title: Titre de la présentation
-editor.graphic_label_subtitle: Sous-titre explicatif
-editor.graphic_label_text: Saisissez votre texte ici
-editor.graphic_label_quote: Saisissez une citation marquante
-editor.graphic_label_attribution: Auteur de la citation
-editor.graphic_label_image_alt: Image locale
-editor.graphic_empty_image_allowed: Créez maintenant et ajoutez une image plus tard si nécessaire.
 editor.graphic_back: Retour
-editor.graphic_convert: Convertir en graphique
-editor.graphic_convert_v2: Convertir en version 2
-editor.graphic_blank_composition: Composition vierge
-editor.graphic_blank_composition_note: Commencez avec un canevas version 2 vide.
 editor.graphic_object_actions: Objets du contenu
 editor.graphic_add_text: Ajouter un texte
 editor.graphic_add_image: Ajouter une image
@@ -168,9 +152,6 @@ editor.graphic_element_limit: La limite de 32 objets est atteinte.
 editor.graphic_image_limit: La limite de 8 zones image est atteinte.
 editor.graphic_empty_text_hint: Texte vide — commencez à saisir dans Propriétés.
 editor.graphic_empty_image_hint: Zone image vide — utilisez Ajouter une image ou sélectionnez cette zone.
-editor.graphic_conversion_note: Prévisualisez une conversion volontaire. Retour laisse l’original inchangé.
-editor.graphic_conversion_image_incompatible: Une image existante ne peut être conservée qu’avec Texte et image.
-editor.graphic_activation_required: Activez l’édition du contenu et le stockage média persistant pour créer ou convertir des diapositives graphiques.
 editor.graphic_launch_unsupported: Ce graphique ne peut pas être présenté avec le média ou le format actuel.
 editor.graphic_role_title: Titre
 editor.graphic_role_subtitle: Sous-titre

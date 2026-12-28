@@ -159,11 +159,16 @@ async function main() {
     const z = await createMedia(owner.id, "z", deck.id);
     const foreign = await createMedia(other.id, "foreign");
     const v1 = v1WithAsset(x.row.id);
+    const v2 = convertedWithImages(v1, [
+      ["b", x.row.id],
+      ["c", y.row.id],
+      ["empty-zone", null],
+    ]);
     const added = await decks.addSlide({
       id: deck.id,
       type: "content",
-      data: v1,
-      imageId: x.row.id,
+      data: v2,
+      imageId: null,
       structureVersion: 0,
       operationKey: randomUUID(),
     });
@@ -174,10 +179,11 @@ async function main() {
       note: "Private frozen note",
       version: 0,
     });
-    const classic = await decks.addSlide({
+    const textOnly = await decks.addSlide({
       id: deck.id,
       type: "content",
-      data: { type: "content", title: "", body: "" },
+      data: emptyV2(),
+      imageId: null,
       structureVersion: 1,
       operationKey: randomUUID(),
     });
@@ -189,12 +195,7 @@ async function main() {
       structureVersion: 2,
       operationKey: randomUUID(),
     });
-    check(classic.imageId === null && empty.imageId === null, "classic and empty V2 aliases remain null");
-    const v2 = convertedWithImages(v1, [
-      ["b", x.row.id],
-      ["c", y.row.id],
-      ["empty-zone", null],
-    ]);
+    check(textOnly.imageId === null && empty.imageId === null, "text-only and empty V2 aliases remain null");
     const converted = await decks.updateSlide({
       deckId: deck.id,
       slideId,
@@ -203,7 +204,7 @@ async function main() {
       imageId: null,
       version: 1,
     });
-    check(converted.version === 2 && converted.imageId === null, "conversion writes V2 with a null singular alias");
+    check(converted.version === 2 && converted.imageId === null, "canonical V2 update keeps a null singular alias");
     const sourceReferences = await prisma.slideMediaReference.findMany({
       where: { slideId },
       orderBy: { elementId: "asc" },
@@ -219,7 +220,7 @@ async function main() {
         deckId: deck.id,
         deckVersion: 0,
         structureVersion: 3,
-        slideVersions: { [slideId]: slideVersion, [classic.id]: 0, [empty.id]: 0 },
+        slideVersions: { [slideId]: slideVersion, [textOnly.id]: 0, [empty.id]: 0 },
       });
       const count = queryCount - Math.max(0, pinLookupCount - 1);
       sessionIds.push(result.sessionId);

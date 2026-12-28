@@ -49,7 +49,7 @@ async function addSharedGraphic(host: Page): Promise<string> {
         json: {
           id: deck.id,
           type: "content",
-          data: contentDataFromGraphic(graphic),
+          data: contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(graphic)),
           imageId: null,
           structureVersion: deck.structureVersion,
           operationKey: randomUUID(),

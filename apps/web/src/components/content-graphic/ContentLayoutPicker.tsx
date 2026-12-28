@@ -16,14 +16,6 @@ const LAYOUT_LABEL_KEYS = {
   quote: "editor.content_layout_quote",
 } as const;
 
-const LEGACY_PRESET_SELECTORS: Readonly<Record<ContentCompositionLayout, string>> = {
-  "title-content": "title-content",
-  "title-subtitle": "title",
-  blank: "blank",
-  "text-image": "text-image",
-  quote: "quote",
-};
-
 export function ContentLayoutPicker({
   disabled = false,
   pending = false,
@@ -69,7 +61,6 @@ export function ContentLayoutPicker({
               type="button"
               variant="outline"
               data-content-layout={layout}
-              data-graphic-preset={LEGACY_PRESET_SELECTORS[layout]}
               disabled={disabled || pending}
               onClick={() => onSelect(layout)}
             >

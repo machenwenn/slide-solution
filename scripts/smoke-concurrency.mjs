@@ -1,6 +1,6 @@
 // Smoke test: cross-tab concurrency.
 // Runs against a real migrated PostgreSQL (CI integration job):
-// Usage: start the app, then `SMOKE_URL=http://localhost:3001 node scripts/smoke-concurrency.mjs`
+// Usage: start the app, then `SMOKE_URL=http://localhost:3001 node --import tsx scripts/smoke-concurrency.mjs`
 //
 // Verifies: conditional writes return the version THEY produced (atomic
 // UPDATE ... RETURNING, no independent re-read), a stale version is refused
@@ -10,6 +10,7 @@
 // notes survive data conflicts (and inversely).
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
+import { contentDataFromGraphic, contentGraphic } from "../packages/shared/src/index.ts";
 
 const require = createRequire(new URL("../package.json", import.meta.url));
 const { PrismaClient } = require("@prisma/client");
@@ -64,6 +65,14 @@ async function register(email) {
   return r;
 }
 
+function canonicalContent(title, body) {
+  const historical = contentGraphic.createGraphicPreset("title", {
+    labels: { title, subtitle: body },
+    createId: (role) => `${role}-${randomUUID()}`,
+  });
+  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(historical));
+}
+
 async function main() {
   const email = `smoke-concurrency-${Date.now()}@example.com`;
   let r = await register(email);
@@ -73,7 +82,7 @@ async function main() {
   r = await trpc("decks.create", { title: "Concurrency deck" }, cookie);
   const deckId = r.data?.id;
   check("decks.create", !!deckId);
-  const classicData = { type: "content", title: "", body: "" };
+  const canonicalData = canonicalContent("", "");
 
   // Three content slides (no auto leaderboard) for move/delete scenarios.
   const slideIds = [];
@@ -81,7 +90,7 @@ async function main() {
     const g = await trpcQuery("decks.get", { id: deckId }, cookie);
     r = await trpc(
       "decks.addSlide",
-      { id: deckId, type: "content", data: classicData, structureVersion: g.data?.structureVersion ?? 0, operationKey: randomUUID() },
+      { id: deckId, type: "content", data: canonicalData, structureVersion: g.data?.structureVersion ?? 0, operationKey: randomUUID() },
       cookie,
     );
     slideIds.push(r.data?.id);
@@ -96,8 +105,8 @@ async function main() {
 
   // 1. Two tabs write the SAME slide with the SAME version concurrently:
   //    exactly one succeeds; the loser gets CONFLICT.
-  const dataA = { type: "content", title: "A", body: "from tab A" };
-  const dataB = { type: "content", title: "B", body: "from tab B" };
+  const dataA = canonicalContent("A", "from tab A");
+  const dataB = canonicalContent("B", "from tab B");
   const [ra, rb] = await Promise.all([
     trpc("decks.updateSlide", { deckId, slideId: s1, data: dataA, timerSeconds: 30, version: v0 }, cookie),
     trpc("decks.updateSlide", { deckId, slideId: s1, data: dataB, timerSeconds: 30, version: v0 }, cookie),
@@ -134,7 +143,7 @@ async function main() {
   check("note conflict preserved the stored note", dbS2?.speakerNotes === "private note", dbS2?.speakerNotes);
   r = await trpc(
     "decks.updateSlide",
-    { deckId, slideId: s2, data: { type: "content", title: "T2", body: "data after note" }, timerSeconds: 20, version: noteV2 },
+    { deckId, slideId: s2, data: canonicalContent("T2", "data after note"), timerSeconds: 20, version: noteV2 },
     cookie,
   );
   check("data write after note succeeds", !!r.data, r.error);
@@ -178,8 +187,8 @@ async function main() {
   // 7. Concurrent adds with the same token: one succeeds.
   const svBeforeAdds = g.data.structureVersion;
   const [a1, a2] = await Promise.all([
-    trpc("decks.addSlide", { id: deckId, type: "content", data: classicData, structureVersion: svBeforeAdds, operationKey: randomUUID() }, cookie),
-    trpc("decks.addSlide", { id: deckId, type: "content", data: classicData, structureVersion: svBeforeAdds, operationKey: randomUUID() }, cookie),
+    trpc("decks.addSlide", { id: deckId, type: "content", data: canonicalData, structureVersion: svBeforeAdds, operationKey: randomUUID() }, cookie),
+    trpc("decks.addSlide", { id: deckId, type: "content", data: canonicalData, structureVersion: svBeforeAdds, operationKey: randomUUID() }, cookie),
   ]);
   const addOutcomes = [a1, a2].map((x) => (isConflict(x) ? "conflict" : x.data ? "ok" : "other"));
   check("concurrent adds: exactly one succeeds", addOutcomes.filter((o) => o === "ok").length === 1, addOutcomes);
@@ -243,7 +252,7 @@ async function main() {
     {
       deckId,
       slideId: firstSlideId,
-      data: { type: "content", title: "T", body: "edited after launch" },
+      data: canonicalContent("T", "edited after launch"),
       timerSeconds: 30,
       version: g.data.slides[0].version,
     },
@@ -325,7 +334,7 @@ async function main() {
   // 11a. Same key, same payload, sent twice: one effect, same result, and
     //      the replay succeeds even though the token is now stale.
   const addKey = randomUUID();
-  const addInput = { id: deckId, type: "content", data: classicData, structureVersion: svIdem, operationKey: addKey };
+  const addInput = { id: deckId, type: "content", data: canonicalData, structureVersion: svIdem, operationKey: addKey };
   const add1 = await trpc("decks.addSlide", addInput, cookie);
   const add2 = await trpc("decks.addSlide", addInput, cookie);
   check(
@@ -352,7 +361,7 @@ async function main() {
   // 11c. Two simultaneous identical sends: exactly one effect, both callers
   //      receive the original result.
   const simulKey = randomUUID();
-  const simulInput = { id: deckId, type: "content", data: classicData, structureVersion: svIdem, operationKey: simulKey };
+  const simulInput = { id: deckId, type: "content", data: canonicalData, structureVersion: svIdem, operationKey: simulKey };
   const [sim1, sim2] = await Promise.all([
     trpc("decks.addSlide", simulInput, cookie),
     trpc("decks.addSlide", simulInput, cookie),
@@ -630,6 +639,7 @@ async function main() {
     data: { path: "/tmp/foreign.png", mime: "image/png", size: 1, ownerDeckId: otherDeck.data?.id },
   });
   const countBeforeForeign = g.data.slides.length;
+  const foreignData = { type: "content", title: "Foreign", body: "Foreign" };
   const foreignRestore = await trpc("decks.restoreSlides", {
     deckId,
     structureVersion: svGroup,
@@ -637,8 +647,8 @@ async function main() {
     slides: [
       {
         position: 0,
-        type: survivor.type,
-        data: survivor.data,
+        type: "content",
+        data: foreignData,
         timerSeconds: survivor.timerSeconds,
         speakerNotes: null,
         imageId: foreignMedia.id,
@@ -650,8 +660,8 @@ async function main() {
     structureVersion: svGroup,
     operationKey: randomUUID(),
     position: 0,
-    type: survivor.type,
-    data: survivor.data,
+    type: "content",
+    data: foreignData,
     timerSeconds: survivor.timerSeconds,
     speakerNotes: null,
     imageId: foreignMedia.id,

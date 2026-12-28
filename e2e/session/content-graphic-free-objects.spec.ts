@@ -47,7 +47,7 @@ async function createBlankComposition(host: Page): Promise<void> {
   const dialog = host.getByRole("dialog");
   await dialog.locator("[data-graphic-models]").click();
   const created = host.waitForResponse((response) => response.url().includes("decks.addSlide") && response.ok());
-  await dialog.locator('[data-graphic-preset="blank"]').click();
+  await dialog.locator('[data-content-layout="blank"]').click();
   await created;
   await expect(dialog).toHaveCount(0);
 }

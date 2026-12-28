@@ -21,7 +21,6 @@ const contentAuthorModules = [
   "components/slides/editor-index.tsx",
   "components/content-graphic/GraphicEditorStage.tsx",
   "components/content-graphic/GraphicPropertiesPanel.tsx",
-  "components/content-graphic/GraphicPresetPicker.tsx",
   "components/content-graphic/ImagePropertiesPanel.tsx",
   "components/content-graphic/useGraphicCommit.ts",
   "lib/graphic-editor-context.tsx",

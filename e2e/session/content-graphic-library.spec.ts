@@ -3,7 +3,7 @@ import { PrismaClient } from "@prisma/client";
 import { randomUUID } from "node:crypto";
 import { copyFile, mkdir, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { addLegacyGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
+import { addGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png";
 const PHOTO_B = "e2e/visual/visual.spec.ts-snapshots/register-phone-chromium-linux.png";
@@ -79,7 +79,7 @@ function waitForLibrary(host: Page) {
 }
 
 async function addTextImage(host: Page): Promise<void> {
-  await addLegacyGraphicSlide(host, "text-image");
+  await addGraphicSlide(host, "text-image");
   await host.locator("[data-gesture-id^='image-']").click();
   await expect(host.locator("[data-import-image]")).toBeVisible();
 }
@@ -219,7 +219,7 @@ test("library reuse across decks preserves identity and quota, current selection
     await saved;
     await expect(host.locator("[data-media-picker]")).toHaveCount(0);
     const deckB = await readDeck(host);
-    expect(deckB.slides[1]?.imageId).toBe(assetId);
+    expect(deckB.slides[1]?.imageId).toBeNull();
     expect(graphicImage(deckB.slides[1]).assetId).toBe(assetId);
     expect(graphicImage((await readDeck(host, deckA.id)).slides[1]).assetId).toBe(assetId);
     expect(await ownerMedia(prisma, ownerId)).toEqual(before);
@@ -237,15 +237,15 @@ test("library reuse across decks preserves identity and quota, current selection
     let removed = waitForSave(host);
     await host.locator("[data-remove-image]").click();
     await removed;
-    expect((await readDeck(host)).slides[1]?.imageId).toBeNull();
+    expect(graphicImage((await readDeck(host)).slides[1]).assetId).toBeNull();
     removed = waitForSave(host);
     await host.keyboard.press("Control+z");
     await removed;
-    expect((await readDeck(host)).slides[1]?.imageId).toBe(assetId);
+    expect(graphicImage((await readDeck(host)).slides[1]).assetId).toBe(assetId);
     removed = waitForSave(host);
     await host.keyboard.press("Control+Shift+z");
     await removed;
-    expect((await readDeck(host)).slides[1]?.imageId).toBeNull();
+    expect(graphicImage((await readDeck(host)).slides[1]).assetId).toBeNull();
     expect(await ownerMedia(prisma, ownerId)).toEqual(before);
     expect((await host.request.get(`/api/media/${assetId}`)).status()).toBe(200);
     expect(uploads).toBe(0);
@@ -278,7 +278,7 @@ test("media remains reusable after its source deck is deleted", async ({ browser
     await host.locator(`[data-library-image='${assetId}'] button`).first().click();
     await saved;
     const target = await readDeck(host);
-    expect(target.slides[1]?.imageId).toBe(assetId);
+    expect(target.slides[1]?.imageId).toBeNull();
     expect(graphicImage(target.slides[1]).assetId).toBe(assetId);
     const after = await prisma.media.findUniqueOrThrow({ where: { id: assetId } });
     expect(after.ownerDeckId).toBeNull();
@@ -364,7 +364,7 @@ test("picker captures cover desktop, phone, landscape and all four locales", asy
   });
   await createGraphicDeck(host, "Library visual acceptance");
   await importPhoto(host);
-  const firstAsset = (await readDeck(host)).slides[1]?.imageId;
+  const firstAsset = graphicImage((await readDeck(host)).slides[1]).assetId;
   if (!firstAsset) throw new Error("Missing first capture asset");
   await importPhoto(host, PHOTO_B);
   const dialog = host.locator("[data-media-picker]");
@@ -404,7 +404,7 @@ test("picker captures cover desktop, phone, landscape and all four locales", asy
   await host.locator(`[data-library-image='${firstAsset}'] button`).first().tap();
   await touched;
   await expect(dialog).toHaveCount(0);
-  expect((await readDeck(host)).slides[1]?.imageId).toBe(firstAsset);
+  expect(graphicImage((await readDeck(host)).slides[1]).assetId).toBe(firstAsset);
 
   await host.setViewportSize({ width: 1280, height: 800 });
   const slideId = (await readDeck(host)).slides[1]?.id;

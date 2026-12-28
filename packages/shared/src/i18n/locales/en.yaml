@@ -81,8 +81,6 @@ editor.content_editor_loading: Loading content editor…
 editor.content_editor_load_error: The content editor could not be loaded. Your draft is unchanged.
 editor.media_unavailable: This image is unavailable. The rest of the slide can still be presented.
 editor.media_launch_unavailable: A required image is unavailable. Import it again before presenting.
-editor.graphic_models: Graphic models
-editor.graphic_models_title: Choose a graphic model
 editor.content_layouts: Layouts
 editor.content_layouts_title: Choose a content layout
 editor.content_layouts_note: Empty-zone invitations are editing aids only and never appear in the presentation.
@@ -104,21 +102,7 @@ editor.content_empty_text: Click to add content
 editor.content_empty_quote: Click to add a quote
 editor.content_empty_attribution: Click to add an attribution
 editor.content_empty_image: Click to add an image
-editor.graphic_preset_title: Title
-editor.graphic_preset_text_image: Text and image
-editor.graphic_preset_quote: Quote
-editor.graphic_label_title: Presentation title
-editor.graphic_label_subtitle: Supporting subtitle
-editor.graphic_label_text: Write your text here
-editor.graphic_label_quote: Enter a memorable quote
-editor.graphic_label_attribution: Quote author
-editor.graphic_label_image_alt: Local image
-editor.graphic_empty_image_allowed: Create now and add an image later if needed.
 editor.graphic_back: Back
-editor.graphic_convert: Convert to graphic
-editor.graphic_convert_v2: Convert to version 2
-editor.graphic_blank_composition: Blank composition
-editor.graphic_blank_composition_note: Start with an empty version 2 canvas.
 editor.graphic_object_actions: Content objects
 editor.graphic_add_text: Add text
 editor.graphic_add_image: Add image
@@ -169,9 +153,6 @@ editor.graphic_element_limit: The 32-object limit has been reached.
 editor.graphic_image_limit: The 8-image-zone limit has been reached.
 editor.graphic_empty_text_hint: Empty text — start typing in Properties.
 editor.graphic_empty_image_hint: Empty image zone — use Add image or select this zone.
-editor.graphic_conversion_note: Preview a voluntary conversion. Back leaves the original unchanged.
-editor.graphic_conversion_image_incompatible: An existing image can only be preserved with Text and image.
-editor.graphic_activation_required: Activate Content editing and persistent media storage to create or convert graphic slides.
 editor.graphic_launch_unsupported: This graphic cannot be presented with the current media or format.
 editor.graphic_role_title: Title
 editor.graphic_role_subtitle: Subtitle

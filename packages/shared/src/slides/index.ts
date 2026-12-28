@@ -188,7 +188,6 @@ export {
   currentGraphicDocument,
   deriveContentLegacyFields,
   contentDataFromGraphic,
-  convertLegacyContentToGraphic,
   contentLaunchError,
   graphicAssetId,
   contentMediaConcordanceError,
@@ -198,7 +197,6 @@ export type {
   ContentSlideData,
   ContentPlayerPayload,
   ContentAggregate,
-  ConvertLegacyContentOptions,
 } from "./content";
 export * from "./reading";
 export * from "./content-reading";

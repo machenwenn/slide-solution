@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 import { mkdir } from "node:fs/promises";
-import { addLegacyGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
+import { addGraphicSlide, createDeckWithSlide, registerHost } from "../support/test-utils";
 
 interface Rect {
   x: number;
@@ -64,7 +64,7 @@ async function readDeck(host: Page): Promise<DeckResponse> {
 }
 
 async function addGraphic(host: Page, preset: "title" | "text-image" | "quote"): Promise<void> {
-  await addLegacyGraphicSlide(host, preset);
+  await addGraphicSlide(host, preset);
 }
 
 function waitForSave(host: Page) {
@@ -179,6 +179,8 @@ test("pointer and numeric geometry save on commit and recenter is reversible", a
   await expect(host.getByRole("dialog")).toHaveCount(0);
   await addGraphic(host, "text-image");
   const before = element((await readDeck(host)).slides[1], "title");
+  await host.getByRole("combobox", { name: "Object to edit" }).selectOption(before.id);
+  await expect(host.locator(`[data-graphic-number-field='${before.id}.x']`)).toBeVisible();
   const writes: string[] = [];
   host.on("request", (request) => {
     if (request.url().includes("decks.updateSlide")) writes.push(request.url());
@@ -345,6 +347,8 @@ test("quote gesture moves attribution by the same logical delta", async ({ brows
   const beforeSlide = (await readDeck(host)).slides[1];
   const beforeQuote = element(beforeSlide, "quote");
   const beforeAttribution = element(beforeSlide, "attribution");
+  await host.getByRole("combobox", { name: "Object to edit" }).selectOption(beforeQuote.id);
+  await expect(host.locator(`[data-graphic-number-field='${beforeQuote.id}.x']`)).toBeVisible();
   const gesture = host.locator("[data-gesture-id^='quote-']");
   const box = await gesture.boundingBox();
   if (!box) throw new Error("Missing quote gesture box");
@@ -472,11 +476,13 @@ test("off-plan pointer, keyboard and numeric geometry agree across history and r
   const box = await gesture.boundingBox();
   if (!plan || !box) throw new Error("Missing geometry acceptance rectangles");
   const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await host.keyboard.down("Alt");
   await host.mouse.move(start.x, start.y);
   await host.mouse.down();
   await host.mouse.move(start.x - 120 * plan.width / 1600, start.y - 60 * plan.height / 900, { steps: 8 });
   const pointerSaved = waitForSave(host);
   await host.mouse.up();
+  await host.keyboard.up("Alt");
   await pointerSaved;
   expectRectClose(element((await readDeck(host)).slides[1], "title").rect, target);
 
@@ -531,10 +537,12 @@ test("present after a drop waits for the slow save and freezes exactly one lates
     const box = await gesture.boundingBox();
     if (!plan || !box) throw new Error("Missing drop-present rectangles");
     const start = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    await host.keyboard.down("Alt");
     await host.mouse.move(start.x, start.y);
     await host.mouse.down();
     await host.mouse.move(start.x - 120 * plan.width / 1600, start.y - 60 * plan.height / 900, { steps: 8 });
     await host.mouse.up();
+    await host.keyboard.up("Alt");
     await started;
     await host.getByRole("button", { name: "Present", exact: true }).click();
     await host.waitForTimeout(300);
