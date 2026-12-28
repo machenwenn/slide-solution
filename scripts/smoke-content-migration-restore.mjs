@@ -12,6 +12,7 @@ import {
 } from "../apps/web/src/server/content-migration-verification.ts";
 import { MediaStorage } from "../apps/web/src/server/media/storage.ts";
 import { mediaV2, titleV2 } from "./content-migration-fixtures.mjs";
+import { compatibleRestoreSql } from "./content-migration-restore-sql.mjs";
 
 if (process.env.CONTENT_MIGRATION_RESTORE_DISPOSABLE !== "true") {
   throw new Error("Content migration restore smoke requires an explicitly disposable database");
@@ -208,7 +209,20 @@ try {
   const archive = join(backup, `${backupId}.files.tar`);
   await run("pg_dump", ["--format=custom", `--dbname=${sourceUrl}`, `--file=${dump}`]);
   await run("tar", ["--create", `--file=${archive}`, "--directory", sourceRoot, "."]);
-  await run("pg_restore", ["--clean", "--if-exists", `--dbname=${restoreUrl}`, dump]);
+  const plainDump = join(backup, `${backupId}.sql`);
+  const compatibleDump = join(backup, `${backupId}.compatible.sql`);
+  await run("pg_restore", ["--format=plain", `--file=${plainDump}`, dump]);
+  await writeFile(
+    compatibleDump,
+    compatibleRestoreSql(await readFile(plainDump, "utf8")),
+    { mode: 0o600 },
+  );
+  await run("psql", [
+    "--no-psqlrc",
+    "--set=ON_ERROR_STOP=1",
+    `--dbname=${restoreUrl}`,
+    `--file=${compatibleDump}`,
+  ]);
   await run("tar", ["--extract", `--file=${archive}`, "--directory", restoreRoot]);
   await run("pnpm", ["exec", "prisma", "migrate", "status"], {
     env: { ...process.env, DATABASE_URL: restoreUrl },
