@@ -82,7 +82,6 @@ function GraphicThumbnail({ slide }: { slide: DeckSlide }) {
       {near && (
         <GraphicContentView
           data={data}
-          imageId={slide.imageId}
           surface="thumbnail"
           slideId={slide.id}
           className="h-full w-full"

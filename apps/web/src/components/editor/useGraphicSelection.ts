@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { currentGraphicDocument, type ContentReadingReviewReason, type contentGraphic } from "@slide-solution/shared";
+import { currentGraphicDocument, type contentGraphic } from "@slide-solution/shared";
 import { useDeckDraft } from "@/lib/deck-draft-context";
 import type {
   GraphicEditorContextValue,
@@ -33,9 +33,7 @@ export function useGraphicSelection({
   selectedSlideId,
   availableElementIds,
   writesEnabled,
-  contentWritesEnabled,
   mediaWritesEnabled,
-  contentReviewReason,
   trackOperation,
   onOpenProperties,
   mediaCapabilities,
@@ -43,9 +41,7 @@ export function useGraphicSelection({
   selectedSlideId: string | null;
   availableElementIds: readonly string[];
   writesEnabled: boolean;
-  contentWritesEnabled: boolean;
   mediaWritesEnabled: boolean;
-  contentReviewReason?: ContentReadingReviewReason;
   trackOperation: <T>(promise: Promise<T>) => Promise<T | null>;
   onOpenProperties: () => void;
   mediaCapabilities: MediaPickerCapabilities;
@@ -80,7 +76,7 @@ export function useGraphicSelection({
   const readGraphic = useCallback((slideId: string | null): GraphicContentDocument | null => {
     if (!slideId) return null;
     const draft = store.getSnapshot().slides[slideId];
-    const data = draft?.contentReview?.candidateData ?? draft?.data;
+    const data = draft?.data;
     if (data?.type !== "content") return null;
     return currentGraphicDocument(data.graphic);
   }, [store]);
@@ -360,9 +356,7 @@ export function useGraphicSelection({
   const context = useMemo<GraphicEditorContextValue>(() => ({
     slideId: selectedSlideId,
     writesEnabled,
-    contentWritesEnabled,
     mediaWritesEnabled,
-    contentReviewReason,
     selectedElementId: primaryElementId,
     selectedElementIds,
     primaryElementId,
@@ -388,8 +382,6 @@ export function useGraphicSelection({
     registerImagePicker,
   }), [
     alignmentTarget,
-    contentReviewReason,
-    contentWritesEnabled,
     deleteElements,
     duplicateElements,
     editGraphicElement,

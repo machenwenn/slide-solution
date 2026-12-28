@@ -632,14 +632,27 @@ async function main() {
   );
   svGroup = g.data.structureVersion;
 
-  // 12g. Media rights inside the group transaction: a foreign imageId refuses
-  //      the WHOLE restore (rollback: no row created, no version increment).
+  // 12g. Media rights inside the group transaction: a foreign media reference
+  //      in a V2 graphic refuses the WHOLE restore (rollback: no row created,
+  //      no version increment).
   const otherDeck = await trpc("decks.create", { title: "Other deck" }, cookie);
   const foreignMedia = await prisma.media.create({
     data: { path: "/tmp/foreign.png", mime: "image/png", size: 1, ownerDeckId: otherDeck.data?.id },
   });
   const countBeforeForeign = g.data.slides.length;
-  const foreignData = { type: "content", title: "Foreign", body: "Foreign" };
+  const foreignPreset = contentGraphic.createGraphicPreset("text-image", {
+    labels: { title: "Foreign", text: "Foreign", imageAlt: "Foreign image" },
+    createId: (role) => `${role}-${randomUUID()}`,
+  });
+  const foreignImageEntry = Object.entries(foreignPreset.elements)
+    .find(([, el]) => el.kind === "image");
+  if (!foreignImageEntry) throw new Error("Missing image element");
+  const [foreignImageKey, foreignImage] = foreignImageEntry;
+  const foreignV1 = contentGraphic.validateGraphic({
+    ...foreignPreset,
+    elements: { ...foreignPreset.elements, [foreignImageKey]: { ...foreignImage, assetId: foreignMedia.id } },
+  });
+  const foreignData = contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(foreignV1));
   const foreignRestore = await trpc("decks.restoreSlides", {
     deckId,
     structureVersion: svGroup,
@@ -651,7 +664,7 @@ async function main() {
         data: foreignData,
         timerSeconds: survivor.timerSeconds,
         speakerNotes: null,
-        imageId: foreignMedia.id,
+        imageId: null,
       },
     ],
   }, cookie);
@@ -664,7 +677,7 @@ async function main() {
     data: foreignData,
     timerSeconds: survivor.timerSeconds,
     speakerNotes: null,
-    imageId: foreignMedia.id,
+    imageId: null,
   }, cookie);
   g = await trpcQuery("decks.get", { id: deckId }, cookie);
   check(

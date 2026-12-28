@@ -385,7 +385,7 @@ test("deleting the target slide prevents a late image association", async ({ bro
     expect(slides[0]?.id).not.toBe(row.id);
     const original = parseSlideData(slides[0]?.data);
     expect(original.type).toBe("content");
-    if (original.type === "content") expect(original.graphic).toBeUndefined();
+    if (original.type === "content") expect(original.graphic?.schemaVersion).toBe(2);
     expect(writes).toEqual([]);
     expect(await relationSnapshot(prisma, row.id)).toEqual([]);
   } finally {

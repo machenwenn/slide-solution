@@ -18,7 +18,7 @@ interface DeckSlide {
   id: string;
   data: {
     type: string;
-    graphic?: { elements: Record<string, ImageElement> };
+    graphic?: { schemaVersion?: number; elements: Record<string, ImageElement> };
   };
   imageId: string | null;
   version: number;
@@ -277,7 +277,7 @@ test("double file and slide change after cancellation prevent late associations"
   await host.waitForTimeout(500);
   const deck = await readDeck(host);
   expect(image(deck.slides[1]).assetId).toBe(associated);
-  expect(deck.slides[0]?.data.graphic).toBeUndefined();
+  expect(deck.slides[0]?.data.graphic?.schemaVersion).toBe(2);
 });
 
 test("association and replacement undo restore exact media and legacy focal snapshots", async ({ browser }) => {
@@ -499,7 +499,7 @@ test("cancelling before target deletion prevents a late association", async ({ b
   await host.waitForTimeout(500);
   const deck = await readDeck(host, deckId);
   expect(deck.slides).toHaveLength(1);
-  expect(deck.slides[0]?.data.graphic).toBeUndefined();
+  expect(deck.slides[0]?.data.graphic?.schemaVersion).toBe(2);
   expect(writes).toEqual([]);
 });
 

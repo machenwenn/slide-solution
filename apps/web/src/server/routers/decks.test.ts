@@ -410,7 +410,6 @@ function graphicV2Media(
 }
 
 function enableV2Writes(): void {
-  vi.stubEnv("CONTENT_WRITES_ENABLED", "true");
   vi.stubEnv("MEDIA_API_ENABLED", "true");
   vi.stubEnv("MEDIA_STORAGE_PERSISTENT", "true");
   vi.stubEnv("MEDIA_STORAGE_DIR", "/tmp/graphic-v2-test-media");
@@ -693,33 +692,22 @@ describe("deck structural operation contracts", () => {
 });
 
 describe("deck capability contracts", () => {
-  it("reports default read-only, Content-only, and persistent media capabilities", async () => {
+  it("reports media write capability from media configuration", async () => {
     useFakeDatabase([]);
     const readOnly = await caller().get({ id: "deck1" });
-    expect(readOnly.contentWritesEnabled).toBe(false);
     expect(readOnly.mediaWritesEnabled).toBe(false);
-
-    vi.stubEnv("CONTENT_WRITES_ENABLED", "true");
-    const contentOnly = await caller().get({ id: "deck1" });
-    expect(contentOnly.contentWritesEnabled).toBe(true);
-    expect(contentOnly.mediaWritesEnabled).toBe(false);
 
     vi.stubEnv("MEDIA_API_ENABLED", "true");
     vi.stubEnv("MEDIA_STORAGE_PERSISTENT", "true");
     vi.stubEnv("MEDIA_STORAGE_DIR", "/tmp/deck-capabilities-test-media");
     const withMedia = await caller().get({ id: "deck1" });
-    expect(withMedia.contentWritesEnabled).toBe(true);
     expect(withMedia.mediaWritesEnabled).toBe(true);
   });
 });
 
 describe("canonical content creation contracts", () => {
-  function enableContentWrites(): void {
-    vi.stubEnv("CONTENT_WRITES_ENABLED", "true");
-  }
 
   it("creates one empty V2 content slide and replays the same IDs without media activation", async () => {
-    enableContentWrites();
     const state = useFakeDatabase([]);
     const input = {
       id: "deck1",
@@ -759,7 +747,6 @@ describe("canonical content creation contracts", () => {
   });
 
   it.each(CONTENT_COMPOSITION_LAYOUTS)("accepts the %s layout without initial data", async (contentLayout) => {
-    enableContentWrites();
     const state = useFakeDatabase([]);
     const created = await caller().addSlide({
       id: "deck1",
@@ -779,7 +766,6 @@ describe("canonical content creation contracts", () => {
   });
 
   it("refuses to reuse one operation key for a different layout", async () => {
-    enableContentWrites();
     const state = useFakeDatabase([]);
     const input = {
       id: "deck1",
@@ -827,39 +813,6 @@ describe("canonical content creation contracts", () => {
       operationKey: "op-invalid-layout",
     })).rejects.toMatchObject({ code: "BAD_REQUEST" });
     expect(state.slides).toHaveLength(0);
-  });
-});
-
-describe("canonical normalization write contracts", () => {
-  it("refuses review-to-V2 and explicit classic source updates without changing the row", async () => {
-    enableV2Writes();
-    const classic: ContentSlideData = { type: "content", title: "Classic", body: "Body" };
-    const state = useFakeDatabase([slide("a", 0, {
-      type: "content",
-      data: classic,
-      imageId: null,
-      timerSeconds: null,
-    })]);
-    const before = businessSnapshot(state);
-    await expect(caller().updateSlide({
-      deckId: "deck1",
-      slideId: "a",
-      data: graphicV2Media([]),
-      timerSeconds: null,
-      imageId: null,
-      version: 0,
-    })).rejects.toMatchObject({ code: "FORBIDDEN" });
-    expect(businessSnapshot(state)).toEqual(before);
-
-    await expect(caller().updateSlide({
-      deckId: "deck1",
-      slideId: "a",
-      data: { ...classic, body: "Changed" },
-      timerSeconds: null,
-      imageId: null,
-      version: 0,
-    })).rejects.toMatchObject({ code: "FORBIDDEN" });
-    expect(businessSnapshot(state)).toEqual(before);
   });
 });
 

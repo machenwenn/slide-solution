@@ -1,5 +1,4 @@
 import type { ComponentType } from "react";
-import type { ContentDraftReview } from "@/lib/content-draft";
 import type {
   LeaderboardPayload,
   PlayerSnapshot,
@@ -29,8 +28,6 @@ export interface EditorSlide {
   version: number;
   /** Stable media reference (V1 contract), preserved through restorations. */
   imageId: string | null;
-  contentReview?: ContentDraftReview;
-  sourceMediaWritesRequired?: boolean;
 }
 
 export interface SlideEditorProps {

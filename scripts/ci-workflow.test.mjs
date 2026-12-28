@@ -21,26 +21,6 @@ test("E2E uses three isolated shards without fail-fast or worktrees", () => {
   assert.ok(!JSON.stringify(e2e).includes("git worktree"));
 });
 
-test("content migration inventory proves its read-only CLI on empty PostgreSQL", () => {
-  const step = stepNamed(workflow.jobs.integration, "Content migration inventory on an empty database");
-  assert.match(step.run, /tsx scripts\/inspect-content-migration\.mjs --dry-run/);
-  assert.doesNotMatch(step.run, /--apply|--write/);
-});
-
-test("content migration writer proves resumable apply only on a disposable database", () => {
-  const step = stepNamed(workflow.jobs.integration, "Content migration writer smoke test (disposable database)");
-  assert.equal(step.env.CONTENT_MIGRATION_DISPOSABLE, "true");
-  assert.equal(step.env.CONTENT_MIGRATION_DATABASE_CONFIRMATION, "slide_solution_content_migration");
-  assert.equal(step.env.CONTENT_MIGRATION_RESTORE_DISPOSABLE, "true");
-  assert.match(step.run, /createdb -h localhost -U postgres slide_solution_content_migration/);
-  assert.match(step.run, /createdb -h localhost -U postgres slide_solution_content_restore/);
-  assert.match(step.run, /prisma migrate deploy/);
-  assert.match(step.run, /trap 'dropdb --if-exists --force/);
-  assert.match(step.run, /smoke-content-migration\.mjs/);
-  assert.match(step.run, /smoke-content-migration-concurrency\.mjs/);
-  assert.match(step.run, /smoke-content-migration-restore\.mjs/);
-});
-
 test("merge downloads every blob, verifies the union and fails closed", () => {
   const merge = workflow.jobs.e2e_merge;
   assert.deepEqual(merge.needs, ["changes", "e2e"]);

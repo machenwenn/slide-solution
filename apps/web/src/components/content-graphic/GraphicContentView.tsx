@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useMemo, useState, type Ref } from "react";
-import { readContentSlide, t, type ContentSlideData } from "@slide-solution/shared";
+import { currentGraphicDocument, t, type ContentSlideData } from "@slide-solution/shared";
 import { Button } from "@slide-solution/ui";
 import {
   createGraphicMediaResolver,
@@ -12,7 +12,6 @@ import type { GraphicMediaResolver, GraphicRect } from "./render/types";
 
 export interface GraphicContentViewProps extends GraphicMediaRequest {
   readonly data: ContentSlideData;
-  readonly imageId?: string | null;
   readonly className?: string;
   readonly temporaryRects?: Readonly<Record<string, GraphicRect>>;
   readonly temporaryRotations?: Readonly<Record<string, number>>;
@@ -22,7 +21,6 @@ export interface GraphicContentViewProps extends GraphicMediaRequest {
 
 export function GraphicContentView({
   data,
-  imageId,
   surface,
   pin,
   slideId,
@@ -33,7 +31,7 @@ export function GraphicContentView({
   resolveMedia,
   viewportRef,
 }: GraphicContentViewProps) {
-  const reading = readContentSlide({ slideId: slideId ?? "preview", data, imageId });
+  const graphic = currentGraphicDocument(data.graphic);
   const [unavailableAssetId, setUnavailableAssetId] = useState<string | null>(null);
   const [mediaRetry, setMediaRetry] = useState(0);
   const onMediaAvailabilityChange = useCallback((assetId: string, available: boolean) => {
@@ -58,12 +56,7 @@ export function GraphicContentView({
     [defaultResolver, resolveMedia],
   );
 
-  if (reading.status === "review" && reading.source === "classic") return null;
-  if (reading.status === "blocked") {
-    return <p role="alert" className={className}>{t("editor.graphic_unsupported")}</p>;
-  }
-  const graphic = reading.status === "ready" ? reading.graphic : reading.candidate?.graphic;
-  if (!graphic) {
+  if (!graphic || graphic.schemaVersion !== 2) {
     return <p role="alert" className={className}>{t("editor.graphic_unsupported")}</p>;
   }
   const mediaUnavailable = unavailableAssetId !== null && Object.values(graphic.elements).some(

@@ -121,28 +121,6 @@ describe("EffectiveSlideMerge", () => {
     expect(bumped[1]).toBe(after[1]);
   });
 
-  it("carries review metadata and invalidates the row when it clears", () => {
-    const merge = new EffectiveSlideMerge();
-    const serverById = new Map([["a", server("a", 0)]]);
-    const contentReview = {
-      reason: "surface-layout",
-      normalizationBlocked: true,
-      sourceData: { type: "content", title: "T", body: "raw" },
-      sourceImageId: null,
-    } as const;
-    const reviewed = { ...draft("candidate"), contentReview, sourceMediaWritesRequired: true };
-    const first = merge.compute(["a"], { a: reviewed }, serverById);
-    expect(first[0]?.contentReview).toBe(contentReview);
-    expect(first[0]?.sourceMediaWritesRequired).toBe(true);
-
-    const second = merge.compute(["a"], { a: { ...reviewed } }, serverById);
-    expect(second[0]).toBe(first[0]);
-    const cleared = merge.compute(["a"], { a: draft("candidate") }, serverById);
-    expect(cleared[0]).not.toBe(first[0]);
-    expect(cleared[0]?.contentReview).toBeUndefined();
-    expect(cleared[0]?.sourceMediaWritesRequired).toBeUndefined();
-  });
-
   it("drops disappeared slides from the cache", () => {
     const merge = new EffectiveSlideMerge();
     const serverById = new Map([["a", server("a", 0)]]);

@@ -8,7 +8,6 @@ import {
 } from "@slide-solution/shared";
 import { Button, Input } from "@slide-solution/ui";
 import { useDeckDraft } from "@/lib/deck-draft-context";
-import { contentReviewMessageKey } from "@/lib/content-draft";
 import { graphicRoleName, useGraphicEditor } from "@/lib/graphic-editor-context";
 import {
   graphicElementText,
@@ -366,18 +365,16 @@ export function GraphicPropertiesPanel({
   deckId,
   slide,
   state,
-  explicitSource = false,
 }: {
   deckId: string;
   slide: EditorSlide;
   state: GraphicCommitState;
-  explicitSource?: boolean;
 }) {
   const editor = useGraphicEditor();
   const { store } = useDeckDraft();
   const [layersOpen, setLayersOpen] = useState(false);
   const { data, commit } = state;
-  const graphic = data.graphic?.schemaVersion === 1 || data.graphic?.schemaVersion === 2
+  const graphic = data.graphic?.schemaVersion === 2
     ? data.graphic as GraphicContentDocument
     : null;
   const selectedIds = editor.selectedElementIds.filter((id) => graphic?.elements[id]);
@@ -386,14 +383,10 @@ export function GraphicPropertiesPanel({
     ? selected.rotation
     : null;
   const selectionListVisible = editor.multiSelectMode || selectedIds.length > 1;
-  const disabled = explicitSource || !editor.writesEnabled;
-  const capabilityMessage = t(editor.contentWritesEnabled
-    ? "editor.content_media_activation_required"
-    : "editor.content_editing_activation_required");
-  const reviewMessage = editor.contentReviewReason
-    ? t(contentReviewMessageKey(editor.contentReviewReason))
+  const disabled = !editor.writesEnabled;
+  const disabledMessage = !editor.mediaWritesEnabled
+    ? t("editor.content_media_activation_required")
     : null;
-  const disabledMessage = reviewMessage ?? capabilityMessage;
   if (data.graphic !== undefined && !graphic) {
     return <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_unsupported")}</p>;
   }
@@ -439,10 +432,9 @@ export function GraphicPropertiesPanel({
       {graphic.schemaVersion === 2 && (
         <GraphicObjectActions deckId={deckId} slide={slide} />
       )}
-      {disabled && (
+      {disabled && disabledMessage && (
         <p
           role="note"
-          data-content-review={explicitSource ? undefined : editor.contentReviewReason}
           className="text-sm text-ink-muted"
         >
           {disabledMessage}

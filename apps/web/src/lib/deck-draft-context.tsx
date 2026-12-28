@@ -11,7 +11,6 @@ import {
 import { parseSlideData } from "@slide-solution/shared";
 import { trpc } from "@/lib/trpc";
 import { CommandHistory, createStoreApplier } from "./editor-commands";
-import { toContentDraftInput } from "./content-draft";
 import {
   DeckDraftStore,
   TITLE_KEY,
@@ -36,7 +35,6 @@ interface DeckDraftContextValue {
   store: DeckDraftStore;
   snapshot: DeckDraftSnapshot;
   history: CommandHistory;
-  contentWritesEnabled: boolean;
   mediaWritesEnabled: boolean;
 }
 
@@ -52,13 +50,11 @@ const unwiredMutations = {
 export function DeckDraftProvider({
   deckId,
   deck,
-  contentWritesEnabled = false,
   mediaWritesEnabled = false,
   children,
 }: {
   deckId: string;
   deck: DeckDraftServerData;
-  contentWritesEnabled?: boolean;
   mediaWritesEnabled?: boolean;
   children: ReactNode;
 }) {
@@ -172,7 +168,7 @@ export function DeckDraftProvider({
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   const [contextValue] = useState(() => ({ store, history }));
   return (
-    <DeckDraftContext.Provider value={{ ...contextValue, snapshot, contentWritesEnabled, mediaWritesEnabled }}>
+    <DeckDraftContext.Provider value={{ ...contextValue, snapshot, mediaWritesEnabled }}>
       {children}
     </DeckDraftContext.Provider>
   );
@@ -195,5 +191,12 @@ export function toSlideDraftInputs(
     imageId?: string | null;
   }[],
 ): SlideDraftInput[] {
-  return slides.map(toContentDraftInput);
+  return slides.map((slide) => ({
+    id: slide.id,
+    data: parseSlideData(slide.data),
+    timerSeconds: slide.timerSeconds,
+    speakerNotes: slide.speakerNotes,
+    version: slide.version,
+    imageId: slide.imageId ?? null,
+  }));
 }

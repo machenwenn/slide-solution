@@ -302,7 +302,7 @@ export function GraphicEditorStage({
   }, [graphic, temporaryRotations]);
 
   if (!graphic) {
-    return <GraphicContentView data={stageData} imageId={slide.imageId} surface="editor" slideId={slide.id} className="h-full w-full" />;
+    return <GraphicContentView data={stageData} surface="editor" slideId={slide.id} className="h-full w-full" />;
   }
 
   const roleName = (id: string) => {
@@ -471,7 +471,7 @@ export function GraphicEditorStage({
     <div ref={containerRef} className="relative h-full min-h-0 w-full flex-1">
       <GraphicContentView
         data={stageData}
-        imageId={slide.imageId}
+       
         surface="editor"
         slideId={slide.id}
         temporaryRects={temporaryRects ?? undefined}
