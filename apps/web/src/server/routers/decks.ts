@@ -34,6 +34,7 @@ import {
 import { persistSlideOrder } from "../deck-order-persistence";
 import {
   assertGraphicDataWritable,
+  assertGraphicRestorationWritable,
   assertGraphicTransitionWritable,
   contentWritesEnabled,
   mediaWritesEnabled,
@@ -438,7 +439,6 @@ export const decksRouter = router({
         data: slideDataSchema,
         timerSeconds: slideTimerSchema.nullish(),
         imageId: assetIdSchema.nullish(),
-        graphicConversionUndo: z.boolean().optional(),
         version: versionSchema,
       }),
     )
@@ -473,7 +473,6 @@ export const decksRouter = router({
           slide.data,
           input.data,
           undefined,
-          input.graphicConversionUndo === true,
           undefined,
           { slideId: slide.id, imageId: slide.imageId },
         );
@@ -564,7 +563,7 @@ export const decksRouter = router({
       if (input.data.type !== input.type) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
       }
-      assertGraphicDataWritable(input.data);
+      assertGraphicRestorationWritable(input.data);
       assertMediaConcordance(input.data, input.imageId ?? null);
       if (hasSlideTimer(input.type) && input.timerSeconds == null) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
@@ -712,7 +711,7 @@ export const decksRouter = router({
         if (member.data.type !== member.type) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
         }
-        assertGraphicDataWritable(member.data);
+        assertGraphicRestorationWritable(member.data);
         assertMediaConcordance(member.data, member.imageId ?? null);
         if (hasSlideTimer(member.type) && member.timerSeconds == null) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });

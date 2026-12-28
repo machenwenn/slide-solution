@@ -1,14 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import {
-  t,
-} from "@slide-solution/shared";
-import { Button } from "@slide-solution/ui";
-import { GraphicPresetPicker } from "@/components/content-graphic/GraphicPresetPicker";
+import { t } from "@slide-solution/shared";
 import { GraphicPropertiesPanel } from "@/components/content-graphic/GraphicPropertiesPanel";
 import { useGraphicCommit } from "@/components/content-graphic/useGraphicCommit";
-import { useDeckDraft } from "@/lib/deck-draft-context";
 import { contentReviewMessageKey } from "@/lib/content-draft";
 import { EditorCommon, SlideEditorFrame } from "./editor";
 import type { SlideEditorProps } from "./types";
@@ -16,8 +10,6 @@ import type { SlideEditorProps } from "./types";
 export function ContentEditor({ deckId, slide }: SlideEditorProps) {
   const state = useGraphicCommit(deckId, slide);
   const editor = state.editor;
-  const { store, history, contentWritesEnabled, mediaWritesEnabled } = useDeckDraft();
-  const [converting, setConverting] = useState(false);
   const data = state.data;
   const reviewNote = slide.contentReview ? (
     <p
@@ -41,57 +33,20 @@ export function ContentEditor({ deckId, slide }: SlideEditorProps) {
       </SlideEditorFrame>
     );
   }
-  if (converting) {
-    const draft = store.getSnapshot().slides[slide.id];
-    return (
-      <SlideEditorFrame slide={slide}>
-        {reviewNote}
-        <GraphicPresetPicker
-          mode="convert"
-          legacyData={data}
-          legacyImageId={draft?.imageId ?? slide.imageId}
-          disabled={!contentWritesEnabled || !mediaWritesEnabled}
-          onBack={() => setConverting(false)}
-          onSelect={(_preset, nextData, imageId) => {
-            const current = store.getSnapshot().slides[slide.id];
-            history.closeGroup();
-            store.setSlideData(
-              slide.id,
-              nextData,
-              null,
-              current?.valid ?? true,
-              "",
-              imageId,
-            );
-            history.closeGroup();
-            setConverting(false);
-          }}
-        />
-      </SlideEditorFrame>
-    );
-  }
   return (
     <SlideEditorFrame slide={slide}>
       {reviewNote}
-      <EditorCommon editor={editor}>
+      <EditorCommon editor={editor} disabled>
         <label className="flex flex-col gap-1 text-sm">
           {t("editor.body")}
           <textarea
             value={data.body}
-            onChange={(e) => editor.update({ body: e.target.value })}
+            disabled
             className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={6}
           />
         </label>
       </EditorCommon>
-      <Button
-        type="button"
-        variant="outline"
-        data-convert-graphic
-        onClick={() => setConverting(true)}
-      >
-        {t("editor.graphic_convert")}
-      </Button>
     </SlideEditorFrame>
   );
 }

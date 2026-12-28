@@ -34,8 +34,18 @@ export function assertGraphicDataWritable(
   data: SlideData,
   enabled = contentWritesEnabled(),
   mediaEnabled = mediaWritesEnabled(),
+  historicalRestore = false,
 ): void {
-  if (data.type !== "content" || data.graphic === undefined) return;
+  if (data.type !== "content") return;
+  if (data.graphic === undefined) {
+    if (!historicalRestore) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Classic Content writes are retired" });
+    }
+    if (!enabled) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Content writes are disabled" });
+    }
+    return;
+  }
   const graphic = currentGraphicDocument(data.graphic);
   if (!graphic) {
     throw new TRPCError({
@@ -46,14 +56,20 @@ export function assertGraphicDataWritable(
   if (!enabled) {
     throw new TRPCError({ code: "FORBIDDEN", message: "Content writes are disabled" });
   }
+  if (graphic.schemaVersion === 1 && !historicalRestore) {
+    throw new TRPCError({ code: "BAD_REQUEST", message: "GraphicContentV1 writes are retired" });
+  }
   assertMediaWriteCapability(graphic, mediaEnabled);
+}
+
+export function assertGraphicRestorationWritable(data: SlideData): void {
+  assertGraphicDataWritable(data, contentWritesEnabled(), mediaWritesEnabled(), true);
 }
 
 export function assertGraphicTransitionWritable(
   existing: unknown,
   next: SlideData,
   enabled = contentWritesEnabled(),
-  graphicConversionUndo = false,
   mediaEnabled = mediaWritesEnabled(),
   source?: { readonly slideId: string; readonly imageId: string | null },
 ): void {
@@ -67,12 +83,15 @@ export function assertGraphicTransitionWritable(
       data: previous,
       imageId: source.imageId,
     });
-    if (reading.status === "review" && nextGraphic?.schemaVersion === 2) {
+    if (reading.status === "review") {
       throw new TRPCError({
         code: "FORBIDDEN",
-        message: `Content normalization requires review: ${reading.reason}`,
+        message: `Historical Content is read-only: ${reading.reason}`,
       });
     }
+  }
+  if (previous.type === "content" && previous.graphic === undefined) {
+    throw new TRPCError({ code: "FORBIDDEN", message: "Classic Content is read-only" });
   }
   if (previous.type === "content" && previous.graphic !== undefined) {
     const previousGraphic = currentGraphicDocument(previous.graphic);
@@ -82,28 +101,20 @@ export function assertGraphicTransitionWritable(
         message: "Unsupported graphic schema versions cannot be rewritten",
       });
     }
-    if (previousGraphic.schemaVersion === 2) {
-      if (!enabled) {
-        throw new TRPCError({ code: "FORBIDDEN", message: "Content writes are disabled" });
-      }
-      const conversionUndo = graphicConversionUndo && nextGraphic?.schemaVersion === 1;
-      if (nextGraphic?.schemaVersion !== 2 && !conversionUndo) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "GraphicContentV2 history restoration is not active",
-        });
-      }
-    } else {
-      const conversionUndo = graphicConversionUndo && next.type === "content" && next.graphic === undefined;
-      if (!conversionUndo && (next.type !== "content" || next.graphic === undefined)) {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "An existing graphic field cannot be removed",
-        });
-      }
-      if (!enabled) {
-        throw new TRPCError({ code: "FORBIDDEN", message: "Content writes are disabled" });
-      }
+    if (!enabled) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Content writes are disabled" });
+    }
+    if (previousGraphic.schemaVersion === 2 && nextGraphic?.schemaVersion !== 2) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "GraphicContentV2 history restoration is not active",
+      });
+    }
+    if (previousGraphic.schemaVersion === 1 && nextGraphic?.schemaVersion !== 2) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "GraphicContentV1 is read-only except canonical normalization",
+      });
     }
     assertMediaWriteCapability(previousGraphic, mediaEnabled);
   }

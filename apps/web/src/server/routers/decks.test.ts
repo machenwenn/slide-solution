@@ -795,20 +795,26 @@ describe("canonical content creation contracts", () => {
     expect(state.slides).toHaveLength(1);
   });
 
-  it("keeps explicitly supplied legacy requests readable during transition", async () => {
+  it("refuses explicitly supplied classic and V1 authoring", async () => {
     enableV2Writes();
     const state = useFakeDatabase([]);
-    const created = await caller().addSlide({
+    await expect(caller().addSlide({
       id: "deck1",
       type: "content",
       data: graphicV1(null),
       imageId: null,
       structureVersion: 0,
-      operationKey: "op-explicit-legacy",
-    });
-    const createdData = parseSlideData(created.data);
-    expect(createdData.type === "content" && createdData.graphic?.schemaVersion).toBe(1);
-    expect(state.slides).toHaveLength(1);
+      operationKey: "op-explicit-v1",
+    })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(caller().addSlide({
+      id: "deck1",
+      type: "content",
+      data: { type: "content", title: "Classic", body: "Body" },
+      imageId: null,
+      structureVersion: 0,
+      operationKey: "op-explicit-classic",
+    })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(state.slides).toHaveLength(0);
   });
 
   it("rejects a content layout for a question slide", async () => {
@@ -825,7 +831,7 @@ describe("canonical content creation contracts", () => {
 });
 
 describe("canonical normalization write contracts", () => {
-  it("refuses a review-to-V2 update without blocking voluntary legacy conversion", async () => {
+  it("refuses review-to-V2 and explicit classic source updates without changing the row", async () => {
     enableV2Writes();
     const classic: ContentSlideData = { type: "content", title: "Classic", body: "Body" };
     const state = useFakeDatabase([slide("a", 0, {
@@ -845,16 +851,15 @@ describe("canonical normalization write contracts", () => {
     })).rejects.toMatchObject({ code: "FORBIDDEN" });
     expect(businessSnapshot(state)).toEqual(before);
 
-    await caller().updateSlide({
+    await expect(caller().updateSlide({
       deckId: "deck1",
       slideId: "a",
-      data: graphicV1(null),
+      data: { ...classic, body: "Changed" },
       timerSeconds: null,
       imageId: null,
       version: 0,
-    });
-    expect(state.slides[0]?.data).toEqual(graphicV1(null));
-    expect(state.slides[0]?.version).toBe(1);
+    })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(businessSnapshot(state)).toEqual(before);
   });
 });
 
@@ -892,7 +897,7 @@ describe("graphic V2 media write contracts", () => {
     expect(getOwnedMediaDescriptors).toHaveBeenCalledTimes(1);
   });
 
-  it("shares conversion, undo, redo, and stale-version checks across singular and relational media", async () => {
+  it("shares canonical media and stale-version checks while refusing V1 restoration through update", async () => {
     enableV2Writes();
     const v1 = graphicV1("media-x");
     const v2 = graphicV2Media([
@@ -922,43 +927,26 @@ describe("graphic V2 media write contracts", () => {
       { slideId: "a", elementId: "c", mediaId: "media-y" },
     ]);
 
-    await caller().updateSlide({
+    const beforeRefusedRestore = businessSnapshot(state);
+    await expect(caller().updateSlide({
       deckId: "deck1",
       slideId: "a",
       data: v1,
       timerSeconds: null,
       imageId: "media-x",
-      graphicConversionUndo: true,
       version: 1,
-    });
-    expect(state.slides[0]).toMatchObject({ data: v1, imageId: "media-x", version: 2 });
-    expect(state.mediaReferences).toEqual([]);
+    })).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(businessSnapshot(state)).toEqual(beforeRefusedRestore);
 
-    await caller().updateSlide({
-      deckId: "deck1",
-      slideId: "a",
-      data: v2,
-      timerSeconds: null,
-      imageId: null,
-      version: 2,
-    });
-    expect(state.slides[0]).toMatchObject({ data: v2, imageId: null, version: 3 });
-    expect(state.mediaReferences).toEqual([
-      { slideId: "a", elementId: "a", mediaId: "media-x" },
-      { slideId: "a", elementId: "b", mediaId: "media-x" },
-      { slideId: "a", elementId: "c", mediaId: "media-y" },
-    ]);
-
-    const beforeStale = businessSnapshot(state);
     await expect(caller().updateSlide({
       deckId: "deck1",
       slideId: "a",
       data: v2,
       timerSeconds: null,
       imageId: null,
-      version: 2,
+      version: 0,
     })).rejects.toMatchObject({ code: "CONFLICT" });
-    expect(businessSnapshot(state)).toEqual(beforeStale);
+    expect(businessSnapshot(state)).toEqual(beforeRefusedRestore);
   });
 
   it("restores V2 references through single and grouped idempotent paths", async () => {

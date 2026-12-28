@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   contentDataFromGraphic,
   contentGraphic,
-  convertLegacyContentToGraphic,
   currentGraphic,
   currentGraphicDocument,
   type ContentSlideData,
@@ -37,7 +36,6 @@ function setup(initialSlide?: {
     data: SlideData;
     timerSeconds: number | null;
     imageId?: string | null;
-    graphicConversionUndo?: boolean;
     version: number;
   }) => Promise.resolve({
     data: input.data,
@@ -133,63 +131,6 @@ describe("graphic draft persistence", () => {
     await history.redo();
     expect(store.getSnapshot().slides.slide?.imageId).toBeNull();
     expect(store.getSnapshot().slides.slide?.data).toEqual(contentDataFromGraphic(removed));
-    unsubscribe();
-  });
-
-  it("restores legacy content in one conversion undo and normalizes its duration", async () => {
-    const legacy: ContentSlideData = {
-      type: "content",
-      title: "Exact legacy title",
-      body: "First line\nSecond line é和 😀",
-    };
-    const { store, updateSlide } = setup({
-      data: legacy,
-      timerSeconds: 45,
-      speakerNotes: "Private note",
-      imageId: null,
-    });
-    const history = new CommandHistory(createStoreApplier(store));
-    const unsubscribe = store.onBusinessChange((change) => history.handle(change));
-    const converted = convertLegacyContentToGraphic(legacy, null, "quote", {
-      createId: (role) => `converted-${role}`,
-    });
-    history.closeGroup();
-    store.setSlideData("slide", converted.data, 45, true, "45", null);
-    history.closeGroup();
-    expect(history.undoDepth).toBe(1);
-    expect(store.getSnapshot().slides.slide?.speakerNotes).toBe("Private note");
-    await store.flushAll();
-    expect(updateSlide).toHaveBeenCalledTimes(1);
-    expect(updateSlide.mock.calls[0]?.[0].graphicConversionUndo).toBe(false);
-
-    await history.undo();
-    expect(store.getSnapshot().slides.slide).toMatchObject({
-      data: legacy,
-      timerSeconds: null,
-      timerText: "",
-      speakerNotes: "Private note",
-      imageId: null,
-    });
-    expect(history.redoDepth).toBe(1);
-    await store.flushAll();
-    expect(updateSlide).toHaveBeenCalledTimes(2);
-    expect(updateSlide.mock.calls[1]?.[0]).toMatchObject({
-      data: legacy,
-      graphicConversionUndo: true,
-    });
-
-    await history.redo();
-    expect(store.getSnapshot().slides.slide).toMatchObject({
-      data: converted.data,
-      timerSeconds: null,
-      timerText: "",
-      speakerNotes: "Private note",
-      imageId: null,
-    });
-    expect(history.undoDepth).toBe(1);
-    await store.flushAll();
-    expect(updateSlide).toHaveBeenCalledTimes(3);
-    expect(updateSlide.mock.calls[2]?.[0].graphicConversionUndo).toBe(false);
     unsubscribe();
   });
 
@@ -325,58 +266,4 @@ describe("graphic draft persistence", () => {
     unsubscribe();
   });
 
-  it("undoes and redoes V1 to V2 conversion with exact IDs and media aliases", async () => {
-    const initialData = withAsset("media-1");
-    const { store, updateSlide } = setup({
-      data: initialData,
-      timerSeconds: 45,
-      speakerNotes: "Private note",
-      imageId: "media-1",
-    });
-    const history = new CommandHistory(createStoreApplier(store));
-    const unsubscribe = store.onBusinessChange((change) => history.handle(change));
-    const current = currentGraphic(initialData.graphic);
-    if (!current) throw new Error("Missing V1 fixture");
-    const converted = contentGraphic.convertGraphicV1ToV2(current);
-    const convertedData = contentDataFromGraphic(converted);
-
-    history.closeGroup();
-    store.setSlideData("slide", convertedData, null, true, "", null, ["graphic:conversion"]);
-    history.closeGroup();
-    await store.flushAll();
-    expect(updateSlide.mock.calls[0]?.[0]).toMatchObject({
-      data: convertedData,
-      imageId: null,
-      graphicConversionUndo: false,
-    });
-
-    await history.undo();
-    await store.flushAll();
-    expect(store.getSnapshot().slides.slide).toMatchObject({
-      data: initialData,
-      imageId: "media-1",
-      speakerNotes: "Private note",
-      timerSeconds: null,
-    });
-    expect(updateSlide.mock.calls[1]?.[0]).toMatchObject({
-      data: initialData,
-      imageId: "media-1",
-      graphicConversionUndo: true,
-    });
-
-    await history.redo();
-    await store.flushAll();
-    expect(store.getSnapshot().slides.slide).toMatchObject({
-      data: convertedData,
-      imageId: null,
-      speakerNotes: "Private note",
-    });
-    expect(updateSlide.mock.calls[2]?.[0]).toMatchObject({
-      data: convertedData,
-      imageId: null,
-      graphicConversionUndo: false,
-    });
-    expect(Object.keys(converted.elements)).toEqual(Object.keys(current.elements));
-    unsubscribe();
-  });
 });

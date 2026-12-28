@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   contentDataFromGraphic,
   contentGraphic,
-  convertLegacyContentToGraphic,
   type ContentSlideData,
   type SlideData,
 } from "@slide-solution/shared";
@@ -25,13 +24,21 @@ const emptyTextImage = contentDataFromGraphic(contentGraphic.createGraphicPreset
   labels: { title: "Title", text: "Body" },
   createId: (role) => role,
 }));
-const textImageWithMedia = convertLegacyContentToGraphic(legacy, "media-1", "text-image", {
+const textImage = contentGraphic.createGraphicPreset("text-image", {
+  labels: { title: "Title", text: "Body" },
   createId: (role) => role,
-}).data;
+});
+const image = textImage.elements.image;
+if (image?.kind !== "image") throw new Error("Missing image fixture");
+const textImageGraphic = contentGraphic.validateGraphic({
+  ...textImage,
+  elements: { ...textImage.elements, image: { ...image, assetId: "media-1" } },
+});
+const textImageWithMedia = contentDataFromGraphic(textImageGraphic);
 const future = { ...current, graphic: { schemaVersion: 3, future: true } } as SlideData;
 const version2 = contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(graphic)) as SlideData;
 const version2WithMedia = contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(
-  contentGraphic.validateGraphic(textImageWithMedia.graphic),
+  textImageGraphic,
 )) as SlideData;
 
 function derivedReviewV1(): ContentSlideData {
@@ -104,37 +111,36 @@ describe("content write activation", () => {
     })).toBe(false);
   });
 
-  it("keeps transient classic writes separate from canonical graphic writes", () => {
-    expect(() => assertGraphicDataWritable(legacy, false, false)).not.toThrow();
+  it("accepts active canonical V2 writes and refuses classic and V1 authoring", () => {
+    expect(errorCode(() => assertGraphicDataWritable(legacy, true, true))).toBe("BAD_REQUEST");
+    expect(errorCode(() => assertGraphicDataWritable(current, true, true))).toBe("BAD_REQUEST");
     expect(errorCode(() => assertGraphicDataWritable(current, false, true))).toBe("FORBIDDEN");
-    expect(errorCode(() => assertGraphicDataWritable(current, true, false))).toBe("FORBIDDEN");
-    expect(() => assertGraphicDataWritable(current, true, true)).not.toThrow();
     expect(() => assertGraphicDataWritable(version2, true, false)).not.toThrow();
-  });
-
-  it("never rewrites a future graphic or strips an existing graphic", () => {
     expect(errorCode(() => assertGraphicDataWritable(future, true, true))).toBe("BAD_REQUEST");
-    expect(errorCode(() => assertGraphicTransitionWritable(current, legacy, true, false, true))).toBe("BAD_REQUEST");
-    expect(errorCode(() => assertGraphicTransitionWritable(future, future, true, false, true))).toBe("BAD_REQUEST");
-    expect(() => assertGraphicTransitionWritable(legacy, legacy, false, false, false)).not.toThrow();
   });
 
-  it("allows only an explicit activated conversion undo to restore legacy content", () => {
-    expect(errorCode(() => assertGraphicTransitionWritable(current, legacy, true, false, true))).toBe("BAD_REQUEST");
-    expect(() => assertGraphicTransitionWritable(current, legacy, true, true, true)).not.toThrow();
-    expect(errorCode(() => assertGraphicTransitionWritable(current, legacy, false, true, true))).toBe("FORBIDDEN");
-    expect(errorCode(() => assertGraphicTransitionWritable(future, legacy, true, true, true))).toBe("BAD_REQUEST");
-    expect(() => assertGraphicTransitionWritable(version2, current, true, true, true)).not.toThrow();
-    expect(errorCode(() => assertGraphicTransitionWritable(version2, legacy, true, true, true))).toBe("BAD_REQUEST");
+  it("permits historical restoration without reopening active V1 or classic authoring", () => {
+    expect(() => assertGraphicDataWritable(legacy, true, true, true)).not.toThrow();
+    expect(() => assertGraphicDataWritable(current, true, true, true)).not.toThrow();
+    expect(errorCode(() => assertGraphicDataWritable(current, true, false, true))).toBe("FORBIDDEN");
+    expect(errorCode(() => assertGraphicDataWritable(legacy, false, true, true))).toBe("FORBIDDEN");
+    expect(errorCode(() => assertGraphicDataWritable(future, true, true, true))).toBe("BAD_REQUEST");
   });
 
-  it("refuses automatic V2 normalization for review sources only", () => {
+  it("keeps classic and review sources read-only across update transitions", () => {
     const source = { slideId: "slide", imageId: null };
+    expect(errorCode(() => assertGraphicTransitionWritable(legacy, legacy, true, true))).toBe("FORBIDDEN");
     expect(errorCode(() => assertGraphicTransitionWritable(
       legacy,
       version2,
       true,
-      false,
+      true,
+      source,
+    ))).toBe("FORBIDDEN");
+    expect(errorCode(() => assertGraphicTransitionWritable(
+      derivedReview,
+      derivedReview,
+      true,
       true,
       source,
     ))).toBe("FORBIDDEN");
@@ -142,34 +148,36 @@ describe("content write activation", () => {
       derivedReview,
       derivedCandidate,
       true,
-      false,
       true,
       source,
     ))).toBe("FORBIDDEN");
-    expect(() => assertGraphicTransitionWritable(
-      legacy,
-      current,
-      true,
-      false,
-      true,
-      source,
-    )).not.toThrow();
-    expect(() => assertGraphicTransitionWritable(
-      derivedReview,
-      derivedReview,
-      true,
-      false,
-      true,
-      source,
-    )).not.toThrow();
+  });
+
+  it("allows only ready V1 normalization to V2 with source media checks", () => {
+    const source = { slideId: "slide", imageId: null };
     expect(() => assertGraphicTransitionWritable(
       current,
       version2,
       true,
-      false,
       true,
       source,
     )).not.toThrow();
+    expect(errorCode(() => assertGraphicTransitionWritable(
+      current,
+      version2,
+      true,
+      false,
+      source,
+    ))).toBe("FORBIDDEN");
+    expect(errorCode(() => assertGraphicTransitionWritable(current, current, true, true))).toBe("BAD_REQUEST");
+    expect(errorCode(() => assertGraphicTransitionWritable(current, legacy, true, true))).toBe("BAD_REQUEST");
+  });
+
+  it("never rewrites a future graphic or restores V2 history to an older format", () => {
+    expect(errorCode(() => assertGraphicTransitionWritable(version2, current, true, true))).toBe("BAD_REQUEST");
+    expect(errorCode(() => assertGraphicTransitionWritable(version2, legacy, true, true))).toBe("BAD_REQUEST");
+    expect(errorCode(() => assertGraphicTransitionWritable(future, future, true, true))).toBe("BAD_REQUEST");
+    expect(errorCode(() => assertGraphicTransitionWritable(future, legacy, true, true))).toBe("BAD_REQUEST");
   });
 
   it("preserves current reading but refuses to present a future format", () => {
@@ -190,20 +198,23 @@ describe("content write activation", () => {
     expect(() => assertGraphicDataWritable(version2, true, false)).not.toThrow();
     expect(errorCode(() => assertGraphicDataWritable(version2WithMedia, true, false))).toBe("FORBIDDEN");
     expect(() => assertGraphicDataWritable(version2WithMedia, true, true)).not.toThrow();
-    expect(errorCode(() => assertGraphicDataWritable(current, true, false))).toBe("FORBIDDEN");
   });
 
   it("keeps Content read-only authoritative over media availability", () => {
     expect(errorCode(() => assertGraphicDataWritable(version2, false, true))).toBe("FORBIDDEN");
     expect(errorCode(() => assertGraphicDataWritable(version2WithMedia, false, true))).toBe("FORBIDDEN");
-    expect(errorCode(() => assertGraphicTransitionWritable(version2, version2, false, false, true))).toBe("FORBIDDEN");
+    expect(errorCode(() => assertGraphicTransitionWritable(version2, version2, false, true))).toBe("FORBIDDEN");
   });
 
   it("preserves V2 history guards and media checks during transitions", () => {
-    expect(errorCode(() => assertGraphicTransitionWritable(version2, current, true, false, true))).toBe("BAD_REQUEST");
-    expect(errorCode(() => assertGraphicTransitionWritable(version2WithMedia, version2WithMedia, true, false, false))).toBe("FORBIDDEN");
-    expect(() => assertGraphicTransitionWritable(version2WithMedia, version2WithMedia, true, false, true)).not.toThrow();
-    expect(() => assertGraphicTransitionWritable(version2, version2, true, false, false)).not.toThrow();
+    expect(errorCode(() => assertGraphicTransitionWritable(
+      version2WithMedia,
+      version2WithMedia,
+      true,
+      false,
+    ))).toBe("FORBIDDEN");
+    expect(() => assertGraphicTransitionWritable(version2WithMedia, version2WithMedia, true, true)).not.toThrow();
+    expect(() => assertGraphicTransitionWritable(version2, version2, true, false)).not.toThrow();
     expect(() => assertGraphicLaunchReadable(version2)).not.toThrow();
     expect(() => assertGraphicLaunchReady(version2, null)).not.toThrow();
     expect(errorCode(() => assertGraphicLaunchReady(version2, "media-1"))).toBe("BAD_REQUEST");
