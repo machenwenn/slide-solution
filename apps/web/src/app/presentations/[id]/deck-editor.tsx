@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { APP_NAME, currentGraphicDocument, slideTypeName, t } from "@slide-solution/shared";
+import { APP_NAME, slideTypeName, t } from "@slide-solution/shared";
 import { GraphicEditorContext } from "@/lib/graphic-editor-context";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { EditorHeader } from "@/components/editor/editor-header";
@@ -213,14 +213,15 @@ function DeckEditorInner({
     setMobileView("edit");
     lastWorkViewRef.current = "edit";
   }, []);
-  const selectedGraphic = stageSelected?.data.type === "content"
-    ? currentGraphicDocument(stageSelected.data.graphic)
-    : null;
   const selectedGraphicElementIds = stageSelected?.data.type === "content" && stageSelected.data.graphic &&
     "elementOrder" in stageSelected.data.graphic && Array.isArray(stageSelected.data.graphic.elementOrder)
     ? stageSelected.data.graphic.elementOrder.flatMap((id) => typeof id === "string" ? [id] : [])
     : [];
-  const writesEnabled = selectedGraphic?.schemaVersion === 2;
+  const writesEnabled = stageSelected?.data.type === "content" &&
+    typeof stageSelected.data.graphic === "object" &&
+    stageSelected.data.graphic !== null &&
+    "schemaVersion" in stageSelected.data.graphic &&
+    stageSelected.data.graphic.schemaVersion === 2;
   const {
     context: graphicEditorContext,
     selectedGraphicElementId,

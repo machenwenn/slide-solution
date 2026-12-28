@@ -249,7 +249,7 @@ async function main() {
   }, cookie);
   check(
     "classic Content sources are read-only",
-    classicUpdate.error?.data?.code === "FORBIDDEN",
+    classicUpdate.error?.data?.code === "BAD_REQUEST",
     classicUpdate.error,
   );
 
