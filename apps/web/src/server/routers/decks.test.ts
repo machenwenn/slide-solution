@@ -824,6 +824,40 @@ describe("canonical content creation contracts", () => {
   });
 });
 
+describe("canonical normalization write contracts", () => {
+  it("refuses a review-to-V2 update without blocking voluntary legacy conversion", async () => {
+    enableV2Writes();
+    const classic: ContentSlideData = { type: "content", title: "Classic", body: "Body" };
+    const state = useFakeDatabase([slide("a", 0, {
+      type: "content",
+      data: classic,
+      imageId: null,
+      timerSeconds: null,
+    })]);
+    const before = businessSnapshot(state);
+    await expect(caller().updateSlide({
+      deckId: "deck1",
+      slideId: "a",
+      data: graphicV2Media([]),
+      timerSeconds: null,
+      imageId: null,
+      version: 0,
+    })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(businessSnapshot(state)).toEqual(before);
+
+    await caller().updateSlide({
+      deckId: "deck1",
+      slideId: "a",
+      data: graphicV1(null),
+      timerSeconds: null,
+      imageId: null,
+      version: 0,
+    });
+    expect(state.slides[0]?.data).toEqual(graphicV1(null));
+    expect(state.slides[0]?.version).toBe(1);
+  });
+});
+
 describe("graphic V2 media write contracts", () => {
   it("creates one reference per image zone, deduplicates media reads, and replays without effects", async () => {
     enableV2Writes();

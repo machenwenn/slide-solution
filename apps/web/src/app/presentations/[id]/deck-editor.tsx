@@ -212,21 +212,30 @@ function DeckEditorInner({
 
   const selected = (selectedId ? slidesById.get(selectedId) : undefined) ?? slides[0] ?? null;
   const selectedSlideId = selected?.id ?? null;
+  const stageSelected = selected?.contentReview?.candidateData && selected.data.type === "content"
+    ? {
+        ...selected,
+        data: selected.contentReview.candidateData,
+        imageId: selected.contentReview.candidateImageId ?? null,
+      }
+    : selected;
   const openGraphicProperties = useCallback(() => {
     setMobileView("edit");
     lastWorkViewRef.current = "edit";
   }, []);
-  const selectedGraphic = selected?.data.type === "content"
-    ? currentGraphicDocument(selected.data.graphic)
+  const selectedGraphic = stageSelected?.data.type === "content"
+    ? currentGraphicDocument(stageSelected.data.graphic)
     : null;
-  const selectedGraphicElementIds = selected?.data.type === "content" && selected.data.graphic &&
-    "elementOrder" in selected.data.graphic && Array.isArray(selected.data.graphic.elementOrder)
-    ? selected.data.graphic.elementOrder.flatMap((id) => typeof id === "string" ? [id] : [])
+  const selectedGraphicElementIds = stageSelected?.data.type === "content" && stageSelected.data.graphic &&
+    "elementOrder" in stageSelected.data.graphic && Array.isArray(stageSelected.data.graphic.elementOrder)
+    ? stageSelected.data.graphic.elementOrder.flatMap((id) => typeof id === "string" ? [id] : [])
     : [];
   const writesEnabled = effectiveContentWritesEnabled(
     selectedGraphic,
     serverDeck.contentWritesEnabled,
     serverDeck.mediaWritesEnabled,
+    stageSelected?.contentReview?.normalizationBlocked ?? false,
+    stageSelected?.sourceMediaWritesRequired ?? false,
   );
   const {
     context: graphicEditorContext,
@@ -237,6 +246,7 @@ function DeckEditorInner({
     writesEnabled,
     contentWritesEnabled: serverDeck.contentWritesEnabled,
     mediaWritesEnabled: serverDeck.mediaWritesEnabled,
+    contentReviewReason: stageSelected?.contentReview?.reason,
     trackOperation: trackStructural,
     onOpenProperties: openGraphicProperties,
     mediaCapabilities: serverDeck.mediaCapabilities,
@@ -657,16 +667,16 @@ function DeckEditorInner({
                 >
                   {selectedGraphic?.schemaVersion === 2 && (
                     <div className="hidden min-[900px]:flex">
-                      <GraphicObjectActions deckId={id} slide={selected} />
+                      <GraphicObjectActions deckId={id} slide={stageSelected ?? selected} />
                     </div>
                   )}
                   <SlideStage
-                    graphic={selected.data.type === "content" && selected.data.graphic !== undefined}
+                    graphic={stageSelected?.data.type === "content" && stageSelected.data.graphic !== undefined}
                     workspaceRef={stageWorkspaceRef}
                   >
                     <StageProjection
                       deckId={id}
-                      slide={selected}
+                      slide={stageSelected ?? selected}
                       position={slides.findIndex((s) => s.id === selected.id) + 1}
                       workspaceRef={stageWorkspaceRef}
                       focusTitle={contentFocusSlideId === selected.id}

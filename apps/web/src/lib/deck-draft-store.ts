@@ -6,6 +6,7 @@ import {
 } from "@slide-solution/shared";
 import type { PresentationDocumentV1 } from "@slide-solution/shared";
 import { projectDraftDocument, type DraftSlideValues } from "./document-v1-adapter";
+import type { ContentDraftReview } from "./content-draft";
 
 // Draft controller for the presentation editor. Pure TypeScript, no React:
 // the React binding lives in deck-draft-context.tsx and the unit tests drive
@@ -51,6 +52,8 @@ export interface SlideDraftInput {
   /** Stable media reference (V1 contract). Optional on input: defaults to
    *  null; preserved through syncs and restorations. */
   imageId?: string | null;
+  contentReview?: ContentDraftReview;
+  sourceMediaWritesRequired?: boolean;
 }
 
 export interface SlideDraftState {
@@ -64,6 +67,8 @@ export interface SlideDraftState {
   speakerNotes: string | null;
   /** Stable media reference (V1 contract), preserved across syncs. */
   imageId: string | null;
+  contentReview?: ContentDraftReview;
+  sourceMediaWritesRequired?: boolean;
   version: number;
   dataDirty: boolean;
   noteDirty: boolean;
@@ -395,6 +400,8 @@ export class DeckDraftStore {
         timerText: timerTextOf(s.data, s.timerSeconds),
         speakerNotes: s.speakerNotes,
         imageId: s.imageId ?? null,
+        contentReview: s.contentReview,
+        sourceMediaWritesRequired: s.sourceMediaWritesRequired,
         version: s.version,
         dataDirty: false,
         noteDirty: false,
@@ -619,6 +626,10 @@ export class DeckDraftStore {
       imageId: d.imageId,
     };
     this.mutateSlide(slideId, (copy) => {
+      if (changed) {
+        copy.contentReview = undefined;
+        copy.sourceMediaWritesRequired = undefined;
+      }
       copy.data = data;
       copy.timerSeconds = nextTimer.timerSeconds;
       copy.timerText = nextTimer.timerText;
@@ -1328,6 +1339,8 @@ export class DeckDraftStore {
         timerText: timerTextOf(server.data, server.timerSeconds),
         speakerNotes: server.speakerNotes,
         imageId: server.imageId ?? null,
+        contentReview: server.contentReview,
+        sourceMediaWritesRequired: server.sourceMediaWritesRequired,
         version: server.version,
         dataDirty: false,
         noteDirty: false,

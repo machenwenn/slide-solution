@@ -1,7 +1,7 @@
 import { expect, type Browser, type Locator, type Page } from "@playwright/test";
 
 import { randomUUID } from "node:crypto";
-import { contentDataFromGraphic, contentGraphic, type ContentSlideData } from "../../packages/shared/src/index";
+import type { ContentSlideData } from "../../packages/shared/src/index";
 
 // Shared flows for the E2E specs, one helper per user action, so each spec file
 // reads as its test case. English UI (default locale) is assumed.
@@ -160,23 +160,23 @@ export async function addLegacyGraphicSlide(
 ): Promise<void> {
   const deckId = new URL(host.url()).pathname.split("/").pop();
   if (!deckId) throw new Error("Deck id missing");
-  const graphic = contentGraphic.createGraphicPreset(preset, {
-    labels: {
-      title: "Presentation title",
-      subtitle: "Supporting subtitle",
-      text: "Write your text here",
-      quote: "Enter a memorable quote",
-      attribution: "Quote author",
-      imageAlt: "Local image",
-    },
-    createId: (role) => `${role}-${randomUUID()}`,
-  });
-  await postContentSlide(host, deckId, contentDataFromGraphic(graphic));
+  const legacy = preset === "quote"
+    ? { title: "Quote author", body: "Enter a memorable quote" }
+    : preset === "title"
+      ? { title: "Presentation title", body: "Supporting subtitle" }
+      : { title: "Presentation title", body: "Write your text here" };
+  await postContentSlide(host, deckId, { type: "content", ...legacy });
   const deck = await readDeckStructure(host, deckId);
   const slide = deck.slides.at(-1);
   if (!slide) throw new Error("Created graphic slide missing");
   await host.reload();
   await host.locator(`[data-slide-row="${slide.id}"]`).click();
+  await host.locator("[data-convert-graphic]").click();
+  const converted = host.waitForResponse((response) =>
+    response.url().includes("decks.updateSlide") && response.ok(),
+  );
+  await host.locator(`[data-graphic-preset='${preset}']`).click();
+  await converted;
 }
 
 /** On /presentations: creates a deck with one pickanswer slide (default data) and returns. */

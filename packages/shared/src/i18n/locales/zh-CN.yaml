@@ -91,6 +91,10 @@ editor.content_layout_blank: 空白
 editor.content_layout_text_image: 图文
 editor.content_layout_quote: 引用
 editor.content_creation_activation_required: 启用内容编辑后才能创建幻灯片。
+editor.content_review_surface_layout: 此经典布局已作为待审阅的 canonical 候选打开。视觉等效性尚未得到证明，因此自动规范化已停用。
+editor.content_review_image_layout: 此经典图片没有经过验证的 canonical 几何布局。原文保持不变，自动规范化已停用。
+editor.content_review_conversion_failed: 此内容无法在不丢失信息的情况下转换。原文保持不变，自动规范化已停用。
+editor.content_review_derived_fields: canonical 规范化会更改派生标题或正文。请在自动写入前审阅候选内容；原文保持不变。
 editor.content_editing_activation_required: 启用内容编辑后才能修改此内容。
 editor.content_media_activation_required: 启用内容编辑和持久媒体存储后才能导入或修改图片。
 editor.content_empty_title: 单击添加标题

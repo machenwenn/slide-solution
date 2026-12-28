@@ -474,6 +474,8 @@ export const decksRouter = router({
           input.data,
           undefined,
           input.graphicConversionUndo === true,
+          undefined,
+          { slideId: slide.id, imageId: slide.imageId },
         );
         const imageId = input.imageId === undefined ? slide.imageId : input.imageId;
         assertMediaConcordance(input.data, imageId);

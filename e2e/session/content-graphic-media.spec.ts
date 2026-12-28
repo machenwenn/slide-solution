@@ -306,23 +306,24 @@ test("association and replacement undo restore exact media and legacy focal snap
   await host.locator(`[data-slide-row='${slideId}']`).click();
   await host.locator(`[data-gesture-id='${elementId}']`).click();
   await importPhoto(host, PHOTO_B);
-  const replacement = (await readDeck(host)).slides[1]?.imageId;
+  const replacement = image((await readDeck(host)).slides[1]).assetId;
   expect(replacement).toBeTruthy();
   expect(replacement).not.toBe(firstAsset);
+  expect((await readDeck(host)).slides[1]?.imageId).toBeNull();
   expect(image((await readDeck(host)).slides[1]).focal).toEqual({ x: 0.5, y: 0.5 });
 
   saved = waitForSave(host);
   await host.keyboard.press("Control+z");
   await saved;
   let slide = (await readDeck(host)).slides[1];
-  expect(slide?.imageId).toBe(firstAsset);
+  expect(slide?.imageId).toBeNull();
   expect(image(slide).assetId).toBe(firstAsset);
   expect(image(slide).focal).toEqual(legacyFocal);
   saved = waitForSave(host);
   await host.keyboard.press("Control+Shift+z");
   await saved;
   slide = (await readDeck(host)).slides[1];
-  expect(slide?.imageId).toBe(replacement);
+  expect(slide?.imageId).toBeNull();
   expect(image(slide).assetId).toBe(replacement);
   expect(image(slide).focal).toEqual({ x: 0.5, y: 0.5 });
   await expect(host.locator("[data-focal-point]")).toHaveCount(0);

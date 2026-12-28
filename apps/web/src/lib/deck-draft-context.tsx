@@ -8,9 +8,10 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { parseSlideData, type SlideData } from "@slide-solution/shared";
+import { parseSlideData } from "@slide-solution/shared";
 import { trpc } from "@/lib/trpc";
 import { CommandHistory, createStoreApplier } from "./editor-commands";
+import { toContentDraftInput } from "./content-draft";
 import {
   DeckDraftStore,
   TITLE_KEY,
@@ -194,12 +195,5 @@ export function toSlideDraftInputs(
     imageId?: string | null;
   }[],
 ): SlideDraftInput[] {
-  return slides.map((s) => ({
-    id: s.id,
-    data: s.data as SlideData,
-    timerSeconds: s.timerSeconds,
-    speakerNotes: s.speakerNotes,
-    version: s.version,
-    imageId: s.imageId ?? null,
-  }));
+  return slides.map(toContentDraftInput);
 }

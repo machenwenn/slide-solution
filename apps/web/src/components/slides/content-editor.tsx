@@ -9,6 +9,7 @@ import { GraphicPresetPicker } from "@/components/content-graphic/GraphicPresetP
 import { GraphicPropertiesPanel } from "@/components/content-graphic/GraphicPropertiesPanel";
 import { useGraphicCommit } from "@/components/content-graphic/useGraphicCommit";
 import { useDeckDraft } from "@/lib/deck-draft-context";
+import { contentReviewMessageKey } from "@/lib/content-draft";
 import { EditorCommon, SlideEditorFrame } from "./editor";
 import type { SlideEditorProps } from "./types";
 
@@ -18,10 +19,25 @@ export function ContentEditor({ deckId, slide }: SlideEditorProps) {
   const { store, history, contentWritesEnabled, mediaWritesEnabled } = useDeckDraft();
   const [converting, setConverting] = useState(false);
   const data = state.data;
+  const reviewNote = slide.contentReview ? (
+    <p
+      role="note"
+      data-content-review={slide.contentReview.reason}
+      className="text-sm text-ink-muted"
+    >
+      {t(contentReviewMessageKey(slide.contentReview.reason))}
+    </p>
+  ) : null;
   if (data.graphic !== undefined) {
     return (
       <SlideEditorFrame slide={slide}>
-        <GraphicPropertiesPanel deckId={deckId} slide={slide} state={state} />
+        {reviewNote}
+        <GraphicPropertiesPanel
+          deckId={deckId}
+          slide={slide}
+          state={state}
+          explicitSource={slide.contentReview !== undefined}
+        />
       </SlideEditorFrame>
     );
   }
@@ -29,6 +45,7 @@ export function ContentEditor({ deckId, slide }: SlideEditorProps) {
     const draft = store.getSnapshot().slides[slide.id];
     return (
       <SlideEditorFrame slide={slide}>
+        {reviewNote}
         <GraphicPresetPicker
           mode="convert"
           legacyData={data}
@@ -55,6 +72,7 @@ export function ContentEditor({ deckId, slide }: SlideEditorProps) {
   }
   return (
     <SlideEditorFrame slide={slide}>
+      {reviewNote}
       <EditorCommon editor={editor}>
         <label className="flex flex-col gap-1 text-sm">
           {t("editor.body")}

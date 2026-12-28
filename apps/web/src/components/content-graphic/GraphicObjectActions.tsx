@@ -12,6 +12,7 @@ import { MediaPickerDialog, requestMediaLibraryPage } from "@/components/media-p
 import type { MediaPickerDescriptor } from "@/components/media-picker/types";
 import type { EditorSlide } from "@/components/slides/types";
 import { useDeckDraft } from "@/lib/deck-draft-context";
+import { contentReviewMessageKey } from "@/lib/content-draft";
 import { useGraphicEditor } from "@/lib/graphic-editor-context";
 import { useGraphicCommit } from "./useGraphicCommit";
 import { useGraphicMediaPicker } from "./useGraphicMediaPicker";
@@ -48,9 +49,11 @@ export function GraphicObjectActions({
   const imageCount = Object.values(graphic.elements).filter((element) => element.kind === "image").length;
   const elementLimit = elementCount >= contentGraphic.GRAPHIC_ELEMENTS_MAX;
   const imageLimit = imageCount >= contentGraphic.GRAPHIC_IMAGES_MAX;
-  const activationDisabledReason = !editor.contentWritesEnabled
-    ? t("editor.content_editing_activation_required")
-    : t("editor.content_media_activation_required");
+  const activationDisabledReason = editor.contentReviewReason
+    ? t(contentReviewMessageKey(editor.contentReviewReason))
+    : !editor.contentWritesEnabled
+      ? t("editor.content_editing_activation_required")
+      : t("editor.content_media_activation_required");
   const capacityDisabledReason = elementLimit
     ? t("editor.graphic_element_limit")
     : imageLimit
