@@ -5,10 +5,16 @@ import { hasSlideTimer, slideDisplayTitle, slideTypeName, t } from "@slide-solut
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { DragEndEvent } from "@dnd-kit/core";
-import { Button, DndKit, DragOverlayCard, useLocale, useSlideListSensors } from "@slide-solution/ui";
+import { Button, DndKit, DragOverlayCard, IconButton, useLocale, useSlideListSensors } from "@slide-solution/ui";
 import { GRID_OVERLAY_ID, type DeckSlide } from "./editor-types";
 import { slideTileKind, tileShowsTypeName } from "./slide-tile-kind";
 import { SlideTileVisual } from "./slide-tile-visual";
+
+// Slide navigator item (DESIGN.md §5/§6): 12px outer radius, 8px thumbnail
+// radius, 8px between items, 8px internal padding. Movement, drag and delete
+// are borderless ghost icon buttons so the slide content stays prominent.
+// The selected item keeps its dimensions: the blue outline is a ring, not an
+// added border.
 
 function SortableSlideItem({
   slide,
@@ -52,29 +58,30 @@ function SortableSlideItem({
       }}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       {...pointerActivator}
-      className={`flex flex-col gap-1 rounded-control border p-2 text-sm transition-colors duration-fast min-[1200px]:min-h-28 ${
+      className={`flex flex-col gap-2 rounded-control border p-2 text-sm transition-colors duration-fast ${
         isDragging ? "opacity-40" : ""
       } ${
         selected
-          ? "border-primary bg-primary-soft"
+          ? "border-primary bg-primary-soft ring-1 ring-primary"
           : "border-line bg-surface hover:bg-surface-muted"
       }`}
     >
       <div className="flex items-start gap-2">
-        <div className="flex w-6 shrink-0 flex-col items-center gap-1 pt-1">
+        <div className="flex w-9 shrink-0 flex-col items-center gap-1">
           <span
-            className={`font-mono text-xs ${
+            className={`font-mono text-xs leading-5 ${
               selected ? "font-bold text-primary" : "text-ink-muted"
             }`}
           >
             {index + 1}
           </span>
-          <button
+          <IconButton
             type="button"
-            aria-label={t("editor.drag_handle")}
+            size="sm"
+            label={t("editor.drag_handle")}
             {...attributes}
             {...listeners}
-            className="flex h-7 w-6 cursor-grab touch-none items-center justify-center rounded-control text-ink-muted transition-colors duration-fast hover:bg-surface-muted active:cursor-grabbing"
+            className="cursor-grab touch-none active:cursor-grabbing"
           >
             <svg viewBox="0 0 24 24" fill="currentColor" className="h-3.5 w-3.5" aria-hidden="true">
               <circle cx="9" cy="6" r="1.6" />
@@ -84,7 +91,7 @@ function SortableSlideItem({
               <circle cx="9" cy="18" r="1.6" />
               <circle cx="15" cy="18" r="1.6" />
             </svg>
-          </button>
+          </IconButton>
         </div>
         <button
           type="button"
@@ -98,7 +105,7 @@ function SortableSlideItem({
           aria-current={selected ? "true" : undefined}
           className="flex min-w-0 flex-1 items-center gap-2 rounded-control py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
         >
-          <span className="aspect-video w-20 shrink-0 overflow-hidden rounded-control border border-line bg-white">
+          <span className="aspect-video w-20 shrink-0 overflow-hidden rounded-sm bg-white">
             <SlideTileVisual slide={slide} className="h-full w-full" />
           </span>
           {showTypeName ? (
@@ -118,39 +125,40 @@ function SortableSlideItem({
           )}
         </button>
       </div>
-      <div className="flex gap-1 pl-8" onPointerDown={(e) => e.stopPropagation()}>
-        <button
+      <div className="flex gap-2 pl-11" onPointerDown={(e) => e.stopPropagation()}>
+        <IconButton
           type="button"
-          aria-label={t("editor.up")}
+          size="sm"
+          label={t("editor.up")}
           disabled={index === 0}
           onClick={() => onMove(index - 1)}
-          className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
             <path d="M18 15l-6-6-6 6" />
           </svg>
-        </button>
-        <button
+        </IconButton>
+        <IconButton
           type="button"
-          aria-label={t("editor.down")}
+          size="sm"
+          label={t("editor.down")}
           disabled={index === total - 1}
           onClick={() => onMove(index + 1)}
-          className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
             <path d="M6 9l6 6 6-6" />
           </svg>
-        </button>
-        <button
+        </IconButton>
+        <IconButton
           type="button"
-          aria-label={t("editor.delete")}
+          size="sm"
+          label={t("editor.delete")}
           onClick={onDelete}
-          className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-danger transition-colors duration-fast hover:bg-danger/10"
+          className="text-danger hover:bg-danger/10 hover:text-danger"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
             <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
           </svg>
-        </button>
+        </IconButton>
       </div>
     </li>
   );
@@ -186,10 +194,10 @@ export function SlideNavList({
   const sensors = useSlideListSensors();
   return (
     // The list alone scrolls; the add row and the grid toggle stay reachable
-    // without scrolling to the last slide. The scrollbar sits at the right
-    // edge of the panel and the content keeps an equal margin on both sides.
-    <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="flex shrink-0 gap-2 min-[1200px]:pr-6">
+    // without scrolling to the last slide. Hosts own the outer padding
+    // (desktop panel, drawer, mobile view), so no compensating padding here.
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex shrink-0 gap-3">
         <Button
           type="button"
           ref={addTriggerRef}
@@ -217,7 +225,7 @@ export function SlideNavList({
           }
         />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto min-[1200px]:pr-6">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <DndKit
           sensors={sensors}
           onDragEnd={onDragEnd}
@@ -227,7 +235,7 @@ export function SlideNavList({
           }}
         >
           <SortableContext items={slides.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-            <ul className="flex flex-col gap-1">
+            <ul className="flex flex-col gap-2">
               {slides.map((slide, index) => (
                 <SortableSlideItem
                   key={slide.id}
@@ -248,25 +256,26 @@ export function SlideNavList({
           </SortableContext>
         </DndKit>
       </div>
-      <div className="shrink-0 min-[1200px]:pr-6">
-        <button
+      <div className="shrink-0">
+        <Button
           type="button"
           ref={gridToggleRef}
+          variant="outline"
           onClick={onOpenGrid}
-          aria-label={t("editor.grid_view")}
-          title={t("editor.grid_view")}
           aria-expanded={gridOpen}
           aria-controls={GRID_OVERLAY_ID}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
+          className="w-full"
+          icon={
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg>
+          }
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="h-4 w-4" aria-hidden="true">
-            <rect x="3" y="3" width="7" height="7" rx="1" />
-            <rect x="14" y="3" width="7" height="7" rx="1" />
-            <rect x="3" y="14" width="7" height="7" rx="1" />
-            <rect x="14" y="14" width="7" height="7" rx="1" />
-          </svg>
-          <span className="text-sm font-medium">{t("editor.grid_view")}</span>
-        </button>
+          {t("editor.grid_view")}
+        </Button>
       </div>
     </div>
   );

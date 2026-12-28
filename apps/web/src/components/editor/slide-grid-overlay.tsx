@@ -12,7 +12,7 @@ import { hasSlideTimer, slideDisplayTitle, slideTypeName, t } from "@slide-solut
 import { rectSortingStrategy, SortableContext, useSortable } from "@dnd-kit/sortable";
 import { CSS as DndCSS } from "@dnd-kit/utilities";
 import type { DragEndEvent } from "@dnd-kit/core";
-import { Button, DndKit, DragOverlayCard, useLocale, useSlideListSensors } from "@slide-solution/ui";
+import { Button, DndKit, DragOverlayCard, IconButton, useLocale, useSlideListSensors } from "@slide-solution/ui";
 import { GRID_OVERLAY_ID, type DeckSlide } from "./editor-types";
 import { gridColumnCount } from "./grid-layout";
 import { slideTileKind, tileShowsTypeName } from "./slide-tile-kind";
@@ -63,11 +63,11 @@ function SortableGridTile({
       ref={setNodeRef}
       style={{ transform: DndCSS.Transform.toString(transform), transition }}
       {...pointerActivator}
-      className={`flex flex-col gap-1 rounded-control border p-2 text-sm transition-colors duration-fast ${
+      className={`flex flex-col gap-2 rounded-control border p-2 text-sm transition-colors duration-fast ${
         isDragging ? "opacity-40" : ""
       } ${
         selected
-          ? "border-primary bg-primary-soft"
+          ? "border-primary bg-primary-soft ring-1 ring-primary"
           : "border-line bg-surface hover:bg-surface-muted"
       }`}
     >
@@ -82,9 +82,9 @@ function SortableGridTile({
           type: slideTypeName(slide.type),
         })}
         aria-current={selected ? "true" : undefined}
-        className="flex min-w-0 flex-col gap-1 rounded-control text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+        className="flex min-w-0 flex-col gap-2 rounded-control text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
       >
-        <span className="aspect-video w-full overflow-hidden rounded-control border border-line bg-white">
+        <span className="aspect-video w-full overflow-hidden rounded-sm bg-white">
           <SlideTileVisual slide={slide} className="h-full w-full" />
         </span>
         <span className="flex items-center gap-2 px-1 pb-1">
@@ -126,13 +126,14 @@ function SortableGridTile({
           )}
         </span>
       </button>
-      <div className="flex items-center gap-1" onPointerDown={(e) => e.stopPropagation()}>
-        <button
+      <div className="flex items-center gap-2" onPointerDown={(e) => e.stopPropagation()}>
+        <IconButton
           type="button"
-          aria-label={t("editor.drag_handle")}
+          size="sm"
+          label={t("editor.drag_handle")}
           {...attributes}
           {...listeners}
-          className="flex h-11 w-11 cursor-grab touch-none items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted active:cursor-grabbing"
+          className="cursor-grab touch-none active:cursor-grabbing"
         >
           <svg viewBox="0 0 24 24" fill="currentColor" className="h-3.5 w-3.5" aria-hidden="true">
             <circle cx="9" cy="6" r="1.6" />
@@ -142,39 +143,40 @@ function SortableGridTile({
             <circle cx="9" cy="18" r="1.6" />
             <circle cx="15" cy="18" r="1.6" />
           </svg>
-        </button>
-        <button
+        </IconButton>
+        <IconButton
           type="button"
-          aria-label={t("editor.up")}
+          size="sm"
+          label={t("editor.up")}
           disabled={index === 0}
           onClick={() => onMove(index - 1)}
-          className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
             <path d="M18 15l-6-6-6 6" />
           </svg>
-        </button>
-        <button
+        </IconButton>
+        <IconButton
           type="button"
-          aria-label={t("editor.down")}
+          size="sm"
+          label={t("editor.down")}
           disabled={index === total - 1}
           onClick={() => onMove(index + 1)}
-          className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
             <path d="M6 9l6 6 6-6" />
           </svg>
-        </button>
-        <button
+        </IconButton>
+        <IconButton
           type="button"
-          aria-label={t("editor.delete")}
+          size="sm"
+          label={t("editor.delete")}
           onClick={onDelete}
-          className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-danger transition-colors duration-fast hover:bg-danger/10"
+          className="text-danger hover:bg-danger/10 hover:text-danger"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
             <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
           </svg>
-        </button>
+        </IconButton>
       </div>
     </li>
   );
@@ -361,18 +363,19 @@ export function SlideGridOverlay({
       role="dialog"
       aria-modal="true"
       aria-labelledby={`${GRID_OVERLAY_ID}-title`}
-      className="fixed inset-0 z-40 flex flex-col bg-canvas text-ink transition-[transform,opacity] duration-normal"
+      className="fixed inset-0 z-40 flex flex-col bg-canvas text-ink duration-normal"
       style={{
         transform: shown ? "translateX(0)" : "translateX(-12px)",
         opacity: shown ? 1 : 0,
         pointerEvents: open ? "auto" : "none",
+        transitionProperty: "transform, opacity",
         transitionDuration: reducedMotion ? "0ms" : undefined,
       }}
       onTransitionEnd={(event) => {
         if (event.target === layerRef.current && !open) setRendered(false);
       }}
     >
-      <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-4 py-3 sm:px-6">
+      <div className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-3 sm:px-6">
         <div className="min-w-0 flex-1">
           <h2 id={`${GRID_OVERLAY_ID}-title`} className="truncate text-lg font-bold text-ink">
             {t("editor.grid_view")}
@@ -393,19 +396,17 @@ export function SlideGridOverlay({
         >
           {t("editor.add_slide_button")}
         </Button>
-        <button
+        <IconButton
           type="button"
           ref={closeRef}
+          label={t("editor.close_grid_view")}
           onClick={onClose}
-          aria-label={t("editor.close_grid_view")}
-          title={t("editor.close_grid_view")}
-          className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-ink transition-colors duration-fast hover:bg-surface-muted"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
             <path d="M18 6L6 18" />
             <path d="M6 6l12 12" />
           </svg>
-        </button>
+        </IconButton>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="p-4 sm:p-6">
