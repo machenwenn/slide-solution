@@ -32,6 +32,27 @@ test("content migration smoke resolves monorepo imports before its disposable gu
   assert.doesNotMatch(result.stderr, /ERR_MODULE_NOT_FOUND/);
 });
 
+test("content migration fixtures preserve prefixed IDs and ready readings", () => {
+  const source = [
+    'import assert from "node:assert/strict";',
+    'import { mediaV1, titleV1, titleV2 } from "./scripts/content-migration-fixtures.mjs";',
+    'import { readContentSlide } from "./packages/shared/src/index.ts";',
+    'const media = mediaV1("media-test", "media-1");',
+    'const image = Object.values(media.graphic.elements).find((element) => element.role === "image");',
+    'assert.equal(image.id, "media-test-image");',
+    'assert.equal(image.assetId, "media-1");',
+    'assert.equal(readContentSlide({ slideId: "media", data: media, imageId: "media-1" }).status, "ready");',
+    'assert.equal(readContentSlide({ slideId: "v1", data: titleV1("title-test"), imageId: null }).status, "ready");',
+    'assert.equal(readContentSlide({ slideId: "v2", data: titleV2("current-test"), imageId: null }).status, "ready");',
+  ].join("\n");
+  const result = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "--eval", source], {
+    cwd: root,
+    encoding: "utf8",
+    timeout: 30_000,
+  });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
 test("content migration writer defaults to read-only and documents apply safeguards", () => {
   const result = runCli(["--help"]);
   assert.equal(result.status, 0, result.stderr);

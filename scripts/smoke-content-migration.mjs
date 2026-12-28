@@ -3,8 +3,8 @@ import { spawnSync } from "node:child_process";
 import { randomInt, randomUUID } from "node:crypto";
 import { resolve } from "node:path";
 import { PrismaClient } from "@prisma/client";
-import { contentDataFromGraphic, contentGraphic } from "../packages/shared/src/index.ts";
 import { listContentMigrationInventory } from "../apps/web/src/server/content-migration-inventory.ts";
+import { mediaV1, titleV1, titleV2 } from "./content-migration-fixtures.mjs";
 
 if (process.env.CONTENT_MIGRATION_DISPOSABLE !== "true") {
   throw new Error("Content migration smoke requires an explicitly disposable database");
@@ -14,34 +14,6 @@ const root = resolve(import.meta.dirname, "..");
 const cli = resolve(root, "scripts/migrate-content.mjs");
 const prisma = new PrismaClient();
 let ownerId = null;
-
-function titleV1(prefix) {
-  return contentDataFromGraphic(contentGraphic.createGraphicPreset("title", {
-    labels: { title: "Synthetic title", subtitle: "Synthetic body" },
-    createId: (role) => `${prefix}-${role}`,
-  }));
-}
-
-function titleV2(prefix) {
-  const source = contentGraphic.createGraphicPreset("title", {
-    labels: { title: "Current title", subtitle: "Current body" },
-    createId: (role) => `${prefix}-${role}`,
-  });
-  return contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(source));
-}
-
-function mediaV1(prefix, assetId) {
-  const preset = contentGraphic.createGraphicPreset("text-image", {
-    labels: { title: "Synthetic title", text: "Synthetic body", imageAlt: "Synthetic alt" },
-    createId: (role) => `${prefix}-${role}`,
-  });
-  const image = preset.elements.image;
-  if (image?.kind !== "image") throw new Error("Missing synthetic image");
-  return contentDataFromGraphic(contentGraphic.validateGraphic({
-    ...preset,
-    elements: { ...preset.elements, image: { ...image, assetId } },
-  }));
-}
 
 function runCli(args, expectedStatus) {
   const result = spawnSync(process.execPath, ["--import", "tsx", cli, ...args], {
