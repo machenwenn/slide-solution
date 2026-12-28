@@ -277,7 +277,7 @@ async function main() {
 
     const tStart = Date.now();
     await Promise.all(
-      sockets.map(async (s, playerIndex) => {
+      sockets.map(async () => {
         for (const assetId of assetIds) {
           const url = `${BASE}/api/media/${encodeURIComponent(assetId)}?pin=${pin}&slideId=${slideId}&sessionId=${sessionId}`;
           // HEAD for dimensions (mimics the browser media resolver).
