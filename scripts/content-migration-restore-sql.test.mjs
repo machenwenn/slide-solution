@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { compatibleRestoreSql } from "./content-migration-restore-sql.mjs";
 
@@ -36,4 +37,11 @@ test("restore SQL refuses to filter a statement from table data", () => {
 test("restore SQL refuses repeated timeout settings", () => {
   const sql = "SET transaction_timeout = 0;\nSET transaction_timeout = 0;\nSELECT 1;\n";
   assert.throws(() => compatibleRestoreSql(sql), /Repeated transaction timeout/);
+});
+
+test("restore smoke emits plain SQL and stops on every restore error", () => {
+  const smoke = readFileSync(new URL("./smoke-content-migration-restore.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(smoke, /pg_restore", \["--format=plain"/);
+  assert.match(smoke, /pg_restore", \[`--file=/);
+  assert.match(smoke, /--set=ON_ERROR_STOP=1/);
 });

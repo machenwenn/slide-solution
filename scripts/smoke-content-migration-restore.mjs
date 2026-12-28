@@ -211,7 +211,7 @@ try {
   await run("tar", ["--create", `--file=${archive}`, "--directory", sourceRoot, "."]);
   const plainDump = join(backup, `${backupId}.sql`);
   const compatibleDump = join(backup, `${backupId}.compatible.sql`);
-  await run("pg_restore", ["--format=plain", `--file=${plainDump}`, dump]);
+  await run("pg_restore", [`--file=${plainDump}`, dump]);
   await writeFile(
     compatibleDump,
     compatibleRestoreSql(await readFile(plainDump, "utf8")),
