@@ -15,7 +15,9 @@ type GraphicContentDocument = contentGraphic.GraphicContentDocument;
 export function useGraphicCommit(deckId: string, slide: EditorSlide) {
   const editor = useSlideEditor(deckId, slide);
   const { store, history } = useDeckDraft();
-  const data = editor.data as ContentSlideData;
+  const data = slide.contentReview?.candidateData && slide.data.type === "content" && slide.data.graphic !== undefined
+    ? slide.data
+    : editor.data as ContentSlideData;
   const commit = useCallback((
     next: GraphicContentDocument,
     historyFields: readonly string[],

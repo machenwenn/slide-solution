@@ -11,6 +11,9 @@ export function effectiveContentWritesEnabled(
   graphic: contentGraphic.GraphicContentDocument | null,
   contentEnabled: boolean,
   mediaEnabled: boolean,
+  normalizationBlocked = false,
+  sourceMediaWritesRequired = false,
 ): boolean {
-  return contentEnabled && (!contentMediaWritesRequired(graphic) || mediaEnabled);
+  const mediaRequired = sourceMediaWritesRequired || contentMediaWritesRequired(graphic);
+  return !normalizationBlocked && contentEnabled && (!mediaRequired || mediaEnabled);
 }

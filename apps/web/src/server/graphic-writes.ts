@@ -5,6 +5,7 @@ import {
   contentLaunchError,
   currentGraphicDocument,
   parseSlideData,
+  readContentSlide,
   type SlideData,
 } from "@slide-solution/shared";
 import { getMediaConfig } from "./media/config";
@@ -54,8 +55,25 @@ export function assertGraphicTransitionWritable(
   enabled = contentWritesEnabled(),
   graphicConversionUndo = false,
   mediaEnabled = mediaWritesEnabled(),
+  source?: { readonly slideId: string; readonly imageId: string | null },
 ): void {
   const previous = parseSlideData(existing);
+  const nextGraphic = next.type === "content" && next.graphic !== undefined
+    ? currentGraphicDocument(next.graphic)
+    : null;
+  if (source && previous.type === "content") {
+    const reading = readContentSlide({
+      slideId: source.slideId,
+      data: previous,
+      imageId: source.imageId,
+    });
+    if (reading.status === "review" && nextGraphic?.schemaVersion === 2) {
+      throw new TRPCError({
+        code: "FORBIDDEN",
+        message: `Content normalization requires review: ${reading.reason}`,
+      });
+    }
+  }
   if (previous.type === "content" && previous.graphic !== undefined) {
     const previousGraphic = currentGraphicDocument(previous.graphic);
     if (!previousGraphic) {
@@ -68,9 +86,6 @@ export function assertGraphicTransitionWritable(
       if (!enabled) {
         throw new TRPCError({ code: "FORBIDDEN", message: "Content writes are disabled" });
       }
-      const nextGraphic = next.type === "content" && next.graphic !== undefined
-        ? currentGraphicDocument(next.graphic)
-        : null;
       const conversionUndo = graphicConversionUndo && nextGraphic?.schemaVersion === 1;
       if (nextGraphic?.schemaVersion !== 2 && !conversionUndo) {
         throw new TRPCError({

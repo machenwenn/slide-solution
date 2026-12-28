@@ -41,4 +41,16 @@ describe("effective Content write capabilities", () => {
     expect(effectiveContentWritesEnabled(emptyV2, false, true)).toBe(false);
     expect(effectiveContentWritesEnabled(mediaV2, false, true)).toBe(false);
   });
+
+  it("keeps review candidates read-only without blocking the explicit source path", () => {
+    expect(effectiveContentWritesEnabled(emptyV2, true, true, true)).toBe(false);
+    expect(effectiveContentWritesEnabled(mediaV2, true, true, true)).toBe(false);
+    expect(effectiveContentWritesEnabled(emptyV2, true, true, false)).toBe(true);
+  });
+
+  it("retains the V1 source media requirement until the first canonical edit", () => {
+    expect(effectiveContentWritesEnabled(emptyV2, true, false, false, true)).toBe(false);
+    expect(effectiveContentWritesEnabled(emptyV2, true, true, false, true)).toBe(true);
+    expect(effectiveContentWritesEnabled(emptyV2, true, false, false, false)).toBe(true);
+  });
 });

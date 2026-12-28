@@ -8,6 +8,8 @@ import {
 } from "@slide-solution/shared";
 import { Button, Input } from "@slide-solution/ui";
 import { useDeckDraft } from "@/lib/deck-draft-context";
+import { contentReviewMessageKey } from "@/lib/content-draft";
+import { effectiveContentWritesEnabled } from "@/lib/content-write-capabilities";
 import { graphicRoleName, useGraphicEditor } from "@/lib/graphic-editor-context";
 import {
   graphicElementText,
@@ -365,10 +367,12 @@ export function GraphicPropertiesPanel({
   deckId,
   slide,
   state,
+  explicitSource = false,
 }: {
   deckId: string;
   slide: EditorSlide;
   state: GraphicCommitState;
+  explicitSource?: boolean;
 }) {
   const editor = useGraphicEditor();
   const { store } = useDeckDraft();
@@ -383,7 +387,18 @@ export function GraphicPropertiesPanel({
     ? selected.rotation
     : null;
   const selectionListVisible = editor.multiSelectMode || selectedIds.length > 1;
-  const disabled = !editor.writesEnabled;
+  const disabled = explicitSource
+    ? !effectiveContentWritesEnabled(graphic, editor.contentWritesEnabled, editor.mediaWritesEnabled)
+    : !editor.writesEnabled;
+  const conversionDisabled = !editor.writesEnabled;
+  const capabilityMessage = t(editor.contentWritesEnabled
+    ? "editor.content_media_activation_required"
+    : "editor.content_editing_activation_required");
+  const reviewMessage = editor.contentReviewReason
+    ? t(contentReviewMessageKey(editor.contentReviewReason))
+    : null;
+  const disabledMessage = explicitSource ? capabilityMessage : reviewMessage ?? capabilityMessage;
+  const conversionDisabledMessage = reviewMessage ?? capabilityMessage;
   if (data.graphic !== undefined && !graphic) {
     return <p role="note" className="text-sm text-ink-muted">{t("editor.graphic_unsupported")}</p>;
   }
@@ -437,7 +452,7 @@ export function GraphicPropertiesPanel({
           type="button"
           variant="outline"
           data-convert-graphic-v2
-          disabled={disabled}
+          disabled={conversionDisabled}
           onClick={() => commit(
             contentGraphic.convertGraphicV1ToV2(graphic),
             ["graphic:conversion"],
@@ -447,20 +462,20 @@ export function GraphicPropertiesPanel({
         >
           {t("editor.graphic_convert_v2")}
         </Button>
-        {disabled && (
+        {conversionDisabled && (
           <p role="note" className="text-sm text-ink-muted">
-            {t(editor.contentWritesEnabled
-              ? "editor.content_media_activation_required"
-              : "editor.content_editing_activation_required")}
+            {conversionDisabledMessage}
           </p>
         )}
       </div>
       )}
       {disabled && (
-        <p role="note" className="text-sm text-ink-muted">
-          {t(editor.contentWritesEnabled
-            ? "editor.content_media_activation_required"
-            : "editor.content_editing_activation_required")}
+        <p
+          role="note"
+          data-content-review={explicitSource ? undefined : editor.contentReviewReason}
+          className="text-sm text-ink-muted"
+        >
+          {disabledMessage}
         </p>
       )}
       {!currentGraphicDocument(data.graphic) && <p role="alert" className="text-sm text-danger">{t("editor.graphic_invalid")}</p>}

@@ -33,6 +33,33 @@ const version2 = contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(grap
 const version2WithMedia = contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(
   contentGraphic.validateGraphic(textImageWithMedia.graphic),
 )) as SlideData;
+
+function derivedReviewV1(): ContentSlideData {
+  const base = contentGraphic.createGraphicPreset("title", {
+    labels: { title: "Title", subtitle: "Subtitle" },
+    createId: (role) => role,
+  });
+  const template = base.elements.title;
+  if (template?.kind !== "text") throw new Error("Missing title template");
+  return contentDataFromGraphic(contentGraphic.validateGraphic({
+    ...base,
+    elements: {
+      ...base.elements,
+      extra: {
+        ...template,
+        id: "extra",
+        role: "quote",
+        paragraphs: [{ segments: [{ text: "Additional", bold: false, italic: false }] }],
+      },
+    },
+    elementOrder: [...base.elementOrder, "extra"],
+  }));
+}
+
+const derivedReview = derivedReviewV1();
+const derivedCandidate = contentDataFromGraphic(contentGraphic.convertGraphicV1ToV2(
+  contentGraphic.validateGraphic(derivedReview.graphic),
+)) as SlideData;
 const contentEnvironment = {
   NODE_ENV: "test" as const,
   CONTENT_WRITES_ENABLED: "true",
@@ -99,6 +126,50 @@ describe("content write activation", () => {
     expect(errorCode(() => assertGraphicTransitionWritable(future, legacy, true, true, true))).toBe("BAD_REQUEST");
     expect(() => assertGraphicTransitionWritable(version2, current, true, true, true)).not.toThrow();
     expect(errorCode(() => assertGraphicTransitionWritable(version2, legacy, true, true, true))).toBe("BAD_REQUEST");
+  });
+
+  it("refuses automatic V2 normalization for review sources only", () => {
+    const source = { slideId: "slide", imageId: null };
+    expect(errorCode(() => assertGraphicTransitionWritable(
+      legacy,
+      version2,
+      true,
+      false,
+      true,
+      source,
+    ))).toBe("FORBIDDEN");
+    expect(errorCode(() => assertGraphicTransitionWritable(
+      derivedReview,
+      derivedCandidate,
+      true,
+      false,
+      true,
+      source,
+    ))).toBe("FORBIDDEN");
+    expect(() => assertGraphicTransitionWritable(
+      legacy,
+      current,
+      true,
+      false,
+      true,
+      source,
+    )).not.toThrow();
+    expect(() => assertGraphicTransitionWritable(
+      derivedReview,
+      derivedReview,
+      true,
+      false,
+      true,
+      source,
+    )).not.toThrow();
+    expect(() => assertGraphicTransitionWritable(
+      current,
+      version2,
+      true,
+      false,
+      true,
+      source,
+    )).not.toThrow();
   });
 
   it("preserves current reading but refuses to present a future format", () => {

@@ -91,6 +91,10 @@ editor.content_layout_blank: Vierge
 editor.content_layout_text_image: Texte et image
 editor.content_layout_quote: Citation
 editor.content_creation_activation_required: Activez l’édition du contenu pour créer une diapositive.
+editor.content_review_surface_layout: "Cette mise en page classique est ouverte comme candidat canonique à vérifier. Son équivalence visuelle n’est pas prouvée : la normalisation automatique est désactivée."
+editor.content_review_image_layout: "Cette image classique n’a pas de géométrie canonique prouvée. L’original est préservé et la normalisation automatique est désactivée."
+editor.content_review_conversion_failed: "Ce contenu ne peut pas être converti sans perte d’information. L’original est préservé et la normalisation automatique est désactivée."
+editor.content_review_derived_fields: "La normalisation canonique modifierait le titre ou le corps dérivé. Vérifiez le candidat avant toute écriture automatique ; l’original est préservé."
 editor.content_editing_activation_required: Activez l’édition du contenu pour modifier ce contenu.
 editor.content_media_activation_required: Activez l’édition du contenu et le stockage média persistant pour importer ou modifier des images.
 editor.content_empty_title: Cliquez pour ajouter un titre

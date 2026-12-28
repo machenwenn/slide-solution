@@ -14,6 +14,7 @@ import type { DragEndEvent } from "@dnd-kit/core";
 import { toSlideDraftInputs, useDeckDraft } from "@/lib/deck-draft-context";
 import { buildRestoreSlideInput, buildRestoreSlidesInput } from "@/lib/document-v1-adapter";
 import { timerTextOf } from "@/lib/deck-draft-store";
+import { structuralContentSource } from "@/lib/content-draft";
 import type { CommandEntry, StructuralSlideSnapshot } from "@/lib/editor-commands";
 import { trpc } from "@/lib/trpc";
 import type { AddSlideInput, DeckSlide } from "./editor-types";
@@ -366,13 +367,14 @@ export function useSlideStructure({
     const draft = store.getSnapshot().slides[slideId];
     if (!draft) return null;
     const index = slides.findIndex((slide) => slide.id === slideId);
+    const { data: sourceData, imageId: sourceImageId } = structuralContentSource(draft);
     const structuralSnapshot: StructuralSlideSnapshot = {
-      type: draft.lastValidData.type,
-      data: draft.lastValidData,
+      type: sourceData.type,
+      data: sourceData,
       timerSeconds: draft.lastValidTimerSeconds,
       timerText: draft.lastValidTimerText,
       speakerNotes: draft.lastValidSpeakerNotes,
-      imageId: draft.imageId,
+      imageId: sourceImageId,
       position: index >= 0 ? index : 0,
     };
     if (!draft.valid || !draft.noteValid) {
