@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { contentGraphic, t } from "@slide-solution/shared";
-import { Button } from "@slide-solution/ui";
+import { Button, Select } from "@slide-solution/ui";
 import { useGraphicEditor } from "../../lib/graphic-editor-context";
 
 export type GraphicArrangementCommand =
@@ -59,24 +59,24 @@ export function GraphicArrangementPanel({
   return (
     <section
       data-graphic-arrangement
-      className="flex flex-col gap-3 border-t border-line pt-3"
+      className="flex flex-col gap-4 border-t border-line pt-3"
       aria-label={t("editor.graphic_arrangement")}
     >
       <h3 className="text-sm font-semibold text-ink">{t("editor.graphic_arrangement")}</h3>
-      <label className="flex flex-col gap-1 text-xs text-ink-muted">
+      <label className="flex flex-col gap-2 text-xs text-ink-muted">
         {t("editor.graphic_arrangement_target")}
-        <select
+        <Select
+          size="sm"
           aria-label={t("editor.graphic_arrangement_target")}
           data-graphic-arrangement-target
           value={editor.alignmentTarget}
           onChange={(event) => editor.setAlignmentTarget(event.target.value as contentGraphic.GraphicArrangementTarget)}
-          className="min-h-11 rounded-control border border-line-strong bg-surface px-2 py-2 text-sm text-ink"
         >
           <option value="slide">{t("editor.graphic_arrangement_slide")}</option>
           <option value="selection">{t("editor.graphic_arrangement_selection")}</option>
-        </select>
+        </Select>
       </label>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-3">
         {alignments.map(({ command, label }) => (
           <Button
             key={command}
@@ -91,11 +91,11 @@ export function GraphicArrangementPanel({
           </Button>
         ))}
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-3">
         {(["x", "y"] as const).map((axis) => {
           const result = axis === "x" ? horizontal : vertical;
           return (
-            <div key={axis} className="flex flex-col gap-1">
+            <div key={axis} className="flex flex-col gap-2">
               <Button
                 type="button"
                 variant="outline"

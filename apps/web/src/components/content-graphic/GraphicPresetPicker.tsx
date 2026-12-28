@@ -59,7 +59,7 @@ export function GraphicPresetPicker({
       <div className="flex items-center justify-between gap-3">
         <div>
           <h3 className="font-semibold text-ink">{t("editor.graphic_models_title")}</h3>
-          <p className="mt-1 text-sm text-ink-muted">
+          <p className="mt-2 text-sm text-ink-muted">
             {mode === "create" ? t("editor.graphic_empty_image_allowed") : t("editor.graphic_conversion_note")}
           </p>
         </div>
@@ -70,8 +70,8 @@ export function GraphicPresetPicker({
       {disabled && <p role="note" className="text-sm text-warning">{t("editor.graphic_activation_required")}</p>}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {items.map((item) => (
-          <div key={item.preset} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
-            <div className="pointer-events-none aspect-video w-full overflow-hidden rounded-control border border-line">
+          <div key={item.preset} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
+            <div className="pointer-events-none aspect-video w-full overflow-hidden rounded-sm">
               {item.data && <GraphicContentView data={item.data} imageId={item.imageId} slideId={`preview-${item.preset}`} surface="thumbnail" className="h-full w-full" />}
             </div>
             <Button
@@ -96,10 +96,10 @@ export function GraphicPresetPicker({
         ))}
       </div>
       {mode === "create" && (
-        <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
+        <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
           <div>
             <h4 className="font-medium text-ink">{t("editor.graphic_blank_composition")}</h4>
-            <p className="mt-1 text-sm text-ink-muted">{t("editor.graphic_blank_composition_note")}</p>
+            <p className="mt-2 text-sm text-ink-muted">{t("editor.graphic_blank_composition_note")}</p>
           </div>
           <Button
             type="button"

@@ -338,7 +338,7 @@ export function MediaPickerDialog({
       aria-modal="true"
       aria-labelledby={titleId}
       data-media-picker
-      className="m-auto flex h-[min(620px,86dvh)] max-h-[94dvh] w-[min(1080px,94vw)] max-w-[96vw] flex-col overflow-hidden rounded-card bg-surface p-0 text-ink shadow-raised backdrop:bg-ink/40 max-sm:h-[94dvh] max-sm:w-[96vw]"
+      className="m-auto flex h-[min(620px,86dvh)] max-h-[94dvh] w-[min(1080px,94vw)] max-w-[96vw] flex-col overflow-hidden rounded-xl border border-line bg-surface p-0 text-ink shadow-raised backdrop:bg-scrim/40 max-sm:h-[94dvh] max-sm:w-[96vw]"
       onCancel={(event) => {
         event.preventDefault();
         closeDialog();
@@ -351,8 +351,8 @@ export function MediaPickerDialog({
       onDrop={(event) => event.preventDefault()}
     >
       <h2 id={titleId} className="sr-only">{texts.dialogTitle}</h2>
-      <div className="relative flex min-h-14 shrink-0 items-center justify-center border-b border-line px-14">
-        <div role="tablist" aria-label={texts.dialogTitle} className="flex items-center gap-6">
+      <div className="relative flex min-h-14 shrink-0 items-center justify-center border-b border-line px-12">
+        <div role="tablist" aria-label={texts.dialogTitle} className="flex items-center gap-3">
           {tabs.map((tab) => {
             const selected = activeTab === tab;
             const id = tab === "upload" ? uploadTabId : libraryTabId;
@@ -377,14 +377,14 @@ export function MediaPickerDialog({
             );
           })}
         </div>
-        <IconButton label={texts.close} className="absolute right-2 top-1.5" onClick={closeDialog}>
+        <IconButton label={texts.close} className="absolute right-2 top-2" onClick={closeDialog}>
           <svg aria-hidden="true" viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
         </IconButton>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-hidden p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6">
+      <div className="min-h-0 flex-1 overflow-hidden px-6 pt-6 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
         <div
           id={uploadPanelId}
           role="tabpanel"
@@ -475,7 +475,7 @@ export function MediaPickerDialog({
           className={activeTab === "library" ? "flex h-full min-h-0 flex-col gap-4 overflow-y-auto pr-1" : "hidden"}
         >
           {(libraryStatus === "idle" || libraryStatus === "loading") && (
-            <div role="status" className="flex min-h-full items-center justify-center gap-3 text-ink-muted">
+            <div role="status" className="flex min-h-full items-center justify-center gap-2 text-ink-muted">
               <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
               <span>{texts.loadingLibrary}</span>
             </div>

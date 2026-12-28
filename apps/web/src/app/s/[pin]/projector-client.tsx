@@ -168,7 +168,8 @@ export default function ProjectorClient({ pin }: { pin: string }) {
         <aside className="relative flex w-1/5 min-w-48 flex-col items-center justify-center gap-4 border-r border-line bg-surface p-6">
           {joinUrl && (
             <>
-              <div className="rounded-xl bg-white p-3">
+              {/* bg-white kept: QR quiet zone must stay pure white for scan contrast. */}
+              <div className="rounded-sm bg-white p-3">
                 <QRCodeSVG value={joinUrl} size={180} level="M" />
               </div>
               <a
@@ -197,7 +198,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
               animation="pop"
               stagger={0.04}
               renderItem={(p) => (
-                <div className="rounded-card border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink">
+                <div className="rounded-sm border border-line bg-surface px-3 py-2 text-sm text-ink">
                   {p.displayName}
                 </div>
               )}
@@ -262,9 +263,10 @@ export default function ProjectorClient({ pin }: { pin: string }) {
           aria-valuenow={countdown ?? 0}
         >
           <div
-            className="h-full bg-primary transition-[width] duration-200 ease-linear"
+            className="h-full bg-primary duration-200 ease-linear"
             style={{
               width: `${countdownFraction(countdownMs / 1000, slide.timerSeconds) * 100}%`,
+              transitionProperty: "width",
             }}
           />
         </div>
@@ -272,9 +274,9 @@ export default function ProjectorClient({ pin }: { pin: string }) {
       {state.phase !== "ended" && (
         <>
           {/* Top-left: answers given + participants currently connected. */}
-          <div className="absolute left-4 top-4 z-10 flex flex-col items-start gap-1">
+          <div className="absolute left-4 top-4 z-10 flex flex-col items-start gap-2">
             {slide && isQuizCategory(slide.type) && (state.phase === "show" || state.phase === "locked") && (
-              <div className="rounded bg-surface/80 px-3 py-1 text-sm text-ink">
+              <div className="rounded-sm bg-surface/80 px-3 py-1 text-sm text-ink">
                 {t("s.answered_count", {
                   answered: Number(state.slideState?.answeredCount ?? 0),
                 })}
@@ -283,7 +285,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
             <div
               role="status"
               data-testid="connected-count"
-              className="rounded bg-surface/80 px-3 py-1 text-sm font-semibold text-ink"
+              className="rounded-sm bg-surface/80 px-3 py-1 text-sm font-semibold text-ink"
             >
               {tPlural("s.connected", state.participants.length)}
             </div>
@@ -292,7 +294,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
           {countdown !== null && slide?.timerSeconds != null && (
             <div
               data-testid="projector-timer"
-              className="absolute right-4 top-4 z-10 rounded bg-surface/80 px-3 py-1 font-mono text-lg tabular-nums text-ink"
+              className="absolute right-4 top-4 z-10 rounded-sm bg-surface/80 px-3 py-1 font-mono text-lg tabular-nums text-ink"
             >
               {countdown}s
             </div>
@@ -301,7 +303,8 @@ export default function ProjectorClient({ pin }: { pin: string }) {
               text (no https://, no link styling) + the PIN, separated. */}
           {joinUrl && (
             <div className="absolute bottom-4 left-4 z-10 flex items-center gap-3 rounded-card border border-line bg-surface p-3">
-              <div className="rounded bg-white p-1" data-testid="projector-qr">
+              {/* bg-white kept: QR quiet zone must stay pure white for scan contrast. */}
+              <div className="rounded-sm bg-white p-1" data-testid="projector-qr">
                 <QRCodeSVG value={joinUrl} size={88} level="M" />
               </div>
               <div>
@@ -331,7 +334,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
             {liveSlide}
           </div>
           {state.phase === "locked" && (
-            <p className="absolute bottom-24 left-1/2 z-10 -translate-x-1/2 rounded bg-surface/80 px-3 py-1 text-xl text-ink-muted">
+            <p className="absolute bottom-24 left-1/2 z-10 -translate-x-1/2 rounded-sm bg-surface/80 px-3 py-1 text-xl text-ink-muted">
               {t("s.answers_closed")}
             </p>
           )}

@@ -6,7 +6,7 @@ import {
   currentGraphicDocument,
   t,
 } from "@slide-solution/shared";
-import { Button, Input } from "@slide-solution/ui";
+import { Button, Input, Select, Textarea } from "@slide-solution/ui";
 import { useDeckDraft } from "@/lib/deck-draft-context";
 import { contentReviewMessageKey } from "@/lib/content-draft";
 import { effectiveContentWritesEnabled } from "@/lib/content-write-capabilities";
@@ -115,9 +115,9 @@ function RectFields({
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm font-medium text-ink">{t("editor.graphic_position_size")}</legend>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-4">
         {fields.map((field) => (
-          <label key={field.id} className="flex flex-col gap-1 text-xs text-ink-muted">
+          <label key={field.id} className="flex flex-col gap-2 text-xs text-ink-muted">
             {field.label}
             <NumberField
               value={element.rect[field.id]}
@@ -157,8 +157,8 @@ function RotationProperties({
     commit(next, [`graphic:${elementId}:rotation`], isolated);
   };
   return (
-    <div className="flex flex-wrap items-end gap-2">
-      <label className="flex flex-col gap-1 text-xs text-ink-muted">
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="flex flex-col gap-2 text-xs text-ink-muted">
         {t("editor.graphic_rotation")}
         <NumberField
           value={rotation}
@@ -225,9 +225,10 @@ function TextProperties({
   };
   return (
     <>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-2 text-sm">
         {t("editor.graphic_edit_text")}
-        <textarea
+        <Textarea
+          size="sm"
           ref={textareaRef}
           data-graphic-text-input={element.id}
           value={graphicElementText(element)}
@@ -235,7 +236,6 @@ function TextProperties({
           rows={5}
           onChange={(event) => update({ text: event.target.value }, "text", false)}
           onBlur={() => history.closeGroup()}
-          className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
         />
       </label>
       <label className="flex items-center justify-between gap-2 text-sm">
@@ -259,24 +259,24 @@ function TextProperties({
           value={element.color}
           disabled={disabled}
           onChange={(event) => update({ color: event.target.value }, "color")}
-          className="h-11 w-16 rounded-control border border-line-strong bg-surface"
+          className="rounded-control border border-line-strong bg-surface h-9 w-full cursor-pointer"
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-2 text-sm">
         {t("editor.graphic_alignment")}
-        <select
+        <Select
+          size="sm"
           aria-label={t("editor.graphic_alignment")}
           value={element.align}
           disabled={disabled}
           onChange={(event) => update({ align: event.target.value as GraphicTextElement["align"] }, "align")}
-          className="rounded-control border border-line-strong bg-surface px-2 py-2 text-ink"
         >
           <option value="left">{t("editor.graphic_align_left")}</option>
           <option value="center">{t("editor.graphic_align_center")}</option>
           <option value="right">{t("editor.graphic_align_right")}</option>
-        </select>
+        </Select>
       </label>
-      <div className="flex gap-2">
+      <div className="flex gap-3">
         <Button
           type="button"
           variant={bold ? "primary" : "outline"}
@@ -318,7 +318,7 @@ function GraphicSelectionList({
       role="group"
       aria-label={t("editor.graphic_multiple_selection")}
       data-graphic-selection-list
-      className="flex flex-col gap-1"
+      className="flex flex-col gap-2"
     >
       {graphic.elementOrder.map((id) => {
         const element = graphic.elements[id];
@@ -541,21 +541,21 @@ export function GraphicPropertiesPanel({
           onSelect={(id) => editor.selectElement(id)}
         />
       ) : (
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm">
           {t("editor.graphic_object_selector")}
-          <select
+          <Select
+            size="sm"
             aria-label={t("editor.graphic_object_selector")}
             data-graphic-object-selector
             value={selected?.id ?? ""}
             onChange={(event) => editor.selectElement(event.target.value || null)}
-            className="min-h-11 rounded-control border border-line-strong bg-surface px-2 py-2 text-ink"
           >
             <option value="">{t("editor.graphic_no_object_selected")}</option>
             {graphic.elementOrder.map((id) => {
               const element = graphic.elements[id];
               return element ? <option key={id} value={id}>{graphicRoleName(element.role)}</option> : null;
             })}
-          </select>
+          </Select>
         </label>
       )}
       {selectedIds.length > 1 ? (
@@ -571,10 +571,10 @@ export function GraphicPropertiesPanel({
       ) : !selected ? (
         <div className="text-sm text-ink-muted">
           <p>{t("editor.graphic_select_object")}</p>
-          <p className="mt-1 text-xs">{t("editor.graphic_edit_hint")}</p>
+          <p className="mt-2 text-xs">{t("editor.graphic_edit_hint")}</p>
         </div>
       ) : (
-        <section key={selected.id} className="flex flex-col gap-3 border-t border-line pt-3" aria-label={t("editor.graphic_properties")}>
+        <section key={selected.id} className="flex flex-col gap-4 border-t border-line pt-3" aria-label={t("editor.graphic_properties")}>
           <h3 className="font-semibold text-ink">{graphicRoleName(selected.role)}</h3>
           <Button
             type="button"

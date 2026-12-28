@@ -169,9 +169,9 @@ export function GraphicLayersPanel({
     <section
       aria-label={t("editor.graphic_layers")}
       data-graphic-layers-panel
-      className="flex flex-col gap-3 border-t border-line pt-3"
+      className="flex flex-col gap-4"
     >
-      <div role="toolbar" aria-label={t("editor.graphic_layers")} className="flex flex-wrap gap-2">
+      <div role="toolbar" aria-label={t("editor.graphic_layers")} className="flex flex-wrap gap-3">
         {commands.map((command) => (
           <Button
             key={command.id}
@@ -196,7 +196,7 @@ export function GraphicLayersPanel({
           data-graphic-layer-list
           data-graphic-layer-dragging={drag?.moved ? "true" : undefined}
           data-graphic-layer-drop-index={drag?.dropIndex ?? undefined}
-          className="flex flex-col gap-1"
+          className="flex flex-col gap-2"
         >
           {visibleRows.map((id, index) => {
             const element = graphic.elements[id];
@@ -222,7 +222,7 @@ export function GraphicLayersPanel({
                   role="listitem"
                   data-graphic-layer-row={id}
                   data-selected={selected ? "true" : "false"}
-                  className={`flex min-h-11 items-center gap-1 rounded-control border px-1 ${selected ? "border-primary bg-primary-soft" : "border-line"}`}
+                  className={`flex min-h-11 items-center gap-2 rounded-control border px-1 ${selected ? "border-primary bg-primary-soft" : "border-line"}`}
                 >
                   <button
                     type="button"

@@ -148,14 +148,14 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
   return (
     <main className="mx-auto min-h-screen max-w-2xl bg-canvas p-4 text-ink sm:p-8">
       <h1 className="text-2xl font-bold text-ink">{t("host.title", { pin: state.pin })}</h1>
-      <p className="mt-1 text-sm text-ink-muted">
+      <p className="mt-2 text-sm text-ink-muted">
         {tPlural("host.status_line", state.participants.length, { phase: state.phase, current: state.slideIndex === null ? "-" : state.slideIndex + 1, total: state.slidesCount })}
         {countdown !== null && (
           <span className="ml-2 font-mono tabular-nums">{t("host.time_left", { count: countdown })}</span>
         )}
       </p>
       {state.participants.length > 0 && (
-        <Card className="mt-2 !p-3">
+        <Card padding="sm" className="mt-2">
           <p className="text-sm font-semibold text-ink">
             {tPlural("host.participants", state.participants.length)}
           </p>
@@ -166,7 +166,7 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
             aria-label={t("host.search_participants")}
             className="mt-2 w-full"
           />
-          <ul className="mt-2 flex flex-col gap-1">
+          <ul className="mt-2 flex flex-col gap-2">
             {state.participants
               .filter((p) =>
                 p.displayName.toLowerCase().includes(participantSearch.trim().toLowerCase()),
@@ -214,7 +214,7 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
 
       <SpeakerNotesPanel sessionId={sessionId} slideId={slide?.id ?? null} ended={state.phase === "ended"} />
 
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 flex flex-wrap gap-3">
         {state.phase === "lobby" && (
           <Button onClick={() => intent(SOCKET_EVENTS.HOST_START)} disabled={busy}>
             {t("host.start")}
@@ -246,13 +246,13 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
           </Button>
         )}
         {state.phase !== "ended" && state.phase !== "leaderboard" && (
-          <Button variant="outline" className="!text-danger !border-danger" onClick={() => intent(SOCKET_EVENTS.HOST_END)} disabled={busy}>
+          <Button variant="ghost" className="text-danger hover:bg-danger/10 hover:text-danger" onClick={() => intent(SOCKET_EVENTS.HOST_END)} disabled={busy}>
             {t("host.end_now")}
           </Button>
         )}
       </div>
 
-      {state.phase === "ended" && <p className="mt-6 text-lg text-ink">{t("host.ended")}</p>}
+      {state.phase === "ended" && <p className="mt-8 text-lg text-ink">{t("host.ended")}</p>}
       {error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
     </main>
   );
@@ -299,7 +299,7 @@ function SpeakerNotesPanel({
           </button>
         </p>
       ) : note ? (
-        <p className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink">
+        <p className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-sm border border-line bg-surface px-3 py-2 text-sm text-ink">
           {note}
         </p>
       ) : null}
