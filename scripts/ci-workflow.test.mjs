@@ -27,6 +27,13 @@ test("content migration inventory proves its read-only CLI on empty PostgreSQL",
   assert.doesNotMatch(step.run, /--apply|--write/);
 });
 
+test("content migration writer proves resumable apply only on a disposable database", () => {
+  const step = stepNamed(workflow.jobs.integration, "Content migration writer smoke test (disposable database)");
+  assert.equal(step.env.CONTENT_MIGRATION_DISPOSABLE, "true");
+  assert.equal(step.env.CONTENT_MIGRATION_DATABASE_CONFIRMATION, "slide_solution");
+  assert.match(step.run, /smoke-content-migration\.mjs/);
+});
+
 test("merge downloads every blob, verifies the union and fails closed", () => {
   const merge = workflow.jobs.e2e_merge;
   assert.deepEqual(merge.needs, ["changes", "e2e"]);

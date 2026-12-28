@@ -296,6 +296,12 @@ jobs:
       - name: Realtime smoke test (full session flow over Socket.IO)
         run: SMOKE_URL=http://localhost:3001 SMOKE_GRACE_MS=15000 node scripts/smoke-session.mjs
 
+      - name: Content migration writer smoke test (disposable database)
+        env:
+          CONTENT_MIGRATION_DISPOSABLE: "true"
+          CONTENT_MIGRATION_DATABASE_CONFIRMATION: slide_solution
+        run: node --import tsx scripts/smoke-content-migration.mjs
+
   # Playwright E2E: three clean runners with independent Postgres databases,
   # Redis logical DBs, media directories, seeds, installs and production builds.
   # Each shard has one worker; local runs default to two. No worktree or shared
