@@ -52,7 +52,7 @@ Sharp 0.35.5 (Apache-2.0) is a direct, self-hosted dependency. JPEG, PNG, static
 | Variable | Default | Purpose |
 | --- | ---: | --- |
 | `MEDIA_API_ENABLED` | `false` | Enables the route only when set to `true`; otherwise it returns 404. |
-| `CONTENT_WRITES_ENABLED` | `false` | Enables canonical Content text, layout, and empty-zone writes without media while every reference is null. Media imports, Graphic V1 writes, and documents with non-null media references also require every media prerequisite below. |
+| `CONTENT_WRITES_ENABLED` | `false` | Enables canonical V2 Content text, layout, and empty-zone writes without media while every reference is null. Media imports, ready-V1 first normalization, historical V1 restoration, and documents with non-null media references also require every media prerequisite below. Active classic and V1 authoring is retired. |
 | `MEDIA_STORAGE_PERSISTENT` | `false` | Must be `true` after the operations team verifies a persistent volume. |
 | `MEDIA_STORAGE_DIR` | unset | Absolute directory outside every public directory, for example `/var/lib/slide-solution/media`. |
 | `MEDIA_MAX_INPUT_BYTES` | `10485760` | Maximum input size (10 MiB). |

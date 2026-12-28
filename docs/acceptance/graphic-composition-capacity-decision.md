@@ -23,7 +23,7 @@ Recorded on 2026-12-27. Values below are rounded to two decimals; exact samples 
 - Action timing is Playwright wall time plus two `requestAnimationFrame` callbacks, including automation overhead. Save stabilization is outside action timings. `decks.get` deep comparison follows every commit and restoring Undo.
 - The 16-object selection measure performs 16 real clicks. Its candidate p95 values are 648.95 ms (`intermediate`), 658.21 ms (`limit`), 682.00 ms (`dense`), 683.44 ms (`overlap`), and 620.51 ms (mobile `limit`); it is not compared with the single-selection target.
 
-Reproduce with `pnpm bench:graphic-composition` and compare paired output with `node scripts/graphic-composition-comparison.mjs --base <base.json> --candidate <candidate.json> --output <comparison.json>`. Use a disposable database and loopback production server. `BENCH_HISTORICAL_REPETITIONS=30` controls the separate V1 reference sample.
+Reproduce with `pnpm bench:graphic-composition` and compare paired output with `node scripts/graphic-composition-comparison.mjs --base <base.json> --candidate <candidate.json> --output <comparison.json>`. Use a disposable database and loopback production server. `BENCH_HISTORICAL_REPETITIONS=30` controls the separate read-only V1 reference sample.
 
 ## Candidate distributions
 
