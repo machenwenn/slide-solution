@@ -34,9 +34,7 @@ import {
 import { persistSlideOrder } from "../deck-order-persistence";
 import {
   assertGraphicDataWritable,
-  assertGraphicRestorationWritable,
   assertGraphicTransitionWritable,
-  contentWritesEnabled,
   mediaWritesEnabled,
 } from "../graphic-writes";
 import {
@@ -288,7 +286,6 @@ export const decksRouter = router({
     if (!deck) throw new TRPCError({ code: "NOT_FOUND" });
     return {
       ...deck,
-      contentWritesEnabled: contentWritesEnabled(),
       mediaWritesEnabled: mediaWritesEnabled(),
       mediaCapabilities: getMediaLibraryCapabilities(getMediaConfig()),
       slides: deck.slides.map((s) => ({ ...s, data: parseSlideData(s.data) })),
@@ -472,9 +469,6 @@ export const decksRouter = router({
         assertGraphicTransitionWritable(
           slide.data,
           input.data,
-          undefined,
-          undefined,
-          { slideId: slide.id, imageId: slide.imageId },
         );
         const imageId = input.imageId === undefined ? slide.imageId : input.imageId;
         assertMediaConcordance(input.data, imageId);
@@ -563,7 +557,7 @@ export const decksRouter = router({
       if (input.data.type !== input.type) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
       }
-      assertGraphicRestorationWritable(input.data);
+      assertGraphicDataWritable(input.data);
       assertMediaConcordance(input.data, input.imageId ?? null);
       if (hasSlideTimer(input.type) && input.timerSeconds == null) {
         throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
@@ -711,7 +705,7 @@ export const decksRouter = router({
         if (member.data.type !== member.type) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
         }
-        assertGraphicRestorationWritable(member.data);
+        assertGraphicDataWritable(member.data);
         assertMediaConcordance(member.data, member.imageId ?? null);
         if (hasSlideTimer(member.type) && member.timerSeconds == null) {
           throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });

@@ -1,6 +1,5 @@
 import type { SlideData } from "@slide-solution/shared";
 import type { EditorSlide } from "@/components/slides/types";
-import type { ContentDraftReview } from "./content-draft";
 
 // Effective-slide merge: the editor renders the
 // server rows merged with the local drafts so the preview and the forms
@@ -13,8 +12,6 @@ export interface EffectiveSlideDraft {
   speakerNotes: string | null;
   version: number;
   imageId: string | null;
-  contentReview?: ContentDraftReview;
-  sourceMediaWritesRequired?: boolean;
 }
 
 export interface EffectiveSlideServer {
@@ -30,8 +27,6 @@ interface CacheEntry {
   speakerNotes: string | null;
   version: number;
   imageId: string | null;
-  contentReview?: ContentDraftReview;
-  sourceMediaWritesRequired?: boolean;
   index: number;
   merged: EditorSlide;
 }
@@ -72,8 +67,6 @@ export class EffectiveSlideMerge {
         cached.speakerNotes === draft.speakerNotes &&
         cached.version === draft.version &&
         cached.imageId === draft.imageId &&
-        cached.contentReview === draft.contentReview &&
-        cached.sourceMediaWritesRequired === draft.sourceMediaWritesRequired &&
         cached.index === index
       ) {
         next.set(sid, cached);
@@ -90,8 +83,6 @@ export class EffectiveSlideMerge {
             speakerNotes: draft.speakerNotes,
             version: draft.version,
             imageId: draft.imageId,
-            contentReview: draft.contentReview,
-            sourceMediaWritesRequired: draft.sourceMediaWritesRequired,
           }
         : {
             id: sid,
@@ -102,8 +93,6 @@ export class EffectiveSlideMerge {
             speakerNotes: draft.speakerNotes,
             version: draft.version,
             imageId: draft.imageId,
-            contentReview: draft.contentReview,
-            sourceMediaWritesRequired: draft.sourceMediaWritesRequired,
           };
       const entry: CacheEntry = {
         server,
@@ -112,8 +101,6 @@ export class EffectiveSlideMerge {
         speakerNotes: draft.speakerNotes,
         version: draft.version,
         imageId: draft.imageId,
-        contentReview: draft.contentReview,
-        sourceMediaWritesRequired: draft.sourceMediaWritesRequired,
         index,
         merged: slide,
       };

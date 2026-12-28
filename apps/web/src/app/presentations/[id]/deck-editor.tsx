@@ -4,8 +4,6 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { APP_NAME, currentGraphicDocument, slideTypeName, t } from "@slide-solution/shared";
 import { GraphicEditorContext } from "@/lib/graphic-editor-context";
-import { effectiveContentWritesEnabled } from "@/lib/content-write-capabilities";
-import { GraphicObjectActions } from "@/components/content-graphic/GraphicObjectActions";
 import { SlideTypeIcon } from "@/components/slides/icons";
 import { EditorHeader } from "@/components/editor/editor-header";
 import { SpeakerNotesEditor } from "@/components/editor/speaker-notes-editor";
@@ -69,7 +67,6 @@ export default function DeckEditor({ id, userLabel }: { id: string; userLabel: s
       key={id}
       deckId={id}
       deck={draftDeck}
-      contentWritesEnabled={serverDeck.contentWritesEnabled}
       mediaWritesEnabled={serverDeck.mediaWritesEnabled}
     >
       <DeckEditorInner id={id} userLabel={userLabel} serverDeck={serverDeck} />
@@ -88,7 +85,6 @@ function DeckEditorInner({
     title: string;
     version: number;
     structureVersion: number;
-    contentWritesEnabled: boolean;
     mediaWritesEnabled: boolean;
     mediaCapabilities: MediaPickerCapabilities;
     slides: unknown[];
@@ -212,13 +208,7 @@ function DeckEditorInner({
 
   const selected = (selectedId ? slidesById.get(selectedId) : undefined) ?? slides[0] ?? null;
   const selectedSlideId = selected?.id ?? null;
-  const stageSelected = selected?.contentReview?.candidateData && selected.data.type === "content"
-    ? {
-        ...selected,
-        data: selected.contentReview.candidateData,
-        imageId: selected.contentReview.candidateImageId ?? null,
-      }
-    : selected;
+  const stageSelected = selected;
   const openGraphicProperties = useCallback(() => {
     setMobileView("edit");
     lastWorkViewRef.current = "edit";
@@ -230,13 +220,7 @@ function DeckEditorInner({
     "elementOrder" in stageSelected.data.graphic && Array.isArray(stageSelected.data.graphic.elementOrder)
     ? stageSelected.data.graphic.elementOrder.flatMap((id) => typeof id === "string" ? [id] : [])
     : [];
-  const writesEnabled = effectiveContentWritesEnabled(
-    selectedGraphic,
-    serverDeck.contentWritesEnabled,
-    serverDeck.mediaWritesEnabled,
-    stageSelected?.contentReview?.normalizationBlocked ?? false,
-    stageSelected?.sourceMediaWritesRequired ?? false,
-  );
+  const writesEnabled = selectedGraphic?.schemaVersion === 2;
   const {
     context: graphicEditorContext,
     selectedGraphicElementId,
@@ -244,9 +228,7 @@ function DeckEditorInner({
     selectedSlideId,
     availableElementIds: selectedGraphicElementIds,
     writesEnabled,
-    contentWritesEnabled: serverDeck.contentWritesEnabled,
     mediaWritesEnabled: serverDeck.mediaWritesEnabled,
-    contentReviewReason: stageSelected?.contentReview?.reason,
     trackOperation: trackStructural,
     onOpenProperties: openGraphicProperties,
     mediaCapabilities: serverDeck.mediaCapabilities,
@@ -665,11 +647,6 @@ function DeckEditorInner({
                 <div
                   className={`${mobileView === "notes" ? "hidden" : "flex"} relative min-h-0 min-w-0 flex-1 flex-col min-[900px]:flex`}
                 >
-                  {selected?.contentReview && selectedGraphic?.schemaVersion === 2 && (
-                    <div className="hidden min-[900px]:flex">
-                      <GraphicObjectActions deckId={id} slide={stageSelected ?? selected} />
-                    </div>
-                  )}
                   <SlideStage
                     graphic={stageSelected?.data.type === "content" && stageSelected.data.graphic !== undefined}
                     workspaceRef={stageWorkspaceRef}
@@ -807,7 +784,6 @@ function DeckEditorInner({
           dialogRef={addModalRef}
           addSlide={addSlide}
           id={id}
-          contentWritesEnabled={serverDeck.contentWritesEnabled}
           onContentCreated={setContentFocusSlideId}
         />
       )}
