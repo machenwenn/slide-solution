@@ -14,7 +14,8 @@ import {
   type SlideDocumentV1,
 } from "./document-v1";
 import { deckTitleSchema, DECK_TITLE_MAX_LENGTH } from "./deck";
-import { getSlideDefinition, SLIDE_TYPES, type SlideData, type SlideTypeName } from "./slides";
+import { SLIDE_TYPES, type SlideData, type SlideTypeName } from "./slides";
+import { getSlideDefinition } from "./slides/authoring";
 import { SPEAKER_NOTE_MAX_LENGTH } from "./speaker-notes";
 import { SLIDE_TIMER_MAX_SECONDS, SLIDE_TIMER_MIN_SECONDS } from "./timer";
 

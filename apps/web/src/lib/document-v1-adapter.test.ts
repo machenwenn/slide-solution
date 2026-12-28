@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  getSlideDefinition,
   t,
   type SessionPhase,
   type SlideData,
   type SlideTypeName,
 } from "@slide-solution/shared";
+import { getSlideDefinition } from "@slide-solution/shared/authoring";
 
 import {
   buildRestoreSlideInput,

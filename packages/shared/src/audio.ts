@@ -1,5 +1,5 @@
 import type { SessionPhase } from "./session";
-import { getSlideDefinition } from "./slides";
+import { getReadingSlideDefinition } from "./slides";
 
 // Session background music, played on the projector only. The audio files are
 // self-hosted under apps/web/public/audio (own origin, GFW compliance) and are
@@ -47,7 +47,7 @@ export function musicForPhase(
       return { url: SESSION_AUDIO.lobby, loop: true };
     case "show": {
       if (!slideType) return null;
-      const definition = getSlideDefinition(slideType);
+      const definition = getReadingSlideDefinition(slideType);
       if (!definition || definition.answerPolicy === "none" || remainingMs === null) {
         return null;
       }

@@ -1,4 +1,5 @@
-import type { ContentCompositionLayout, ContentSlideData, SlideTypeName } from "@slide-solution/shared";
+import type { ContentSlideData, SlideTypeName } from "@slide-solution/shared";
+import type { ContentCompositionLayout } from "@slide-solution/shared/authoring";
 import type { EditorSlide } from "@/components/slides";
 
 export type DeckSlide = EditorSlide;

@@ -1,14 +1,13 @@
 import { Prisma } from "@prisma/client";
 import {
-  CONTENT_COMPOSITION_LAYOUTS,
   contentDataFromGraphic,
   contentGraphic,
   currentGraphicDocument,
-  getSlideDefinition,
   parseSlideData,
   type ContentSlideData,
   type SlideData,
 } from "@slide-solution/shared";
+import { CONTENT_COMPOSITION_LAYOUTS, getSlideDefinition } from "@slide-solution/shared/authoring";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../db", () => ({

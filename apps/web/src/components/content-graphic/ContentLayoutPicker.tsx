@@ -1,11 +1,10 @@
 import { useMemo } from "react";
+import { contentDataFromGraphic, t } from "@slide-solution/shared";
 import {
   CONTENT_COMPOSITION_LAYOUTS,
-  contentDataFromGraphic,
   createContentComposition,
-  t,
   type ContentCompositionLayout,
-} from "@slide-solution/shared";
+} from "@slide-solution/shared/authoring";
 import { Button } from "@slide-solution/ui";
 import { GraphicContentView } from "./GraphicContentView";
 

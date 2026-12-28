@@ -1,5 +1,5 @@
 import type { Server } from "socket.io";
-import { applyHostIntent, getSlideDefinition, type HostIntent } from "@slide-solution/shared";
+import { applyHostIntent, getReadingSlideDefinition, type HostIntent } from "@slide-solution/shared";
 import { enqueue, type RoomRuntime } from "../store";
 import {
   reloadRoomScores,
@@ -69,7 +69,7 @@ function restoreRoom(room: RoomRuntime, snapshot: ReturnType<typeof captureRoom>
 function hasUncertainScoreOrigin(room: RoomRuntime, intent: HostIntent): boolean {
   const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
   if (!slide || !slide.timerSeconds || room.slideShownAt !== null) return false;
-  const definition = getSlideDefinition(slide.type);
+  const definition = getReadingSlideDefinition(slide.type);
   const scoresOnIntent = intent === "reveal"
     ? (room.phase === "show" || room.phase === "locked") && definition?.revealsAnswer === true
     : intent === "next" &&

@@ -9,7 +9,6 @@ import {
   aggregateWordCloud,
   correctOrderDisplayPermutation,
   correctOrderPlayerPayloadSchema,
-  getSlideDefinition,
   isAcceptedShortAnswer,
   isCorrectMatchPairs,
   isCorrectOrder,
@@ -31,9 +30,9 @@ import {
   openTextPlayerPayloadSchema,
   pickSpinnerWinner,
   pickAnswerPlayerPayloadSchema,
-  slideDefinitions,
   SLIDE_TYPES,
 } from "./slides";
+import { getSlideDefinition, slideDefinitions } from "./slides/authoring";
 
 describe("slideDataSchema", () => {
   it("accepts a valid quiz slide", () => {

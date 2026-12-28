@@ -4,7 +4,6 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
   assetIdSchema,
-  CONTENT_COMPOSITION_LAYOUTS,
   contentMediaConcordanceError,
   effectiveSlideTimer,
   hasSlideTimer,
@@ -14,7 +13,6 @@ import {
   PRESENTATION_SLIDES_MAX,
   SLIDE_TYPES,
   deckTitleSchema,
-  getSlideDefinition,
   isQuizCategory,
   parseSlideData,
   slideDataSchema,
@@ -24,6 +22,7 @@ import {
   type SlideDefaultDataOptions,
   type SlideTypeName,
 } from "@slide-solution/shared";
+import { CONTENT_COMPOSITION_LAYOUTS, getSlideDefinition } from "@slide-solution/shared/authoring";
 import { stableStringify } from "../../lib/deck-draft-store";
 import { prisma } from "../db";
 import {

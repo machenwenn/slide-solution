@@ -1,4 +1,5 @@
-import { contentGraphic, createContentComposition } from "@slide-solution/shared";
+import { contentGraphic } from "@slide-solution/shared";
+import { createContentComposition } from "@slide-solution/shared/authoring";
 import { describe, expect, it } from "vitest";
 import { graphicInvitationPlacements } from "./graphic-invitations";
 

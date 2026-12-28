@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { contentDataFromGraphic, contentDefinition } from "./content";
+import { contentDataFromGraphic } from "./content";
+import { contentDefinition } from "./authoring";
 import {
   CONTENT_COMPOSITION_LAYOUTS,
   createContentComposition,

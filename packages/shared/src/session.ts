@@ -1,5 +1,5 @@
 import type { ReactionCounts } from "./reactions";
-import { getSlideDefinition, type SlideData } from "./slides";
+import { getReadingSlideDefinition, type SlideData } from "./slides";
 
 // Session state shapes exchanged over Socket.IO. The server is the only
 // writer (ADR 0004); clients render these snapshots and emit intents.
@@ -82,7 +82,7 @@ export function maskSlideData(
   data: SlideData,
   phase: SessionPhase,
 ): unknown {
-  const def = getSlideDefinition(data.type);
+  const def = getReadingSlideDefinition(data.type);
   if (def?.mask) return def.mask(data, phase);
   return data;
 }

@@ -4,7 +4,6 @@ import Link from "next/link";
 
 import {
   APP_NAME,
-  getSlideDefinition,
   isQuizCategory,
   SLIDE_TYPES,
   slideTypeDesc,
@@ -12,6 +11,7 @@ import {
   t,
   type StringKey,
 } from "@slide-solution/shared";
+import { getSlideDefinition } from "@slide-solution/shared/authoring";
 import { useLocale } from "@slide-solution/ui";
 
 import { HeaderMenu } from "@/components/header-menu";
