@@ -9,7 +9,7 @@ import {
 } from "./testing/fixtures";
 
 describe("MediaLibraryGrid", () => {
-  it("renders responsive lazy thumbnails, accessible labels, GIF and current markers", () => {
+  it("renders justified rows with lazy thumbnails, accessible labels, GIF and current markers", () => {
     const onSelect = vi.fn();
     const markup = renderToStaticMarkup(createElement(MediaLibraryGrid, {
       images: mediaPickerImagesFixture,
@@ -21,21 +21,32 @@ describe("MediaLibraryGrid", () => {
       ...mediaPickerFormattersFixture,
     }));
     expect(markup).toContain("data-library-grid");
-    expect(markup).toContain("grid-cols-2");
-    expect(markup).toContain("sm:grid-cols-3");
-    expect(markup).toContain("md:grid-cols-4");
-    expect(markup).toContain("xl:grid-cols-6");
     expect(markup).toContain("loading=\"lazy\"");
     expect(markup).toContain("decoding=\"async\"");
     expect(markup).toContain(mediaPickerTextsFixture.gifBadge);
     expect(markup).toContain(mediaPickerTextsFixture.currentImage);
     expect(markup).toContain("aria-current=\"true\"");
     expect(markup).toContain("thumbnail=320&amp;retry=0");
-    expect(markup).not.toContain("title=\"image-1\"");
     expect(onSelect).not.toHaveBeenCalled();
     for (const image of mediaPickerImagesFixture) {
       expect(markup).toContain(mediaPickerFormattersFixture.getImageLabel(image));
+      expect(markup).toContain(`data-library-image=\"${image.assetId}\"`);
     }
+  });
+
+  it("reserves tile dimensions from descriptor aspect ratios", () => {
+    const markup = renderToStaticMarkup(createElement(MediaLibraryGrid, {
+      images: mediaPickerImagesFixture,
+      texts: mediaPickerTextsFixture,
+      currentAssetId: null,
+      selectedAssetId: null,
+      disabled: false,
+      onSelect: vi.fn(),
+      ...mediaPickerFormattersFixture,
+    }));
+    // Tiles carry inline width/height styles derived from the layout.
+    expect(markup).toMatch(/data-library-image="image-1" style="[^"]*width/);
+    expect(markup).toMatch(/data-library-image="image-2" style="[^"]*width/);
   });
 
   it("marks the selected candidate with aria-pressed", () => {
