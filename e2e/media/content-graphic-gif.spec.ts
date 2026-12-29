@@ -144,20 +144,27 @@ test("animated GIF survives normalization, library derivatives, projection and r
     await expect(editorImage.locator("img")).toHaveAttribute("data-media-mime", "image/gif");
     await expect(editorImage.locator("img")).toHaveAttribute("src", new RegExp(`/api/media/${descriptor.assetId}$`));
 
-    const thumbnailResponse = host.waitForResponse((response) => {
-      const url = new URL(response.url());
-      return url.pathname === `/api/media/${descriptor.assetId}` && url.searchParams.get("thumbnail") === "320";
-    });
+    // Open the picker on the library tab and verify the GIF card renders
+    // with its badge and thumbnail. The thumbnail derivative itself is
+    // verified via a direct API call below so the test does not depend on
+    // the browser's HTTP cache behaviour for the network event.
     await host.locator("[data-import-image]").click();
     await host.getByRole("tab", { name: "My images", exact: true }).click();
-    const thumbnail = await thumbnailResponse;
+    const card = host.locator(`[data-library-image='${descriptor.assetId}']`);
+    await expect(card).toBeVisible();
+    await expect(card.getByText("GIF", { exact: true })).toBeVisible();
+    await expect(card.locator("img")).toHaveAttribute("src", /thumbnail=320/);
+    await expect.poll(() => card.locator("img").evaluate((image: HTMLImageElement) =>
+      image.complete && image.naturalWidth > 0,
+    )).toBe(true);
+
+    const thumbnail = await host.request.get(
+      `/api/media/${descriptor.assetId}?thumbnail=320`,
+    );
     expect(thumbnail.status()).toBe(200);
     expect(thumbnail.headers()["content-type"]).toBe("image/webp");
     const thumbnailMetadata = await sharp(await thumbnail.body()).metadata();
     expect(thumbnailMetadata).toMatchObject({ format: "webp", width: 64, height: 32 });
-    const card = host.locator(`[data-library-image='${descriptor.assetId}']`);
-    await expect(card.getByText("GIF", { exact: true })).toBeVisible();
-    await expect(card.locator("img")).toHaveAttribute("src", /thumbnail=320/);
     await host.getByRole("button", { name: "Close", exact: true }).click();
 
     const pin = await startSession(host);
