@@ -10,7 +10,6 @@ import {
     PRESENTATION_SLIDES_MAX,
     SLIDE_TYPES,
     isQuizCategory,
-    parseSlideData,
     slideDataSchema,
     slideTimerSchema,
     speakerNoteSchema,
@@ -27,14 +26,18 @@ import { persistSlideOrder } from "../deck-order-persistence";
 import {
     assertGraphicDataWritable,
     assertGraphicTransitionWritable,
-    mediaWritesEnabled,
 } from "../graphic-writes";
 import {
     syncSlideMediaReferences,
 } from "../graphic-media";
-import { getMediaConfig } from "../media/config";
-import { getMediaLibraryCapabilities } from "../media/library/capabilities";
 import { protectedProcedure, router } from "../trpc";
+import {
+    createDeck,
+    deleteDeck,
+    getDeck,
+    listDecks,
+    renameDeck,
+} from "../services/decks/deck-crud";
 import {
     assertMediaConcordance,
     assertMediaRights,
@@ -59,59 +62,27 @@ export const decksRouter = router({
   delete: protectedProcedure
     .input(idSchema)
     .mutation(async ({ ctx, input }) => {
-      const result = await prisma.deck.deleteMany({
-        where: { id: input.id, ownerId: ctx.user.id },
-      });
-      if (!result.count) throw new TRPCError({ code: "NOT_FOUND", message: "Deck not found" });
-      return { id: input.id };
+      return deleteDeck(ctx.user.id, input.id);
     }),
 
   list: protectedProcedure.query(async ({ ctx }) => {
-    return prisma.deck.findMany({
-      where: { ownerId: ctx.user.id },
-      orderBy: { createdAt: "desc" },
-      include: { _count: { select: { slides: true } } },
-    });
+    return listDecks(ctx.user.id);
   }),
 
   create: protectedProcedure
     .input(z.object({ title: titleSchema }))
     .mutation(async ({ ctx, input }) => {
-      return prisma.deck.create({
-        data: { title: input.title, ownerId: ctx.user.id },
-      });
+      return createDeck(ctx.user.id, input.title);
     }),
 
   get: protectedProcedure.input(idSchema).query(async ({ ctx, input }) => {
-    await ownedDeck(ctx.user.id, input.id);
-    const deck = await prisma.deck.findUnique({
-      where: { id: input.id },
-      include: { slides: { orderBy: { position: "asc" } } },
-    });
-    if (!deck) throw new TRPCError({ code: "NOT_FOUND" });
-    return {
-      ...deck,
-      mediaWritesEnabled: mediaWritesEnabled(),
-      mediaCapabilities: getMediaLibraryCapabilities(getMediaConfig()),
-      slides: deck.slides.map((s) => ({ ...s, data: parseSlideData(s.data) })),
-    };
+    return getDeck(ctx.user.id, input.id);
   }),
 
   rename: protectedProcedure
     .input(idSchema.extend({ title: titleSchema, version: versionSchema }))
     .mutation(async ({ ctx, input }) => {
-      await ownedDeck(ctx.user.id, input.id);
-      try {
-        // Atomic conditional write: the returned row is the one THIS write
-        // produced (UPDATE ... RETURNING), never an independent re-read that
-        // could pick up a version another tab wrote meanwhile.
-        return await prisma.deck.update({
-          where: { id: input.id, ownerId: ctx.user.id, version: input.version },
-          data: { title: input.title, version: { increment: 1 } },
-        });
-      } catch (error) {
-        conflictOnStaleWrite(error);
-      }
+      return renameDeck(ctx.user.id, input.id, input.title, input.version);
     }),
 
   addSlide: protectedProcedure
