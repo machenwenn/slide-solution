@@ -513,6 +513,9 @@ jobs:
       NEXT_PUBLIC_APP_URL: http://localhost:3001
       NEXT_PUBLIC_APP_NAME: Slide Solution CI
       PORT: "3001"
+      MEDIA_API_ENABLED: "true"
+      MEDIA_STORAGE_PERSISTENT: "true"
+      MEDIA_STORAGE_DIR: /tmp/slide-solution-load-test-media
     services:
       postgres:
         image: postgres:16

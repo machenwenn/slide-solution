@@ -91,7 +91,7 @@ function graphicWithImage(data, assetId) {
 
 async function importPhoto(deckId, cookie) {
   const bytes = await readFile(new URL(
-    "../e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png",
+    "../../../e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png",
     import.meta.url,
   ));
   const form = new FormData();
