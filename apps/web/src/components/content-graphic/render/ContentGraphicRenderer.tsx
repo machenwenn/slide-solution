@@ -33,6 +33,24 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
   const domOrder = graphic.schemaVersion === 2 ? graphic.readingOrder : paintOrder;
   const depthById = new Map(paintOrder.map((id, index) => [id, index] as const));
 
+  // The largest visible image receives high fetch priority so the primary
+  // content paints first. Secondary images stay at auto priority.
+  const largestImageId = (() => {
+    let best: string | null = null;
+    let bestArea = 0;
+    for (const id of domOrder) {
+      const element = graphic.elements[id];
+      if (!element || element.kind !== "image" || !element.assetId) continue;
+      const rect = temporaryRects?.[id] ?? element.rect;
+      const area = rect.width * rect.height;
+      if (area > bestArea) {
+        bestArea = area;
+        best = id;
+      }
+    }
+    return best;
+  })();
+
   useEffect(() => {
     if (viewport || !containerRef.current) return;
     const container = containerRef.current;
@@ -102,6 +120,7 @@ export function ContentGraphicRenderer(props: ContentGraphicRendererProps) {
                   diagnostics={diagnostics}
                   rotation={rotation}
                   stackOrder={stackOrder}
+                  fetchPriority={id === largestImageId ? "high" : "auto"}
                   onMediaAvailabilityChange={onMediaAvailabilityChange}
                 />
               );

@@ -20,6 +20,7 @@ interface GraphicImageProps {
   readonly diagnostics?: boolean;
   readonly rotation?: number;
   readonly stackOrder?: number;
+  readonly fetchPriority?: "high" | "auto" | "low";
   readonly onMediaAvailabilityChange?: (assetId: string, available: boolean) => void;
 }
 
@@ -43,6 +44,7 @@ export function GraphicImage({
   diagnostics = true,
   rotation = 0,
   stackOrder,
+  fetchPriority = "auto",
   onMediaAvailabilityChange,
 }: GraphicImageProps) {
   const imageRef = useRef<HTMLImageElement>(null);
@@ -129,6 +131,11 @@ export function GraphicImage({
             src: sourceUrl,
             alt: element.alt,
             draggable: false,
+            // Slide images are above-the-fold content: load eagerly. The
+            // largest visible image gets high fetch priority; secondary
+            // images stay at auto so they do not compete with the primary.
+            loading: "eager",
+            fetchPriority,
             "data-media-mime": diagnostics ? source.mime : undefined,
             "data-static-frame": diagnostics && source.mime === "image/gif" && reducedMotion ? "true" : undefined,
             onLoad: () => {
