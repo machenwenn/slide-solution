@@ -12,6 +12,7 @@ interface MediaLibraryGridProps extends MediaPickerFormatters {
   readonly images: readonly MediaPickerImage[];
   readonly texts: MediaPickerTexts;
   readonly currentAssetId: string | null;
+  readonly selectedAssetId: string | null;
   readonly disabled: boolean;
   readonly onSelect: (image: MediaPickerImage) => void;
 }
@@ -20,6 +21,7 @@ function MediaLibraryCard({
   image,
   texts,
   current,
+  selected,
   disabled,
   getImageLabel,
   getThumbnailUrl,
@@ -28,6 +30,7 @@ function MediaLibraryCard({
   readonly image: MediaPickerImage;
   readonly texts: MediaPickerTexts;
   readonly current: boolean;
+  readonly selected: boolean;
   readonly disabled: boolean;
   readonly getImageLabel: MediaPickerFormatters["getImageLabel"];
   readonly getThumbnailUrl: MediaPickerFormatters["getThumbnailUrl"];
@@ -42,8 +45,9 @@ function MediaLibraryCard({
         type="button"
         aria-label={current ? `${label} — ${texts.currentImage}` : label}
         aria-current={current ? "true" : undefined}
+        aria-pressed={selected}
         disabled={disabled}
-        className={`group relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-control border bg-surface-muted p-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 ${current ? "border-2 border-primary" : "border-line-strong hover:border-primary"}`}
+        className={`group relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-control border bg-surface-muted p-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 ${selected ? "border-2 border-primary" : current ? "border-2 border-line-strong" : "border-line-strong hover:border-primary"}`}
         onClick={() => onSelect(image)}
       >
         {failed ? (
@@ -65,7 +69,7 @@ function MediaLibraryCard({
             {texts.gifBadge}
           </span>
         )}
-        {current && (
+        {selected && (
           <span className="absolute right-2 top-2 rounded-full bg-primary p-1 text-white">
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M5 12l4 4L19 6" />
@@ -95,6 +99,7 @@ export function MediaLibraryGrid({
   images,
   texts,
   currentAssetId,
+  selectedAssetId,
   disabled,
   getImageLabel,
   getThumbnailUrl,
@@ -111,6 +116,7 @@ export function MediaLibraryGrid({
           image={image}
           texts={texts}
           current={image.assetId === currentAssetId}
+          selected={image.assetId === selectedAssetId}
           disabled={disabled}
           getImageLabel={getImageLabel}
           getThumbnailUrl={getThumbnailUrl}

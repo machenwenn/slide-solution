@@ -15,6 +15,7 @@ describe("MediaLibraryGrid", () => {
       images: mediaPickerImagesFixture,
       texts: mediaPickerTextsFixture,
       currentAssetId: "image-1",
+      selectedAssetId: null,
       disabled: false,
       onSelect,
       ...mediaPickerFormattersFixture,
@@ -37,11 +38,25 @@ describe("MediaLibraryGrid", () => {
     }
   });
 
+  it("marks the selected candidate with aria-pressed", () => {
+    const markup = renderToStaticMarkup(createElement(MediaLibraryGrid, {
+      images: mediaPickerImagesFixture,
+      texts: mediaPickerTextsFixture,
+      currentAssetId: null,
+      selectedAssetId: "image-2",
+      disabled: false,
+      onSelect: vi.fn(),
+      ...mediaPickerFormattersFixture,
+    }));
+    expect(markup).toContain("aria-pressed=\"true\"");
+  });
+
   it("disables selection while an association is running", () => {
     const markup = renderToStaticMarkup(createElement(MediaLibraryGrid, {
       images: mediaPickerImagesFixture.slice(0, 1),
       texts: mediaPickerTextsFixture,
       currentAssetId: null,
+      selectedAssetId: null,
       disabled: true,
       onSelect: vi.fn(),
       ...mediaPickerFormattersFixture,

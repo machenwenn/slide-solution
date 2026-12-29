@@ -40,6 +40,7 @@ async function importPhoto(host: Page, path: string): Promise<void> {
   const saved = waitForSlideSaved(host);
   await host.locator("[data-import-image]").click();
   await host.locator("[data-image-file-input]").setInputFiles(path);
+  await host.locator("[data-picker-confirm]").click();
   expect((await imported).status()).toBe(201);
   await saved;
   await expect(host.locator("[data-media-picker]")).toHaveCount(0);

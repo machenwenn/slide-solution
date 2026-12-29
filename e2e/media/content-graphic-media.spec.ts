@@ -61,16 +61,25 @@ async function chooseImageFile(host: Page, path: string): Promise<void> {
   await host.locator("[data-image-file-input]").setInputFiles(path);
 }
 
+// Confirmation is an explicit step in every flow: choosing a file only stages
+// a candidate with a local preview. No upload or association happens until
+// the user activates "Select".
+async function confirmPickerSelection(host: Page): Promise<void> {
+  await host.locator("[data-picker-confirm]").click();
+}
+
 async function cancelAndCloseImagePicker(host: Page): Promise<void> {
-  await host.getByRole("button", { name: "Cancel", exact: true }).click();
-  await host.getByRole("button", { name: "Close", exact: true }).click();
+  await host.locator("[data-media-picker]").getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(host.locator("[data-media-picker]")).toHaveCount(0);
 }
 
 async function importPhoto(host: Page, path: string): Promise<void> {
+  await chooseImageFile(host, path);
+  // Intermediate state: the candidate is staged, nothing is uploaded yet.
+  await expect(host.locator("[data-picker-footer-summary]")).not.toHaveText("No image selected");
   const imported = waitForImport(host);
   const saved = waitForSlideSaved(host);
-  await chooseImageFile(host, path);
+  await confirmPickerSelection(host);
   const response = await imported;
   expect(response.status()).toBe(201);
   await saved;
@@ -180,14 +189,19 @@ test("localized import failure preserves the target and retry succeeds", async (
       await route.continue();
     }
   });
-  const failed = waitForImport(host);
   await chooseImageFile(host, PHOTO_A);
+  // No upload before confirmation.
+  expect(attempts).toBe(0);
+  const failed = waitForImport(host);
+  await confirmPickerSelection(host);
   await failed;
   await expect(host.getByText(/Import failed. The previous image is preserved/)).toBeVisible();
   expect(image((await readDeck(host)).slides[1]).assetId).toBeNull();
   const retried = waitForImport(host);
   const saved = waitForSlideSaved(host);
+  // Retry returns to the choosing phase; confirmation re-sends the upload.
   await host.getByRole("button", { name: "Retry", exact: true }).click();
+  await confirmPickerSelection(host);
   expect((await retried).status()).toBe(201);
   await saved;
   expect(attempts).toBe(2);
@@ -216,7 +230,13 @@ test("cancel keeps the previous image and ignores the late replacement", async (
     if (request.url().includes("decks.updateSlide")) writes.push(request.url());
   });
   await chooseImageFile(host, PHOTO_B);
+  // Staging a candidate sends no request.
+  await host.waitForTimeout(200);
+  expect(writes).toEqual([]);
+  await confirmPickerSelection(host);
   await fetchedGate;
+  // Stop the in-flight upload from the footer button.
+  await host.getByRole("button", { name: "Stop upload", exact: true }).click();
   await cancelAndCloseImagePicker(host);
   release();
   await host.waitForTimeout(500);
@@ -242,12 +262,15 @@ test("double file and slide change after cancellation prevent late associations"
     await route.continue().catch(() => undefined);
   });
   await chooseImageFile(host, PHOTO_A);
-  await firstFetched;
+  // Changing the staged file before confirmation replaces the candidate
+  // without any network request.
   await host.locator("[data-image-file-input]").setInputFiles(PHOTO_B);
   await host.waitForTimeout(200);
-  expect(requests).toBe(1);
+  expect(requests).toBe(0);
   const firstImport = waitForImport(host);
   const firstSave = waitForSlideSaved(host);
+  await confirmPickerSelection(host);
+  await firstFetched;
   releaseFirst();
   expect((await firstImport).status()).toBe(201);
   await firstSave;
@@ -267,7 +290,9 @@ test("double file and slide change after cancellation prevent late associations"
     await route.continue().catch(() => undefined);
   });
   await chooseImageFile(host, PHOTO_A);
+  await confirmPickerSelection(host);
   await thirdFetched;
+  await host.getByRole("button", { name: "Stop upload", exact: true }).click();
   await cancelAndCloseImagePicker(host);
   await host.locator("[data-slide-row]").first().click();
   releaseThird();
@@ -455,6 +480,7 @@ test("present waits for the accepted association save and launches its image", a
   });
   const imported = waitForImport(host);
   await chooseImageFile(host, PHOTO_A);
+  await confirmPickerSelection(host);
   expect((await imported).status()).toBe(201);
   await saveStarted;
   await expect(host.locator("[data-media-picker]")).toHaveCount(0);
@@ -487,7 +513,9 @@ test("cancelling before target deletion prevents a late association", async ({ b
     if (request.url().includes("decks.updateSlide")) writes.push(request.url());
   });
   await chooseImageFile(host, PHOTO_A);
+  await confirmPickerSelection(host);
   await fetchedGate;
+  await host.getByRole("button", { name: "Stop upload", exact: true }).click();
   await cancelAndCloseImagePicker(host);
   const deleted = host.waitForResponse((response) => response.url().includes("decks.deleteSlide") && response.ok());
   await host.getByRole("button", { name: "Delete", exact: true }).nth(1).click();
@@ -517,6 +545,7 @@ test("back waits for the accepted association save and preserves it", async ({ b
   });
   const imported = waitForImport(host);
   await chooseImageFile(host, PHOTO_A);
+  await confirmPickerSelection(host);
   expect((await imported).status()).toBe(201);
   await saveStarted;
   await expect(host.locator("[data-media-picker]")).toHaveCount(0);

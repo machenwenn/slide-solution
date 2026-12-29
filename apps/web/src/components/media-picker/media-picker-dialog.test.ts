@@ -134,16 +134,31 @@ describe("MediaPickerDialog", () => {
     expect(markup).toContain("aria-modal=\"true\"");
     expect(markup).toContain("role=\"tablist\"");
     expect(markup).toContain("role=\"tabpanel\"");
-    expect(markup).toContain(mediaPickerTextsFixture.dialogTitle);
+    expect(markup).toContain(mediaPickerTextsFixture.addTitle);
     expect(markup).toContain(mediaPickerTextsFixture.uploadTab);
     expect(markup).toContain(mediaPickerTextsFixture.libraryTab);
     expect(markup).toContain(mediaPickerTextsFixture.dropTitle);
     expect(markup).toContain(mediaPickerTextsFixture.dropDescription);
+    expect(markup).toContain(mediaPickerTextsFixture.noSelection);
+    expect(markup).toContain(mediaPickerTextsFixture.select);
+    expect(markup).toContain(mediaPickerTextsFixture.cancelSelection);
+    expect(markup).toContain("data-picker-confirm");
     expect(markup).toContain("accept=\"image/png,image/jpeg,image/webp,image/gif\"");
     expect(onClose).not.toHaveBeenCalled();
     expect(onUpload).not.toHaveBeenCalled();
     expect(onAssociate).not.toHaveBeenCalled();
     expect(onLoadLibrary).not.toHaveBeenCalled();
+  });
+
+  it("uses the replace title when an image is already linked", () => {
+    const markup = renderToStaticMarkup(createElement(MediaPickerDialog, {
+      texts: mediaPickerTextsFixture,
+      capabilities: mediaPickerCapabilitiesFixture,
+      currentAssetId: "image-1",
+      ...mediaPickerCallbacksFixture,
+      ...mediaPickerFormattersFixture,
+    }));
+    expect(markup).toContain(mediaPickerTextsFixture.replaceTitle);
   });
 
   it("allows read-only browsing while disabling file mutation", () => {

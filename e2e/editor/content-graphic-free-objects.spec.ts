@@ -96,6 +96,7 @@ async function addPhoto(host: Page, path: string): Promise<string> {
   const created = waitForSlideSaved(host);
   await visibleAction(host, "[data-add-graphic-image]").click();
   await host.locator("[data-image-file-input]").setInputFiles(path);
+  await host.locator("[data-picker-confirm]").click();
   expect((await imported).status()).toBe(201);
   await created;
   await expect(host.locator("[data-media-picker]")).toHaveCount(0);
@@ -108,6 +109,7 @@ async function replacePhoto(host: Page, path: string): Promise<void> {
   const saved = waitForSlideSaved(host);
   await visibleAction(host, "[data-import-image]").click();
   await host.locator("[data-image-file-input]").setInputFiles(path);
+  await host.locator("[data-picker-confirm]").click();
   expect((await imported).status()).toBe(201);
   await saved;
   await expect(host.locator("[data-media-picker]")).toHaveCount(0);
@@ -368,8 +370,10 @@ test("deleting the target slide prevents a late image association", async ({ bro
 
     await visibleAction(host, "[data-add-graphic-image]").click();
     await host.locator("[data-image-file-input]").setInputFiles(PHOTO_A);
+    await host.locator("[data-picker-confirm]").click();
     await fetched;
-    await host.getByRole("button", { name: "Close", exact: true }).click();
+    await host.getByRole("button", { name: "Stop upload", exact: true }).click();
+    await host.locator("[data-media-picker]").getByRole("button", { name: "Cancel", exact: true }).click();
     const deleted = host.waitForResponse((response) =>
       response.url().includes("decks.deleteSlide") && response.ok());
     await host.getByRole("button", { name: "Delete", exact: true }).nth(1).click();

@@ -88,6 +88,7 @@ async function importGif(host: Page, path: string): Promise<MediaDescriptor> {
   const saved = waitForSlideSaved(host);
   await host.locator("[data-import-image]").click();
   await host.locator("[data-image-file-input]").setInputFiles(path);
+  await host.locator("[data-picker-confirm]").click();
   const response = await imported;
   expect(response.status()).toBe(201);
   const descriptor = await response.json() as MediaDescriptor;
@@ -226,6 +227,9 @@ test("a local animated GIF drop imports exactly once", async ({ browser }) => {
         dataTransfer: transfer,
       }));
     }, Array.from(bytes));
+    // Dropping only stages the candidate; confirmation sends the upload.
+    expect(posts).toBe(0);
+    await host.locator("[data-picker-confirm]").click();
     expect((await imported).status()).toBe(201);
     await saved;
     await expect(host.locator("[data-media-picker]")).toHaveCount(0);

@@ -224,6 +224,17 @@ editor.media_picker_image_unavailable: "Vignette indisponible"
 editor.media_picker_retry_image: "Réessayer la vignette"
 editor.media_picker_read_only: "Vous pouvez parcourir les images, mais la modification est désactivée."
 editor.media_picker_image_label: "Image du {date}, {width} × {height}, {mime}"
+editor.media_picker_add_title: "Ajouter une image"
+editor.media_picker_replace_title: "Remplacer l’image"
+editor.media_picker_select: "Sélectionner"
+editor.media_picker_cancel_selection: "Annuler"
+editor.media_picker_stop_upload: "Arrêter l’envoi"
+editor.media_picker_no_selection: "Aucune image sélectionnée"
+editor.media_picker_local_file: "Fichier local"
+editor.media_picker_library_image: "Image de bibliothèque"
+editor.media_picker_selection_summary: "{kind} · {width} × {height}"
+editor.media_picker_selection_announce: "Sélectionné : {label}"
+editor.media_picker_validating: "Validation de l’image…"
 editor.graphic_alt_text: Texte alternatif
 editor.graphic_fit: Ajustement de l’image
 editor.graphic_fit_contain: Afficher en entier

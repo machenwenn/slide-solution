@@ -424,7 +424,7 @@ async function main() {
   for (const pass of passes) {
     const tStart = performance.now();
     const passResults = await Promise.all(
-      sockets.map((s) => playerReadAll(assetIds, urlFor, SHARED_IP, MODE)),
+      sockets.map(() => playerReadAll(assetIds, urlFor, SHARED_IP, MODE)),
     );
     const elapsed = performance.now() - tStart;
     const failures = summarizePass(pass, passResults, PLAYERS, IMAGES);

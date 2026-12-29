@@ -129,6 +129,7 @@ async function importSelectedImage(host: Page, path: string): Promise<{ assetId:
   const saved = waitForSlideSaved(host);
   await host.locator("[data-import-image]:visible").click();
   await host.locator("[data-image-file-input]").setInputFiles(path);
+  await host.locator("[data-picker-confirm]").click();
   const response = await imported;
   expect(response.status()).toBe(201);
   const descriptor = await response.json() as { assetId: string; mime: string };

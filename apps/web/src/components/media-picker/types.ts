@@ -23,8 +23,34 @@ export interface MediaPickerCapabilities {
   readonly maxAnimationFrames: number;
 }
 
+// The provisional choice inside the dialog. Separated from the image already
+// linked to the target element: nothing is mutated until the user confirms.
+export type MediaPickerCandidate =
+  | { readonly kind: "none" }
+  | {
+      readonly kind: "local";
+      readonly file: File;
+      readonly previewUrl: string;
+      readonly operationKey: string;
+    }
+  | { readonly kind: "library"; readonly image: MediaPickerDescriptor }
+  | {
+      readonly kind: "uploaded";
+      readonly image: MediaPickerDescriptor;
+      readonly operationKey: string;
+    };
+
+export type MediaPickerPhase =
+  | "choosing"
+  | "validating"
+  | "uploading"
+  | "applying"
+  | "error";
+
 export interface MediaPickerTexts {
   readonly dialogTitle: string;
+  readonly addTitle: string;
+  readonly replaceTitle: string;
   readonly uploadTab: string;
   readonly libraryTab: string;
   readonly close: string;
@@ -32,8 +58,17 @@ export interface MediaPickerTexts {
   readonly dropDescription: string;
   readonly importing: string;
   readonly associating: string;
+  readonly validating: string;
   readonly cancel: string;
   readonly retry: string;
+  readonly select: string;
+  readonly cancelSelection: string;
+  readonly stopUpload: string;
+  readonly noSelection: string;
+  readonly localFile: string;
+  readonly libraryImage: string;
+  readonly selectionSummary: string;
+  readonly selectionAnnounce: string;
   readonly uploadError: string;
   readonly quota: string;
   readonly rateLimited: string;
