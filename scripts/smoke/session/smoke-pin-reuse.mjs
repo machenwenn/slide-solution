@@ -3,6 +3,7 @@
 // then: `SMOKE_URL=http://localhost:3002 node scripts/smoke-pin-reuse.mjs`
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
+import { contractPayload, rememberContractState } from "../../socket-contract.mjs";
 
 const require = createRequire(new URL("../../../apps/web/server.mts", import.meta.url));
 const { io } = require("socket.io-client");
@@ -18,8 +19,10 @@ function check(name, cond, extra) {
 }
 const emitAck = (socket, event, payload) =>
   new Promise((resolve) => {
-    if (payload === undefined) socket.emit(event, resolve);
-    else socket.emit(event, payload, resolve);
+    const acknowledge = (ack) => resolve(rememberContractState(socket, ack));
+    const outgoing = contractPayload(socket, event, payload);
+    if (outgoing === undefined) socket.emit(event, acknowledge);
+    else socket.emit(event, outgoing, acknowledge);
   });
 async function trpc(path, input, cookie) {
   const res = await fetch(`${BASE}/api/trpc/${path}?batch=1`, {

@@ -14,7 +14,7 @@
 //   host-controller.ts    — host & viewer hello, intents and actions
 
 export { buildPlayerSnapshot, buildState } from "./broadcast-service";
-export { applyIntent } from "./session-engine";
+export { applyCommand, applyIntent } from "./session-engine";
 export { resumeRoomTimers } from "./timer-service";
 export { handleDisconnect, handlePlayerJoin, handlePlayerRejoin } from "./player-controller";
 export { handleAnswer, handleReact } from "./answer-service";
@@ -22,5 +22,6 @@ export {
   handleHostAction,
   handleHostHello,
   handleHostIntent,
+  handleHostNavigation,
   handleViewerHello,
 } from "./host-controller";

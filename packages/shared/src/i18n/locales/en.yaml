@@ -498,6 +498,29 @@ docs.leaderboard.example: The top 3 players after the last question.
 docs.leaderboard.interactions: None — read-only.
 docs.leaderboard.rules: Displays the cumulative server-computed scores.
 footer.documentation: Documentation
+editor.present_options: Presentation options
+editor.from_beginning: From the beginning
+editor.from_current: "From this slide · {position}"
+editor.launch_slide_missing: The selected slide no longer exists. Select another slide before presenting.
+host.reason_stale_revision: The screen changed before this command ran. Review the current slide and try again.
+host.reason_invalid_transition: Navigation is not allowed in the current phase.
+host.reason_read_only: This slide is read-only. Return to live navigation to change it.
+host.reason_wrong_slide: The slide changed before this action ran.
+host.reason_rejected: The command could not be applied. Resynchronize and try again.
+host.previous: Previous
+host.review_mode: Read-only review
+host.reconnecting: Reconnecting — controls are disabled.
+host.return_editor: Back to editor
+host.confirm_end: End this session for everyone?
+host.next_slide: Next slide
+host.lobby_waiting: Start the session to display the selected slide.
+host.no_slide: No slide is currently displayed.
+host.notes_and_next: Notes and next slide
+host.playback_controls: Playback controls
+host.slide_rail: Presentation slides
+host.slide_item: "Slide {position}: {title}"
+host.invalid_slide_number: Enter a valid slide number.
+host.number_pending: "Slide number: {number} — press Enter to jump"
 
 # Home greeting for signed-in users
 home.greeting: "Welcome back!"

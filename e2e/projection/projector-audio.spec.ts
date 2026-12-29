@@ -229,6 +229,7 @@ test("projector audio follows countdown, reveal, leaderboards, and end", async (
   await host.getByRole("button", { name: "Next", exact: true }).click();
   await waitForAudioEvent(projector, AUDIO.leaderboard, "playing", finalAfter);
   const endAfter = await projector.evaluate(() => performance.now());
+  host.once("dialog", (dialog) => void dialog.accept());
   await host.getByRole("button", { name: "End session", exact: true }).click();
   await waitForAudioEvent(projector, AUDIO.leaderboard, "pause", endAfter);
 
@@ -332,6 +333,7 @@ test("content slide is silent after the lobby", async ({ browser }) => {
   await projector.waitForTimeout(400);
   expect(await countAudioEvents(projector, AUDIO.slide, "play-request")).toBe(0);
   expect(await countAudioEvents(projector, AUDIO.countdown, "play-request")).toBe(0);
+  host.once("dialog", (dialog) => void dialog.accept());
   await host.getByRole("button", { name: "End now", exact: true }).click();
   await expect(projector.getByText("Thank you!", { exact: true })).toBeVisible();
 });

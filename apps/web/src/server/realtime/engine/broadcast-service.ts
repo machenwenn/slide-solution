@@ -15,6 +15,11 @@ import { getSlideHandler } from "../slide-handlers";
 import { reloadRoomScores } from "../slide-handlers/score-attribution";
 import type { ScoreTransition } from "../slide-handlers/types";
 import { connectedParticipants, roomName, type CachedAnswer, type RoomRuntime } from "../store";
+import {
+  currentSlideProgress,
+  persistRoomProgress,
+  updateSlideProgress,
+} from "./persistence-service";
 
 // Everything that turns room state into socket payloads and pushes them out:
 // state snapshots (generic + per-player), lobby updates, results,
@@ -93,6 +98,7 @@ function publicSlide(room: RoomRuntime, index: number): PublicSlide | null {
 
 export function buildState(room: RoomRuntime): SessionState {
   const current = room.slideIndex === null ? undefined : room.slides[room.slideIndex];
+  const progress = currentSlideProgress(room);
   return {
     pin: room.pin,
     status: room.status,
@@ -102,6 +108,10 @@ export function buildState(room: RoomRuntime): SessionState {
     slideIndex: room.slideIndex,
     slidesCount: room.slides.length,
     slide: room.slideIndex === null ? null : publicSlide(room, room.slideIndex),
+    navigationRevision: room.navigationRevision,
+    navigationMode: room.navigationMode,
+    results: progress?.results ?? null,
+    slideEvent: progress?.slideEvent ?? null,
     participants: listParticipants(room),
     slideState: {
       ...room.slideState,
@@ -144,8 +154,10 @@ export async function emitResults(
   room: RoomRuntime,
   slideIndex: number,
   shownAt?: number,
-  transition?: Pick<ScoreTransition, "fromPhase" | "fromSlideId">,
+  transition?: Pick<ScoreTransition, "fromPhase" | "fromSlideId" | "fromNavigationRevision" | "command">,
+  readOnly = false,
 ): Promise<void> {
+  const navigationRevision = room.navigationRevision;
   const slide = room.slides[slideIndex];
   if (!slide) return;
   const handler = getSlideHandler(slide.type);
@@ -162,7 +174,7 @@ export async function emitResults(
     slideIndex,
     answers,
     shownAt,
-    scoreTransition: transition ? {
+    scoreTransition: transition && !readOnly ? {
       ...transition,
       status: room.status,
       phase: room.phase,
@@ -172,10 +184,18 @@ export async function emitResults(
       startedAt: room.startedAt,
     } : undefined,
   });
+  if (room.navigationRevision !== navigationRevision) return;
+  const published = { ...payload, navigationRevision };
+  updateSlideProgress(room, slide.id, (progress) => ({
+    ...progress,
+    results: published,
+    resultsVisible: true,
+  }));
   try {
-    io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.RESULTS, payload);
+    await persistRoomProgress(room);
+    io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.RESULTS, published);
   } catch (error) {
-    await reloadRoomScores(room);
+    await reloadRoomScores(room).catch(() => {});
     console.error("Results publication failed; scores reloaded from Postgres", error);
   }
 }
@@ -190,7 +210,10 @@ export function emitLeaderboard(io: Server, room: RoomRuntime): void {
       displayName: p.displayName,
       score: p.score,
     }));
-  io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.LEADERBOARD, { entries });
+  io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.LEADERBOARD, {
+    entries,
+    navigationRevision: room.navigationRevision,
+  });
 }
 
 /**
@@ -203,7 +226,7 @@ export function emitLeaderboard(io: Server, room: RoomRuntime): void {
  */
 export function refreshWheelColors(room: RoomRuntime, reshuffle: boolean): void {
   const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
-  if (!slide || slide.type !== "spinner") return;
+  if (room.navigationMode !== "live" || !slide || slide.type !== "spinner") return;
   if (!reshuffle && SPINNER_COLORS_KEY in room.slideState) return;
   room.slideState[SPINNER_COLORS_KEY] = assignWheelColors(
     connectedParticipants(room).map((p) => p.id),

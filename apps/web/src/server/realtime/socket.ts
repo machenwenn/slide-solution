@@ -49,15 +49,17 @@ export function attachRealtime(httpServer: HttpServer): Server {
     socket.on(SOCKET_EVENTS.PLAYER_REACT, (...args) =>
       void engine.handleReact(io, socket, args[0], ackOf(args)));
     socket.on(SOCKET_EVENTS.HOST_START, (...args) =>
-      void engine.handleHostIntent(io, socket, "start", ackOf(args)));
+      void engine.handleHostIntent(io, socket, "start", args[0], ackOf(args)));
     socket.on(SOCKET_EVENTS.HOST_NEXT, (...args) =>
-      void engine.handleHostIntent(io, socket, "next", ackOf(args)));
+      void engine.handleHostIntent(io, socket, "next", args[0], ackOf(args)));
+    socket.on(SOCKET_EVENTS.HOST_NAVIGATE, (...args) =>
+      void engine.handleHostNavigation(io, socket, args[0], ackOf(args)));
     socket.on(SOCKET_EVENTS.HOST_LOCK, (...args) =>
-      void engine.handleHostIntent(io, socket, "lock", ackOf(args)));
+      void engine.handleHostIntent(io, socket, "lock", args[0], ackOf(args)));
     socket.on(SOCKET_EVENTS.HOST_REVEAL, (...args) =>
-      void engine.handleHostIntent(io, socket, "reveal", ackOf(args)));
+      void engine.handleHostIntent(io, socket, "reveal", args[0], ackOf(args)));
     socket.on(SOCKET_EVENTS.HOST_END, (...args) =>
-      void engine.handleHostIntent(io, socket, "end", ackOf(args)));
+      void engine.handleHostIntent(io, socket, "end", args[0], ackOf(args)));
     socket.on(SOCKET_EVENTS.HOST_ACTION, (...args) =>
       void engine.handleHostAction(io, socket, args[0], ackOf(args)));
     socket.on("disconnect", () => engine.handleDisconnect(io, socket));

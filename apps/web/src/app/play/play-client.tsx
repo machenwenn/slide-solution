@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import {
   t,
   tPlural,
@@ -38,30 +38,67 @@ function PlayPage() {
   const [displayName, setDisplayName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [state, setState] = useState<PlayerSnapshot | null>(null);
-  const [results, setResults] = useState<ResultsPayload | null>(null);
+  const stateRef = useRef<PlayerSnapshot | null>(null);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
   const [answered, setAnswered] = useState(false);
-  const [slideEvent, setSlideEvent] = useState<SlideEventPayload | null>(null);
 
   useEffect(() => {
     const socket = getSocket();
-    const onState = (s: SessionState) => setState(s as PlayerSnapshot);
-    const onResults = (r: ResultsPayload) => setResults(r);
-    const onLeaderboard = (l: LeaderboardPayload) => setLeaderboard(l);
+    const onState = (s: SessionState) => {
+      const snapshot = s as PlayerSnapshot;
+      stateRef.current = snapshot;
+      setState(snapshot);
+    };
+    const onResults = (r: ResultsPayload) => {
+      setState((prev) => {
+        if (!prev || r.navigationRevision !== prev.navigationRevision || r.slideId !== prev.slide?.id) {
+          return prev;
+        }
+        return { ...prev, results: { ...r, navigationRevision: r.navigationRevision } };
+      });
+    };
+    const onLeaderboard = (l: LeaderboardPayload) => {
+      if (l.navigationRevision === stateRef.current?.navigationRevision) setLeaderboard(l);
+    };
     const onLobby = (l: LobbyUpdatePayload) =>
       setState((prev) => (prev ? { ...prev, participants: l.participants } : prev));
-    const onDiff = (d: { slideState?: Record<string, unknown> }) => {
-      if (d.slideState) {
-        setState((prev) =>
-          prev ? { ...prev, slideState: { ...prev.slideState, ...d.slideState } } : prev,
-        );
-      }
+    const onDiff = (d: {
+      slideState?: Record<string, unknown>;
+      navigationRevision?: number;
+      serverNow?: number;
+    }) => {
+      setState((prev) => {
+        if (!prev || d.navigationRevision !== prev.navigationRevision) return prev;
+        return {
+          ...prev,
+          slideState: { ...prev.slideState, ...d.slideState },
+          serverNow: d.serverNow ?? prev.serverNow,
+        };
+      });
+    };
+    const onSlideEvent = (event: SlideEventPayload) => {
+      setState((prev) => {
+        if (
+          !prev ||
+          event.navigationRevision !== prev.navigationRevision ||
+          event.slideId !== prev.slide?.id
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          slideEvent: { ...event, navigationRevision: event.navigationRevision },
+        };
+      });
     };
     socket.on(SOCKET_EVENTS.STATE, onState);
     socket.on(SOCKET_EVENTS.RESULTS, onResults);
     socket.on(SOCKET_EVENTS.LEADERBOARD, onLeaderboard);
     socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
-    socket.on(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
+    socket.on(SOCKET_EVENTS.SLIDE_EVENT, onSlideEvent);
     socket.on(SOCKET_EVENTS.STATE_DIFF, onDiff);
     // Reconnect recovery via the session ID: whenever this device holds a
     // reconnectToken for this PIN (socket drop, browser closed, page refresh),
@@ -74,6 +111,7 @@ function PlayPage() {
         const key = rejoinTokenKey(targetPin);
         if (ack.ok) {
           storeRotatedRejoinToken(localStorage, key, token, ack.reconnectToken);
+          stateRef.current = ack.state;
           setState(ack.state);
           return;
         }
@@ -99,7 +137,7 @@ function PlayPage() {
       socket.off(SOCKET_EVENTS.RESULTS, onResults);
       socket.off(SOCKET_EVENTS.LEADERBOARD, onLeaderboard);
       socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
-      socket.off(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
+      socket.off(SOCKET_EVENTS.SLIDE_EVENT, onSlideEvent);
       socket.off(SOCKET_EVENTS.STATE_DIFF, onDiff);
       socket.off("connect", onConnect);
       disconnectSocket();
@@ -113,7 +151,6 @@ function PlayPage() {
   const slideId = state?.slide?.id;
   useEffect(() => {
     setAnswered(false);
-    setSlideEvent(null);
   }, [slideId]);
 
   // Fresh join happens ONLY on button click. If this device already holds a
@@ -127,7 +164,8 @@ function PlayPage() {
     const handleJoinAck = (ack: JoinAck) => {
       if (ack.ok) {
         localStorage.setItem(rejoinTokenKey(ack.state.pin), ack.reconnectToken);
-        setState(ack.state);
+        stateRef.current = ack.state;
+          setState(ack.state);
       } else if (ack.reason === "session_full") {
         setError(t("play.session_full"));
       } else if (ack.reason === "session_not_found" || ack.reason === "session_ended") {
@@ -145,6 +183,7 @@ function PlayPage() {
         const key = rejoinTokenKey(p);
         if (ack.ok) {
           storeRotatedRejoinToken(localStorage, key, token, ack.reconnectToken);
+          stateRef.current = ack.state;
           setState(ack.state);
         } else {
           clearRejoinTokenIfCurrent(localStorage, key, token);
@@ -163,11 +202,15 @@ function PlayPage() {
   const answer = (payload: unknown) => {
     // Never emit outside the "show" phase (server validates too, but the
     // client must refuse immediately: locked/reveal forms are not interactive).
-    if (state?.phase !== "show" || !state.slide) return;
+    if (state?.phase !== "show" || state.navigationMode !== "live" || !state.slide) return;
     const socket = getSocket();
     socket.emit(
       SOCKET_EVENTS.PLAYER_ANSWER,
-      { slideId: state.slide.id, payload },
+      {
+        slideId: state.slide.id,
+        navigationRevision: state.navigationRevision,
+        payload,
+      },
       (ack: { ok: boolean; reason?: string }) => {
         if (ack.ok) setAnswered(true);
         else setError(ack.reason ?? "error");
@@ -225,7 +268,8 @@ function PlayPage() {
   const slideComponents = slide ? getSlideComponents(slide.type) : undefined;
   // Only the results of the CURRENT slide may be displayed: a stale RESULTS
   // event (previous slide, same type) must never render between two questions.
-  const activeResults = results && slide && results.slideId === slide.id ? results : null;
+  const activeResults = state.results?.slideId === slide?.id ? state.results : null;
+  const activeSlideEvent = state.slideEvent?.slideId === slide?.id ? state.slideEvent : null;
   const answeredNow = answered || (state.self?.answeredSlideId != null && state.self.answeredSlideId === slide?.id);
 
   return (
@@ -241,7 +285,8 @@ function PlayPage() {
         <p className="mt-6 text-lg text-ink">{t("play.waiting")}</p>
       )}
 
-      {(state.phase === "show" || state.phase === "reveal") && slide && (
+      {(state.phase === "show" || state.phase === "reveal" ||
+        (state.navigationMode === "review" && state.phase === "locked")) && slide && (
         slideComponents ? (
           <slideComponents.player
             key={slide.id}
@@ -250,7 +295,7 @@ function PlayPage() {
             phase={state.phase}
             results={activeResults}
             leaderboard={leaderboard}
-            slideEvent={slideEvent}
+            slideEvent={activeSlideEvent}
             onAnswer={answer}
             answered={answeredNow}
           />
@@ -259,7 +304,9 @@ function PlayPage() {
         )
       )}
 
-      {state.phase === "locked" && <p className="mt-6 text-lg text-ink">{t("play.locked")}</p>}
+      {state.phase === "locked" && state.navigationMode === "live" && (
+        <p className="mt-6 text-lg text-ink">{t("play.locked")}</p>
+      )}
 
       {state.phase === "leaderboard" && leaderboard && (
         <div className="mt-6">

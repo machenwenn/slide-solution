@@ -1,6 +1,8 @@
+import { z } from "zod";
 import {
   effectiveSlideTimer,
   emptyReactionCounts,
+  hasSlideTimer,
   isEndedSessionViewable,
   parseSlideData,
   type ReactionCounts,
@@ -8,6 +10,7 @@ import {
   type RoomState,
   type SessionPhase,
   type SlideData,
+  type SlideProgress,
 } from "@slide-solution/shared";
 import { prisma } from "../db";
 import { endedSessionGraceMs } from "../ended-grace";
@@ -82,6 +85,21 @@ const PHASES: readonly SessionPhase[] = [
   "leaderboard",
   "ended",
 ];
+
+const storedSlideProgressSchema = z.record(
+  z.string(),
+  z.object({
+    visitCount: z.number().int().min(0),
+    collectionStatus: z.enum(["open", "closed"]),
+    correctionVisible: z.boolean(),
+    resultsVisible: z.boolean(),
+    phase: z.enum(["lobby", "show", "locked", "reveal", "leaderboard", "ended"]),
+    slideState: z.record(z.string(), z.unknown()),
+    slideEvent: z.unknown(),
+    results: z.unknown(),
+    shownAt: z.number().nullable(),
+  }),
+);
 
 // Backed on globalThis so that, whatever module graph loads this file
 // (custom server via tsx vs Next's own bundle), the room map is shared.
@@ -164,7 +182,9 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     id: s.id,
     position: s.position,
     type: s.type,
-    timerSeconds: effectiveSlideTimer(s.type, s.timerSeconds),
+    timerSeconds: s.timerSeconds === null && hasSlideTimer(s.type)
+      ? null
+      : effectiveSlideTimer(s.type, s.timerSeconds),
     data: parseSlideData(s.data),
     imageId: s.imageId,
     imageUrl: null,
@@ -173,7 +193,10 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     ? (session.phase as SessionPhase)
     : "lobby";
   const currentSlide = session.currentSlideIndex === null ? null : slides[session.currentSlideIndex] ?? null;
-  const persistedSlideShownAt = session.slideShownAt?.getTime() ?? null;
+  const parsedProgress = storedSlideProgressSchema.safeParse(session.slideProgress ?? {});
+  const slideProgress = (parsedProgress.success ? parsedProgress.data : {}) as Record<string, SlideProgress>;
+  const currentProgress = currentSlide ? slideProgress[currentSlide.id] : undefined;
+  const persistedSlideShownAt = currentProgress?.shownAt ?? session.slideShownAt?.getTime() ?? null;
   const slideShownAt = persistedSlideShownAt ?? (
     session.phaseEndsAt && currentSlide?.timerSeconds
       ? session.phaseEndsAt.getTime() - currentSlide.timerSeconds * 1000
@@ -197,13 +220,17 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     slides,
     serverNow: Date.now(),
     phaseEndsAt: session.phaseEndsAt ? session.phaseEndsAt.getTime() : null,
+    startSlideId: session.startSlideId ?? null,
+    navigationRevision: session.navigationRevision ?? 0,
+    navigationMode: session.navigationMode === "review" ? "review" : "live",
+    slideProgress,
     hostSocketIds: new Set(),
     startedAt: session.startedAt ? session.startedAt.getTime() : null,
     participants: new Map(),
     answers: new Map(),
     slideShownAt,
     timerHandle: null,
-    slideState: {},
+    slideState: currentProgress?.slideState ?? {},
     reactions: emptyReactionCounts(),
     serial: Promise.resolve(),
   };

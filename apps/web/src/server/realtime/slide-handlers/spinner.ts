@@ -19,6 +19,7 @@ function excludedIds(room: RoomRuntime): string[] {
 }
 
 export function restoreSpinnerEligibility(room: RoomRuntime, participantId: string): void {
+  if (room.navigationMode !== "live") return;
   const excluded = excludedIds(room);
   if (!excluded.includes(participantId)) return;
   room.slideState = {

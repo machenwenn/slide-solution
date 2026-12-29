@@ -1,5 +1,5 @@
 import type { ReactionCounts } from "./reactions";
-import { getReadingSlideDefinition, type SlideData } from "../slides";
+import { getReadingSlideDefinition, type SlideAggregate, type SlideData } from "../slides";
 
 // Session state shapes exchanged over Socket.IO. The server is the only
 // writer (ADR 0004); clients render these snapshots and emit intents.
@@ -13,6 +13,35 @@ export type SessionPhase =
   | "reveal"
   | "leaderboard"
   | "ended";
+
+export type NavigationMode = "live" | "review";
+export type SlideCollectionStatus = "open" | "closed";
+
+export interface SessionResults {
+  slideId: string;
+  aggregate: SlideAggregate;
+  extras?: Record<string, unknown>;
+  navigationRevision: number;
+}
+
+export interface SessionSlideEvent {
+  slideId: string;
+  name: string;
+  data: unknown;
+  navigationRevision: number;
+}
+
+export interface SlideProgress {
+  visitCount: number;
+  collectionStatus: SlideCollectionStatus;
+  correctionVisible: boolean;
+  resultsVisible: boolean;
+  phase: SessionPhase;
+  slideState: Record<string, unknown>;
+  slideEvent: SessionSlideEvent | null;
+  results: SessionResults | null;
+  shownAt: number | null;
+}
 
 export interface PublicSlide {
   id: string;
@@ -43,6 +72,10 @@ export interface SessionState {
   slideIndex: number | null;
   slidesCount: number;
   slide: PublicSlide | null;
+  navigationRevision: number;
+  navigationMode: NavigationMode;
+  results: SessionResults | null;
+  slideEvent: SessionSlideEvent | null;
   participants: LobbyParticipant[];
   /**
    * Per-slide transient state owned by the current slide type's handler
@@ -69,6 +102,8 @@ export interface StateDiff {
   phaseEndsAt?: number | null;
   slideIndex?: number | null;
   slide?: PublicSlide | null;
+  navigationRevision?: number;
+  navigationMode?: NavigationMode;
   /** Merged per-slide transient state owned by the current slide type's handler. */
   slideState?: Record<string, unknown>;
 }

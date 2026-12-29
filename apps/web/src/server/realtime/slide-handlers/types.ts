@@ -1,5 +1,10 @@
 import type { Server, Socket } from "socket.io";
-import type { ResultsPayload, SessionPhase, SessionStatus } from "@slide-solution/shared";
+import type {
+  NavigationCommand,
+  ResultsPayload,
+  SessionPhase,
+  SessionStatus,
+} from "@slide-solution/shared";
 import type { RoomRuntime, RuntimeSlide } from "../store";
 
 // Server-side slide-type handlers. One module per slide type (registered in
@@ -17,6 +22,8 @@ export interface AnswerRecord {
 export interface ScoreTransition {
   fromPhase: SessionPhase;
   fromSlideId: string;
+  fromNavigationRevision?: number;
+  command?: NavigationCommand;
   status: SessionStatus;
   phase: SessionPhase;
   slideIndex: number | null;

@@ -45,7 +45,7 @@ export function usePresentationLaunch({
   const launchingRef = useRef(false);
   const [launchError, setLaunchError] = useState<string | null>(null);
 
-  const onPresent = async () => {
+  const onPresent = async (startSlideId?: string) => {
     if (launchingRef.current) return;
     launchingRef.current = true;
     setPresenting(true);
@@ -76,6 +76,10 @@ export function usePresentationLaunch({
         setLaunchError(t("editor.launch_blocked"));
         return;
       }
+      if (startSlideId && !launchDocument.slideOrder.includes(startSlideId)) {
+        setLaunchError(t("editor.launch_slide_missing"));
+        return;
+      }
       for (const slideId of launchDocument.slideOrder) {
         const slide = launchDocument.slides[slideId];
         if (!slide || slide.data.type !== "content") continue;
@@ -96,10 +100,13 @@ export function usePresentationLaunch({
           deckVersion: fresh.titleVersion,
           structureVersion: structureVersionRef.current,
           slideVersions,
+          startSlideId,
         });
         router.push(`/host/${session.pin}?sessionId=${encodeURIComponent(session.sessionId)}`);
       } catch (error) {
-        if ((error as { data?: { code?: string } })?.data?.code === "CONFLICT") {
+        if (error instanceof Error && error.message.includes("START_SLIDE_NOT_FOUND")) {
+          setLaunchError(t("editor.launch_slide_missing"));
+        } else if ((error as { data?: { code?: string } })?.data?.code === "CONFLICT") {
           void utils.decks.get.invalidate({ id });
           setLaunchError(t("editor.launch_conflict"));
         } else if (error instanceof Error && error.message.includes("MEDIA_LAUNCH_UNAVAILABLE")) {

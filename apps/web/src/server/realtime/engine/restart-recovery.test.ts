@@ -32,6 +32,10 @@ const fake = vi.hoisted(() => {
     slideShownAt: Date | null;
     startedAt: Date | null;
     endedAt: Date | null;
+    startSlideId: string | null;
+    navigationRevision: number;
+    navigationMode: string;
+    slideProgress: Record<string, unknown>;
     hostId: string;
     deckTitle: string;
     slides: SlideRow[];
@@ -254,6 +258,7 @@ const fake = vi.hoisted(() => {
         status: session.status,
         phase: session.phase,
         currentSlideIndex: session.currentSlideIndex,
+        navigationRevision: session.navigationRevision,
       }] : []);
     },
     $transaction: (ops: unknown) => {
@@ -345,6 +350,10 @@ function seedSession() {
     slideShownAt: null,
     startedAt: null,
     endedAt: null,
+    startSlideId: null,
+    navigationRevision: 0,
+    navigationMode: "live",
+    slideProgress: {},
     hostId: "user1",
     deckTitle: "Deck",
     slides: [
@@ -387,6 +396,14 @@ function answerRow(participantId: string) {
   const a = fake.state.answers.find((x) => x.participantId === participantId);
   if (!a) throw new Error(`answer row missing: ${participantId}`);
   return a;
+}
+
+function answerInput(room: RoomRuntime, slideId: string, optionIndex: number) {
+  return {
+    slideId,
+    navigationRevision: room.navigationRevision,
+    payload: { optionIndex },
+  };
 }
 
 function roomParticipant(room: RoomRuntime, id: string) {
@@ -447,7 +464,7 @@ describe("restart during the vote (phase show)", () => {
     await joinPlayer(io, "s2", "Bob");
     await applyIntent(io, room, "start");
     const cb = vi.fn();
-    await handleAnswer(io, j1.socket, { slideId: "slide1", payload: { optionIndex: 1 } }, cb);
+    await handleAnswer(io, j1.socket, answerInput(room, "slide1", 1), cb);
     expect(ackOf(cb)?.ok).toBe(true);
     const persistedEndsAt = sessionRow().phaseEndsAt;
     if (!persistedEndsAt) throw new Error("phaseEndsAt not persisted");
@@ -500,7 +517,7 @@ describe("restart during the vote (phase show)", () => {
     const j2 = await joinPlayer(io, "s2", "Bob");
     await applyIntent(io, room, "start");
     const cb1 = vi.fn();
-    await handleAnswer(io, j1.socket, { slideId: "slide1", payload: { optionIndex: 1 } }, cb1);
+    await handleAnswer(io, j1.socket, answerInput(room, "slide1", 1), cb1);
     expect(ackOf(cb1)?.ok).toBe(true);
     const answerRowsBefore = fake.state.answers.length;
 
@@ -512,14 +529,14 @@ describe("restart during the vote (phase show)", () => {
 
     // A pre-restart answer is still a duplicate after the restart.
     const dupCb = vi.fn();
-    await handleAnswer(io, r1.socket, { slideId: "slide1", payload: { optionIndex: 0 } }, dupCb);
+    await handleAnswer(io, r1.socket, answerInput(room2, "slide1", 0), dupCb);
     expect(ackOf(dupCb)).toEqual({ ok: false, reason: "duplicate" });
     expect(fake.state.answers.length).toBe(answerRowsBefore);
 
     // A new answer on the current slide is accepted and persisted...
     const cb2 = vi.fn();
     const r2 = await rejoinPlayer(io, room2, "s2c", j2.participantId);
-    await handleAnswer(io, r2.socket, { slideId: "slide1", payload: { optionIndex: 0 } }, cb2);
+    await handleAnswer(io, r2.socket, answerInput(room2, "slide1", 0), cb2);
     expect(ackOf(cb2)?.ok).toBe(true);
     expect(fake.state.answers.length).toBe(answerRowsBefore + 1);
     expect(room2.answers.get("slide1")?.get(j2.participantId)?.payload).toEqual({ optionIndex: 0 });
@@ -537,7 +554,7 @@ describe("restart after lock (phase locked)", () => {
     const j2 = await joinPlayer(io, "s2", "Bob"); // stays silent so the slide does not auto-lock
     await applyIntent(io, room, "start");
     const cbA = vi.fn();
-    await handleAnswer(io, j1.socket, { slideId: "slide1", payload: { optionIndex: 1 } }, cbA);
+    await handleAnswer(io, j1.socket, answerInput(room, "slide1", 1), cbA);
     expect(ackOf(cbA)?.ok).toBe(true);
     expect(room.phase).toBe("show"); // not auto-locked: Bob has not answered
     expect(await applyIntent(io, room, "lock")).toBe(true);
@@ -553,7 +570,7 @@ describe("restart after lock (phase locked)", () => {
     // Answers are refused while locked, even after a restart.
     const r1 = await rejoinPlayer(io, room2, "s1b", j1.participantId);
     const ansCb = vi.fn();
-    await handleAnswer(io, r1.socket, { slideId: "slide1", payload: { optionIndex: 0 } }, ansCb);
+    await handleAnswer(io, r1.socket, answerInput(room2, "slide1", 0), ansCb);
     expect(ackOf(ansCb)).toEqual({ ok: false, reason: "locked" });
     expect(fake.state.answers.length).toBe(1);
 
@@ -588,9 +605,9 @@ describe("restart after reveal (phase reveal)", () => {
     const j2 = await joinPlayer(io, "s2", "Bob");
     await applyIntent(io, room, "start");
     const cb1 = vi.fn();
-    await handleAnswer(io, j1.socket, { slideId: "slide1", payload: { optionIndex: 1 } }, cb1); // correct
+    await handleAnswer(io, j1.socket, answerInput(room, "slide1", 1), cb1); // correct
     const cb2 = vi.fn();
-    await handleAnswer(io, j2.socket, { slideId: "slide1", payload: { optionIndex: 0 } }, cb2); // wrong
+    await handleAnswer(io, j2.socket, answerInput(room, "slide1", 0), cb2); // wrong
     await applyIntent(io, room, "lock");
     expect(await applyIntent(io, room, "reveal")).toBe(true);
     const scoreP1 = participantRow(j1.participantId).score;
@@ -644,7 +661,7 @@ describe("recoverable score timing", () => {
 
     now.mockReturnValue(shownAt + 5_000);
     const cb = vi.fn();
-    await handleAnswer(io, j1.socket, { slideId: "slide1", payload: { optionIndex: 1 } }, cb);
+    await handleAnswer(io, j1.socket, answerInput(room, "slide1", 1), cb);
     expect(ackOf(cb)?.ok).toBe(true);
     expect(room.phase).toBe("show");
 

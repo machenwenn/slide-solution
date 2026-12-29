@@ -29,7 +29,15 @@ import { EffectiveSlideMerge } from "@/lib/effective-slides";
 import { trpc } from "@/lib/trpc";
 import { Button, useLocale } from "@slide-solution/ui";
 
-export default function DeckEditor({ id, userLabel }: { id: string; userLabel: string }) {
+export default function DeckEditor({
+  id,
+  userLabel,
+  initialSlideId,
+}: {
+  id: string;
+  userLabel: string;
+  initialSlideId?: string;
+}) {
   useLocale();
   const deckQuery = trpc.decks.get.useQuery({ id });
   const serverDeck = deckQuery.data;
@@ -70,7 +78,12 @@ export default function DeckEditor({ id, userLabel }: { id: string; userLabel: s
       deck={draftDeck}
       mediaWritesEnabled={serverDeck.mediaWritesEnabled}
     >
-      <DeckEditorInner id={id} userLabel={userLabel} serverDeck={serverDeck} />
+      <DeckEditorInner
+        id={id}
+        userLabel={userLabel}
+        serverDeck={serverDeck}
+        initialSlideId={initialSlideId}
+      />
     </DeckDraftProvider>
   );
 }
@@ -79,9 +92,11 @@ function DeckEditorInner({
   id,
   userLabel,
   serverDeck,
+  initialSlideId,
 }: {
   id: string;
   userLabel: string;
+  initialSlideId?: string;
   serverDeck: {
     title: string;
     version: number;
@@ -93,7 +108,7 @@ function DeckEditorInner({
 }) {
   useLocale();
   const { store, snapshot, history } = useDeckDraft();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(initialSlideId ?? null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [contentFocusSlideId, setContentFocusSlideId] = useState<string | null>(null);
   const [showExitDialog, setShowExitDialog] = useState(false);
@@ -446,6 +461,10 @@ function DeckEditorInner({
         onBack={() => void onBack()}
         userLabel={userLabel}
         onPresent={() => void onPresent()}
+        onPresentFromCurrent={() => {
+          if (selectedSlideId) void onPresent(selectedSlideId);
+        }}
+        currentPosition={selected ? slides.findIndex((slide) => slide.id === selected.id) + 1 : 0}
         presenting={presenting}
         presentDisabled={slides.length === 0}
         onUndo={() => void onUndo()}

@@ -14,6 +14,12 @@ vi.mock("../slide-handlers/score-attribution", () => ({
   reloadRoomScores: mocks.reloadRoomScores,
 }));
 
+vi.mock("./persistence-service", () => ({
+  currentSlideProgress: () => undefined,
+  persistRoomProgress: vi.fn().mockResolvedValue(undefined),
+  updateSlideProgress: vi.fn(),
+}));
+
 import { SOCKET_EVENTS } from "@slide-solution/shared";
 import type { RoomRuntime } from "../store";
 import { emitResults } from "./broadcast-service";

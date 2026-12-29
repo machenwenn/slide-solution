@@ -61,6 +61,12 @@ function makeContext(): ResultsContext {
   const room = {
     sessionId: "session-1",
     slideShownAt: SHOWN_AT,
+    slideIndex: null,
+    slides: [],
+    startSlideId: null,
+    navigationRevision: 1,
+    navigationMode: "live",
+    slideProgress: {},
     participants: new Map([
       ["p1", participant("p1")],
       ["p2", participant("p2", 50)],
@@ -99,7 +105,7 @@ function makeContext(): ResultsContext {
 
 function makeHarness() {
   const state = {
-    session: { id: "session-1", phase: "locked", currentSlideIndex: 0 },
+    session: { id: "session-1", phase: "locked", currentSlideIndex: 0, navigationRevision: 0 },
     existing: [] as AttributionRow[],
     participants: [
       {
@@ -147,6 +153,7 @@ function makeHarness() {
       }),
     },
     gameSession: { update: vi.fn().mockResolvedValue({}) },
+    sessionCommand: { create: vi.fn().mockResolvedValue({}) },
   };
   return { state, tx };
 }
@@ -188,6 +195,10 @@ describe("attributeQuizScores", () => {
         phaseEndsAt: null,
         slideShownAt: new Date(SHOWN_AT),
         startedAt: new Date(SHOWN_AT),
+        startSlideId: null,
+        navigationRevision: 1,
+        navigationMode: "live",
+        slideProgress: {},
       },
     });
     applyScoreValues(ctx.room, first);

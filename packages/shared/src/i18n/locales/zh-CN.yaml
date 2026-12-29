@@ -497,6 +497,29 @@ docs.leaderboard.example: 最后一题之后的前三名。
 docs.leaderboard.interactions: 无——只读。
 docs.leaderboard.rules: 显示服务器计算的累计得分。
 footer.documentation: 文档
+editor.present_options: 演示选项
+editor.from_beginning: 从头开始
+editor.from_current: "从此幻灯片开始 · {position}"
+editor.launch_slide_missing: 所选幻灯片已不存在，请在演示前选择另一张幻灯片。
+host.reason_stale_revision: 此命令执行前画面已更改，请确认当前幻灯片后重试。
+host.reason_invalid_transition: 当前阶段不允许导航。
+host.reason_read_only: 此幻灯片为只读。请返回实时导航以进行更改。
+host.reason_wrong_slide: 此操作执行前幻灯片已更改。
+host.reason_rejected: 无法应用此命令，请重新同步后重试。
+host.previous: 上一张
+host.review_mode: 只读回看
+host.reconnecting: 正在重新连接 — 控件已禁用。
+host.return_editor: 返回编辑器
+host.confirm_end: 为所有参与者结束此会话吗？
+host.next_slide: 下一张幻灯片
+host.lobby_waiting: 开始会话以显示所选幻灯片。
+host.no_slide: 当前没有显示幻灯片。
+host.notes_and_next: 备注和下一张幻灯片
+host.playback_controls: 演示控制
+host.slide_rail: 演示幻灯片
+host.slide_item: "幻灯片 {position}：{title}"
+host.invalid_slide_number: 请输入有效的幻灯片编号。
+host.number_pending: "幻灯片编号：{number} — 按 Enter 跳转"
 
 # Home greeting for signed-in users
 home.greeting: 欢迎回来！

@@ -497,6 +497,29 @@ docs.leaderboard.example: Le top 3 des joueurs après la dernière question.
 docs.leaderboard.interactions: Aucune — lecture seule.
 docs.leaderboard.rules: Affiche les scores cumulés calculés par le serveur.
 footer.documentation: Documentation
+editor.present_options: Options de présentation
+editor.from_beginning: Depuis le début
+editor.from_current: "Depuis cette slide · {position}"
+editor.launch_slide_missing: La slide sélectionnée n’existe plus. Sélectionnez une autre slide avant de présenter.
+host.reason_stale_revision: L’écran a changé avant l’exécution de cette commande. Vérifiez la slide actuelle puis réessayez.
+host.reason_invalid_transition: La navigation est impossible dans la phase actuelle.
+host.reason_read_only: Cette slide est en lecture seule. Revenez à la navigation en direct pour la modifier.
+host.reason_wrong_slide: La slide a changé avant l’exécution de cette action.
+host.reason_rejected: La commande n’a pas pu être appliquée. Resynchronisez puis réessayez.
+host.previous: Précédente
+host.review_mode: Relecture en lecture seule
+host.reconnecting: Reconnexion — commandes désactivées.
+host.return_editor: Retour à l’éditeur
+host.confirm_end: Terminer cette session pour tout le monde ?
+host.next_slide: Slide suivante
+host.lobby_waiting: Démarrez la session pour afficher la slide choisie.
+host.no_slide: Aucune slide n’est affichée.
+host.notes_and_next: Notes et slide suivante
+host.playback_controls: Commandes de présentation
+host.slide_rail: Slides de la présentation
+host.slide_item: "Slide {position} : {title}"
+host.invalid_slide_number: Saisissez un numéro de slide valide.
+host.number_pending: "Numéro de slide : {number} — appuyez sur Entrée pour y aller"
 
 # Home greeting for signed-in users
 home.greeting: "Bon retour !"

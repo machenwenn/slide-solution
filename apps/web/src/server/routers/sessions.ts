@@ -46,6 +46,7 @@ export const sessionsRouter = router({
         deckVersion: z.number().int().min(0),
         structureVersion: z.number().int().min(0),
         slideVersions: z.record(opaqueIdSchema, z.number().int().min(0)),
+        startSlideId: opaqueIdSchema.optional(),
       }).refine(
         (input) => Object.keys(input.slideVersions).length <= PRESENTATION_SLIDES_MAX,
         { error: `Presentation exceeds ${PRESENTATION_SLIDES_MAX} slides` },
@@ -83,6 +84,9 @@ export const sessionsRouter = router({
           slides.every((s) => expected[s.id] === s.version);
         if (!coherent) {
           throw new TRPCError({ code: "CONFLICT", message: "Slides modified in another tab" });
+        }
+        if (input.startSlideId && !slides.some((slide) => slide.id === input.startSlideId)) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "START_SLIDE_NOT_FOUND" });
         }
         const parsedSlides = slides.map((slide) => ({
           ...slide,
@@ -131,7 +135,12 @@ export const sessionsRouter = router({
         // Only the DB row is created here; the realtime process materializes
         // the in-memory room lazily on first socket hello (single module graph).
         const session = await tx.gameSession.create({
-          data: { deckId: input.deckId, hostId: ctx.user.id, pin },
+          data: {
+            deckId: input.deckId,
+            hostId: ctx.user.id,
+            pin,
+            startSlideId: input.startSlideId ?? null,
+          },
         });
         const captured = await tx.sessionSlide.findMany({
           where: { sessionId: session.id },
@@ -154,7 +163,11 @@ export const sessionsRouter = router({
         ) {
           throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "MEDIA_SNAPSHOT_INCOMPLETE" });
         }
-        return { sessionId: session.id, pin: session.pin };
+        return {
+          sessionId: session.id,
+          pin: session.pin,
+          startSlideId: session.startSlideId,
+        };
       });
       if (transactionStarted !== null) {
         console.info(`BENCH_TRANSACTION ${JSON.stringify({
@@ -206,6 +219,8 @@ export const sessionsRouter = router({
           status: session.status,
           phase: session.phase,
           currentSlideIndex: session.currentSlideIndex,
+          startSlideId: session.startSlideId,
+          navigationRevision: session.navigationRevision,
           startedAt: session.startedAt,
           endedAt: session.endedAt,
         },

@@ -2,12 +2,13 @@ import { z } from "zod";
 import type {
   LobbyParticipant,
   PlayerSnapshot,
+  SessionResults,
+  SessionSlideEvent,
   SessionState,
   StateDiff,
 } from "../session/session";
 import { opaqueIdSchema } from "./input-limits";
 import { REACTION_TYPES, type ReactionCounts, type ReactionType } from "../session/reactions";
-import type { SlideAggregate } from "../slides";
 
 // Socket.IO event contracts, typed once here and imported by both sides.
 // Changing an event means updating this file first (AGENTS.md).
@@ -32,6 +33,7 @@ export const SOCKET_EVENTS = {
   HOST_HELLO: "host:hello",
   HOST_START: "host:start",
   HOST_NEXT: "host:next",
+  HOST_NAVIGATE: "host:navigate",
   HOST_REVEAL: "host:reveal",
   HOST_LOCK: "host:lock",
   HOST_END: "host:end",
@@ -65,7 +67,7 @@ export type ReconnectPayload = z.infer<typeof reconnectPayloadSchema>;
 
 export const answerPayloadSchema = z.object({
   slideId: opaqueIdSchema,
-  // Validated per slide type against the definition's playerPayloadSchema.
+  navigationRevision: z.number().int().min(0),
   payload: z.unknown(),
 });
 export type AnswerPayload = z.infer<typeof answerPayloadSchema>;
@@ -75,7 +77,22 @@ export type AnswerPayload = z.infer<typeof answerPayloadSchema>;
  * { action: "highlight", payload: { answerId } }). The `payload` is validated
  * by the target slide type's handler against its own action schema.
  */
-export const hostActionPayloadSchema = z.object({
+export const hostCommandPayloadSchema = z.object({
+  commandId: z.string().trim().min(1).max(100),
+  navigationRevision: z.number().int().min(0),
+});
+export type HostCommandPayload = z.infer<typeof hostCommandPayloadSchema>;
+
+export const hostNavigationPayloadSchema = hostCommandPayloadSchema.extend({
+  target: z.discriminatedUnion("kind", [
+    z.object({ kind: z.literal("next") }),
+    z.object({ kind: z.literal("previous") }),
+    z.object({ kind: z.literal("slide"), slideId: opaqueIdSchema }),
+  ]),
+});
+export type HostNavigationPayload = z.infer<typeof hostNavigationPayloadSchema>;
+
+export const hostActionPayloadSchema = hostCommandPayloadSchema.extend({
   action: z.string().trim().min(1).max(50),
   payload: z.unknown().optional(),
 });
@@ -119,21 +136,25 @@ export type AnswerAck =
   | { ok: true }
   | {
       ok: false;
-      reason: "invalid" | "wrong_slide" | "locked" | "duplicate" | "not_joined" | "rate_limited";
+      reason:
+        | "invalid"
+        | "wrong_slide"
+        | "locked"
+        | "duplicate"
+        | "not_joined"
+        | "rate_limited"
+        | "stale_revision";
     };
 
-export type HostActionAck =
-  | { ok: true; /** echoed when the action broadcast a slide:event to the room */ event?: SlideEventPayload }
+export type HostCommandAck =
+  | { ok: true; duplicate?: boolean; navigationRevision?: number; event?: SlideEventPayload }
   | { ok: false; reason: string };
 
-/** Type-specific event broadcast to the whole room by a slide handler. */
-export interface SlideEventPayload {
-  slideId: string;
-  /** Handler-defined event name, e.g. "spin_result". */
-  name: string;
-  /** Handler-defined payload (typed in the slide type's module, e.g. SpinResultPayload). */
-  data: unknown;
-}
+export type HostActionAck = HostCommandAck;
+
+export type SlideEventPayload = Omit<SessionSlideEvent, "navigationRevision"> & {
+  navigationRevision?: number;
+};
 
 export type StatePayload = SessionState;
 export type StateDiffPayload = StateDiff;
@@ -142,12 +163,9 @@ export interface LobbyUpdatePayload {
   participants: LobbyParticipant[];
 }
 
-export interface ResultsPayload {
-  slideId: string;
-  aggregate: SlideAggregate;
-  /** Type-specific extras (e.g. the open-text wall under `answers`). */
-  extras?: Record<string, unknown>;
-}
+export type ResultsPayload = Omit<SessionResults, "navigationRevision"> & {
+  navigationRevision?: number;
+};
 
 export interface LeaderboardEntry {
   rank: number;
@@ -158,6 +176,7 @@ export interface LeaderboardEntry {
 
 export interface LeaderboardPayload {
   entries: LeaderboardEntry[];
+  navigationRevision?: number;
 }
 
 /**
