@@ -5,7 +5,7 @@
 https://mainlandportal.com
 
 - Host presents a deck of interactive slides on the big screen; participants join instantly from their phone via PIN or QR code — no account, no app install
-- MVP live: host auth, deck editor with all 11 slide types, live sessions over Socket.IO (PIN/QR join, host control loop, server-authoritative scoring, reconnect recovery, live reactions, CSV export, rate limiting), UI in 4 languages (`en`, `fr`, `de`, `zh-CN` — YAML files)
+- MVP live: host auth, deck editor with all 11 slide types, live sessions over Socket.IO (PIN/QR join, selected-slide launch, previous/next/frozen-ID navigation, private thumbnail rail, keyboard controls, durable read-only review, server-authoritative scoring, reconnect recovery, live reactions, CSV export, rate limiting), UI in 4 languages (`en`, `fr`, `de`, `zh-CN` — YAML files)
 - Slide types are plugins: adding one touches only `packages/shared/src/slides/`, `apps/web/src/server/realtime/slide-handlers/` and `apps/web/src/components/slides/` — never the engine, the socket contract or the pages (`docs/architecture.md` §5, ADR 0005)
 - Fully self-hosted on a single server: no external CDN, no blocked third-party service (audited in CI)
 - Roadmap: `docs/roadmap.md` — MVP phase; next step is the first production deploy (`docs/deployment.md`)

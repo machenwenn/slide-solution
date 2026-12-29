@@ -45,7 +45,11 @@ test("disconnected voters still count and can rejoin before reveal", async ({ br
   await alice.getByRole("button", { name: "Option 1", exact: true }).click();
   await expect(alice.getByText("Answer submitted.")).toBeVisible();
   await expect(reveal).toHaveCount(0);
-  await expect(host.getByRole("button", { name: /^(Lock|Next)$/ })).toHaveCount(0);
+  const next = host.getByRole("button", { name: "Next", exact: true });
+  await expect(next).toBeVisible();
+  await next.click();
+  await expect(host.getByText("Navigation is not allowed in the current phase.")).toBeVisible();
+  await expect(reveal).toHaveCount(0);
   await bob.goto(url);
   await expect(connected).toHaveText("2 players connected");
   await bob.getByRole("button", { name: "Option 2", exact: true }).click();

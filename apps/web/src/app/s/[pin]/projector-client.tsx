@@ -36,9 +36,11 @@ import { ReactionBurst, useLocale } from "@slide-solution/ui";
 export default function ProjectorClient({ pin }: { pin: string }) {
   useLocale();
   const [state, setState] = useState<SessionState | null>(null);
-  const [results, setResults] = useState<ResultsPayload | null>(null);
+  const stateRef = useRef<SessionState | null>(null);
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
   const [leaderboard, setLeaderboard] = useState<LeaderboardPayload | null>(null);
-  const [slideEvent, setSlideEvent] = useState<SlideEventPayload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [realtimeReady, setRealtimeReady] = useState(false);
   // Live reactions: server-counted tallies + transient float animations.
@@ -58,6 +60,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
     const hello = () => {
       socket.emit(SOCKET_EVENTS.VIEWER_HELLO, { pin }, (ack: ViewerHelloAck) => {
         if (ack.ok) {
+          stateRef.current = ack.state;
           setState(ack.state);
           setReactionCounts(ack.state.reactions);
           setRealtimeReady(true);
@@ -73,8 +76,35 @@ export default function ProjectorClient({ pin }: { pin: string }) {
     };
     const onDisconnect = () => setRealtimeReady(false);
     const onState = (s: SessionState) => {
+      stateRef.current = s;
       setState(s);
       setReactionCounts(s.reactions);
+    };
+    const onResults = (r: ResultsPayload) => {
+      setState((prev) => {
+        if (!prev || r.navigationRevision !== prev.navigationRevision || r.slideId !== prev.slide?.id) {
+          return prev;
+        }
+        return { ...prev, results: { ...r, navigationRevision: r.navigationRevision } };
+      });
+    };
+    const onLeaderboard = (l: LeaderboardPayload) => {
+      if (l.navigationRevision === stateRef.current?.navigationRevision) setLeaderboard(l);
+    };
+    const onSlideEvent = (event: SlideEventPayload) => {
+      setState((prev) => {
+        if (
+          !prev ||
+          event.navigationRevision !== prev.navigationRevision ||
+          event.slideId !== prev.slide?.id
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          slideEvent: { ...event, navigationRevision: event.navigationRevision },
+        };
+      });
     };
     const onReaction = (p: ReactionPayload) => {
       setReactionCounts(p.counts);
@@ -84,18 +114,25 @@ export default function ProjectorClient({ pin }: { pin: string }) {
     };
     const onLobby = (l: LobbyUpdatePayload) =>
       setState((prev) => (prev ? { ...prev, participants: l.participants } : prev));
-    const onDiff = (d: { slideState?: Record<string, unknown> }) => {
-      if (d.slideState) {
-        setState((prev) =>
-          prev ? { ...prev, slideState: { ...prev.slideState, ...d.slideState } } : prev,
-        );
-      }
+    const onDiff = (d: {
+      slideState?: Record<string, unknown>;
+      navigationRevision?: number;
+      serverNow?: number;
+    }) => {
+      setState((prev) => {
+        if (!prev || d.navigationRevision !== prev.navigationRevision) return prev;
+        return {
+          ...prev,
+          slideState: { ...prev.slideState, ...d.slideState },
+          serverNow: d.serverNow ?? prev.serverNow,
+        };
+      });
     };
     socket.on(SOCKET_EVENTS.STATE, onState);
-    socket.on(SOCKET_EVENTS.RESULTS, setResults);
-    socket.on(SOCKET_EVENTS.LEADERBOARD, setLeaderboard);
+    socket.on(SOCKET_EVENTS.RESULTS, onResults);
+    socket.on(SOCKET_EVENTS.LEADERBOARD, onLeaderboard);
     socket.on(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
-    socket.on(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
+    socket.on(SOCKET_EVENTS.SLIDE_EVENT, onSlideEvent);
     socket.on(SOCKET_EVENTS.STATE_DIFF, onDiff);
     socket.on(SOCKET_EVENTS.REACTION, onReaction);
     socket.on("connect", onConnect);
@@ -103,10 +140,10 @@ export default function ProjectorClient({ pin }: { pin: string }) {
     if (socket.connected) onConnect();
     return () => {
       socket.off(SOCKET_EVENTS.STATE, onState);
-      socket.off(SOCKET_EVENTS.RESULTS, setResults);
-      socket.off(SOCKET_EVENTS.LEADERBOARD, setLeaderboard);
+      socket.off(SOCKET_EVENTS.RESULTS, onResults);
+      socket.off(SOCKET_EVENTS.LEADERBOARD, onLeaderboard);
       socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
-      socket.off(SOCKET_EVENTS.SLIDE_EVENT, setSlideEvent);
+      socket.off(SOCKET_EVENTS.SLIDE_EVENT, onSlideEvent);
       socket.off(SOCKET_EVENTS.STATE_DIFF, onDiff);
       socket.off(SOCKET_EVENTS.REACTION, onReaction);
       socket.off("connect", onConnect);
@@ -122,12 +159,6 @@ export default function ProjectorClient({ pin }: { pin: string }) {
   const removeBurst = (id: number) => {
     setBursts((prev) => prev.filter((b) => b.id !== id));
   };
-
-  // Slide-type events reset when the slide on screen changes.
-  const slideId = state?.slide?.id;
-  useEffect(() => {
-    setSlideEvent(null);
-  }, [slideId]);
 
   if (error) {
     return (
@@ -146,7 +177,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
 
   const slide = state.slide;
   const slideComponents = slide ? getSlideComponents(slide.type) : undefined;
-  const musicOccurrenceKey = `${pin}:${state.slideIndex ?? "none"}:${slide?.id ?? "none"}:${state.phase}`;
+  const musicOccurrenceKey = `${pin}:${state.navigationRevision}:${state.slideIndex ?? "none"}:${slide?.id ?? "none"}:${state.phase}:${state.navigationMode}`;
 
   // Home projection screen (lobby): left column takes 1/5 of the page and
   // shows the QR code with the join link below it; the rest shows the PIN
@@ -160,7 +191,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
           occurrenceKey={musicOccurrenceKey}
           remainingMs={countdownMs}
           getRemainingMs={countdownReference.getRemainingMs}
-          enabled={realtimeReady}
+          enabled={realtimeReady && state.navigationMode === "live"}
         />
         {/* Decorative circles, like the login page's side panel — purely visual. */}
         <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary/5" />
@@ -227,9 +258,9 @@ export default function ProjectorClient({ pin }: { pin: string }) {
             slide={slide}
             state={state}
             phase={state.phase}
-            results={results}
+            results={state.results?.slideId === slide.id ? state.results : null}
             leaderboard={leaderboard}
-            slideEvent={slideEvent}
+            slideEvent={state.slideEvent?.slideId === slide.id ? state.slideEvent : null}
           />
         )
       : <UnknownSlide slide={slide} />
@@ -245,7 +276,7 @@ export default function ProjectorClient({ pin }: { pin: string }) {
         occurrenceKey={musicOccurrenceKey}
         remainingMs={countdownMs}
         getRemainingMs={countdownReference.getRemainingMs}
-        enabled={realtimeReady}
+        enabled={realtimeReady && state.navigationMode === "live"}
       />
       {/* Decorative circles, like the login page's side panel — purely visual. */}
       <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary/5" />

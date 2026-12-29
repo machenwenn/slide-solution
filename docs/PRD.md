@@ -15,10 +15,10 @@ AhaSlides-category product, positioned for the China market gap: existing Chines
 ## 3. Core flows
 
 1. Host signs in, creates a deck, adds slides (any order), optionally rehearses alone.
-2. Host starts a live session: the system generates a PIN and a join URL; the projector view shows a QR code.
+2. Host starts a live session from the beginning or a selected slide: the system generates a PIN and a join URL; the projector view shows a QR code. The selected frozen slide ID is stored in the lobby and survives reloads.
 3. Participants join with PIN (or QR), pick a display name; host sees the lobby fill up in realtime.
-4. Host advances slides; participants interact; results aggregate live on the projector.
-5. Session ends: podium / summary for quiz-category (question) slides; results exportable. Participants see a thank-you screen.
+4. Host advances, goes back, or jumps by frozen deck order from the private console, thumbnail rail, touch controls, or keyboard. Participants interact; results aggregate live on the projector. Revisited slides open in read-only review with their last authorized public view, without a new timer, draw, answer collection, or score attribution.
+5. Session ends only through a distinct confirmed action: podium / summary for quiz-category (question) slides; results exportable. Participants see a thank-you screen. Closing a window, leaving fullscreen, or pressing Escape never ends the session.
 
 ## 4. Slide types (MVP)
 
@@ -58,6 +58,9 @@ Timer per slide optional (5–300 s), set by host; host can always advance manua
 `lobby → question(show) → question(locked/reveal) → results → [next slide | podium]`
 
 - Host and participants emit intents; the server validates every transition and broadcasts state or state diffs. The canonical event names and payloads live in `packages/shared/src/socket-events.ts` and `docs/architecture.md` §4.
+- Every host command carries a unique command ID and the observed navigation revision. The serialized server queue revalidates host, session, phase, slide, and revision. Identical retries are idempotent; stale commands, timers, answers, results, and slide events are rejected or ignored. A revision changes on every transition, so an old command remains stale even after an A → B → A round trip.
+- Navigation has a `live` mode and a read-only `review` mode. First visits follow the normal slide rules. Review restores the persisted visit count, collection status, correction visibility, results, transient slide state, and last slide event. It never reopens collection or repeats scoring. Previous follows deck order, not click history; a command targeting the current slide is a no-op.
+- Open scored questions keep their current guards. As an explicit product decision, Next closes an unanswered quiz without a timer when no automatic exit exists, applying the normal reveal and score attribution once before advancing. Previous and jumps never bypass an open quiz. Locked quizzes use the same closure effects for next, previous, and jumps.
 - Late answers are rejected. Answer uniqueness and replacement follow each slide type's declarative `answerPolicy`.
 - Reconnect uses `player:rejoin` with the PIN and rotating reconnect token; the player receives a full current `state` snapshot with the slide, score and submitted answer.
 

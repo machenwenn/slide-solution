@@ -14,6 +14,8 @@ export function EditorHeader({
   onBack,
   userLabel,
   onPresent,
+  onPresentFromCurrent,
+  currentPosition,
   presenting,
   presentDisabled,
   onUndo,
@@ -26,6 +28,8 @@ export function EditorHeader({
   onBack: () => void;
   userLabel: string;
   onPresent: () => void;
+  onPresentFromCurrent: () => void;
+  currentPosition: number;
   presenting: boolean;
   presentDisabled: boolean;
   onUndo: () => void;
@@ -126,6 +130,34 @@ export function EditorHeader({
       <span className="hidden max-w-40 truncate text-sm text-ink-muted md:inline" title={userLabel}>
         {userLabel}
       </span>
+      <details className="relative">
+        <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-control border border-line-strong px-3 text-sm font-semibold text-ink hover:bg-surface-muted">
+          {t("editor.present_options")}
+        </summary>
+        <div className="absolute right-0 z-50 mt-2 flex w-64 flex-col rounded-card border border-line-strong bg-surface p-2 shadow-raised">
+          <button
+            type="button"
+            className="rounded-control px-3 py-2 text-left text-sm text-ink hover:bg-surface-muted"
+            onClick={(event) => {
+              event.currentTarget.closest("details")?.removeAttribute("open");
+              onPresent();
+            }}
+          >
+            {t("editor.from_beginning")}
+          </button>
+          <button
+            type="button"
+            disabled={currentPosition < 1 || presentDisabled || presenting}
+            className="rounded-control px-3 py-2 text-left text-sm text-ink hover:bg-surface-muted disabled:opacity-40"
+            onClick={(event) => {
+              event.currentTarget.closest("details")?.removeAttribute("open");
+              onPresentFromCurrent();
+            }}
+          >
+            {t("editor.from_current", { position: currentPosition })}
+          </button>
+        </div>
+      </details>
       <Button
         type="button"
         onClick={onPresent}

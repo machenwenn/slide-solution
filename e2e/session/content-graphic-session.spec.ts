@@ -173,6 +173,7 @@ test("projector and player reconnect to the frozen graphic after replacement and
   expect(graphicImage(frozen.deck.slides[0]).assetId).toBe(originalAsset);
   expect(JSON.stringify(frozen)).not.toContain(PRIVATE_NOTE);
 
+  host.once("dialog", (dialog) => void dialog.accept());
   await host.getByRole("button", { name: "End now", exact: true }).click();
   await expect(host.getByRole("button", { name: "End now", exact: true })).toHaveCount(0);
   const publicRead = await projector.request.get(

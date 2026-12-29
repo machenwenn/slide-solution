@@ -497,6 +497,29 @@ docs.leaderboard.example: Die Top 3 nach der letzten Frage.
 docs.leaderboard.interactions: Keine — nur Anzeige.
 docs.leaderboard.rules: Zeigt die kumulierten, serverseitig berechneten Punkte.
 footer.documentation: Dokumentation
+editor.present_options: Präsentationsoptionen
+editor.from_beginning: Von vorn
+editor.from_current: "Ab dieser Folie · {position}"
+editor.launch_slide_missing: Die ausgewählte Folie ist nicht mehr vorhanden. Wählen Sie eine andere Folie aus.
+host.reason_stale_revision: Die Ansicht wurde geändert, bevor der Befehl ausgeführt wurde. Prüfen Sie die aktuelle Folie und wiederholen Sie den Vorgang.
+host.reason_invalid_transition: Die Navigation ist in der aktuellen Phase nicht zulässig.
+host.reason_read_only: Diese Folie ist schreibgeschützt. Kehren Sie zur Live-Navigation zurück, um sie zu ändern.
+host.reason_wrong_slide: Die Folie wurde geändert, bevor die Aktion ausgeführt wurde.
+host.reason_rejected: Der Befehl konnte nicht ausgeführt werden. Synchronisieren Sie die Ansicht und wiederholen Sie den Vorgang.
+host.previous: Zurück
+host.review_mode: Schreibgeschützte Wiedergabe
+host.reconnecting: Verbindung wird wiederhergestellt — Steuerelemente sind deaktiviert.
+host.return_editor: Zurück zum Editor
+host.confirm_end: Diese Sitzung für alle beenden?
+host.next_slide: Nächste Folie
+host.lobby_waiting: Starten Sie die Sitzung, um die ausgewählte Folie anzuzeigen.
+host.no_slide: Derzeit wird keine Folie angezeigt.
+host.notes_and_next: Notizen und nächste Folie
+host.playback_controls: Präsentationssteuerung
+host.slide_rail: Folien der Präsentation
+host.slide_item: "Folie {position}: {title}"
+host.invalid_slide_number: Geben Sie eine gültige Foliennummer ein.
+host.number_pending: "Foliennummer: {number} — Eingabetaste zum Springen"
 
 # Home greeting for signed-in users
 home.greeting: "Willkommen zurück!"

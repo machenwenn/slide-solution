@@ -46,6 +46,7 @@ test("host + player + projector full session flow", async ({ browser }) => {
   await expect(row.getByTestId("leaderboard-score")).toHaveText(/^[1-9]\d*$/);
 
   // --- Host: end; both sides show the ended state ---
+  host.once("dialog", (dialog) => void dialog.accept());
   await host.getByRole("button", { name: "End now", exact: true }).click();
   await expect(host.getByText("Session ended.")).toBeVisible();
   await expect(player.getByText("Thanks for playing!")).toBeVisible();

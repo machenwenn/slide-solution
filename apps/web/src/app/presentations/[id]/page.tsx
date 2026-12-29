@@ -30,11 +30,14 @@ export async function generateMetadata({
 // title, save status, Present) for this route only.
 export default async function DeckEditorPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ slideId?: string }>;
 }) {
   const { id } = await params;
+  const { slideId } = await searchParams;
   const user = await getSessionUser();
   const userLabel = user?.displayName?.trim() || user?.email || "";
-  return <DeckEditor id={id} userLabel={userLabel} />;
+  return <DeckEditor id={id} userLabel={userLabel} initialSlideId={slideId} />;
 }
