@@ -40,7 +40,7 @@ const SCAN_EXT = new Set([
   ".css", ".scss", ".html", ".json", ".md", ".sh", ".conf", ".service", ".mts",
 ]);
 
-const SELF = "scripts/audit-external-calls.mjs";
+const SELF = "scripts/ci/checks/audit-external-calls.mjs";
 const files = execSync("git ls-files", { encoding: "utf8" })
   .split("\n")
   .filter((f) => f && f !== SELF && !f.startsWith("pnpm-lock.yaml") && !f.includes("node_modules"))

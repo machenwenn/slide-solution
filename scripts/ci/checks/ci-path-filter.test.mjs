@@ -3,11 +3,11 @@ import { resolve } from "node:path";
 import test from "node:test";
 import { appPathEnabled, appPatterns, isAppPath } from "./ci-path-filter.mjs";
 
-const patterns = appPatterns(resolve(import.meta.dirname, "../.github/workflows/ci.yml"));
+const patterns = appPatterns(resolve(import.meta.dirname, "../../../.github/workflows/ci.yml"));
 
 test("documentation-only and workflow-only PRs stay outside the heavy app filter", () => {
   assert.equal(appPathEnabled(["README.md", "docs/architecture.md"], patterns), false);
-  assert.equal(appPathEnabled([".github/workflows/ci.yml", "scripts/player-bundle.mjs"], patterns), false);
+  assert.equal(appPathEnabled([".github/workflows/ci.yml", "scripts/ci/bundle/player-bundle.mjs"], patterns), false);
 });
 
 test("an application change followed by documentation remains included cumulatively", () => {

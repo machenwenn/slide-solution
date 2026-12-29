@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import test from "node:test";
 import YAML from "yaml";
 
-const workflow = YAML.parse(readFileSync(resolve(import.meta.dirname, "../.github/workflows/ci.yml"), "utf8"));
+const workflow = YAML.parse(readFileSync(resolve(import.meta.dirname, "../../../.github/workflows/ci.yml"), "utf8"));
 const stepNamed = (job, name) => job.steps.find((step) => step.name === name);
 
 test("E2E uses three isolated shards without fail-fast or worktrees", () => {

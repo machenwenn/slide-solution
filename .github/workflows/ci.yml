@@ -48,7 +48,7 @@ jobs:
           if [ -n "$BASE_SHA" ]; then
             git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA"
           fi
-          node scripts/check-semantic-naming.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$HEAD_REF" --base-ref "$BASE_REF"
+          node scripts/ci/checks/check-semantic-naming.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --branch "$HEAD_REF" --base-ref "$BASE_REF"
 
       - name: Check generated artifacts
         env:
@@ -56,9 +56,9 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           if [ -n "$BASE_SHA" ]; then
-            node scripts/check-generated-artifacts.mjs --base "$BASE_SHA" --head "$HEAD_SHA"
+            node scripts/ci/checks/check-generated-artifacts.mjs --base "$BASE_SHA" --head "$HEAD_SHA"
           else
-            echo "::warning::No base SHA is available for this manual run; the generated-artifact diff check was not run. Run node scripts/check-generated-artifacts.mjs --base origin/dev --head HEAD locally."
+            echo "::warning::No base SHA is available for this manual run; the generated-artifact diff check was not run. Run node scripts/ci/checks/check-generated-artifacts.mjs --base origin/dev --head HEAD locally."
           fi
 
   # Path-based job gating: the expensive jobs (e2e, load-test) boot the full
@@ -94,7 +94,7 @@ jobs:
 
       - name: Verify path filter against the cumulative PR diff
         if: github.event_name == 'pull_request'
-        run: node scripts/ci-path-filter.mjs --workflow .github/workflows/ci.yml --files /tmp/pr-files.txt --expect-app "${{ steps.filter.outputs.app }}"
+        run: node scripts/ci/checks/ci-path-filter.mjs --workflow .github/workflows/ci.yml --files /tmp/pr-files.txt --expect-app "${{ steps.filter.outputs.app }}"
 
   check:
     runs-on: ubuntu-latest
@@ -156,11 +156,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: node scripts/fetch-player-bundle-baseline.mjs --repo "${{ github.repository }}" --sha "$BASE_SHA" --output artifacts/player-bundle-baseline
+        run: node scripts/ci/bundle/fetch-player-bundle-baseline.mjs --repo "${{ github.repository }}" --sha "$BASE_SHA" --output artifacts/player-bundle-baseline
 
       - name: Measure player bundle on long-lived branches
         if: github.event_name != 'pull_request'
-        run: node scripts/player-bundle.mjs --route /play --sha "${{ github.sha }}" --output artifacts/player-bundle/report.json --summary artifacts/player-bundle/summary.md
+        run: node scripts/ci/bundle/player-bundle.mjs --route /play --sha "${{ github.sha }}" --output artifacts/player-bundle/report.json --summary artifacts/player-bundle/summary.md
 
       - name: Compare player bundle with the exact PR base
         if: github.event_name == 'pull_request'
@@ -169,7 +169,7 @@ jobs:
           if [ -f artifacts/player-bundle-baseline/baseline.json ]; then
             baseline_args=(--baseline artifacts/player-bundle-baseline/baseline.json)
           fi
-          node scripts/player-bundle.mjs --route /play --sha "${{ github.sha }}" --output artifacts/player-bundle/report.json --summary artifacts/player-bundle/summary.md "${baseline_args[@]}"
+          node scripts/ci/bundle/player-bundle.mjs --route /play --sha "${{ github.sha }}" --output artifacts/player-bundle/report.json --summary artifacts/player-bundle/summary.md "${baseline_args[@]}"
 
       - name: Publish player bundle summary
         run: cat artifacts/player-bundle/summary.md >> "$GITHUB_STEP_SUMMARY"
@@ -448,10 +448,10 @@ jobs:
       - name: Download every shard blob
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/download-e2e-blobs.mjs --repo "${{ github.repository }}" --run-id "${{ github.run_id }}" --shards 3 --output artifacts/blobs
+        run: node scripts/ci/e2e/download-e2e-blobs.mjs --repo "${{ github.repository }}" --run-id "${{ github.run_id }}" --shards 3 --output artifacts/blobs
 
       - name: Verify the full test ID union
-        run: node scripts/verify-e2e-shards.mjs --shards=3
+        run: node scripts/ci/e2e/verify-e2e-shards.mjs --shards=3
 
       - name: Merge shard reports with the locked Playwright version
         env:
@@ -468,7 +468,7 @@ jobs:
             echo 'Merged JSON report is missing.' >> "$GITHUB_STEP_SUMMARY"
             exit 1
           fi
-          node scripts/playwright-summary.mjs --input artifacts/merged/results.json --output artifacts/merged/summary.md
+          node scripts/ci/e2e/playwright-summary.mjs --input artifacts/merged/results.json --output artifacts/merged/summary.md
           cat artifacts/merged/summary.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload merged report and failure artifacts
@@ -493,8 +493,8 @@ jobs:
           fi
           test "$(find artifacts/blobs -maxdepth 1 -name 'playwright-blob-*.zip' | wc -l)" -eq 3
           test -f artifacts/merged/results.json
-          node scripts/verify-e2e-shards.mjs --shards=3 --merged=artifacts/merged/results.json
-          node scripts/playwright-summary.mjs \
+          node scripts/ci/e2e/verify-e2e-shards.mjs --shards=3 --merged=artifacts/merged/results.json
+          node scripts/ci/e2e/playwright-summary.mjs \
             --input artifacts/merged/results.json \
             --output artifacts/merged/summary.md \
             --fail-on-error
