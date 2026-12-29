@@ -23,7 +23,7 @@ apps/web/                        Next.js app (host console, player, projector, A
 packages/shared/                 Socket.IO event contracts, slides/<type>.ts declarative definitions, scoring
 packages/ui/                     shared React components (spinner wheel canvas, ...)
 prisma/schema.prisma             data model
-scripts/                         deploy, backup, load-test, smoke, external-call audit
+scripts/                         ci/{checks,e2e,bundle}, bench, load, media, i18n, smoke/{session,media}, ops
 ```
 
 ## 3. Data model (Prisma, simplified)

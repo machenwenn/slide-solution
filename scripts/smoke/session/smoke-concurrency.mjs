@@ -10,9 +10,9 @@
 // notes survive data conflicts (and inversely).
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
-import { contentDataFromGraphic, contentGraphic } from "../packages/shared/src/index.ts";
+import { contentDataFromGraphic, contentGraphic } from "../../../packages/shared/src/index.ts";
 
-const require = createRequire(new URL("../package.json", import.meta.url));
+const require = createRequire(new URL("../../../package.json", import.meta.url));
 const { PrismaClient } = require("@prisma/client");
 
 const BASE = process.env.SMOKE_URL ?? "http://localhost:3001";

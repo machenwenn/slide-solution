@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { inspectGraphicMediaConcordance } from "../apps/web/src/server/graphic-media.ts";
+import { inspectGraphicMediaConcordance } from "../../apps/web/src/server/graphic-media.ts";
 
 const prisma = new PrismaClient();
 

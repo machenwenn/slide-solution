@@ -5,8 +5,8 @@ import { PrismaClient } from "@prisma/client";
 import {
   contentDataFromGraphic,
   contentGraphic,
-} from "../packages/shared/src/index.ts";
-import { listMediaMetadataInventory } from "../apps/web/src/server/media/lifecycle.ts";
+} from "../../../packages/shared/src/index.ts";
+import { listMediaMetadataInventory } from "../../../apps/web/src/server/media/lifecycle.ts";
 
 const BASE = process.env.SMOKE_URL ?? "http://localhost:3001";
 const prisma = new PrismaClient();

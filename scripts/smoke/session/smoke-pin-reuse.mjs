@@ -4,9 +4,9 @@
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
 
-const require = createRequire(new URL("../apps/web/server.mts", import.meta.url));
+const require = createRequire(new URL("../../../apps/web/server.mts", import.meta.url));
 const { io } = require("socket.io-client");
-const { PrismaClient } = createRequire(new URL("../package.json", import.meta.url))("@prisma/client");
+const { PrismaClient } = createRequire(new URL("../../../package.json", import.meta.url))("@prisma/client");
 
 const BASE = process.env.SMOKE_URL ?? "http://localhost:3001";
 const prisma = new PrismaClient();

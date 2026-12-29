@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import test from "node:test";
 
-const root = resolve(import.meta.dirname, "..");
-const script = resolve(root, "scripts/smoke-media-derivative-restore.mjs");
+const root = resolve(import.meta.dirname, "../../..");
+const script = resolve(import.meta.dirname, "smoke-media-derivative-restore.mjs");
 
 function runScript(env) {
   return spawnSync(process.execPath, ["--import", "tsx", script], {

@@ -7,12 +7,12 @@ import {
   contentDataFromGraphic,
   contentGraphic,
   currentGraphicDocument,
-} from "../packages/shared/src/index.ts";
-import { authorizeMediaRead } from "../apps/web/src/server/media/access.ts";
-import { listOrphanedSessionMediaReferences } from "../apps/web/src/server/media/lifecycle.ts";
-import { PrismaMediaAccessStore } from "../apps/web/src/server/media/prisma-access-store.ts";
-import { MediaStorage } from "../apps/web/src/server/media/storage.ts";
-import { inspectGraphicMediaConcordance } from "../apps/web/src/server/graphic-media.ts";
+} from "../../../packages/shared/src/index.ts";
+import { authorizeMediaRead } from "../../../apps/web/src/server/media/access.ts";
+import { listOrphanedSessionMediaReferences } from "../../../apps/web/src/server/media/lifecycle.ts";
+import { PrismaMediaAccessStore } from "../../../apps/web/src/server/media/prisma-access-store.ts";
+import { MediaStorage } from "../../../apps/web/src/server/media/storage.ts";
+import { inspectGraphicMediaConcordance } from "../../../apps/web/src/server/graphic-media.ts";
 
 function check(condition, message) {
   if (!condition) throw new Error(message);
@@ -83,8 +83,8 @@ async function main() {
   const prisma = new PrismaClient({ log: [{ emit: "event", level: "query" }] });
   globalThis.prisma = prisma;
   const second = new PrismaClient();
-  const { decksRouter } = await import("../apps/web/src/server/routers/decks.ts");
-  const { sessionsRouter } = await import("../apps/web/src/server/routers/sessions.ts");
+  const { decksRouter } = await import("../../../apps/web/src/server/routers/decks.ts");
+  const { sessionsRouter } = await import("../../../apps/web/src/server/routers/sessions.ts");
   const storage = new MediaStorage(directory);
   const suffix = randomUUID();
   const sessionIds = [];

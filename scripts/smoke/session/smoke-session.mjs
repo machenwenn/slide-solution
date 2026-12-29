@@ -6,7 +6,7 @@
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
 
-const require = createRequire(new URL("../apps/web/package.json", import.meta.url));
+const require = createRequire(new URL("../../../apps/web/package.json", import.meta.url));
 const { io } = require("socket.io-client");
 
 const BASE = process.env.SMOKE_URL ?? "http://localhost:3001";

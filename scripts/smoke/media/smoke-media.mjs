@@ -4,16 +4,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createRequire } from "node:module";
 import { PrismaClient } from "@prisma/client";
-import { authorizeMediaRead } from "../apps/web/src/server/media/access.ts";
-import { getMediaConfig } from "../apps/web/src/server/media/config.ts";
-import { MediaImportService } from "../apps/web/src/server/media/import-service.ts";
-import { listOrphanedSessionMediaReferences, MediaServiceError } from "../apps/web/src/server/media/lifecycle.ts";
-import { PrismaMediaAccessStore } from "../apps/web/src/server/media/prisma-access-store.ts";
-import { PrismaMediaImportStore } from "../apps/web/src/server/media/prisma-import-store.ts";
-import { MediaStorage } from "../apps/web/src/server/media/storage.ts";
-import { prisma } from "../apps/web/src/server/db.ts";
+import { authorizeMediaRead } from "../../../apps/web/src/server/media/access.ts";
+import { getMediaConfig } from "../../../apps/web/src/server/media/config.ts";
+import { MediaImportService } from "../../../apps/web/src/server/media/import-service.ts";
+import { listOrphanedSessionMediaReferences, MediaServiceError } from "../../../apps/web/src/server/media/lifecycle.ts";
+import { PrismaMediaAccessStore } from "../../../apps/web/src/server/media/prisma-access-store.ts";
+import { PrismaMediaImportStore } from "../../../apps/web/src/server/media/prisma-import-store.ts";
+import { MediaStorage } from "../../../apps/web/src/server/media/storage.ts";
+import { prisma } from "../../../apps/web/src/server/db.ts";
 
-const require = createRequire(new URL("../apps/web/package.json", import.meta.url));
+const require = createRequire(new URL("../../../apps/web/package.json", import.meta.url));
 const sharp = require("sharp");
 
 function check(condition, message) {

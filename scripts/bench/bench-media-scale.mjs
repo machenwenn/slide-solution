@@ -3,7 +3,7 @@ import { readFile, rm, writeFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
-import { contentDataFromGraphic, contentGraphic } from "../packages/shared/src/index.ts";
+import { contentDataFromGraphic, contentGraphic } from "../../packages/shared/src/index.ts";
 
 const base = process.env.BASE_URL;
 const databaseUrl = process.env.DATABASE_URL;

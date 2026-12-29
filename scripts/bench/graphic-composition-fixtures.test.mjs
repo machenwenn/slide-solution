@@ -9,7 +9,7 @@ test("graphic composition fixtures and statistics pass with the shared TypeScrip
   delete env.NODE_TEST_CONTEXT;
   delete env.NODE_TEST_WORKER_ID;
   const result = spawnSync(process.execPath, ["--import", "tsx", "--test", check], {
-    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    cwd: fileURLToPath(new URL("../..", import.meta.url)),
     encoding: "utf8",
     env,
   });

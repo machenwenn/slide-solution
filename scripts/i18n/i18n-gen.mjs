@@ -14,7 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const LOCALES_DIR = path.join(ROOT, "packages/shared/src/i18n/locales");
 const OUT_FILE = path.join(ROOT, "packages/shared/src/i18n/generated.ts");
 

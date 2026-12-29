@@ -1,7 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute } from "node:path";
-import { DecodeLimiter, processImage } from "../apps/web/src/server/media/image-pipeline.ts";
-import { animatedGif } from "../apps/web/src/server/media/testing/gif-fixtures.ts";
+import { DecodeLimiter, processImage } from "../../apps/web/src/server/media/image-pipeline.ts";
+import { animatedGif } from "../../apps/web/src/server/media/testing/gif-fixtures.ts";
 
 const output = process.env.BENCH_OUTPUT;
 const repetitions = Number(process.env.BENCH_REPETITIONS ?? 12);

@@ -269,28 +269,28 @@ jobs:
       # Order matters: smoke-session deliberately exhausts the per-IP auth rate
       # limit (10/min) at its end, so the other smokes must run BEFORE it.
       - name: Roster smoke test (connected-only display, historical metadata, multi-window, CSV persistence)
-        run: SMOKE_URL=http://localhost:3001 node scripts/smoke-roster.mjs
+        run: SMOKE_URL=http://localhost:3001 node scripts/smoke/session/smoke-roster.mjs
 
       - name: PIN reuse smoke test
-        run: SMOKE_URL=http://localhost:3001 node scripts/smoke-pin-reuse.mjs
+        run: SMOKE_URL=http://localhost:3001 node scripts/smoke/session/smoke-pin-reuse.mjs
 
       - name: Speaker notes smoke test (privacy, frozen copy, public-flow exclusion)
-        run: SMOKE_URL=http://localhost:3001 node scripts/smoke-notes.mjs
+        run: SMOKE_URL=http://localhost:3001 node scripts/smoke/session/smoke-notes.mjs
 
       - name: Concurrency smoke test (same-version writes, structure token, note privacy)
-        run: SMOKE_URL=http://localhost:3001 node --import tsx scripts/smoke-concurrency.mjs
+        run: SMOKE_URL=http://localhost:3001 node --import tsx scripts/smoke/session/smoke-concurrency.mjs
 
       - name: Media lifecycle smoke test (files, formats, rights, historical sessions)
-        run: node --import tsx scripts/smoke-media.mjs
+        run: node --import tsx scripts/smoke/media/smoke-media.mjs
 
       - name: Graphic content smoke test (creation, idempotency, conversion, launch guards)
-        run: SMOKE_URL=http://localhost:3001 node --import tsx scripts/smoke-graphic-content.mjs
+        run: SMOKE_URL=http://localhost:3001 node --import tsx scripts/smoke/media/smoke-graphic-content.mjs
 
       - name: Graphic V2 multi-media smoke test (relations, history, frozen authorization)
-        run: node --import tsx scripts/smoke-graphic-v2-media.mjs
+        run: node --import tsx scripts/smoke/media/smoke-graphic-v2-media.mjs
 
       - name: Realtime smoke test (full session flow over Socket.IO)
-        run: SMOKE_URL=http://localhost:3001 SMOKE_GRACE_MS=15000 node scripts/smoke-session.mjs
+        run: SMOKE_URL=http://localhost:3001 SMOKE_GRACE_MS=15000 node scripts/smoke/session/smoke-session.mjs
 
   # Playwright E2E: three clean runners with independent Postgres databases,
   # Redis logical DBs, media directories, seeds, installs and production builds.
@@ -576,12 +576,18 @@ jobs:
           exit 1
 
       - name: Load test (200 players, single session)
-        run: SMOKE_URL=http://localhost:3001 PLAYERS=200 node scripts/load-test.mjs
+        run: SMOKE_URL=http://localhost:3001 PLAYERS=200 node scripts/load/load-test.mjs
 
       # Multi-session load + isolation: 5 concurrent sessions x 40 players,
       # verifies no event/answer/leaderboard leakage across rooms.
       - name: Load test (5 sessions x 40 players, isolation checks)
-        run: SMOKE_URL=http://localhost:3001 node scripts/load-test-multisession.mjs
+        run: SMOKE_URL=http://localhost:3001 node scripts/load/load-test-multisession.mjs
+
+      # Shared-NAT media read: N players behind the same client IP load
+      # graphic media, verifying the per-IP rate limit is not exhausted
+      # by nominal load and out-of-context requests are still refused.
+      - name: Load test (shared-NAT media reads)
+        run: SMOKE_URL=http://localhost:3001 PLAYERS=20 node scripts/load/load-test-media-shared-nat.mjs
 
   deploy:
     needs: [naming, changes, check, integration, e2e, e2e_merge, load-test]

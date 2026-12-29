@@ -7,11 +7,11 @@ import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { chromium, expect } from "@playwright/test";
-import React from "../apps/web/node_modules/react/index.js";
-import { renderToStaticMarkup } from "../apps/web/node_modules/react-dom/server.node.js";
-import { ContentGraphicRenderer } from "../apps/web/src/components/content-graphic/render/ContentGraphicRenderer.tsx";
-import { animatedGif, solidFrame } from "../apps/web/src/server/media/testing/gif-fixtures.ts";
-import { contentDataFromGraphic, contentGraphic } from "../packages/shared/src/index.ts";
+import React from "../../apps/web/node_modules/react/index.js";
+import { renderToStaticMarkup } from "../../apps/web/node_modules/react-dom/server.node.js";
+import { ContentGraphicRenderer } from "../../apps/web/src/components/content-graphic/render/ContentGraphicRenderer.tsx";
+import { animatedGif, solidFrame } from "../../apps/web/src/server/media/testing/gif-fixtures.ts";
+import { contentDataFromGraphic, contentGraphic } from "../../packages/shared/src/index.ts";
 import {
   COMPOSITION_SCENARIOS,
   STRESS_SIZES,
@@ -24,7 +24,7 @@ import {
 import { MediaReadBudget } from "./graphic-composition-media-budget.mjs";
 import { buildProtocol, buildEnvironment } from "./bench-protocol.mjs";
 
-const require = createRequire(new URL("../apps/web/package.json", import.meta.url));
+const require = createRequire(new URL("../../apps/web/package.json", import.meta.url));
 const sharp = require("sharp");
 const BASE = process.env.BASE_URL;
 const LABEL = process.env.BENCH_LABEL ?? "current";

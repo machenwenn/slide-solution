@@ -5,10 +5,10 @@ import { mkdir, mkdtemp, realpath, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve, sep } from "node:path";
 import { PrismaClient } from "@prisma/client";
-import { DecodeLimiter, processImage } from "../apps/web/src/server/media/image-pipeline.ts";
-import { MediaDerivativeService } from "../apps/web/src/server/media/derivative-service.ts";
-import { animatedGif } from "../apps/web/src/server/media/testing/gif-fixtures.ts";
-import { MediaStorage } from "../apps/web/src/server/media/storage.ts";
+import { DecodeLimiter, processImage } from "../../../apps/web/src/server/media/image-pipeline.ts";
+import { MediaDerivativeService } from "../../../apps/web/src/server/media/derivative-service.ts";
+import { animatedGif } from "../../../apps/web/src/server/media/testing/gif-fixtures.ts";
+import { MediaStorage } from "../../../apps/web/src/server/media/storage.ts";
 
 if (process.env.MEDIA_DERIVATIVE_RESTORE_DISPOSABLE !== "true") {
   throw new Error("Media derivative restore smoke requires an explicitly disposable environment");

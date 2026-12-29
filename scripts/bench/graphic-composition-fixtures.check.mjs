@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { contentGraphic, INPUT_TRANSPORT_MAX_BYTES } from "../packages/shared/src/index.ts";
+import { contentGraphic, INPUT_TRANSPORT_MAX_BYTES } from "../../packages/shared/src/index.ts";
 import {
   COMPOSITION_SCENARIOS,
   STRESS_SIZES,

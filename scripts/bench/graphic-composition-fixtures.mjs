@@ -2,7 +2,7 @@ import {
   contentDataFromGraphic,
   contentGraphic,
   INPUT_TRANSPORT_MAX_BYTES,
-} from "../packages/shared/src/index.ts";
+} from "../../packages/shared/src/index.ts";
 
 export const COMPOSITION_SCENARIOS = ["simple", "intermediate", "limit", "dense", "overlap", "media"];
 export const STRESS_SIZES = [64, 128, 256];

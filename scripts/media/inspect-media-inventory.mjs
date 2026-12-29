@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { listMediaMetadataInventory } from "../apps/web/src/server/media/lifecycle.ts";
+import { listMediaMetadataInventory } from "../../apps/web/src/server/media/lifecycle.ts";
 
 const prisma = new PrismaClient();
 
