@@ -12,8 +12,7 @@ export function usePresentationLaunch({
   slides,
   structureVersionRef,
   mobileView,
-  setMobileView,
-  lastWorkViewRef,
+  exitSlidesView,
   pendingOperationsRef,
   waitForOperations,
   waitForCompositionEnd,
@@ -28,8 +27,7 @@ export function usePresentationLaunch({
   slides: DeckSlide[];
   structureVersionRef: RefObject<number>;
   mobileView: MobileView;
-  setMobileView: (view: MobileView) => void;
-  lastWorkViewRef: RefObject<Exclude<MobileView, "slides">>;
+  exitSlidesView: () => void;
   pendingOperationsRef: RefObject<Set<Promise<unknown>>>;
   waitForOperations: () => Promise<void>;
   waitForCompositionEnd: () => Promise<void>;
@@ -60,7 +58,7 @@ export function usePresentationLaunch({
       if (!result.ok) {
         if (result.firstProblemSlideId) {
           setSelectedId(result.firstProblemSlideId);
-          if (mobileView === "slides") setMobileView(lastWorkViewRef.current);
+          if (mobileView === "slides") exitSlidesView();
           focusSlideRow(result.firstProblemSlideId);
         } else {
           document.getElementById("deck-title-input")?.focus();

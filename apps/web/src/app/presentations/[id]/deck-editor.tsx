@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { APP_NAME, slideTypeName, t } from "@slide-solution/shared";
 import { GraphicEditorContext } from "@/lib/graphic-editor-context";
 import { SlideTypeIcon } from "@/components/slides/icons";
@@ -20,11 +20,12 @@ import { useGraphicSelection } from "@/components/editor/useGraphicSelection";
 import { useEditorOperations } from "@/components/editor/useEditorOperations";
 import { useEditorHistoryBindings } from "@/components/editor/useEditorHistoryBindings";
 import { usePresentationLaunch } from "@/components/editor/usePresentationLaunch";
-import type { DeckSlide, MobileView } from "@/components/editor/editor-types";
+import { useMobileViewCoordination } from "@/components/editor/useMobileViewCoordination";
+import { useConflictResolution } from "@/components/editor/useConflictResolution";
+import type { DeckSlide } from "@/components/editor/editor-types";
 import type { MediaPickerCapabilities } from "@/components/media-picker/types";
 import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-draft-context";
 import { EffectiveSlideMerge } from "@/lib/effective-slides";
-import { TITLE_KEY } from "@/lib/deck-draft-store";
 import { trpc } from "@/lib/trpc";
 import { Button, useLocale } from "@slide-solution/ui";
 
@@ -91,7 +92,6 @@ function DeckEditorInner({
   };
 }) {
   useLocale();
-  const utils = trpc.useUtils();
   const { store, snapshot, history } = useDeckDraft();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -99,8 +99,14 @@ function DeckEditorInner({
   const [showExitDialog, setShowExitDialog] = useState(false);
   // Responsive workspace: one active view below 900px, slides
   // drawer between 900 and 1199px, three columns from 1200px up.
-  const [mobileView, setMobileView] = useState<MobileView>("preview");
-  const lastWorkViewRef = useRef<Exclude<MobileView, "slides">>("preview");
+  const {
+    mobileView,
+    mobileViews,
+    selectView,
+    openGraphicProperties,
+    exitSlidesView,
+    getLastWorkView,
+  } = useMobileViewCoordination();
   const [slidesDrawerOpen, setSlidesDrawerOpen] = useState(false);
   const drawerTriggerRef = useRef<HTMLButtonElement>(null);
   const drawerRef = useRef<HTMLDivElement>(null);
@@ -120,12 +126,6 @@ function DeckEditorInner({
   const [presenting, setPresenting] = useState(false);
   // Set when a drag ends: the click that follows a pointer drop must not
   // select the row (distinguishing click from drag).
-  const mobileViews: readonly { id: MobileView; label: string }[] = [
-    { id: "slides", label: t("editor.view_slides") },
-    { id: "preview", label: t("editor.view_preview") },
-    { id: "edit", label: t("editor.view_edit") },
-    { id: "notes", label: t("editor.view_notes") },
-  ];
   const hasProblem = (slideId: string) => {
     const status = snapshot.slides[slideId]?.status;
     return status === "error" || status === "conflict" || status === "invalid";
@@ -202,17 +202,13 @@ function DeckEditorInner({
     onSlideAdded: () => {
       setGridOpen(false);
       setSlidesDrawerOpen(false);
-      setMobileView((current) => (current === "slides" ? lastWorkViewRef.current : current));
+      exitSlidesView();
     },
   });
 
   const selected = (selectedId ? slidesById.get(selectedId) : undefined) ?? slides[0] ?? null;
   const selectedSlideId = selected?.id ?? null;
   const stageSelected = selected;
-  const openGraphicProperties = useCallback(() => {
-    setMobileView("edit");
-    lastWorkViewRef.current = "edit";
-  }, []);
   const selectedGraphicElementIds = stageSelected?.data.type === "content" && stageSelected.data.graphic &&
     "elementOrder" in stageSelected.data.graphic && Array.isArray(stageSelected.data.graphic.elementOrder)
     ? stageSelected.data.graphic.elementOrder.flatMap((id) => typeof id === "string" ? [id] : [])
@@ -244,7 +240,7 @@ function DeckEditorInner({
     // new history entry.
     history.closeGroup();
     setSelectedId(slideId);
-    if (mobileView === "slides") setMobileView(lastWorkViewRef.current);
+    if (mobileView === "slides") exitSlidesView();
     setSlidesDrawerOpen(false);
   };
 
@@ -275,7 +271,7 @@ function DeckEditorInner({
   const closeGrid = () => {
     setGridOpen(false);
     if (!isWide && isMedium) setSlidesDrawerOpen(true);
-    else if (!isMedium) setMobileView("slides");
+    else if (!isMedium) selectView("slides");
     setTimeout(() => gridToggleRef.current?.focus(), 0);
   };
 
@@ -295,7 +291,7 @@ function DeckEditorInner({
     } else if (medium) {
       setTimeout(() => drawerTriggerRef.current?.focus(), 0);
     } else {
-      const view = lastWorkViewRef.current;
+      const view = getLastWorkView();
       setTimeout(() => {
         document.querySelector<HTMLElement>(`[data-mobile-view="${view}"]`)?.focus();
       }, 0);
@@ -307,8 +303,7 @@ function DeckEditorInner({
     slides,
     structureVersionRef,
     mobileView,
-    setMobileView,
-    lastWorkViewRef,
+    exitSlidesView,
     pendingOperationsRef: pendingStructuralRef,
     waitForOperations: waitForStructuralOps,
     waitForCompositionEnd,
@@ -408,41 +403,22 @@ function DeckEditorInner({
     drawerTriggerRef.current?.focus();
   }, [slidesDrawerOpen, gridOpen]);
 
-  // First slide with a save problem, for the contextual banner.
-  const problemId =
-    snapshot.order.find((sid) => {
-      const status = snapshot.slides[sid]?.status;
-      return status === "error" || status === "conflict";
-    }) ?? null;
-  const problem = problemId ? snapshot.slides[problemId] : null;
-
-  const reloadConflictedSlide = async (slideId: string) => {
-    const fresh = await utils.decks.get.fetch({ id });
-    store.syncFromServer({
-      title: fresh.title,
-      titleVersion: fresh.version,
-      slides: toSlideDraftInputs(fresh.slides),
-      forceSlideIds: [slideId],
-    });
-    // The explicit server-version replacement invalidates the incompatible
-    // history entries for this entity and informs the user.
-    history.invalidateEntity(slideId);
-    setHistoryNotice(t("editor.history_invalidated"));
-  };
-
-  // Explicit title reload (conflict resolution): discards the local title
-  // draft only; slide drafts are preserved by the store.
-  const reloadConflictedTitle = async () => {
-    const fresh = await utils.decks.get.fetch({ id });
-    store.syncFromServer({
-      title: fresh.title,
-      titleVersion: fresh.version,
-      slides: toSlideDraftInputs(fresh.slides),
-      forceSlideIds: [TITLE_KEY],
-    });
-    history.invalidateEntity(TITLE_KEY);
-    setHistoryNotice(t("editor.history_invalidated"));
-  };
+  // Conflict detection and resolution (extracted hook).
+  const {
+    problemId,
+    problem,
+    titleConflict,
+    titleError,
+    reloadConflictedSlide,
+    reloadConflictedTitle,
+    retrySlide,
+    retryTitle,
+  } = useConflictResolution({
+    deckId: id,
+    snapshot,
+    history,
+    setHistoryNotice,
+  });
 
   // While the grid owns input, the fixed graphic gesture portal is
   // suspended: no hit target stays live behind the layer.
@@ -495,7 +471,7 @@ function DeckEditorInner({
           ) : (
             <button
               type="button"
-              onClick={() => store.retrySlide(problemId)}
+              onClick={() => retrySlide(problemId)}
               className="shrink-0 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
             >
               {t("editor.retry")}
@@ -503,10 +479,10 @@ function DeckEditorInner({
           )}
         </div>
       )}
-      {!problem && (snapshot.titleConflict || snapshot.titleError) && (
+      {!problem && (titleConflict || titleError) && (
         <div role="alert" className="flex items-center gap-3 border-b border-line bg-surface px-4 py-2 text-sm text-danger">
           <span className="min-w-0 flex-1 truncate">
-            {snapshot.titleConflict ? t("editor.save_status_conflict") : snapshot.titleError}
+            {titleConflict ? t("editor.save_status_conflict") : titleError}
           </span>
           {snapshot.titleConflict ? (
             <button
@@ -519,7 +495,7 @@ function DeckEditorInner({
           ) : (
             <button
               type="button"
-              onClick={() => store.retryTitle()}
+              onClick={() => retryTitle()}
               className="shrink-0 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
             >
               {t("editor.retry")}
@@ -559,10 +535,7 @@ function DeckEditorInner({
             data-mobile-view={view.id}
             aria-pressed={mobileView === view.id}
             disabled={view.id !== "slides" && !selected}
-            onClick={() => {
-              setMobileView(view.id);
-              if (view.id !== "slides") lastWorkViewRef.current = view.id;
-            }}
+            onClick={() => selectView(view.id)}
             className={`min-h-11 shrink-0 rounded-control px-3 py-2 text-sm font-medium transition-colors duration-fast ${
               mobileView === view.id
                 ? "bg-primary-soft text-primary"
