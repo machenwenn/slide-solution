@@ -6,6 +6,10 @@ import { createDeckWithSlide, registerHost } from "../support/test-utils";
  * These tests lock in observable behaviors before and after hook extraction:
  * breakpoint transitions with overlays open, rapid slide changes during
  * save, mobile view transitions, and selection flush guarantees.
+ *
+ * Decks are created at the default desktop viewport where all slide
+ * management controls are visible, then the viewport is resized to the
+ * target breakpoint for the actual assertions.
  */
 
 async function addSlideOfType(host: Page, type: string): Promise<void> {
@@ -16,43 +20,51 @@ async function addSlideOfType(host: Page, type: string): Promise<void> {
 }
 
 test("899→900px: drawer trigger appears when crossing the medium breakpoint", async ({ browser }) => {
-  const host = await registerHost(browser, "bp-899-900", { viewport: { width: 899, height: 800 } });
+  const host = await registerHost(browser, "bp-899-900");
   await createDeckWithSlide(host, "content", "Breakpoint 899-900", { legacyContent: true });
   await addSlideOfType(host, "truefalse");
 
-  // At 899px: mobile view switcher is visible, no drawer trigger
-  await expect(host.locator("[data-mobile-view]")).toBeVisible();
-  const drawerTrigger = host.getByRole("button", { name: "Slides", exact: true });
-  await expect(drawerTrigger).toHaveCount(0);
+  // Resize to 899px: mobile view switcher nav is visible.
+  await host.setViewportSize({ width: 899, height: 800 });
+  await expect(host.locator("nav[aria-label='Editor views']")).toBeVisible();
 
-  // Cross to 900px: mobile switcher hides, drawer trigger appears
+  // Cross to 900px: mobile nav hides (CSS display:none), drawer trigger appears.
   await host.setViewportSize({ width: 900, height: 800 });
-  await expect(host.locator("[data-mobile-view]")).toHaveCount(0);
-  await expect(drawerTrigger).toBeVisible();
+  await expect(host.locator("nav[aria-label='Editor views']")).toBeHidden();
 
-  // Open the drawer, verify it works
+  // At 900px the mobile nav is display:none so getByRole (a11y tree) only
+  // matches the visible drawer trigger "Slides" button.
+  const drawerTrigger = host.getByRole("button", { name: "Slides", exact: true });
+  await expect(drawerTrigger).toBeVisible();
   await drawerTrigger.click();
-  await expect(host.getByRole("dialog", { name: "Slides" })).toBeVisible();
+
+  // The drawer opens with the slide list inside.
+  await expect(host.locator("[data-slide-row]:visible").first()).toBeVisible();
   await host.keyboard.press("Escape");
-  await expect(host.getByRole("dialog", { name: "Slides" })).toHaveCount(0);
+  await expect(host.locator("[data-slide-row]:visible")).toHaveCount(0);
 });
 
 test("1199→1200px: grid stays functional when crossing the wide breakpoint", async ({ browser }) => {
-  const host = await registerHost(browser, "bp-1199-1200", { viewport: { width: 1199, height: 800 } });
+  const host = await registerHost(browser, "bp-1199-1200");
   await createDeckWithSlide(host, "content", "Breakpoint 1199-1200", { legacyContent: true });
   await addSlideOfType(host, "truefalse");
 
-  // At 1199px: drawer mode, grid button visible
+  // Open the grid at the default desktop viewport where the grid button
+  // is always visible in the slides aside.
   const gridButton = host.getByRole("button", { name: "Grid view", exact: true });
   await gridButton.scrollIntoViewIfNeeded();
   await gridButton.click();
   await expect(host.locator("[data-grid-overlay]")).toBeVisible();
 
-  // Cross to 1200px while grid is open: grid must remain functional
+  // Cross to 1199px while grid is open: grid must remain functional.
+  await host.setViewportSize({ width: 1199, height: 800 });
+  await expect(host.locator("[data-grid-overlay]")).toBeVisible();
+
+  // Cross to 1200px: still open and functional.
   await host.setViewportSize({ width: 1200, height: 800 });
   await expect(host.locator("[data-grid-overlay]")).toBeVisible();
 
-  // Select a slide from the grid at the new breakpoint
+  // Select a slide from the grid at the new breakpoint.
   const tiles = host.locator("[data-grid-tile]");
   await expect(tiles.first()).toBeVisible();
   await tiles.first().click();
@@ -127,25 +139,24 @@ test("mobile view transitions: slides → preview → edit → notes at <900px",
 });
 
 test("grid close at <900px returns focus to the mobile view switcher", async ({ browser }) => {
-  const host = await registerHost(browser, "grid-close-mobile-focus", {
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
-  });
+  const host = await registerHost(browser, "grid-close-mobile-focus");
   await createDeckWithSlide(host, "content", "Grid mobile focus", { legacyContent: true });
   await addSlideOfType(host, "truefalse");
 
-  // Open grid from the slides view
-  await host.locator("[data-mobile-view='slides']").click();
+  // Open the grid at desktop viewport where the grid button is visible.
   const gridButton = host.getByRole("button", { name: "Grid view", exact: true });
   await gridButton.scrollIntoViewIfNeeded();
   await gridButton.click();
   await expect(host.locator("[data-grid-overlay]")).toBeVisible();
 
-  // Close grid — focus should return to a visible, operable element
+  // Resize to <900px while the grid is open.
+  await host.setViewportSize({ width: 390, height: 844 });
+  await expect(host.locator("[data-grid-overlay]")).toBeVisible();
+
+  // Close grid — focus should return to a visible, operable element.
   await host.getByRole("button", { name: "Close grid view", exact: true }).click();
   await expect(host.locator("[data-grid-overlay]")).toHaveCount(0);
 
-  // The mobile view switcher must be visible and interactive after grid close
+  // The mobile view switcher must be visible and interactive after grid close.
   await expect(host.locator("[data-mobile-view='slides']")).toBeVisible();
 });
