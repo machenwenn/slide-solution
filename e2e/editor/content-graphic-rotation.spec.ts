@@ -11,7 +11,7 @@ import {
   currentGraphicDocument,
   parseSlideData,
 } from "../../packages/shared/src/index.ts";
-import { registerHost, startSession, waitForSlideSaved } from "../support/test-utils";
+import { planPoint, registerHost, startSession, waitForSlideSaved } from "../support/test-utils";
 
 interface ElementSpec {
   readonly rect: contentGraphic.GraphicRect;
@@ -131,17 +131,6 @@ async function importSelectedImage(host: Page, path: string): Promise<{ assetId:
   await saved;
   await expect(host.locator("[data-media-picker]")).toHaveCount(0);
   return descriptor;
-}
-
-async function planPoint(host: Page, x: number, y: number) {
-  const plan = await host.locator("[data-graphic-viewport='true']:visible").first().boundingBox();
-  if (!plan) throw new Error("Graphic plan missing");
-  return {
-    x: plan.x + x * plan.width / 1600,
-    y: plan.y + y * plan.height / 900,
-    scaleX: plan.width / 1600,
-    scaleY: plan.height / 900,
-  };
 }
 
 async function rotationGeometry(host: Page, id: string, rect: contentGraphic.GraphicRect) {

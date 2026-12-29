@@ -30,3 +30,17 @@ export function waitForSlideSaved(host: Page, slideId?: string): Promise<unknown
     }
   });
 }
+
+/** Maps graphic plan coordinates (1600×900 space) to browser screen
+ *  coordinates using the rendered viewport bounding box. Returns the
+ *  screen point plus the X/Y scale factors for converting deltas. */
+export async function planPoint(host: Page, x: number, y: number) {
+  const plan = await host.locator("[data-graphic-viewport='true']:visible").first().boundingBox();
+  if (!plan) throw new Error("Graphic plan missing");
+  return {
+    x: plan.x + (x * plan.width) / 1600,
+    y: plan.y + (y * plan.height) / 900,
+    scaleX: plan.width / 1600,
+    scaleY: plan.height / 900,
+  };
+}
