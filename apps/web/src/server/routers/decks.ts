@@ -1,35 +1,15 @@
-import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import {
     assetIdSchema,
-    effectiveSlideTimer,
-    hasSlideTimer,
-    normalizeSpeakerNote,
     opaqueIdSchema,
     operationKeySchema,
     PRESENTATION_SLIDES_MAX,
     SLIDE_TYPES,
-    isQuizCategory,
     slideDataSchema,
     slideTimerSchema,
     speakerNoteSchema,
 } from "@slide-solution/shared";
 import { CONTENT_COMPOSITION_LAYOUTS } from "@slide-solution/shared/authoring";
-import { prisma } from "../db";
-import {
-    insertSlideGroupOrder,
-    insertSlideOrder,
-    moveSlideOrder,
-    removeSlideOrder,
-} from "../deck-order";
-import { persistSlideOrder } from "../deck-order-persistence";
-import {
-    assertGraphicDataWritable,
-    assertGraphicTransitionWritable,
-} from "../graphic-writes";
-import {
-    syncSlideMediaReferences,
-} from "../graphic-media";
 import { protectedProcedure, router } from "../trpc";
 import {
     createDeck,
@@ -39,23 +19,23 @@ import {
     renameDeck,
 } from "../services/decks/deck-crud";
 import {
-    assertMediaConcordance,
-    assertMediaRights,
-    assertMediaRightsForSlides,
-    claimStructureVersion,
-    conflictOnStaleWrite,
-    defaultSlideData,
+    addSlide,
+    restoreSlide,
+    updateSlide,
+    updateSpeakerNote,
+} from "../services/decks/slide-content";
+import {
+    deleteSlide,
+    deleteSlides,
+    moveSlide,
+    restoreSlides,
+} from "../services/decks/slide-structure";
+import {
     idSchema,
-    ownedDeck,
     positionSchema,
     titleSchema,
     versionSchema,
 } from "../services/decks/shared";
-import {
-    claimOperationKey,
-    recordOperationResult,
-    replayedSlides,
-} from "../services/decks/operation-registry";
 
 export const decksRouter = router({
   // Ownership is checked in the delete statement. Session snapshots survive.
@@ -93,114 +73,18 @@ export const decksRouter = router({
         contentLayout: z.enum(CONTENT_COMPOSITION_LAYOUTS).optional(),
         imageId: assetIdSchema.nullish(),
         structureVersion: versionSchema,
-        // Idempotency key: reused when the same send is
-        // retried after a lost response.
         operationKey: operationKeySchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const suppliedData = input.data;
-      if (input.type !== "content" && (
-        suppliedData !== undefined || input.imageId != null || input.contentLayout !== undefined
-      )) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Initial data, layouts and images are content-only" });
-      }
-      if (suppliedData !== undefined && input.contentLayout !== undefined) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Initial data and content layout are mutually exclusive" });
-      }
-      if (suppliedData !== undefined && suppliedData.type !== input.type) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
-      }
-      const deck = await ownedDeck(ctx.user.id, input.id);
-      return prisma.$transaction(async (tx) => {
-        const claim = await claimOperationKey(tx, {
-          key: input.operationKey,
-          deckId: deck.id,
-          ownerId: ctx.user.id,
-          kind: "add",
-          payload: {
-            type: input.type,
-            data: input.data,
-            contentLayout: input.contentLayout,
-            imageId: input.imageId,
-          },
-        });
-        if (claim.replayed && "slideIds" in claim.replayed) {
-          // Identical retry of an already-committed add: return the original
-          // COMPLETE result (re-read rows; the registry never stores note
-          // contents).
-          const rows = await replayedSlides(tx, deck.id, claim.replayed.slideIds);
-          const first = rows[0];
-          if (!first) throw new TRPCError({ code: "CONFLICT", message: "Replayed add is gone" });
-          return {
-            ...first,
-            createdSlideIds: claim.replayed.slideIds,
-            createdSlides: rows,
-            structureVersion: claim.replayed.structureVersion,
-          };
-        }
-        const initialData = suppliedData ?? defaultSlideData(input.type, {
-          contentLayout: input.contentLayout,
-        });
-        if (initialData.type !== input.type) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
-        }
-        assertGraphicDataWritable(initialData);
-        assertMediaConcordance(initialData, input.imageId ?? null);
-        // Token verified and incremented in the same transaction as the
-        // creation: two tabs cannot interleave adds silently.
-        const newVersion = await claimStructureVersion(
-          tx,
-          deck.id,
-          ctx.user.id,
-          input.structureVersion,
-        );
-        const count = await tx.slide.count({ where: { deckId: deck.id } });
-        const timerSeconds = effectiveSlideTimer(input.type, null);
-        await assertMediaRights(tx, ctx.user.id, initialData, input.imageId ?? null);
-        const slide = await tx.slide.create({
-          data: {
-            deckId: deck.id,
-            position: count,
-            type: input.type,
-            data: initialData,
-            imageId: input.imageId ?? null,
-            timerSeconds,
-          },
-        });
-        await syncSlideMediaReferences(tx, slide.id, initialData);
-        // Every quiz-category slide (scored question type) automatically gets a
-        // leaderboard slide right after it in the panel (the user can freely
-        // delete it or add more).
-        const createdIds = [slide.id];
-        const createdSlides = [slide];
-        if (isQuizCategory(input.type)) {
-          const leaderboard = await tx.slide.create({
-            data: {
-              deckId: deck.id,
-              position: count + 1,
-              type: "leaderboard",
-              data: defaultSlideData("leaderboard"),
-              timerSeconds: null,
-            },
-          });
-          createdIds.push(leaderboard.id);
-          createdSlides.push(leaderboard);
-        }
-        await recordOperationResult(tx, input.operationKey, {
-          slideIds: createdIds,
-          structureVersion: newVersion,
-        });
-        // The COMPLETE creation result: the main slide keeps
-        // its top-level fields (existing callers keep working), plus every
-        // really created id, their order and content, and the confirmed
-        // structure version — one user action, one business transaction.
-        return {
-          ...slide,
-          createdSlideIds: createdIds,
-          createdSlides,
-          structureVersion: newVersion,
-        };
+      return addSlide(ctx.user.id, {
+        deckId: input.id,
+        type: input.type,
+        data: input.data,
+        contentLayout: input.contentLayout,
+        imageId: input.imageId,
+        structureVersion: input.structureVersion,
+        operationKey: input.operationKey,
       });
     }),
 
@@ -216,64 +100,9 @@ export const decksRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const deck = await ownedDeck(ctx.user.id, input.deckId);
-      return prisma.$transaction(async (tx) => {
-        const rows = await tx.$queryRaw<{
-          id: string;
-          deckId: string;
-          type: string;
-          data: unknown;
-          imageId: string | null;
-          timerSeconds: number | null;
-          version: number;
-        }[]>`
-          SELECT id, "deckId", type, data, "imageId", "timerSeconds", version
-          FROM "Slide"
-          WHERE id = ${input.slideId} AND "deckId" = ${deck.id}
-          FOR UPDATE
-        `;
-        const slide = rows[0];
-        if (!slide) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
-        }
-        if (slide.type !== input.data.type) {
-          throw new TRPCError({
-            code: "BAD_REQUEST",
-            message: "Slide type cannot change",
-          });
-        }
-        assertGraphicTransitionWritable(
-          slide.data,
-          input.data,
-        );
-        const imageId = input.imageId === undefined ? slide.imageId : input.imageId;
-        assertMediaConcordance(input.data, imageId);
-        await assertMediaRights(tx, ctx.user.id, input.data, imageId);
-        if (hasSlideTimer(slide.type) && input.timerSeconds == null) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
-        }
-        const timerSeconds = effectiveSlideTimer(slide.type, input.timerSeconds ?? null);
-        try {
-          const updated = await tx.slide.update({
-            where: { id: slide.id, deckId: deck.id, version: input.version },
-            data: {
-              data: input.data,
-              imageId,
-              timerSeconds,
-              version: { increment: 1 },
-            },
-          });
-          await syncSlideMediaReferences(tx, slide.id, input.data);
-          return updated;
-        } catch (error) {
-          conflictOnStaleWrite(error);
-        }
-      });
+      return updateSlide(ctx.user.id, input);
     }),
 
-  /** Private speaker note of a deck slide. Owner-only, separate from
-   *  updateSlide so a note mutation can never overwrite the question data
-   *  (and inversely). Whitespace-only input erases the note (stored null). */
   updateSpeakerNote: protectedProcedure
     .input(
       z.object({
@@ -284,34 +113,9 @@ export const decksRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const deck = await ownedDeck(ctx.user.id, input.deckId);
-      const slide = await prisma.slide.findUnique({
-        where: { id: input.slideId },
-        select: { id: true, deckId: true },
-      });
-      if (!slide || slide.deckId !== deck.id) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
-      }
-      try {
-        const updated = await prisma.slide.update({
-          where: { id: slide.id, deckId: deck.id, version: input.version },
-          data: {
-            speakerNotes: normalizeSpeakerNote(input.note),
-            version: { increment: 1 },
-          },
-          select: { id: true, speakerNotes: true, version: true },
-        });
-        return updated;
-      } catch (error) {
-        conflictOnStaleWrite(error);
-      }
+      return updateSpeakerNote(ctx.user.id, input);
     }),
 
-  /** Restores a deleted slide with its full business content (data, duration,
-   *  private note) at a given position — used by undo. The server verifies
-   *  ownership and the structure token, and creates a NEW slide identity:
-   *  callers map their logical identity to the returned id. SessionSlide
-   *  copies of already-launched sessions are never touched. */
   restoreSlide: protectedProcedure
     .input(
       z.object({
@@ -322,91 +126,14 @@ export const decksRouter = router({
         data: slideDataSchema,
         timerSeconds: slideTimerSchema.nullish(),
         speakerNotes: speakerNoteSchema.nullable(),
-        // Stable media reference (V1 contract), preserved through
-        // restorations. Never a URL, path or inline bytes.
         imageId: assetIdSchema.nullish(),
         operationKey: operationKeySchema,
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const deck = await ownedDeck(ctx.user.id, input.deckId);
-      if (input.data.type !== input.type) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
-      }
-      assertGraphicDataWritable(input.data);
-      assertMediaConcordance(input.data, input.imageId ?? null);
-      if (hasSlideTimer(input.type) && input.timerSeconds == null) {
-        throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
-      }
-      return prisma.$transaction(async (tx) => {
-        const claim = await claimOperationKey(tx, {
-          key: input.operationKey,
-          deckId: deck.id,
-          ownerId: ctx.user.id,
-          kind: "restore",
-          payload: {
-            position: input.position,
-            type: input.type,
-            data: input.data,
-            timerSeconds: input.type === "content" ? null : input.timerSeconds ?? null,
-            speakerNotes: input.speakerNotes,
-            imageId: input.imageId ?? null,
-          },
-        });
-        if (claim.replayed && "slideIds" in claim.replayed) {
-          const rows = await replayedSlides(tx, deck.id, claim.replayed.slideIds);
-          const first = rows[0];
-          if (!first) throw new TRPCError({ code: "CONFLICT", message: "Replayed restore is gone" });
-          return first;
-        }
-        const newVersion = await claimStructureVersion(
-          tx,
-          deck.id,
-          ctx.user.id,
-          input.structureVersion,
-        );
-        await assertMediaRights(tx, ctx.user.id, input.data, input.imageId ?? null);
-        const existing = await tx.slide.findMany({
-          where: { deckId: deck.id },
-          orderBy: { position: "asc" },
-          select: { id: true, position: true },
-        });
-        const created = await tx.slide.create({
-          data: {
-            deckId: deck.id,
-            position: -(existing.length + 1),
-            type: input.type,
-            data: input.data,
-            timerSeconds: effectiveSlideTimer(input.type, input.timerSeconds ?? null),
-            speakerNotes: normalizeSpeakerNote(input.speakerNotes),
-            imageId: input.imageId ?? null,
-          },
-        });
-        await syncSlideMediaReferences(tx, created.id, input.data);
-        const order = insertSlideOrder(
-          existing.map((slide) => slide.id),
-          created.id,
-          input.position,
-        );
-        await persistSlideOrder(
-          tx,
-          deck.id,
-          order,
-          [...existing, { id: created.id, position: created.position }],
-        );
-        await recordOperationResult(tx, input.operationKey, {
-          slideIds: [created.id],
-          structureVersion: newVersion,
-        });
-        return tx.slide.findUniqueOrThrow({ where: { id: created.id } });
-      });
+      return restoreSlide(ctx.user.id, input);
     }),
 
-  /** Group delete: undo of an add removes EXACTLY the objects
-   *  that action created — one business transaction, one structure version
-   *  increment, all-or-nothing. A missing element (e.g. the auto-leaderboard
-   *  already deleted elsewhere) refuses the WHOLE operation: no partial
-   *  state is ever published. */
   deleteSlides: protectedProcedure
     .input(
       z.object({
@@ -417,43 +144,9 @@ export const decksRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const deck = await ownedDeck(ctx.user.id, input.deckId);
-      // Canonical payload: the sorted unique id set (the order of the ids does
-      // not change the effect).
-      const slideIds = [...new Set(input.slideIds)].sort();
-      await prisma.$transaction(async (tx) => {
-        const claim = await claimOperationKey(tx, {
-          key: input.operationKey,
-          deckId: deck.id,
-          ownerId: ctx.user.id,
-          kind: "deleteSlides",
-          payload: { slideIds },
-        });
-        if (claim.replayed) return; // identical retry: the group delete already happened
-        await claimStructureVersion(tx, deck.id, ctx.user.id, input.structureVersion);
-        const slides = await tx.slide.findMany({
-          where: { deckId: deck.id },
-          orderBy: { position: "asc" },
-        });
-        const existingIds = new Set(slides.map((slide) => slide.id));
-        if (slideIds.some((id) => !existingIds.has(id))) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
-        }
-        const remainingIds = removeSlideOrder(slides.map((slide) => slide.id), slideIds);
-        const remaining = slides.filter((slide) => !slideIds.includes(slide.id));
-        await tx.slide.deleteMany({ where: { deckId: deck.id, id: { in: slideIds } } });
-        await persistSlideOrder(tx, deck.id, remainingIds, remaining);
-        await recordOperationResult(tx, input.operationKey, { ok: true });
-      });
-      return { ok: true as const };
+      return deleteSlides(ctx.user.id, input);
     }),
 
-  /** Group restore: redo of an add re-creates the created
-   *  objects TOGETHER, once, at their expected positions — one business
-   *  transaction, one structure version increment, all-or-nothing. NO
-   *  automatic leaderboard insertion happens during a restoration: the group
-   *  members are exactly the ones the creation history recorded, never
-   *  identified by proximity or type alone. */
   restoreSlides: protectedProcedure
     .input(
       z.object({
@@ -476,109 +169,7 @@ export const decksRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const deck = await ownedDeck(ctx.user.id, input.deckId);
-      for (const member of input.slides) {
-        if (member.data.type !== member.type) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "Slide type cannot change" });
-        }
-        assertGraphicDataWritable(member.data);
-        assertMediaConcordance(member.data, member.imageId ?? null);
-        if (hasSlideTimer(member.type) && member.timerSeconds == null) {
-          throw new TRPCError({ code: "BAD_REQUEST", message: "A slide duration is required" });
-        }
-      }
-      return prisma.$transaction(async (tx) => {
-        const claim = await claimOperationKey(tx, {
-          key: input.operationKey,
-          deckId: deck.id,
-          ownerId: ctx.user.id,
-          kind: "restoreSlides",
-          payload: {
-            slides: input.slides.map((m) => ({
-              position: m.position,
-              type: m.type,
-              data: m.data,
-              timerSeconds: m.type === "content" ? null : m.timerSeconds ?? null,
-              speakerNotes: m.speakerNotes,
-              imageId: m.imageId ?? null,
-            })),
-          },
-        });
-        if (claim.replayed && "slideIds" in claim.replayed) {
-          const rows = await replayedSlides(tx, deck.id, claim.replayed.slideIds);
-          return {
-            createdSlides: rows,
-            createdSlideIds: claim.replayed.slideIds,
-            structureVersion: claim.replayed.structureVersion,
-          };
-        }
-        const newVersion = await claimStructureVersion(
-          tx,
-          deck.id,
-          ctx.user.id,
-          input.structureVersion,
-        );
-        await assertMediaRightsForSlides(
-          tx,
-          ctx.user.id,
-          input.slides.map((member) => ({
-            data: member.data,
-            imageId: member.imageId ?? null,
-          })),
-        );
-        const existing = await tx.slide.findMany({
-          where: { deckId: deck.id },
-          orderBy: { position: "asc" },
-          select: { id: true, position: true },
-        });
-        const members = input.slides
-          .map((m, index) => ({ m, index }))
-          .sort((a, b) => a.m.position - b.m.position || a.index - b.index);
-        const createdIds: string[] = Array.from({ length: input.slides.length }, () => "");
-        const createdRows: { id: string; position: number }[] = [];
-        for (const [k, { m, index }] of members.entries()) {
-          const created = await tx.slide.create({
-            data: {
-              deckId: deck.id,
-              position: -(existing.length + k + 1),
-              type: m.type,
-              data: m.data,
-              timerSeconds: effectiveSlideTimer(m.type, m.timerSeconds ?? null),
-              speakerNotes: normalizeSpeakerNote(m.speakerNotes),
-              imageId: m.imageId ?? null,
-            },
-          });
-          await syncSlideMediaReferences(tx, created.id, m.data);
-          createdIds[index] = created.id;
-          createdRows.push({ id: created.id, position: created.position });
-        }
-        const insertions = input.slides.map((member, index) => {
-          const id = createdIds[index];
-          if (!id) throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Restored row missing" });
-          return { id, position: member.position };
-        });
-        const order = insertSlideGroupOrder(existing.map((slide) => slide.id), insertions);
-        await persistSlideOrder(tx, deck.id, order, [...existing, ...createdRows]);
-        await recordOperationResult(tx, input.operationKey, {
-          slideIds: createdIds,
-          structureVersion: newVersion,
-        });
-        const rows = await tx.slide.findMany({
-          where: { deckId: deck.id, id: { in: createdIds } },
-        });
-        const byId = new Map(rows.map((r) => [r.id, r]));
-        return {
-          createdSlides: createdIds.map((id) => {
-            const row = byId.get(id);
-            if (!row) {
-              throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Restored row missing" });
-            }
-            return row;
-          }),
-          createdSlideIds: createdIds,
-          structureVersion: newVersion,
-        };
-      });
+      return restoreSlides(ctx.user.id, input);
     }),
 
   deleteSlide: protectedProcedure
@@ -591,34 +182,7 @@ export const decksRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const deck = await ownedDeck(ctx.user.id, input.deckId);
-      await prisma.$transaction(async (tx) => {
-        // The claim comes BEFORE the slide lookup: an identical retry of an
-        // already-committed delete must replay even though the row is gone.
-        const claim = await claimOperationKey(tx, {
-          key: input.operationKey,
-          deckId: deck.id,
-          ownerId: ctx.user.id,
-          kind: "delete",
-          payload: { slideId: input.slideId },
-        });
-        if (claim.replayed) return; // identical retry: the delete already happened
-        await claimStructureVersion(tx, deck.id, ctx.user.id, input.structureVersion);
-        const slides = await tx.slide.findMany({
-          where: { deckId: deck.id },
-          orderBy: { position: "asc" },
-        });
-        const slide = slides.find((candidate) => candidate.id === input.slideId);
-        if (!slide) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
-        }
-        const remainingIds = removeSlideOrder(slides.map((candidate) => candidate.id), [slide.id]);
-        const remaining = slides.filter((candidate) => candidate.id !== slide.id);
-        await tx.slide.delete({ where: { id: slide.id } });
-        await persistSlideOrder(tx, deck.id, remainingIds, remaining);
-        await recordOperationResult(tx, input.operationKey, { ok: true });
-      });
-      return { ok: true as const };
+      return deleteSlide(ctx.user.id, input);
     }),
 
   moveSlide: protectedProcedure
@@ -632,32 +196,6 @@ export const decksRouter = router({
       }),
     )
     .mutation(async ({ ctx, input }) => {
-      const deck = await ownedDeck(ctx.user.id, input.deckId);
-      await prisma.$transaction(async (tx) => {
-        const claim = await claimOperationKey(tx, {
-          key: input.operationKey,
-          deckId: deck.id,
-          ownerId: ctx.user.id,
-          kind: "move",
-          payload: { slideId: input.slideId, toIndex: input.toIndex },
-        });
-        if (claim.replayed) return; // identical retry: the move already happened
-        await claimStructureVersion(tx, deck.id, ctx.user.id, input.structureVersion);
-        const slides = await tx.slide.findMany({
-          where: { deckId: deck.id },
-          orderBy: { position: "asc" },
-        });
-        const reordered = moveSlideOrder(
-          slides.map((slide) => slide.id),
-          input.slideId,
-          input.toIndex,
-        );
-        if (!reordered) {
-          throw new TRPCError({ code: "NOT_FOUND", message: "Slide not found" });
-        }
-        await persistSlideOrder(tx, deck.id, reordered, slides);
-        await recordOperationResult(tx, input.operationKey, { ok: true });
-      });
-      return { ok: true as const };
+      return moveSlide(ctx.user.id, input);
     }),
 });
