@@ -590,7 +590,7 @@ jobs:
       # graphic media, verifying the per-IP rate limit is not exhausted
       # by nominal load and out-of-context requests are still refused.
       - name: Load test (shared-NAT media reads)
-        run: SMOKE_URL=http://localhost:3001 PLAYERS=20 node scripts/load/load-test-media-shared-nat.mjs
+        run: SMOKE_URL=http://localhost:3001 PLAYERS=20 node --import tsx scripts/load/load-test-media-shared-nat.mjs
 
   deploy:
     needs: [naming, changes, check, integration, e2e, e2e_merge, load-test]

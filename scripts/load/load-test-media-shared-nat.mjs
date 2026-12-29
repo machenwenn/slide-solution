@@ -8,7 +8,7 @@
 // rate limit (120 req/min) can be exhausted by legitimate players.
 //
 // Usage: start the app (e.g. `PORT=3002 pnpm --filter @slide-solution/web dev`),
-// then: `SMOKE_URL=http://localhost:3002 node scripts/load-test-media-shared-nat.mjs`
+// then: `SMOKE_URL=http://localhost:3002 node --import tsx scripts/load/load-test-media-shared-nat.mjs`
 //
 // Env:
 //   PLAYERS=100        concurrent players behind the shared IP (default 100)
@@ -24,6 +24,7 @@
 
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
+import { contentDataFromGraphic, contentGraphic } from "../../../packages/shared/src/index.ts";
 
 const require = createRequire(new URL("../../apps/web/package.json", import.meta.url));
 const { io } = require("socket.io-client");
@@ -167,43 +168,30 @@ async function main() {
     assetIds.push(imported.assetId);
   }
 
-  // Build a V2 graphic content slide with the uploaded images.
-  const graphic = {
-    schemaVersion: 2,
-    background: "#FFFFFF",
-    elements: {},
-    elementOrder: [],
-    readingOrder: [],
-  };
-  graphic.elements.title = {
-    id: "title",
-    kind: "text",
-    role: "title",
-    rect: { x: 60, y: 40, width: 1120, height: 120 },
-    paragraphs: [{ segments: [{ text: "Media load test", bold: false, italic: false }] }],
-    fontSize: 48,
-    color: "#000000",
-    align: "center",
-    fontFamily: "dm-sans",
-    lineHeight: 1.2,
-  };
-  graphic.elementOrder.push("title");
-  graphic.readingOrder.push("title");
-  for (let i = 0; i < assetIds.length; i++) {
+  // Build a V2 graphic content slide with the uploaded images using the
+  // canonical factory so the document passes strict schema validation.
+  const base = contentGraphic.createGraphicV2("text-image", {
+    labels: { title: "Media load test", text: "", imageAlt: "Fixture image 0" },
+    createId: (role) => role,
+  });
+  const baseImage = base.elements.image;
+  if (baseImage?.kind !== "image") throw new Error("Missing base image element");
+  const elements = { ...base.elements };
+  const elementOrder = [...base.elementOrder];
+  const readingOrder = [...base.readingOrder];
+  elements.image = { ...baseImage, assetId: assetIds[0] };
+  for (let i = 1; i < assetIds.length; i++) {
     const id = `image-${i}`;
-    graphic.elements[id] = {
+    elements[id] = {
+      ...baseImage,
       id,
-      kind: "image",
-      role: "image",
-      rect: { x: 60 + i * 400, y: 200, width: 360, height: 270 },
       assetId: assetIds[i],
-      alt: `Fixture image ${i}`,
-      fit: "contain",
-      focal: { x: 0.5, y: 0.5 },
+      rect: { x: 60 + i * 400, y: 200, width: 360, height: 270 },
     };
-    graphic.elementOrder.push(id);
-    graphic.readingOrder.push(id);
+    elementOrder.push(id);
+    readingOrder.push(id);
   }
+  const slideData = contentDataFromGraphic({ ...base, elements, elementOrder, readingOrder });
 
   let structureVersion = 0;
   r = await trpc("decks.addSlide", {
@@ -218,7 +206,7 @@ async function main() {
     deckId,
     slideId,
     version: 0,
-    data: { type: "content", title: "Media load", body: "", graphic },
+    data: slideData,
   }, cookie);
   if (r.error) throw new Error(`updateSlide failed: ${JSON.stringify(r.error)}`);
 
