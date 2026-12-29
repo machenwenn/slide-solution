@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { opaqueIdSchema } from "../input-limits";
+import { opaqueIdSchema } from "../protocol/input-limits";
 import type { SlideTypeDefinition } from "./types";
 
 const titleField = z.string().trim().max(200).default("");

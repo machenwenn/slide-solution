@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computePickAnswerReveal } from "./reveal";
-import type { PickAnswerSlideData } from "./slides";
+import type { PickAnswerSlideData } from "../slides";
 
 const SHOWN_AT = 1_000_000;
 

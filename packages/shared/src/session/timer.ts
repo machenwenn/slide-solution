@@ -1,4 +1,4 @@
-import { DEFAULT_SLIDE_TIMER_SECONDS } from "./constants";
+import { DEFAULT_SLIDE_TIMER_SECONDS } from "../constants";
 import { z } from "zod";
 
 /** Per-slide timer bounds (seconds). The server is the only enforcer (ADR 0004);

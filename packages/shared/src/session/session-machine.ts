@@ -1,5 +1,5 @@
 import type { SessionPhase, SessionStatus } from "./session";
-import { getReadingSlideDefinition } from "./slides";
+import { getReadingSlideDefinition } from "../slides";
 import { hasSlideTimer } from "./timer";
 
 // Pure session state machine. The server is the only writer (ADR 0004);

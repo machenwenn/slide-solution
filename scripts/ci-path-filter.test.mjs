@@ -24,7 +24,7 @@ test("test configuration, E2E, packages and dependency files enable the app filt
   for (const file of [
     "playwright.config.ts",
     "e2e/auth/auth.spec.ts",
-    "packages/shared/src/session.ts",
+    "packages/shared/src/session/session.ts",
     "prisma/schema.prisma",
     "package.json",
     "pnpm-lock.yaml",

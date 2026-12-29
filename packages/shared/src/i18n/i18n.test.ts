@@ -13,7 +13,7 @@ import {
   t,
   tPlural,
   type StringKey,
-} from "./i18n";
+} from ".";
 
 describe("i18n string layer", () => {
   it("exposes english as the default locale", () => {

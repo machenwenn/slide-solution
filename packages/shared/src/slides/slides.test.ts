@@ -31,8 +31,8 @@ import {
   pickSpinnerWinner,
   pickAnswerPlayerPayloadSchema,
   SLIDE_TYPES,
-} from "./slides";
-import { getSlideDefinition, slideDefinitions } from "./slides/authoring";
+} from ".";
+import { getSlideDefinition, slideDefinitions } from "./authoring";
 
 describe("slideDataSchema", () => {
   it("accepts a valid quiz slide", () => {

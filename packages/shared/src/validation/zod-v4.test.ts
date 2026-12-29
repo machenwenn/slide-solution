@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { graphicTextSegmentSchema } from "./content-graphic/schema";
-import { presentationDocumentV1Schema } from "./document-v1";
-import { correctIndexesOf, pickAnswerSlideDataObject } from "./slides/pickanswer";
-import { slideDataSchema } from "./slides";
+import { graphicTextSegmentSchema } from "../content-graphic/schema";
+import { presentationDocumentV1Schema } from "../presentation/document-v1";
+import { correctIndexesOf, pickAnswerSlideDataObject } from "../slides/pickanswer";
+import { slideDataSchema } from "../slides";
 
 describe("Zod v4 compatibility", () => {
   it("reports structured issues for invalid input", () => {

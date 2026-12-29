@@ -15,7 +15,7 @@ import { graphicContentV2Schema } from "../content-graphic/document-v2";
 import {
   GRAPHIC_JSON_DEPTH_MAX,
   GRAPHIC_JSON_NODES_MAX,
-} from "../input-limits";
+} from "../protocol/input-limits";
 import type { SlideTypeDefinition } from "./types";
 
 const titleField = z.string().trim().max(GRAPHIC_TITLE_MAX_LENGTH).default("");

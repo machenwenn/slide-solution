@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createGraphicV2 } from "../content-graphic/factory";
 import { graphicContentV2Schema } from "../content-graphic/document-v2";
-import { slideDocumentV1Schema } from "../document-v1";
+import { slideDocumentV1Schema } from "../presentation/document-v1";
 import { parseSlideData } from "./index";
 import {
   contentDataFromGraphic,

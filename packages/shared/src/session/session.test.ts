@@ -8,7 +8,7 @@ import {
   maskSlideData,
   RUNNING_STALE_MS,
 } from "./session";
-import type { PickAnswerSlideData, ContentSlideData } from "./slides";
+import type { PickAnswerSlideData, ContentSlideData } from "../slides";
 
 const pickAnswer: PickAnswerSlideData = {
   type: "pickanswer",

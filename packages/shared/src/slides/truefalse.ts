@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { SessionPhase } from "../session";
+import type { SessionPhase } from "../session/session";
 
 import type { SlideTypeDefinition } from "./types";
 

@@ -4,10 +4,10 @@ import type {
   PlayerSnapshot,
   SessionState,
   StateDiff,
-} from "./session";
+} from "../session/session";
 import { opaqueIdSchema } from "./input-limits";
-import { REACTION_TYPES, type ReactionCounts, type ReactionType } from "./reactions";
-import type { SlideAggregate } from "./slides";
+import { REACTION_TYPES, type ReactionCounts, type ReactionType } from "../session/reactions";
+import type { SlideAggregate } from "../slides";
 
 // Socket.IO event contracts, typed once here and imported by both sides.
 // Changing an event means updating this file first (AGENTS.md).
