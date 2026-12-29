@@ -17,7 +17,7 @@ The last previously recorded GitHub `dev` baseline was `802d133b4dd58c601f0b21fe
 
 The `changes` job keeps the pinned `dorny/paths-filter` action. On a pull request
 it also reads **every** changed file through the paginated GitHub Pull Requests
-API, then `scripts/ci-path-filter.mjs` independently evaluates the same patterns
+API, then `scripts/ci/checks/ci-path-filter.mjs` independently evaluates the same patterns
 and compares the result with the action output. This detects a last-commit-only
 filter: an application edit followed by a documentation commit still enables
 E2E and load tests.
@@ -50,7 +50,7 @@ deck dependency was found. The seeded QA account is read-only in auth tests.
 The test-only auth budget is 1000 so independent fixtures do not inherit the
 production per-IP limit of 10; production configuration is unchanged.
 
-`scripts/verify-e2e-shards.mjs` lists the full suite and every shard using
+`scripts/ci/e2e/verify-e2e-shards.mjs` lists the full suite and every shard using
 `spec.id + projectId`. It fails on an omission, unexpected test or duplicate.
 The candidate local list contains 182 test/project cases, distributed 61/61/60;
 the previously linked GitHub baseline contained 178, distributed 60/59/59. These
@@ -62,13 +62,13 @@ evidence must come from the identified local or GitHub run.
 Each shard uploads `playwright-blob-{1,2,3}` and its failure artifacts, even
 when its test step fails. `e2e_merge` runs with `always()` when app files changed:
 
-1. `scripts/download-e2e-blobs.mjs` requires exactly one active artifact per
+1. `scripts/ci/e2e/download-e2e-blobs.mjs` requires exactly one active artifact per
    shard, downloads it with the authenticated `gh` CLI and extracts the inner
    Playwright blob from the GitHub artifact ZIP;
 2. the shard test-ID union is verified again;
 3. `playwright merge-reports` uses the exact lockfile installation and produces
    GitHub, list, JSON and HTML reports;
-4. `scripts/playwright-summary.mjs` writes one summary, counting each
+4. `scripts/ci/e2e/playwright-summary.mjs` writes one summary, counting each
    test/project once after retries and preserving failure titles;
 5. the final gate fails if the matrix result is not successful, a blob is
    missing, the merged JSON is absent, its test IDs differ from the full suite,
@@ -94,7 +94,7 @@ and the explicit gate only, not GitHub matrix, artifact or cancellation behavior
 
 Native job-log retention is a separate repository-administration setting. The recommended target is 30 days where available; `retention-days` on `actions/upload-artifact` does not change it, and this workflow does not modify that administrative setting.
 
-The lightweight `naming` job also runs `scripts/check-generated-artifacts.mjs` on the exact base-to-head diff for every PR and long-lived-branch push, including documentation-only changes. A manual run without a base prints a visible skip and points to the local command in [Testing and evidence](testing.md); an unavailable base for a real comparison fails the job.
+The lightweight `naming` job also runs `scripts/ci/checks/check-generated-artifacts.mjs` on the exact base-to-head diff for every PR and long-lived-branch push, including documentation-only changes. A manual run without a base prints a visible skip and points to the local command in [Testing and evidence](testing.md); an unavailable base for a real comparison fails the job.
 
 ## Deployment condition
 

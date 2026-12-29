@@ -93,7 +93,7 @@ A future numeric graphic version above 2 is preserved for reading and receives a
 - `components/slides/editor-index.ts` is an author-only adapter used by the deck editor. Content editor code lives in `content-editor.tsx` and is dynamically imported by `ContentEditorLoader` only when mounted. Question plugins retain their required editor contracts and existing implementations.
 - The loader scopes resolution to the active `slideId` and invalidates late completions. Localized loading and failure messages are available in all four catalogs; Retry reloads the failed author module without changing the draft. Browser evidence covers delayed resolution, rapid slide changes, failure, and Retry.
 - The graphic renderer retains the single logical 1600×900 scale and plan clipping. Classic content retains its independent 1280×720 composition. Surface media URLs still come only from the authorized resolver.
-- Existing question modules still reach the draft store through their editors. This is residual scope, not a claim that every slide registry has been split. Run `node --test scripts/content-rendering-boundaries.test.mjs` for the repeatable AST guard; [Acceptance coverage](acceptance.md) records the historical inventory and its limits.
+- Existing question modules still reach the draft store through their editors. This is residual scope, not a claim that every slide registry has been split. Run `node --test scripts/ci/checks/content-rendering-boundaries.test.mjs` for the repeatable AST guard; [Acceptance coverage](acceptance.md) records the historical inventory and its limits.
 
 ## Versioned surface reading
 
@@ -101,7 +101,7 @@ A future numeric graphic version above 2 is preserved for reading and receives a
 - V2 DOM order follows `readingOrder` for accessible reading. Computed CSS `z-index` values follow `elementOrder` and are the only visual-depth authority; no `zIndex` is stored. V1 retains its historical family paint order.
 - Stored V2 rotation is applied to text and image wrappers around the center of the unrotated rectangle. The logical 1600×900 scale, media cropping, and single plan clip are unchanged. Server-rendered tests cover all four surfaces and both 16:9 and 4:3 viewports.
 - A valid V2 renders in the deck editor stage and thumbnails. With the Content capability and any media capability required by its references, it supports selection, gestures, properties and free-object actions; without the required capability, those mutation controls are disabled while reading remains intact. Opening, grid navigation, and thumbnail reading produce no draft mutation and preserve speaker notes. The surface-reader scenarios and their historical limits are indexed in [Acceptance coverage](acceptance.md).
-- Frozen V2 media relations are written through the same add, update, restore, group-restore, Undo and Redo path as the document. Repeated assets share one Media row but retain independent element zones; empty zones create no relation. Launch compares expected JSON references, source relations, copied JSON and frozen relations, and rolls back with `MEDIA_SNAPSHOT_INCOMPLETE` or `MEDIA_LAUNCH_UNAVAILABLE` rather than accepting a partial snapshot. Reproduce the cardinal and authorization checks with `node --import tsx scripts/smoke-graphic-v2-media.mjs`; historical evidence is indexed in [Acceptance coverage](acceptance.md).
+- Frozen V2 media relations are written through the same add, update, restore, group-restore, Undo and Redo path as the document. Repeated assets share one Media row but retain independent element zones; empty zones create no relation. Launch compares expected JSON references, source relations, copied JSON and frozen relations, and rolls back with `MEDIA_SNAPSHOT_INCOMPLETE` or `MEDIA_LAUNCH_UNAVAILABLE` rather than accepting a partial snapshot. Reproduce the cardinal and authorization checks with `node --import tsx scripts/smoke/media/smoke-graphic-v2-media.mjs`; historical evidence is indexed in [Acceptance coverage](acceptance.md).
 
 ## Direct editing and properties
 
@@ -196,7 +196,7 @@ A future numeric graphic version above 2 is preserved for reading and receives a
 
 ## Legacy inventory and scale proofs
 
-- `listMediaMetadataInventory` and `pnpm exec tsx scripts/inspect-media-inventory.mjs` provide a read-only metadata and reference-count inventory without reading files or exposing storage keys. Legacy incomplete rows are reported as-is, never assigned invented dimensions or mass-migrated; launch refuses them explicitly without a partial session.
+- `listMediaMetadataInventory` and `pnpm exec tsx scripts/media/inspect-media-inventory.mjs` provide a read-only metadata and reference-count inventory without reading files or exposing storage keys. Legacy incomplete rows are reported as-is, never assigned invented dimensions or mass-migrated; launch refuses them explicitly without a partial session.
 - [Performance references](performance.md) records the compact five-repetition 10/100/500-slide comparison for no media, repeated media, and distinct media. It separates client preparation, `sessions.create`, transaction, and Host navigation median/max results, and records one typing save and one pointer-movement save per deck. The no-media 500-slide variance is retained explicitly rather than claiming a universal improvement.
 
 ### Read-only migration inventory

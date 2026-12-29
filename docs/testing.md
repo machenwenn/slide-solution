@@ -40,7 +40,7 @@ Use this guide to run, reproduce, and retain verification evidence. [CI reliabil
      pnpm exec playwright test path/to/example.spec.ts --project=chromium --workers=1
    ```
 
-4. For a CI shard failure, reproduce the same `--shard=<n>/3 --workers=1` selection. Use `scripts/verify-e2e-shards.mjs` to check test-ID coverage; a list-only result is not browser execution evidence.
+4. For a CI shard failure, reproduce the same `--shard=<n>/3 --workers=1` selection. Use `scripts/ci/e2e/verify-e2e-shards.mjs` to check test-ID coverage; a list-only result is not browser execution evidence.
 5. Compare with the exact base only when the same protocol and environment are available. Do not replace an unavailable baseline with zero or an unrelated branch.
 
 ## Media integration reproduction
@@ -50,8 +50,8 @@ Use an empty disposable database and explicit local connection string. The follo
 ```bash
 pnpm exec prisma migrate status
 pnpm exec prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
-pnpm exec tsx scripts/smoke-media.mjs
-node --import tsx scripts/smoke-graphic-v2-media.mjs
+pnpm exec tsx scripts/smoke/media/smoke-media.mjs
+node --import tsx scripts/smoke/media/smoke-graphic-v2-media.mjs
 ```
 
 The historical migration fixture also verified owner backfill, title/note preservation, orphan preservation, provenance clearing after deck deletion, and protected frozen-session references. Its conclusion is indexed in [Acceptance coverage](acceptance.md); do not claim that the current smoke recreates that old-schema fixture unless the fixture is explicitly rebuilt. Coordinated derivative restoration has a separate command and requires distinct source/target databases and storage roots, plus `pg_dump`, `pg_restore`, and `tar`.
@@ -62,7 +62,7 @@ Run the synthetic classification, privacy, and CLI checks without a database:
 
 ```bash
 pnpm --filter @slide-solution/web exec vitest run src/server/content-migration-inventory.test.ts
-node --test scripts/content-migration-inventory.test.mjs scripts/ci-workflow.test.mjs
+node --test scripts/content-migration-inventory.test.mjs scripts/ci/checks/ci-workflow.test.mjs
 ```
 
 To prove the Prisma reads against PostgreSQL, use only an empty disposable database with an explicit local connection string:
@@ -81,7 +81,7 @@ Run the CLI safety tests without a database:
 ```bash
 pnpm --filter @slide-solution/web exec vitest run src/server/content-migration-verification.test.ts
 node --test scripts/content-migration-restore-sql.test.mjs \
-  scripts/content-migration-writer.test.mjs scripts/ci-workflow.test.mjs
+  scripts/content-migration-writer.test.mjs scripts/ci/checks/ci-workflow.test.mjs
 ```
 
 The writer smokes require dedicated, explicitly disposable, empty PostgreSQL databases; never reuse the integration database that contains other smoke fixtures. Create separate source and restore databases, migrate only the source, and confirm both exact names. The commands create and remove synthetic owner, deck, slide, media, and frozen-session rows, exercise the real apply CLI in bounded batches, then prove a coordinated restore without apply:
