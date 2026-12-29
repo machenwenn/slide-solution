@@ -90,10 +90,9 @@ function MediaLibraryCard({
             key={attempt}
             src={getThumbnailUrl(image, attempt)}
             alt=""
-            loading="lazy"
             decoding="async"
             draggable={false}
-            className="h-full w-full object-contain [content-visibility:auto]"
+            className="h-full w-full object-contain"
             onError={() => setFailed(true)}
           />
         )}

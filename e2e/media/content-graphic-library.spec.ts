@@ -415,10 +415,10 @@ test("picker captures cover desktop, phone, landscape and all four locales", asy
   const slideId = (await readDeck(host)).slides[1]?.id;
   if (!slideId) throw new Error("Missing capture slide");
   for (const [locale, title, upload] of [
-    ["en", "Choose an image", "Upload"],
-    ["fr", "Choisir une image", "Télécharger"],
-    ["de", "Bild auswählen", "Hochladen"],
-    ["zh-CN", "选择图片", "上传"],
+    ["en", "Replace image", "Upload"],
+    ["fr", "Remplacer l’image", "Télécharger"],
+    ["de", "Bild ersetzen", "Hochladen"],
+    ["zh-CN", "替换图片", "上传"],
   ] as const) {
     await host.evaluate((nextLocale) => localStorage.setItem("slide_solution_locale", nextLocale), locale);
     await host.reload();

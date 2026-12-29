@@ -21,7 +21,6 @@ describe("MediaLibraryGrid", () => {
       ...mediaPickerFormattersFixture,
     }));
     expect(markup).toContain("data-library-grid");
-    expect(markup).toContain("loading=\"lazy\"");
     expect(markup).toContain("decoding=\"async\"");
     expect(markup).toContain(mediaPickerTextsFixture.gifBadge);
     expect(markup).toContain(mediaPickerTextsFixture.currentImage);
