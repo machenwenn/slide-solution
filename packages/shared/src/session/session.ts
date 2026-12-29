@@ -1,5 +1,5 @@
 import type { ReactionCounts } from "./reactions";
-import { getReadingSlideDefinition, type SlideData } from "./slides";
+import { getReadingSlideDefinition, type SlideData } from "../slides";
 
 // Session state shapes exchanged over Socket.IO. The server is the only
 // writer (ADR 0004); clients render these snapshots and emit intents.

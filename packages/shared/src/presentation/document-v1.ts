@@ -6,14 +6,14 @@ import {
   opaqueIdSchema,
   PRESENTATION_SLIDES_MAX,
   presentationSlideIdsSchema,
-} from "./input-limits";
+} from "../protocol/input-limits";
 import {
   contentMediaConcordanceError,
   slideDataSchema,
   type SlideData,
-} from "./slides";
+} from "../slides";
 import { speakerNoteSchema } from "./speaker-notes";
-import { hasSlideTimer, slideTimerSchema } from "./timer";
+import { hasSlideTimer, slideTimerSchema } from "../session/timer";
 
 // Canonical business document contract V1. Pure TypeScript: no React, no
 // Prisma, no browser, no graphics

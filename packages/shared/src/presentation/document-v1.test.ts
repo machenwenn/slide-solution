@@ -14,10 +14,10 @@ import {
   type SlideDocumentV1,
 } from "./document-v1";
 import { deckTitleSchema, DECK_TITLE_MAX_LENGTH } from "./deck";
-import { SLIDE_TYPES, type SlideData, type SlideTypeName } from "./slides";
-import { getSlideDefinition } from "./slides/authoring";
+import { SLIDE_TYPES, type SlideData, type SlideTypeName } from "../slides";
+import { getSlideDefinition } from "../slides/authoring";
 import { SPEAKER_NOTE_MAX_LENGTH } from "./speaker-notes";
-import { SLIDE_TIMER_MAX_SECONDS, SLIDE_TIMER_MIN_SECONDS } from "./timer";
+import { SLIDE_TIMER_MAX_SECONDS, SLIDE_TIMER_MIN_SECONDS } from "../session/timer";
 
 // V1 contract verification without a browser: the
 // invariants, every current slide type, Chinese characters, empty notes,

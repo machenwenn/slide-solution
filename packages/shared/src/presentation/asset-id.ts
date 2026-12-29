@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { INPUT_ID_MAX_LENGTH } from "./input-limits";
+import { INPUT_ID_MAX_LENGTH } from "../protocol/input-limits";
 
 export type AssetId = string;
 

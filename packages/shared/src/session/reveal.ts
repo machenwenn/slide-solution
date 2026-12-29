@@ -5,7 +5,7 @@ import {
   selectedIndexesOf,
   type PickAnswerAggregate,
   type PickAnswerSlideData,
-} from "./slides";
+} from "../slides";
 
 // Server-side reveal computation for quiz slides (ADR 0004): scoring and
 // aggregation are pure functions here, executed by the server at reveal time.

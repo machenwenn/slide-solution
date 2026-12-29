@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { opaqueIdSchema, presentationSlideIdsSchema } from "./input-limits";
-import { correctOrderPlayerPayloadSchema } from "./slides/correctorder";
-import { matchPairsPlayerPayloadSchema } from "./slides/matchpairs";
-import { futureGraphicContentSchema } from "./slides/content";
+import { correctOrderPlayerPayloadSchema } from "../slides/correctorder";
+import { matchPairsPlayerPayloadSchema } from "../slides/matchpairs";
+import { futureGraphicContentSchema } from "../slides/content";
 
 describe("shared input bounds", () => {
   it("accepts 128-character ids and rejects 129", () => {

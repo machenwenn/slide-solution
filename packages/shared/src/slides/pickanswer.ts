@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { SessionPhase } from "../session";
+import type { SessionPhase } from "../session/session";
 import type { SlideTypeDefinition } from "./types";
 
 const titleField = z.string().trim().max(200).default("");
