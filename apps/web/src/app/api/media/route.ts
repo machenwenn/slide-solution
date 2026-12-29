@@ -1,7 +1,9 @@
+import { prisma } from "../../../server/db";
 import { getMediaConfig } from "../../../server/media/config";
-import { mediaErrorResponse, getMediaImportService } from "../../../server/media/runtime";
+import { mediaErrorResponse, getMediaDerivativeService, getMediaImportService } from "../../../server/media/runtime";
 import { MediaServiceError } from "../../../server/media/lifecycle";
 import { parseMediaMultipart } from "../../../server/media/multipart";
+import { PrismaMediaAccessStore } from "../../../server/media/prisma-access-store";
 import { clientIpFromHeaders, getRateLimiter } from "../../../server/rate-limit";
 import { getSessionUser } from "../../../server/session";
 
@@ -90,9 +92,35 @@ export async function POST(request: Request): Promise<Response> {
       operationKey: form.operationKey,
       data: form.data,
     });
+    // Pre-warm the 320px thumbnail derivative in the background so the first
+    // library grid or picker view does not pay the decode cost. Fire-and-forget:
+    // a pre-warm failure must never fail the import.
+    void warmThumbnailDerivative(user.id, descriptor.assetId, descriptor.mime);
     return Response.json(descriptor, { status: 201 });
   } catch (error) {
     return mediaErrorResponse(error);
+  }
+}
+
+// Look up the storage key and trigger derivative generation without blocking
+// the import response. Errors are swallowed: the derivative will be generated
+// on first request if the pre-warm did not complete.
+async function warmThumbnailDerivative(
+  ownerId: string,
+  assetId: string,
+  mime: string,
+): Promise<void> {
+  try {
+    const media = await prisma.$transaction((tx) =>
+      new PrismaMediaAccessStore(tx).findOwnerMedia(ownerId, assetId),
+    );
+    if (!media?.storageKey) return;
+    await getMediaDerivativeService().read(media.storageKey, mime, {
+      kind: "thumbnail",
+      width: 320,
+    });
+  } catch {
+    // Pre-warm is best-effort; the on-demand path covers misses.
   }
 }
 

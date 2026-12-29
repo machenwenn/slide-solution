@@ -5,6 +5,7 @@ import {
   GRAPHIC_MEDIA_CACHE_LIMIT,
   graphicMediaUrl,
   rememberGraphicMediaDescriptor,
+  rememberGraphicMediaDescriptors,
 } from "./media-resolver";
 
 afterEach(() => {
@@ -13,7 +14,7 @@ afterEach(() => {
 });
 
 describe("graphic media resolver", () => {
-  it("uses owner authorization in the editor and session authorization in public surfaces", () => {
+  it("constructs stable URLs per surface", () => {
     expect(graphicMediaUrl("media 1", { surface: "editor" })).toBe("/api/media/media%201");
     expect(graphicMediaUrl("media-1", {
       surface: "projector",
@@ -24,7 +25,7 @@ describe("graphic media resolver", () => {
     expect(graphicMediaUrl("media-1", { surface: "player" })).toBeNull();
   });
 
-  it("returns normalized dimensions and the authorized URL from HEAD", async () => {
+  it("returns normalized dimensions and the authorized URL from HEAD on cache miss", async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, {
       status: 200,
       headers: {
@@ -49,12 +50,12 @@ describe("graphic media resolver", () => {
     });
   });
 
-  it("rejects malformed import descriptors", () => {
+  it("rejects malformed descriptors", () => {
     expect(rememberGraphicMediaDescriptor({ assetId: "media-1", width: 0, height: 900, mime: "image/webp" })).toBe(false);
     expect(rememberGraphicMediaDescriptor({ assetId: "", width: 1600, height: 900, mime: "image/webp" })).toBe(false);
   });
 
-  it("reuses normalized import descriptors without another HEAD request", async () => {
+  it("reuses remembered descriptors without a HEAD request", async () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     rememberGraphicMediaDescriptor({ assetId: "media-1", width: 1600, height: 900, mime: "image/webp" });
@@ -66,6 +67,44 @@ describe("graphic media resolver", () => {
       mime: "image/webp",
       url: "/api/media/media-1",
     });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shares descriptors across surfaces: cached in editor, reused on projector without HEAD", async () => {
+    // Descriptors are intrinsic to the asset. A descriptor learned in the
+    // editor (e.g. during import or library browse) is reused when the same
+    // asset renders on a projector or player. The GET still enforces
+    // authorization; only the HEAD probe is skipped.
+    rememberGraphicMediaDescriptor({ assetId: "media-1", width: 1600, height: 900, mime: "image/png" });
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(createGraphicMediaResolver({
+      surface: "projector",
+      pin: "123456",
+      slideId: "slide-1",
+      sessionId: "session-1",
+    })("media-1", "projector")).resolves.toEqual({
+      assetId: "media-1",
+      width: 1600,
+      height: 900,
+      mime: "image/png",
+      url: "/api/media/media-1?pin=123456&slideId=slide-1&sessionId=session-1",
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("remembers a batch of descriptors at once", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const count = rememberGraphicMediaDescriptors([
+      { assetId: "media-1", width: 100, height: 50, mime: "image/png" },
+      { assetId: "media-2", width: 200, height: 100, mime: "image/webp" },
+      { assetId: "media-3", width: 0, height: 0, mime: "" }, // invalid, skipped
+    ]);
+    expect(count).toBe(2);
+    const resolve = createGraphicMediaResolver({ surface: "editor" });
+    await expect(resolve("media-1", "editor")).resolves.toMatchObject({ width: 100 });
+    await expect(resolve("media-2", "editor")).resolves.toMatchObject({ width: 200 });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -85,160 +124,65 @@ describe("graphic media resolver", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
-  it("isolates cached descriptors by access context and creates each authorized URL per request", async () => {
-    const ownerRequest = { surface: "editor", slideId: "slide-1" } as const;
-    rememberGraphicMediaDescriptor({
-      assetId: "media-1",
-      width: 1600,
-      height: 900,
-      mime: "image/png",
-    }, ownerRequest);
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response(null, { status: 404 }))
-      .mockResolvedValueOnce(new Response(null, {
-        status: 200,
-        headers: { "Content-Type": "image/png", "X-Media-Width": "1600", "X-Media-Height": "900" },
-      }));
-    vi.stubGlobal("fetch", fetchMock);
-    await expect(createGraphicMediaResolver(ownerRequest)("media-1", "editor")).resolves.toMatchObject({
-      url: "/api/media/media-1",
-    });
-    expect(fetchMock).not.toHaveBeenCalled();
-    await expect(createGraphicMediaResolver({
-      surface: "editor",
-      slideId: "slide-2",
-    })("media-1", "editor")).resolves.toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    await expect(createGraphicMediaResolver({
-      surface: "projector",
-      pin: "123456",
-      slideId: "slide-1",
-      sessionId: "session-1",
-    })("media-1", "projector")).resolves.toMatchObject({
-      url: "/api/media/media-1?pin=123456&slideId=slide-1&sessionId=session-1",
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("evicts the least recently used descriptor beyond 128 entries", async () => {
-    const request = { surface: "editor", slideId: "slide-1" } as const;
+  it("evicts the least recently used descriptor beyond the cache limit", async () => {
     for (let index = 0; index < GRAPHIC_MEDIA_CACHE_LIMIT + 2; index += 1) {
       rememberGraphicMediaDescriptor({
         assetId: `media-${index}`,
         width: 1600,
         height: 900,
         mime: "image/png",
-      }, request);
+      });
     }
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, {
       status: 200,
       headers: { "Content-Type": "image/png", "X-Media-Width": "1600", "X-Media-Height": "900" },
     }));
     vi.stubGlobal("fetch", fetchMock);
-    const resolve = createGraphicMediaResolver(request);
+    const resolve = createGraphicMediaResolver({ surface: "editor" });
+    // media-0 was evicted; resolving it requires a HEAD probe.
     await expect(resolve("media-0", "editor")).resolves.toMatchObject({ assetId: "media-0" });
+    // The most recently written descriptor is still cached.
     await expect(resolve(`media-${GRAPHIC_MEDIA_CACHE_LIMIT + 1}`, "editor")).resolves.toMatchObject({
       assetId: `media-${GRAPHIC_MEDIA_CACHE_LIMIT + 1}`,
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("clears one context without evicting another and supports full identity cleanup", async () => {
-    const first = { surface: "editor", slideId: "slide-1" } as const;
-    const second = { surface: "editor", slideId: "slide-2" } as const;
-    for (const request of [first, second]) {
-      rememberGraphicMediaDescriptor({
-        assetId: "media-1",
-        width: 1600,
-        height: 900,
-        mime: "image/png",
-      }, request);
-    }
-    clearGraphicMediaDescriptorCache(first);
+  it("clears the full cache on demand", async () => {
+    rememberGraphicMediaDescriptor({ assetId: "media-1", width: 1600, height: 900, mime: "image/png" });
+    clearGraphicMediaDescriptorCache();
     const fetchMock = vi.fn().mockResolvedValue(new Response(null, {
       status: 200,
       headers: { "Content-Type": "image/png", "X-Media-Width": "1600", "X-Media-Height": "900" },
     }));
     vi.stubGlobal("fetch", fetchMock);
-    await expect(createGraphicMediaResolver(first)("media-1", "editor")).resolves.toMatchObject({
-      assetId: "media-1",
-    });
-    await expect(createGraphicMediaResolver(second)("media-1", "editor")).resolves.toMatchObject({
-      assetId: "media-1",
-    });
+    await expect(createGraphicMediaResolver({ surface: "editor" })("media-1", "editor"))
+      .resolves.toMatchObject({ assetId: "media-1" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    clearGraphicMediaDescriptorCache();
-    await expect(createGraphicMediaResolver(second)("media-1", "editor")).resolves.toMatchObject({
-      assetId: "media-1",
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("keeps different asset identities independent within one context", async () => {
-    const request = { surface: "editor", slideId: "slide-1" } as const;
-    rememberGraphicMediaDescriptor({ assetId: "media-1", width: 100, height: 50, mime: "image/png" }, request);
-    rememberGraphicMediaDescriptor({ assetId: "media-2", width: 200, height: 100, mime: "image/webp" }, request);
+  it("keeps different asset identities independent", async () => {
+    rememberGraphicMediaDescriptor({ assetId: "media-1", width: 100, height: 50, mime: "image/png" });
+    rememberGraphicMediaDescriptor({ assetId: "media-2", width: 200, height: 100, mime: "image/webp" });
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
-    const resolve = createGraphicMediaResolver(request);
+    const resolve = createGraphicMediaResolver({ surface: "editor" });
     await expect(resolve("media-1", "editor")).resolves.toMatchObject({ width: 100, mime: "image/png" });
     await expect(resolve("media-2", "editor")).resolves.toMatchObject({ width: 200, mime: "image/webp" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("reuses owner descriptors in thumbnails without letting thumbnail cleanup evict them", async () => {
-    const editor = { surface: "editor", slideId: "slide-1" } as const;
-    const thumbnail = { surface: "thumbnail", slideId: "slide-1" } as const;
-    rememberGraphicMediaDescriptor({
-      assetId: "media-1",
-      width: 1600,
-      height: 900,
-      mime: "image/png",
-    }, editor);
-    clearGraphicMediaDescriptorCache(thumbnail);
-    const fetchMock = vi.fn();
-    vi.stubGlobal("fetch", fetchMock);
-    await expect(createGraphicMediaResolver(editor)("media-1", "editor")).resolves.toMatchObject({
-      assetId: "media-1",
-    });
-    await expect(createGraphicMediaResolver(thumbnail)("media-1", "thumbnail")).resolves.toMatchObject({
-      assetId: "media-1",
-      url: "/api/media/media-1",
-    });
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("coalesces simultaneous reads for a repeated asset in one authorized context", async () => {
+  it("coalesces simultaneous reads for the same asset across surfaces", async () => {
     let release!: (response: Response) => void;
     const response = new Promise<Response>((resolve) => { release = resolve; });
     const fetchMock = vi.fn(() => response);
     vi.stubGlobal("fetch", fetchMock);
-    const resolve = createGraphicMediaResolver({ surface: "projector", pin: "123456", slideId: "slide-1" });
-    const first = resolve("media-1", "projector");
-    const second = resolve("media-1", "projector");
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    release(new Response(null, {
-      status: 200,
-      headers: {
-        "Content-Type": "image/png",
-        "X-Media-Width": "1600",
-        "X-Media-Height": "900",
-      },
-    }));
-    await expect(first).resolves.toMatchObject({ assetId: "media-1" });
-    await expect(second).resolves.toMatchObject({ assetId: "media-1" });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-  });
-
-  it("coalesces simultaneous editor and thumbnail reads for the same owner slide", async () => {
-    const editor = { surface: "editor", slideId: "slide-1" } as const;
-    const thumbnail = { surface: "thumbnail", slideId: "slide-1" } as const;
-    let release!: (response: Response) => void;
-    const response = new Promise<Response>((resolve) => { release = resolve; });
-    const fetchMock = vi.fn(() => response);
-    vi.stubGlobal("fetch", fetchMock);
-    const editorRead = createGraphicMediaResolver(editor)("media-1", "editor");
-    const thumbnailRead = createGraphicMediaResolver(thumbnail)("media-1", "thumbnail");
+    const editorRead = createGraphicMediaResolver({ surface: "editor" })('media-1', 'editor');
+    const projectorRead = createGraphicMediaResolver({
+      surface: "projector",
+      pin: "123456",
+      slideId: "slide-1",
+    })('media-1', 'projector');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     release(new Response(null, {
       status: 200,
@@ -249,7 +193,10 @@ describe("graphic media resolver", () => {
       },
     }));
     await expect(editorRead).resolves.toMatchObject({ assetId: "media-1" });
-    await expect(thumbnailRead).resolves.toMatchObject({ assetId: "media-1" });
+    await expect(projectorRead).resolves.toMatchObject({
+      assetId: "media-1",
+      url: "/api/media/media-1?pin=123456&slideId=slide-1",
+    });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

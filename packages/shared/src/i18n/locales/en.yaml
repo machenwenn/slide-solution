@@ -225,6 +225,17 @@ editor.media_picker_image_unavailable: "Thumbnail unavailable"
 editor.media_picker_retry_image: "Retry thumbnail"
 editor.media_picker_read_only: "You can browse images, but editing is disabled."
 editor.media_picker_image_label: "Image from {date}, {width} × {height}, {mime}"
+editor.media_picker_add_title: "Add an image"
+editor.media_picker_replace_title: "Replace image"
+editor.media_picker_select: "Select"
+editor.media_picker_cancel_selection: "Cancel"
+editor.media_picker_stop_upload: "Stop upload"
+editor.media_picker_no_selection: "No image selected"
+editor.media_picker_local_file: "Local file"
+editor.media_picker_library_image: "Library image"
+editor.media_picker_selection_summary: "{kind} · {width} × {height}"
+editor.media_picker_selection_announce: "Selected: {label}"
+editor.media_picker_validating: "Validating image…"
 editor.graphic_alt_text: Alt text
 editor.graphic_fit: Image fit
 editor.graphic_fit_contain: Show entire

@@ -224,6 +224,17 @@ editor.media_picker_image_unavailable: "缩略图不可用"
 editor.media_picker_retry_image: "重试缩略图"
 editor.media_picker_read_only: "您可以浏览图片，但编辑已停用。"
 editor.media_picker_image_label: "{date}的图片，{width} × {height}，{mime}"
+editor.media_picker_add_title: "添加图片"
+editor.media_picker_replace_title: "替换图片"
+editor.media_picker_select: "选择"
+editor.media_picker_cancel_selection: "取消"
+editor.media_picker_stop_upload: "停止上传"
+editor.media_picker_no_selection: "未选择图片"
+editor.media_picker_local_file: "本地文件"
+editor.media_picker_library_image: "图库图片"
+editor.media_picker_selection_summary: "{kind} · {width} × {height}"
+editor.media_picker_selection_announce: "已选择：{label}"
+editor.media_picker_validating: "正在验证图片…"
 editor.graphic_alt_text: 替代文本
 editor.graphic_fit: 图片适应方式
 editor.graphic_fit_contain: 完整显示

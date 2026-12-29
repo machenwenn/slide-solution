@@ -93,12 +93,13 @@ async function backToDecks(host: Page): Promise<void> {
 }
 
 async function importPhoto(host: Page, path = PHOTO_A): Promise<void> {
+  await host.locator("[data-import-image]").click();
+  await host.locator("[data-image-file-input]").setInputFiles(path);
   const imported = host.waitForResponse((response) =>
     new URL(response.url()).pathname === "/api/media" && response.request().method() === "POST",
   );
   const saved = waitForSlideSaved(host);
-  await host.locator("[data-import-image]").click();
-  await host.locator("[data-image-file-input]").setInputFiles(path);
+  await host.locator("[data-picker-confirm]").click();
   expect((await imported).status()).toBe(201);
   await saved;
   await expect(host.locator("[data-media-picker]")).toHaveCount(0);
@@ -213,6 +214,9 @@ test("library reuse across decks preserves identity and quota, current selection
     )).toBe(true);
     const saved = waitForSlideSaved(host);
     await card.locator("button").first().click();
+    // Clicking a thumbnail only stages the candidate; nothing is saved yet.
+    await expect(host.locator("[data-media-picker]")).toBeVisible();
+    await host.locator("[data-picker-confirm]").click();
     await saved;
     await expect(host.locator("[data-media-picker]")).toHaveCount(0);
     const deckB = await readDeck(host);
@@ -226,6 +230,8 @@ test("library reuse across decks preserves identity and quota, current selection
     const beforeCurrent = (await readDeck(host)).slides[1];
     const mutationsBeforeCurrent = mutations;
     await host.locator(`[data-library-image='${assetId}'] button`).first().click();
+    // Selecting the already-linked image and confirming closes without mutation.
+    await host.locator("[data-picker-confirm]").click();
     await expect(host.locator("[data-media-picker]")).toHaveCount(0);
     const afterCurrent = (await readDeck(host)).slides[1];
     expect(afterCurrent).toEqual(beforeCurrent);
@@ -273,6 +279,7 @@ test("media remains reusable after its source deck is deleted", async ({ browser
     await openLibrary(host);
     const saved = waitForSlideSaved(host);
     await host.locator(`[data-library-image='${assetId}'] button`).first().click();
+    await host.locator("[data-picker-confirm]").click();
     await saved;
     const target = await readDeck(host);
     expect(target.slides[1]?.imageId).toBeNull();
@@ -399,6 +406,7 @@ test("picker captures cover desktop, phone, landscape and all four locales", asy
   await dialog.screenshot({ path: `${PROOFS}/image-picker-library-phone-360x800.png` });
   const touched = waitForSlideSaved(host);
   await host.locator(`[data-library-image='${firstAsset}'] button`).first().tap();
+  await host.locator("[data-picker-confirm]").tap();
   await touched;
   await expect(dialog).toHaveCount(0);
   expect(graphicImage((await readDeck(host)).slides[1]).assetId).toBe(firstAsset);
@@ -407,10 +415,10 @@ test("picker captures cover desktop, phone, landscape and all four locales", asy
   const slideId = (await readDeck(host)).slides[1]?.id;
   if (!slideId) throw new Error("Missing capture slide");
   for (const [locale, title, upload] of [
-    ["en", "Choose an image", "Upload"],
-    ["fr", "Choisir une image", "Télécharger"],
-    ["de", "Bild auswählen", "Hochladen"],
-    ["zh-CN", "选择图片", "上传"],
+    ["en", "Replace image", "Upload"],
+    ["fr", "Remplacer l’image", "Télécharger"],
+    ["de", "Bild ersetzen", "Hochladen"],
+    ["zh-CN", "替换图片", "上传"],
   ] as const) {
     await host.evaluate((nextLocale) => localStorage.setItem("slide_solution_locale", nextLocale), locale);
     await host.reload();

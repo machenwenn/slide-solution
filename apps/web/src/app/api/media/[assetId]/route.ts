@@ -11,6 +11,7 @@ import type {
 } from "../../../../server/media/derivative-service";
 import { MediaServiceError } from "../../../../server/media/lifecycle";
 import { PrismaMediaAccessStore } from "../../../../server/media/prisma-access-store";
+import { MEDIA_READ_LIMITS } from "../../../../server/media/read-limits";
 import { getMediaDerivativeService, mediaErrorResponse } from "../../../../server/media/runtime";
 import { MediaStorage } from "../../../../server/media/storage";
 import { clientIpFromHeaders, getRateLimiter } from "../../../../server/rate-limit";
@@ -43,6 +44,19 @@ function derivativeOptions(url: URL): MediaDerivativeOptions | null {
   return null;
 }
 
+function rateLimitedResponse(retryAfterSeconds: number): Response {
+  return Response.json(
+    { error: { code: "MEDIA_RATE_LIMITED", message: "Too many media requests" } },
+    {
+      status: 429,
+      headers: {
+        "Cache-Control": "no-store",
+        "Retry-After": String(Math.max(1, retryAfterSeconds)),
+      },
+    },
+  );
+}
+
 async function authorizeRequest(
   request: Request,
   context: RouteContext,
@@ -52,14 +66,23 @@ async function authorizeRequest(
   if (!config.storagePersistent || !config.storageDir) {
     throw new MediaServiceError("MEDIA_STORAGE_UNAVAILABLE", "Persistent media storage is not configured");
   }
+
   const limiter = await getRateLimiter();
-  const rate = await limiter.check("mediaReadIp", clientIpFromHeaders(request.headers), 120, 60_000);
-  if (!rate.allowed) {
-    return Response.json(
-      { error: { code: "MEDIA_RATE_LIMITED", message: "Too many media requests" } },
-      { status: 429, headers: { "Cache-Control": "no-store" } },
-    );
+  const ip = clientIpFromHeaders(request.headers);
+
+  // Coarse per-IP backstop applied BEFORE authorization to bound the cost
+  // of the authorization lookup itself. Sized for the largest expected
+  // venue; not intended to throttle legitimate rooms.
+  const backstop = await limiter.check(
+    "mediaReadIpBackstop",
+    ip,
+    MEDIA_READ_LIMITS.ipBackstop.limit,
+    MEDIA_READ_LIMITS.ipBackstop.windowMs,
+  );
+  if (!backstop.allowed) {
+    return rateLimitedResponse(Math.ceil((backstop.resetAt - Date.now()) / 1000));
   }
+
   const { assetId } = await context.params;
   const url = new URL(request.url);
   const derivative = derivativeOptions(url);
@@ -86,9 +109,57 @@ async function authorizeRequest(
     if (!user) throw new MediaServiceError("MEDIA_NOT_FOUND", "Media not found");
     readContext = { kind: "owner", userId: user.id };
   }
-  const grant = await prisma.$transaction((tx) =>
-    authorizeMediaRead(new PrismaMediaAccessStore(tx), readContext, assetId),
-  );
+
+  let grant: MediaReadGrant;
+  try {
+    grant = await prisma.$transaction((tx) =>
+      authorizeMediaRead(new PrismaMediaAccessStore(tx), readContext, assetId),
+    );
+  } catch (error) {
+    // Authorization failed: charge the strict refusal budget so the endpoint
+    // cannot be used as a free authorization oracle.
+    const refused = await limiter.check(
+      "mediaReadRefused",
+      ip,
+      MEDIA_READ_LIMITS.refused.limit,
+      MEDIA_READ_LIMITS.refused.windowMs,
+    );
+    if (!refused.allowed) {
+      return rateLimitedResponse(Math.ceil((refused.resetAt - Date.now()) / 1000));
+    }
+    throw error;
+  }
+
+  // Authorization succeeded: charge the context-appropriate budget.
+  if (readContext.kind === "owner") {
+    const rate = await limiter.check(
+      "mediaReadOwner",
+      readContext.userId,
+      MEDIA_READ_LIMITS.owner.limit,
+      MEDIA_READ_LIMITS.owner.windowMs,
+    );
+    if (!rate.allowed) {
+      return rateLimitedResponse(Math.ceil((rate.resetAt - Date.now()) / 1000));
+    }
+  } else {
+    // Session host and session view draws from the per-session budget. The
+    // sessionId is validated by the authorization query above (the media is
+    // only readable when it belongs to the active slide of a running
+    // session), so the budget key is trustworthy.
+    const budgetKey = readContext.kind === "sessionHost"
+      ? readContext.sessionId
+      : readContext.sessionId ?? `${readContext.pin}:${readContext.slideId}`;
+    const rate = await limiter.check(
+      "mediaReadSession",
+      budgetKey,
+      MEDIA_READ_LIMITS.session.limit,
+      MEDIA_READ_LIMITS.session.windowMs,
+    );
+    if (!rate.allowed) {
+      return rateLimitedResponse(Math.ceil((rate.resetAt - Date.now()) / 1000));
+    }
+  }
+
   return { grant, storageDir: config.storageDir, derivative };
 }
 

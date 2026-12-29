@@ -224,6 +224,17 @@ editor.media_picker_image_unavailable: "Vorschau nicht verfügbar"
 editor.media_picker_retry_image: "Vorschau erneut laden"
 editor.media_picker_read_only: "Sie können Bilder ansehen, aber die Bearbeitung ist deaktiviert."
 editor.media_picker_image_label: "Bild vom {date}, {width} × {height}, {mime}"
+editor.media_picker_add_title: "Bild hinzufügen"
+editor.media_picker_replace_title: "Bild ersetzen"
+editor.media_picker_select: "Auswählen"
+editor.media_picker_cancel_selection: "Abbrechen"
+editor.media_picker_stop_upload: "Upload stoppen"
+editor.media_picker_no_selection: "Kein Bild ausgewählt"
+editor.media_picker_local_file: "Lokale Datei"
+editor.media_picker_library_image: "Bibliotheksbild"
+editor.media_picker_selection_summary: "{kind} · {width} × {height}"
+editor.media_picker_selection_announce: "Ausgewählt: {label}"
+editor.media_picker_validating: "Bild wird validiert…"
 editor.graphic_alt_text: Alternativer Text
 editor.graphic_fit: Bildanpassung
 editor.graphic_fit_contain: Vollständig anzeigen
