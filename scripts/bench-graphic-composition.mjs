@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
-import { cpus, totalmem, platform, release } from "node:os";
 import { dirname, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
@@ -23,6 +22,7 @@ import {
   summarizeSamples,
 } from "./graphic-composition-fixtures.mjs";
 import { MediaReadBudget } from "./graphic-composition-media-budget.mjs";
+import { buildProtocol, buildEnvironment } from "./bench-protocol.mjs";
 
 const require = createRequire(new URL("../apps/web/package.json", import.meta.url));
 const sharp = require("sharp");
@@ -945,44 +945,7 @@ async function measureStress() {
   return reports;
 }
 
-function environment(browserVersion) {
-  const processor = cpus()[0];
-  return {
-    sha: process.env.BENCH_BUILD_SHA ?? git(["rev-parse", "HEAD"]),
-    branch: process.env.BENCH_BUILD_BRANCH ?? git(["branch", "--show-current"]),
-    harnessSha: git(["rev-parse", "HEAD"]),
-    harnessBranch: git(["branch", "--show-current"]),
-    platform: `${platform()} ${release()}`,
-    node: process.version,
-    pnpm: execFileSync("pnpm", ["--version"], { encoding: "utf8" }).trim(),
-    browser: `Chromium ${browserVersion}`,
-    cpu: processor?.model ?? "unknown",
-    cores: cpus().length,
-    memoryBytes: totalmem(),
-    viewport: { width: VIEWPORT[0], height: VIEWPORT[1], deviceScaleFactor: DENSITY },
-    rendering: "headless production build; default Chromium graphics; no CPU throttling",
-    power: "unknown in sandbox",
-    cache: "cold first context load; warm reloads in the same context",
-    input: MOBILE_VIEWPORT ? "mobile viewport emulation with mouse and localized taps; not physical touch hardware" : "desktop mouse emulation; not a physical device",
-  };
-}
 
-function protocol() {
-  return {
-    warmups: WARMUPS,
-    repetitions: REPETITIONS,
-    timing: "Playwright wall time plus two requestAnimationFrame callbacks; includes automation overhead",
-    frames: "Actual requestAnimationFrame intervals during one five-second pointer drag per scenario",
-    history: "Undo and Redo are timed separately; a restoring Undo returns to the initial state and is not sampled",
-    saveStabilization: "Two requestAnimationFrame callbacks after each save response, outside action timings",
-    documentVerification: VERIFY_DOCUMENT ? "decks.get deep comparison after every commit and restoring Undo" : "not enabled",
-    visual: "Maximum absolute target/object x, y, width, or height difference in CSS pixels",
-    writes: "tRPC decks.updateSlide request count and POST body bytes; media requests counted separately",
-    mediaReadPacing: `Sliding client budget of ${MEDIA_READ_LIMIT} reads per 60000 ms; reserves capacity before timed loads; any in-load wait or HTTP 429 invalidates the run`,
-    mediaAccounting: "Every asset and library request event, including HEAD, must pass through the shared budget; unrouted events and HTTP 429 invalidate the run",
-    stressScope: "server-ssr-only",
-  };
-}
 
 async function writeCheckpoint(browser, scenarios) {
   if (!process.env.BENCH_OUTPUT) return;
@@ -993,8 +956,19 @@ async function writeCheckpoint(browser, scenarios) {
     checkpoint: true,
     label: LABEL,
     generatedAt: new Date().toISOString(),
-    environment: environment(browser.version()),
-    protocol: protocol(),
+    environment: buildEnvironment({
+      buildSha: process.env.BENCH_BUILD_SHA,
+      buildBranch: process.env.BENCH_BUILD_BRANCH,
+      viewport: VIEWPORT,
+      density: DENSITY,
+      mobileViewport: MOBILE_VIEWPORT,
+    }, browser.version(), { git }),
+    protocol: buildProtocol({
+      warmups: WARMUPS,
+      repetitions: REPETITIONS,
+      verifyDocument: VERIFY_DOCUMENT,
+      mediaReadLimit: MEDIA_READ_LIMIT,
+    }),
     scenarios,
   }, null, 2)}\n`);
 }
@@ -1091,8 +1065,19 @@ async function main() {
       schemaVersion: 1,
       label: LABEL,
       generatedAt: new Date().toISOString(),
-      environment: environment(browser.version()),
-      protocol: protocol(),
+      environment: buildEnvironment({
+      buildSha: process.env.BENCH_BUILD_SHA,
+      buildBranch: process.env.BENCH_BUILD_BRANCH,
+      viewport: VIEWPORT,
+      density: DENSITY,
+      mobileViewport: MOBILE_VIEWPORT,
+    }, browser.version(), { git }),
+      protocol: buildProtocol({
+      warmups: WARMUPS,
+      repetitions: REPETITIONS,
+      verifyDocument: VERIFY_DOCUMENT,
+      mediaReadLimit: MEDIA_READ_LIMIT,
+    }),
       scenarios,
       historical,
       navigation,
