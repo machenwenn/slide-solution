@@ -24,7 +24,7 @@
 
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
-import { contentDataFromGraphic, contentGraphic } from "../../../packages/shared/src/index.ts";
+import { contentDataFromGraphic, contentGraphic } from "../../packages/shared/src/index.ts";
 
 const require = createRequire(new URL("../../apps/web/package.json", import.meta.url));
 const { io } = require("socket.io-client");
@@ -193,22 +193,18 @@ async function main() {
   }
   const slideData = contentDataFromGraphic({ ...base, elements, elementOrder, readingOrder });
 
-  let structureVersion = 0;
+  // Create the slide with its full data in one atomic addSlide call.
+  const deck = (await trpcQuery("decks.get", { id: deckId }, cookie)).data;
   r = await trpc("decks.addSlide", {
     id: deckId,
     type: "content",
-    structureVersion,
+    data: slideData,
+    imageId: null,
+    structureVersion: deck?.structureVersion ?? 0,
     operationKey: randomUUID(),
   }, cookie);
-  structureVersion += 1;
+  if (r.error || !r.data?.id) throw new Error(`addSlide failed: ${JSON.stringify(r.error ?? r)}`);
   const slideId = r.data.id;
-  r = await trpc("decks.updateSlide", {
-    deckId,
-    slideId,
-    version: 0,
-    data: slideData,
-  }, cookie);
-  if (r.error) throw new Error(`updateSlide failed: ${JSON.stringify(r.error)}`);
 
   r = await trpc("sessions.create", await sessionCreateInput(cookie, deckId), cookie);
   const pin = r.data.pin;
