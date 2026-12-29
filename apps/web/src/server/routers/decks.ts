@@ -1,253 +1,58 @@
 import { TRPCError } from "@trpc/server";
-import { Prisma } from "@prisma/client";
-import { createHash } from "node:crypto";
 import { z } from "zod";
 import {
-  assetIdSchema,
-  contentMediaConcordanceError,
-  effectiveSlideTimer,
-  hasSlideTimer,
-  normalizeSpeakerNote,
-  opaqueIdSchema,
-  operationKeySchema,
-  PRESENTATION_SLIDES_MAX,
-  SLIDE_TYPES,
-  deckTitleSchema,
-  isQuizCategory,
-  parseSlideData,
-  slideDataSchema,
-  slideTimerSchema,
-  speakerNoteSchema,
-  type SlideData,
-  type SlideDefaultDataOptions,
-  type SlideTypeName,
+    assetIdSchema,
+    effectiveSlideTimer,
+    hasSlideTimer,
+    normalizeSpeakerNote,
+    opaqueIdSchema,
+    operationKeySchema,
+    PRESENTATION_SLIDES_MAX,
+    SLIDE_TYPES,
+    isQuizCategory,
+    parseSlideData,
+    slideDataSchema,
+    slideTimerSchema,
+    speakerNoteSchema,
 } from "@slide-solution/shared";
-import { CONTENT_COMPOSITION_LAYOUTS, getSlideDefinition } from "@slide-solution/shared/authoring";
-import { stableStringify } from "../../lib/deck-draft-store";
+import { CONTENT_COMPOSITION_LAYOUTS } from "@slide-solution/shared/authoring";
 import { prisma } from "../db";
 import {
-  insertSlideGroupOrder,
-  insertSlideOrder,
-  moveSlideOrder,
-  removeSlideOrder,
+    insertSlideGroupOrder,
+    insertSlideOrder,
+    moveSlideOrder,
+    removeSlideOrder,
 } from "../deck-order";
 import { persistSlideOrder } from "../deck-order-persistence";
 import {
-  assertGraphicDataWritable,
-  assertGraphicTransitionWritable,
-  mediaWritesEnabled,
+    assertGraphicDataWritable,
+    assertGraphicTransitionWritable,
+    mediaWritesEnabled,
 } from "../graphic-writes";
 import {
-  slideMediaAssetIds,
-  syncSlideMediaReferences,
+    syncSlideMediaReferences,
 } from "../graphic-media";
 import { getMediaConfig } from "../media/config";
 import { getMediaLibraryCapabilities } from "../media/library/capabilities";
-import { getOwnedMediaDescriptors, MediaServiceError } from "../media/lifecycle";
 import { protectedProcedure, router } from "../trpc";
-
-const idSchema = z.object({ id: opaqueIdSchema });
-const positionSchema = z.number().int().min(0).max(PRESENTATION_SLIDES_MAX - 1);
-// Title bounds come from packages/shared (deckTitleSchema) so the editor UI
-// and this API enforce the same rule.
-const titleSchema = deckTitleSchema;
-// Expected entity version for optimistic concurrency. A mutation whose
-// version no longer matches is rejected with CONFLICT, never applied
-// last-write-win.
-const versionSchema = z.number().int().min(0);
-
-// Default authoring data comes from the slide type's own definition
-// (SlideTypeDefinition.defaultData); no per-type switch here.
-function defaultSlideData(type: SlideTypeName, options?: SlideDefaultDataOptions): SlideData {
-  const def = getSlideDefinition(type);
-  if (!def) {
-    throw new TRPCError({ code: "BAD_REQUEST", message: `Unknown slide type: ${type}` });
-  }
-  return def.defaultData(options);
-}
-
-async function ownedDeck(userId: string, deckId: string) {
-  const deck = await prisma.deck.findUnique({ where: { id: deckId } });
-  if (!deck || deck.ownerId !== userId) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Deck not found" });
-  }
-  return deck;
-}
-
-/** Maps a failed conditional update (no row matched the expected version) to
- *  a CONFLICT. The atomic UPDATE ... RETURNING itself produces the returned
- *  row, so no independent read can pick up a version another tab wrote
- *  meanwhile. */
-function conflictOnStaleWrite(error: unknown): never {
-  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: "Modified in another tab",
-    });
-  }
-  throw error;
-}
-
-/** Retention of idempotency registry rows: 24 hours,
- *  purged opportunistically on the next structural operation. */
-const OPERATION_RETENTION_MS = 24 * 60 * 60 * 1000;
-
-/** Canonical payload hash for the idempotency registry: the mutation input
- *  without its operation key. Only the HASH is stored — private speaker
- *  notes are never copied into the registry. */
-function payloadHash(input: unknown): string {
-  return createHash("sha256").update(stableStringify(input)).digest("hex");
-}
-
-/**
- * Claims an operation key inside the caller's transaction.
- * Returns the replayed result when this exact request was already executed
- * (identical owner, deck, kind and canonical payload hash) — BEFORE any
- * version check, so a response lost after the commit never duplicates an
- * effect. A key reused for a different payload is refused. The INSERT ...
- * ON CONFLICT DO NOTHING waits out a concurrent in-flight claim, so two
- * simultaneous identical requests produce exactly one effect.
- */
-async function claimOperationKey(
-  tx: Prisma.TransactionClient,
-  input: {
-    key: string;
-    deckId: string;
-    ownerId: string;
-    kind: string;
-    payload: unknown;
-  },
-): Promise<{
-  replayed: { slideIds: string[]; structureVersion: number } | { ok: true } | null;
-}> {
-  await tx.structuralOperation.deleteMany({
-    where: { createdAt: { lt: new Date(Date.now() - OPERATION_RETENTION_MS) } },
-  });
-  const hash = payloadHash(input.payload);
-  const claimed = await tx.$queryRaw<{ key: string }[]>`
-    INSERT INTO "StructuralOperation" ("key", "deckId", "ownerId", "kind", "payloadHash", "resultJson", "createdAt")
-    VALUES (${input.key}, ${input.deckId}, ${input.ownerId}, ${input.kind}, ${hash}, NULL, NOW())
-    ON CONFLICT ("key") DO NOTHING
-    RETURNING "key"`;
-  if (claimed.length > 0) return { replayed: null };
-  const existing = await tx.structuralOperation.findUnique({ where: { key: input.key } });
-  if (
-    !existing ||
-    existing.ownerId !== input.ownerId ||
-    existing.deckId !== input.deckId ||
-    existing.kind !== input.kind ||
-    existing.payloadHash !== hash
-  ) {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: "Operation key reused for a different request",
-    });
-  }
-  if (!existing.resultJson) {
-    // The owning transaction rolled back: the key is free to retry.
-    await tx.structuralOperation.delete({ where: { key: input.key } });
-    return { replayed: null };
-  }
-  return {
-    replayed: JSON.parse(existing.resultJson) as
-      | { slideIds: string[]; structureVersion: number }
-      | { ok: true },
-  };
-}
-
-/** Stores the operation result in the registry, in the same transaction as
- *  the writes. Only created slide ids are stored — never note contents. */
-async function recordOperationResult(
-  tx: Prisma.TransactionClient,
-  key: string,
-  result: { slideIds: string[]; structureVersion: number } | { ok: true },
-): Promise<void> {
-  await tx.structuralOperation.update({
-    where: { key },
-    data: { resultJson: JSON.stringify(result) },
-  });
-}
-
-/** Re-reads the created rows for a replayed add/restore so the response
- *  carries the full current rows (notes included) without the registry
- *  ever storing them. */
-async function replayedSlides(
-  tx: Prisma.TransactionClient,
-  deckId: string,
-  slideIds: string[],
-) {
-  const rows = await tx.slide.findMany({ where: { deckId, id: { in: slideIds } } });
-  const byId = new Map(rows.map((r) => [r.id, r]));
-  return slideIds.map((id) => {
-    const row = byId.get(id);
-    if (!row) {
-      throw new TRPCError({ code: "CONFLICT", message: "Replayed operation target is gone" });
-    }
-    return { ...row, data: parseSlideData(row.data) };
-  });
-}
-
-/** Locks the deck row, re-reads ownership and the caller's structure token,
- *  then increments the token inside the same transaction as the operation.
- *  Throws CONFLICT when another tab changed the structure meanwhile. */
-async function claimStructureVersion(
-  tx: Prisma.TransactionClient,
-  deckId: string,
-  ownerId: string,
-  expected: number,
-): Promise<number> {
-  const rows = await tx.$queryRaw<{ id: string; ownerId: string; structureVersion: number }[]>`
-    SELECT "id", "ownerId", "structureVersion" FROM "Deck"
-    WHERE "id" = ${deckId}
-    FOR UPDATE`;
-  const deck = rows[0];
-  if (!deck || deck.ownerId !== ownerId) {
-    throw new TRPCError({ code: "NOT_FOUND", message: "Deck not found" });
-  }
-  if (deck.structureVersion !== expected) {
-    throw new TRPCError({
-      code: "CONFLICT",
-      message: "Slide structure modified in another tab",
-    });
-  }
-  await tx.deck.update({
-    where: { id: deckId },
-    data: { structureVersion: { increment: 1 } },
-  });
-  return expected + 1;
-}
-
-async function assertMediaRightsForSlides(
-  tx: Prisma.TransactionClient,
-  ownerId: string,
-  slides: readonly { readonly data: SlideData; readonly imageId: string | null }[],
-): Promise<void> {
-  const assetIds = [...new Set(slides.flatMap((slide) =>
-    slideMediaAssetIds(slide.data, slide.imageId)))];
-  try {
-    await getOwnedMediaDescriptors(tx, ownerId, assetIds, { lock: "key-share" });
-  } catch (error) {
-    if (error instanceof MediaServiceError) {
-      throw new TRPCError({ code: "FORBIDDEN", message: "Media is not available to this owner" });
-    }
-    throw error;
-  }
-}
-
-async function assertMediaRights(
-  tx: Prisma.TransactionClient,
-  ownerId: string,
-  data: SlideData,
-  imageId: string | null,
-): Promise<void> {
-  return assertMediaRightsForSlides(tx, ownerId, [{ data, imageId }]);
-}
-
-function assertMediaConcordance(data: SlideData, imageId: string | null): void {
-  if (data.type !== "content") return;
-  const error = contentMediaConcordanceError(data, imageId);
-  if (error) throw new TRPCError({ code: "BAD_REQUEST", message: error });
-}
+import {
+    assertMediaConcordance,
+    assertMediaRights,
+    assertMediaRightsForSlides,
+    claimStructureVersion,
+    conflictOnStaleWrite,
+    defaultSlideData,
+    idSchema,
+    ownedDeck,
+    positionSchema,
+    titleSchema,
+    versionSchema,
+} from "../services/decks/shared";
+import {
+    claimOperationKey,
+    recordOperationResult,
+    replayedSlides,
+} from "../services/decks/operation-registry";
 
 export const decksRouter = router({
   // Ownership is checked in the delete statement. Session snapshots survive.
