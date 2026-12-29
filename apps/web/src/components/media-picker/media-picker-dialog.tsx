@@ -10,6 +10,7 @@ import React, {
   type MouseEvent as ReactMouseEvent,
 } from "react";
 import { Button, IconButton } from "@slide-solution/ui";
+import { rememberGraphicMediaDescriptors } from "../content-graphic/media-resolver";
 import { mergeLibraryPages } from "./library-api";
 import { MediaLibraryGrid } from "./media-library-grid";
 import type {
@@ -220,6 +221,9 @@ export function MediaPickerDialog({
     try {
       const page = await onLoadLibrary(null, controller.signal);
       if (libraryGeneration.current !== currentGeneration || controller.signal.aborted) return;
+      // Pre-populate the descriptor cache so rendering these assets later
+      // skips the HEAD probe.
+      rememberGraphicMediaDescriptors(page.items);
       setLibraryItems(mergeLibraryPages([], page.items));
       setLibraryCursor(page.nextCursor);
       updateLibraryStatus("ready");
@@ -241,6 +245,7 @@ export function MediaPickerDialog({
     try {
       const page = await onLoadLibrary(requestedCursor, controller.signal);
       if (libraryGeneration.current !== currentGeneration || controller.signal.aborted) return;
+      rememberGraphicMediaDescriptors(page.items);
       setLibraryItems((currentItems) => mergeLibraryPages(currentItems, page.items));
       setLibraryCursor(page.nextCursor);
       updateLibraryStatus("ready");

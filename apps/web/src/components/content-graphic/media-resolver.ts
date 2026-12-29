@@ -10,7 +10,7 @@ export interface GraphicMediaRequest {
   readonly sessionId?: string;
 }
 
-interface GraphicMediaDescriptor {
+export interface GraphicMediaDescriptor {
   readonly assetId: string;
   readonly width: number;
   readonly height: number;
@@ -18,11 +18,17 @@ interface GraphicMediaDescriptor {
 }
 
 interface CacheEntry {
-  readonly context: string;
   readonly descriptor: GraphicMediaDescriptor;
 }
 
-export const GRAPHIC_MEDIA_CACHE_LIMIT = 128;
+export const GRAPHIC_MEDIA_CACHE_LIMIT = 256;
+
+// Descriptors (dimensions, MIME) are intrinsic to a media asset: they do not
+// depend on who is asking or from which surface. The cache is therefore keyed
+// by assetId alone, so a descriptor learned during import or library browse
+// in the editor is reused when the same asset renders on a slide, a
+// projector, or a player phone. Authorization is still enforced by the API
+// route on every GET; this cache only avoids the redundant HEAD probe.
 const descriptors = new Map<string, CacheEntry>();
 const pendingReads = new Map<string, Promise<GraphicMediaDescriptor | null>>();
 let cacheGeneration = 0;
@@ -33,37 +39,18 @@ function validDescriptor(descriptor: GraphicMediaDescriptor): boolean {
     Number.isSafeInteger(descriptor.height) && descriptor.height > 0 && descriptor.mime.length > 0;
 }
 
-function contextKey(request: GraphicMediaRequest): string {
-  return JSON.stringify([
-    request.surface,
-    request.pin ?? null,
-    request.slideId ?? null,
-    request.sessionId ?? null,
-  ]);
-}
-
-function cacheKey(context: string, assetId: string): string {
-  return JSON.stringify([context, assetId]);
-}
-
-function sharedReadKey(request: GraphicMediaRequest, assetId: string): string {
-  const ownerRequest = request.surface === "thumbnail"
-    ? { ...request, surface: "editor" as const }
-    : request;
-  return cacheKey(contextKey(ownerRequest), assetId);
-}
-
-function readDescriptor(key: string): GraphicMediaDescriptor | null {
-  const entry = descriptors.get(key);
+function readDescriptor(assetId: string): GraphicMediaDescriptor | null {
+  const entry = descriptors.get(assetId);
   if (!entry) return null;
-  descriptors.delete(key);
-  descriptors.set(key, entry);
+  descriptors.delete(assetId);
+  descriptors.set(assetId, entry);
   return entry.descriptor;
 }
 
-function writeDescriptor(key: string, entry: CacheEntry): void {
-  descriptors.delete(key);
-  descriptors.set(key, entry);
+function writeDescriptor(entry: CacheEntry): void {
+  const assetId = entry.descriptor.assetId;
+  descriptors.delete(assetId);
+  descriptors.set(assetId, entry);
   if (descriptors.size <= GRAPHIC_MEDIA_CACHE_LIMIT) return;
   const oldest = descriptors.keys().next();
   if (!oldest.done) descriptors.delete(oldest.value);
@@ -71,30 +58,31 @@ function writeDescriptor(key: string, entry: CacheEntry): void {
 
 export function rememberGraphicMediaDescriptor(
   descriptor: GraphicMediaDescriptor,
-  request: GraphicMediaRequest = { surface: "editor" },
+  _request: GraphicMediaRequest = { surface: "editor" },
 ): boolean {
   if (!validDescriptor(descriptor)) return false;
-  const context = contextKey(request);
-  writeDescriptor(cacheKey(context, descriptor.assetId), {
-    context,
-    descriptor: { ...descriptor },
-  });
+  writeDescriptor({ descriptor: { ...descriptor } });
   return true;
 }
 
-export function clearGraphicMediaDescriptorCache(request?: GraphicMediaRequest): void {
-  cacheGeneration += 1;
-  pendingReads.clear();
-  if (!request) {
-    descriptors.clear();
-    return;
+export function rememberGraphicMediaDescriptors(
+  items: readonly GraphicMediaDescriptor[],
+): number {
+  let remembered = 0;
+  for (const item of items) {
+    if (rememberGraphicMediaDescriptor(item)) remembered += 1;
   }
-  const context = contextKey(request);
-  for (const [key, entry] of descriptors) {
-    if (entry.context === context) descriptors.delete(key);
-  }
+  return remembered;
 }
 
+export function clearGraphicMediaDescriptorCache(_request?: GraphicMediaRequest): void {
+  cacheGeneration += 1;
+  pendingReads.clear();
+  descriptors.clear();
+}
+
+// Centralized URL construction: parameter order is stable so browser HTTP
+// cache keys are consistent across surfaces and renders.
 export function graphicMediaUrl(assetId: string, request: GraphicMediaRequest): string | null {
   const parameters = new URLSearchParams();
   if (request.surface === "projector" || request.surface === "player") {
@@ -110,18 +98,20 @@ export function graphicMediaUrl(assetId: string, request: GraphicMediaRequest): 
 export function createGraphicMediaResolver(
   request: GraphicMediaRequest,
 ): GraphicMediaResolver {
-  const context = contextKey(request);
   return async (assetId) => {
     const url = graphicMediaUrl(assetId, request);
     if (!url) return null;
-    const key = cacheKey(context, assetId);
-    const cached = readDescriptor(key) ?? (request.surface === "thumbnail"
-      ? readDescriptor(sharedReadKey(request, assetId))
-      : null);
+
+    // Fast path: descriptor already known from import, library browse, or a
+    // previous resolve. Skip the HEAD probe entirely and let the GET carry
+    // authorization.
+    const cached = readDescriptor(assetId);
     if (cached) return { ...cached, url };
-    const readKey = sharedReadKey(request, assetId);
+
+    // Slow path: descriptor unknown. Probe with HEAD once per asset; concurrent
+    // requests for the same asset share the in-flight read.
     const generation = cacheGeneration;
-    const existing = pendingReads.get(readKey);
+    const existing = pendingReads.get(assetId);
     const read = existing ?? (async () => {
       const response = await fetch(url, {
         method: "HEAD",
@@ -135,14 +125,14 @@ export function createGraphicMediaResolver(
       const descriptor = { assetId, width, height, mime };
       return validDescriptor(descriptor) ? descriptor : null;
     })();
-    if (!existing) pendingReads.set(readKey, read);
+    if (!existing) pendingReads.set(assetId, read);
     try {
       const descriptor = await read;
       if (!descriptor || generation !== cacheGeneration) return null;
       if (!rememberGraphicMediaDescriptor(descriptor, request)) return null;
       return { ...descriptor, url };
     } finally {
-      if (!existing && pendingReads.get(readKey) === read) pendingReads.delete(readKey);
+      if (!existing && pendingReads.get(assetId) === read) pendingReads.delete(assetId);
     }
   };
 }
