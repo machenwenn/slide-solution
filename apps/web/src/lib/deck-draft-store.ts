@@ -49,6 +49,10 @@ export * from "./deck-draft-helpers";
 // last confirmed version, the local draft, the version being sent and the
 // errors. Mutations are serialized per entity through a promise queue.
 //
+// Pure decision logic is delegated to focused modules:
+// - draft-reconciliation.ts: the 4-case indeterminate-outcome decision matrix
+// - draft-channel-state.ts: canonical channel value/confirmed/server accessors
+//
 // Reliability rules:
 // - Acknowledgements update the confirmed reference with the value ACTUALLY
 //   persisted (canonical server value) and recompute the dirty marker in
@@ -693,6 +697,8 @@ export class DeckDraftStore {
   }
 
   // --- Indeterminate-outcome reconciliation ---
+  // Decision matrix: draft-reconciliation.ts (pure). Channel accessors:
+  // draft-channel-state.ts (pure). State mutation: methods below.
 
   /** Adopts a server-confirmed value and version as the channel's confirmed
    *  reference and recomputes the dirty marker in both directions. The draft
