@@ -156,7 +156,6 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
     if (socket.connected) onConnect();
-    else hello();
     return () => {
       socket.off(SOCKET_EVENTS.STATE, onState);
       socket.off(SOCKET_EVENTS.LOBBY_UPDATE, onLobby);
@@ -197,7 +196,7 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
           }
           return;
         }
-        if (ack.duplicate || ack.navigationRevision !== revision) {
+        if (ack.duplicate) {
           getSocket().emit(SOCKET_EVENTS.HOST_HELLO, { pin }, (hello: HostHelloAck) => {
             if (hello.ok) {
               stateRef.current = hello.state;
