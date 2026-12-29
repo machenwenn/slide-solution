@@ -74,20 +74,21 @@ describe("GET /api/media/library", () => {
     expect(response.headers.get("cache-control")).toContain("no-store");
   });
 
-  it("enforces the existing IP read budget", async () => {
+  it("enforces the per-user read budget after authentication", async () => {
     mocks.check.mockResolvedValue({ allowed: false });
     const response = await GET(new Request("http://localhost/api/media/library"));
     expect(response.status).toBe(429);
-    expect(mocks.check).toHaveBeenCalledWith("mediaReadIp", "127.0.0.1", 120, 60_000);
-    expect(mocks.getSessionUser).not.toHaveBeenCalled();
+    expect(mocks.check).toHaveBeenCalledWith("mediaReadOwner", "owner-1", 600, 60_000);
+    expect(mocks.listMediaLibrary).not.toHaveBeenCalled();
   });
 
-  it("refuses an anonymous list request", async () => {
+  it("refuses an anonymous list request before any rate check", async () => {
     mocks.getSessionUser.mockResolvedValue(null);
     const response = await GET(new Request("http://localhost/api/media/library"));
     expect(response.status).toBe(401);
     expect(response.headers.get("cache-control")).toContain("no-store");
     expect(mocks.listMediaLibrary).not.toHaveBeenCalled();
+    expect(mocks.check).not.toHaveBeenCalled();
   });
 
   it("derives ownership only from the session and ignores a client ownerId", async () => {
