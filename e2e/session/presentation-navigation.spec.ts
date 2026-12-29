@@ -1,6 +1,12 @@
+import { createRequire } from "node:module";
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaClient } from "@prisma/client";
 
+import {
+  SOCKET_EVENTS,
+  type HostCommandAck,
+  type HostHelloAck,
+} from "../../packages/shared/src/index";
 import {
   createDeck,
   createDeckWithQuiz,
@@ -11,6 +17,47 @@ import {
   seedContentSlide,
   startSession,
 } from "../support/test-utils";
+
+interface TestSocket {
+  on(event: "connect", listener: () => void): void;
+  on(event: "connect_error", listener: (error: Error) => void): void;
+  emit(event: string, payload: unknown, callback: (ack: unknown) => void): void;
+  disconnect(): void;
+}
+
+const socketClient = createRequire(`${process.cwd()}/apps/web/server.mts`)("socket.io-client") as {
+  io: (url: string, options: {
+    transports: string[];
+    extraHeaders: Record<string, string>;
+  }) => TestSocket;
+};
+
+function emitAck<T>(socket: TestSocket, event: string, payload: unknown): Promise<T> {
+  return new Promise((resolve) => socket.emit(event, payload, (ack) => resolve(ack as T)));
+}
+
+async function connectHostCommandSocket(
+  origin: string,
+  pin: string,
+  cookie: string,
+): Promise<{ socket: TestSocket; navigationRevision: number }> {
+  const socket = socketClient.io(origin, {
+    transports: ["websocket"],
+    extraHeaders: { cookie, origin },
+  });
+  try {
+    await new Promise<void>((resolve, reject) => {
+      socket.on("connect", resolve);
+      socket.on("connect_error", reject);
+    });
+    const ack = await emitAck<HostHelloAck>(socket, SOCKET_EVENTS.HOST_HELLO, { pin });
+    if (!ack.ok) throw new Error(`Host hello failed: ${ack.reason}`);
+    return { socket, navigationRevision: ack.state.navigationRevision };
+  } catch (error) {
+    socket.disconnect();
+    throw error;
+  }
+}
 
 interface SessionRead {
   session?: {
@@ -90,7 +137,7 @@ test("starts at the selected slide and navigates by keyboard and private rail", 
 
   await host.getByRole("button", { name: /^Slide 1:/ }).click();
   await expect(player.getByText("First slide", { exact: true })).toBeVisible();
-  await expect(host.getByText("Read-only review", { exact: true })).toBeVisible();
+  await expect(host.getByText("Read-only review", { exact: true })).toHaveCount(0);
   await host.getByRole("link", { name: "Back to editor", exact: true }).click();
   await expect(host).toHaveURL(new RegExp(`/presentations/[^/]+\\?slideId=${first}$`));
   await expect(host.locator("main")).toContainText("First slide");
@@ -134,17 +181,23 @@ test("next closes an unanswered untimed quiz exactly once", async ({ browser }) 
   const prisma = new PrismaClient();
   try {
     await prisma.slide.updateMany({ where: { deckId }, data: { timerSeconds: null } });
+    await reloadDeck(host);
+    const pin = await startSession(host);
+    const sessionId = new URL(host.url()).searchParams.get("sessionId");
+    if (!sessionId) throw new Error("Session ID missing");
+    const player = await joinPlayer(browser, pin, "Silent Player");
+    await host.getByRole("button", { name: "Start", exact: true }).click();
+    await expect(player.getByRole("button", { name: "Option 1", exact: true })).toBeVisible();
+    await host.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(player.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
+    await expect(player.getByText(/your score: 0\b/)).toBeVisible();
+    expect((await readSession(host)).session?.navigationRevision).toBe(2);
+    const attributions = await prisma.scoreAttribution.findMany({ where: { sessionId } });
+    expect(attributions).toHaveLength(1);
+    expect(attributions[0]?.points).toBe(0);
   } finally {
     await prisma.$disconnect();
   }
-  await reloadDeck(host);
-  const pin = await startSession(host);
-  const player = await joinPlayer(browser, pin, "Silent Player");
-  await host.getByRole("button", { name: "Start", exact: true }).click();
-  await host.getByRole("button", { name: "Next", exact: true }).click();
-  await expect(player.getByRole("heading", { name: "Leaderboard" })).toBeVisible();
-  await expect(player.getByText(/your score: 0\b/)).toBeVisible();
-  expect((await readSession(host)).session?.navigationRevision).toBe(2);
 });
 
 test("serializes two host consoles attempting the same transition", async ({
@@ -162,12 +215,33 @@ test("serializes two host consoles attempting the same transition", async ({
   await expect(secondHost.getByRole("heading", { name: `Host console — PIN ${pin}` })).toBeVisible();
   await host.getByRole("button", { name: "Start", exact: true }).click();
   await expect(player.getByText("First slide", { exact: true })).toBeVisible();
+  await expect(secondPlayer.getByText("First slide", { exact: true })).toBeVisible();
   await expect(secondHost.getByText("First slide", { exact: true }).first()).toBeVisible();
 
-  await Promise.all([
-    host.getByRole("button", { name: "Next", exact: true }).click(),
-    secondHost.getByRole("button", { name: "Next", exact: true }).click(),
-  ]);
+  const origin = new URL(host.url()).origin;
+  const cookie = (await host.context().cookies())
+    .map((entry) => `${entry.name}=${entry.value}`)
+    .join("; ");
+  const firstCommand = await connectHostCommandSocket(origin, pin, cookie);
+  let secondCommand: { socket: TestSocket; navigationRevision: number } | undefined;
+  try {
+    secondCommand = await connectHostCommandSocket(origin, pin, cookie);
+    const navigationRevision = firstCommand.navigationRevision;
+    expect(secondCommand.navigationRevision).toBe(navigationRevision);
+    const acknowledgements = await Promise.all([
+      firstCommand.socket,
+      secondCommand.socket,
+    ].map((socket) => emitAck<HostCommandAck>(socket, SOCKET_EVENTS.HOST_NAVIGATE, {
+      commandId: crypto.randomUUID(),
+      navigationRevision,
+      target: { kind: "next" },
+    })));
+    expect(acknowledgements.filter((ack) => ack.ok)).toHaveLength(1);
+    expect(acknowledgements.filter((ack) => !ack.ok && ack.reason === "stale_revision")).toHaveLength(1);
+  } finally {
+    firstCommand.socket.disconnect();
+    secondCommand?.socket.disconnect();
+  }
 
   await expect(player.getByText("Second slide", { exact: true })).toBeVisible();
   await expect(secondPlayer.getByText("Second slide", { exact: true })).toBeVisible();

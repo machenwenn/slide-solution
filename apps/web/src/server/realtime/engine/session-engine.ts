@@ -108,17 +108,21 @@ export interface IntentResult {
   duplicate?: boolean;
 }
 
+type IntentGuard = () => boolean | "invalid_transition";
+
 async function runIntent(
   io: Server,
   room: RoomRuntime,
   intent: HostIntent,
-  guard?: () => boolean,
+  guard?: IntentGuard,
   command?: IntentCommand,
   targetSlideId?: string,
 ): Promise<IntentResult> {
   const tails = writes.get(room);
   if (tails?.size) await Promise.all(tails.values());
-  if (guard && !guard()) return { ok: false, reason: "stale_revision" };
+  const guardResult = guard?.();
+  if (guardResult === "invalid_transition") return { ok: false, reason: "invalid_transition" };
+  if (guardResult === false) return { ok: false, reason: "stale_revision" };
   if (command) {
     const existing = await findSessionCommand(room, command.commandId);
     if (existing) {
@@ -164,7 +168,7 @@ export function applyCommand(
   room: RoomRuntime,
   intent: HostIntent,
   command: IntentCommand,
-  guard?: () => boolean,
+  guard?: IntentGuard,
   targetSlideId?: string,
 ): Promise<IntentResult> {
   return enqueue(room, () => runIntent(io, room, intent, guard, command, targetSlideId));

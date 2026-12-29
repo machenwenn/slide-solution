@@ -212,8 +212,11 @@ async function executeHostIntent(
       if (intent === "reveal") {
         return room.navigationMode === "live" && room.phase === "locked";
       }
-      if (intent === "next" || intent === "previous" || intent === "goto") {
-        return canNavigate(room, intent);
+      if (
+        (intent === "next" || intent === "previous" || intent === "goto") &&
+        !canNavigate(room, intent)
+      ) {
+        return "invalid_transition";
       }
       return true;
     }, targetSlideId);

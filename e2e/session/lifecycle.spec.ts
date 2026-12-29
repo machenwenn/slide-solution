@@ -30,6 +30,7 @@ test("disconnected voters still count and can rejoin before reveal", async ({ br
   const alice = await joinPlayer(browser, pin, "Alice");
   const bob = await joinPlayer(browser, pin, "Bob");
   const reveal = host.getByRole("button", { name: "Reveal", exact: true });
+  await host.getByText("Participants (2)", { exact: true }).click();
   await expect(host.getByText("Bob", { exact: true })).toBeVisible();
   await expect(host.getByRole("button", { name: "Kick", exact: true })).toHaveCount(0);
   await host.getByRole("button", { name: "Start", exact: true }).click();

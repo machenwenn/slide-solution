@@ -133,6 +133,24 @@ beforeEach(() => {
 });
 
 describe("persisted navigation commands", () => {
+  it("preserves an untimed frozen quiz when loading the room", async () => {
+    const slide = fake.state.session?.slides[0];
+    if (!slide) throw new Error("missing slide");
+    slide.type = "pickanswer";
+    slide.timerSeconds = null;
+    slide.data = {
+      type: "pickanswer",
+      title: "Question",
+      question: "2+2?",
+      options: ["3", "4"],
+      correctIndex: 1,
+    };
+
+    const room = await createRoomFromSession("session-navigation");
+
+    expect(room.slides[0]?.timerSeconds).toBeNull();
+  });
+
   it("starts at the target once and acknowledges an identical retry without another write", async () => {
     const room = await createRoomFromSession("session-navigation");
     room.startSlideId = "slide-b";

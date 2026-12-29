@@ -53,7 +53,7 @@ import { emptyReactionCounts, SOCKET_EVENTS, SPINNER_EXCLUDED_KEY, type SpinResu
 import { createRoomFromSession, enqueue, removeRoom, type RoomParticipant, type RoomRuntime } from "../store";
 import { applyIntent, scheduleAnswerWrite } from "./session-engine";
 import { handleAnswer, handleReact } from "./answer-service";
-import { handleHostAction } from "./host-controller";
+import { handleHostAction, handleHostNavigation } from "./host-controller";
 import { handleDisconnect, handlePlayerRejoin } from "./player-controller";
 
 const PIN = "123456";
@@ -537,6 +537,31 @@ describe("rejoin validates the token BEFORE joining the room", () => {
     expect(ackOf(cb)?.ok).toBe(true);
     expect(participant.socketIds).toEqual(new Set(["s1", "s2", "s3"]));
     expect(room.slideState[SPINNER_EXCLUDED_KEY]).toEqual([]);
+  });
+});
+
+describe("host navigation guards", () => {
+  it("reports an open quiz refusal separately from a stale revision", async () => {
+    const io = fakeIo();
+    const room = await makeRoom();
+    const { socket } = fakeSocket("host-navigation");
+    socket.data = {
+      role: "host",
+      sessionId: room.sessionId,
+      userId: room.ownerId,
+      authVersion: 0,
+    };
+    room.hostSocketIds.add(socket.id);
+    const cb = vi.fn();
+
+    await handleHostNavigation(io, socket, {
+      commandId: "blocked-next",
+      navigationRevision: room.navigationRevision,
+      target: { kind: "next" },
+    }, cb);
+
+    expect(ackOf(cb)).toEqual({ ok: false, reason: "invalid_transition" });
+    expect(room.navigationRevision).toBe(0);
   });
 });
 

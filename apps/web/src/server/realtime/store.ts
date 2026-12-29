@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   effectiveSlideTimer,
   emptyReactionCounts,
+  hasSlideTimer,
   isEndedSessionViewable,
   parseSlideData,
   type ReactionCounts,
@@ -181,7 +182,9 @@ export async function createRoomFromSession(sessionId: string): Promise<RoomRunt
     id: s.id,
     position: s.position,
     type: s.type,
-    timerSeconds: effectiveSlideTimer(s.type, s.timerSeconds),
+    timerSeconds: s.timerSeconds === null && hasSlideTimer(s.type)
+      ? null
+      : effectiveSlideTimer(s.type, s.timerSeconds),
     data: parseSlideData(s.data),
     imageId: s.imageId,
     imageUrl: null,
