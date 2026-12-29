@@ -1,4 +1,8 @@
 import { prisma } from "../../db";
+import {
+  navigationPersistenceData,
+  recordSessionCommand,
+} from "../engine/persistence-service";
 import type { RoomRuntime } from "../store";
 import { createQuizScorer } from "./quiz-scoring";
 import type { AnswerRecord, ResultsContext } from "./types";
@@ -50,20 +54,15 @@ export async function attributeQuizScores(
       id: string;
       phase: string;
       currentSlideIndex: number | null;
+      navigationRevision: number;
     }>>`
-      SELECT "id", "phase", "currentSlideIndex"
+      SELECT "id", "phase", "currentSlideIndex", "navigationRevision"
       FROM "GameSession"
       WHERE "id" = ${sessionId}
       FOR UPDATE
     `;
     const session = sessions[0];
     if (!session) throw new ScoreConflictError();
-
-    const existing = await tx.scoreAttribution.findMany({
-      where: { sessionId, slideId },
-      select: { participantId: true, points: true, total: true },
-    });
-    if (existing.length > 0) return scoreMap(existing);
 
     const currentSlide = session.currentSlideIndex === null ? null : await tx.sessionSlide.findFirst({
       where: { sessionId, position: session.currentSlideIndex },
@@ -72,6 +71,18 @@ export async function attributeQuizScores(
     if (session.phase !== transition.fromPhase || currentSlide?.id !== transition.fromSlideId) {
       throw new ScoreConflictError();
     }
+    if (
+      transition.fromNavigationRevision !== undefined &&
+      session.navigationRevision !== transition.fromNavigationRevision
+    ) {
+      throw new ScoreConflictError();
+    }
+
+    const existing = await tx.scoreAttribution.findMany({
+      where: { sessionId, slideId },
+      select: { participantId: true, points: true, total: true },
+    });
+    if (existing.length > 0) return scoreMap(existing);
 
     const participants = await tx.participant.findMany({
       where: { sessionId },
@@ -125,8 +136,10 @@ export async function attributeQuizScores(
         phaseEndsAt: transition.phaseEndsAt === null ? null : new Date(transition.phaseEndsAt),
         slideShownAt: transition.slideShownAt === null ? null : new Date(transition.slideShownAt),
         startedAt: transition.startedAt === null ? null : new Date(transition.startedAt),
+        ...navigationPersistenceData(ctx.room),
       },
     });
+    if (transition.command) await recordSessionCommand(tx, ctx.room, transition.command);
     return scoreMap(scores.map(({ participant, points, total }) => ({
       participantId: participant.id,
       points,

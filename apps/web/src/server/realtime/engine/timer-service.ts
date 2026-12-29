@@ -10,7 +10,7 @@ import { applyIntent } from "./session-engine";
  */
 export function resumeRoomTimers(io: Server): void {
   for (const room of listRooms()) {
-    if (room.phase !== "show" || room.phaseEndsAt === null) continue;
+    if (room.navigationMode !== "live" || room.phase !== "show" || room.phaseEndsAt === null) continue;
     armRoomTimer(io, room, room.phaseEndsAt);
   }
 }
@@ -21,10 +21,14 @@ export function armRoomTimer(io: Server, room: RoomRuntime, endsAt: number): voi
   const delay = Math.max(0, endsAt - Date.now());
   const phase = room.phase;
   const slideIndex = room.slideIndex;
+  const navigationRevision = room.navigationRevision;
+  const navigationMode = room.navigationMode;
   const slideId = room.slideIndex === null ? null : room.slides[room.slideIndex]?.id ?? null;
   const isCurrentTimer = () =>
     getRoom(room.sessionId) === room &&
     room.phase === phase &&
+    room.navigationRevision === navigationRevision &&
+    room.navigationMode === navigationMode &&
     room.phaseEndsAt === endsAt &&
     room.slideIndex === slideIndex &&
     (room.slideIndex === null ? null : room.slides[room.slideIndex]?.id ?? null) === slideId;

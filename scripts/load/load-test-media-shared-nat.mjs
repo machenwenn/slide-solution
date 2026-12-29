@@ -34,6 +34,7 @@
 
 import { createRequire } from "node:module";
 import { randomUUID } from "node:crypto";
+import { contractPayload, rememberContractState } from "../socket-contract.mjs";
 import { contentDataFromGraphic, contentGraphic } from "../../packages/shared/src/index.ts";
 import { summarizePassResults } from "./media-metrology.mjs";
 
@@ -105,8 +106,10 @@ async function sessionCreateInput(cookie, deckId) {
 
 const emitAck = (socket, event, payload) =>
   new Promise((resolve) => {
-    if (payload === undefined) socket.emit(event, resolve);
-    else socket.emit(event, payload, resolve);
+    const acknowledge = (ack) => resolve(rememberContractState(socket, ack));
+    const outgoing = contractPayload(socket, event, payload);
+    if (outgoing === undefined) socket.emit(event, acknowledge);
+    else socket.emit(event, outgoing, acknowledge);
   });
 
 function connectSocket(xff, cookie) {

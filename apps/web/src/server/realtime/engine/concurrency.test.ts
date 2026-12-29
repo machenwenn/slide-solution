@@ -25,6 +25,13 @@ vi.mock("../../db", () => ({
       create: vi.fn().mockResolvedValue({}),
     },
     user: { findUnique: vi.fn() },
+    sessionCommand: {
+      findUnique: vi.fn().mockResolvedValue(null),
+      create: vi.fn().mockResolvedValue({}),
+    },
+    $transaction: vi.fn(function (this: unknown, callback: (tx: unknown) => unknown) {
+      return Promise.resolve(callback(this));
+    }),
   },
 }));
 
@@ -101,6 +108,10 @@ async function makeRoom(): Promise<RoomRuntime> {
     slideShownAt: new Date(),
     startedAt: new Date(),
     endedAt: null,
+    startSlideId: null,
+    navigationRevision: 0,
+    navigationMode: "live",
+    slideProgress: {},
     hostId: "user1",
     deckTitle: "Original deck",
     slides: [
@@ -160,17 +171,28 @@ function hostSocket(room: RoomRuntime, id = "host1") {
   return socket;
 }
 
-const answerPayload = { slideId: "slide1", payload: { optionIndex: 1 } };
+const answerPayload = { slideId: "slide1", navigationRevision: 0, payload: { optionIndex: 1 } };
+
+let actionSequence = 0;
+function actionPayload(action: string) {
+  actionSequence += 1;
+  return {
+    action,
+    commandId: `command-${action}-${actionSequence}`,
+    navigationRevision: 0,
+  };
+}
 
 beforeEach(() => {
   removeRoom("sess1");
+  actionSequence = 0;
   vi.clearAllMocks();
   pm.participant.update.mockResolvedValue({});
   pm.participant.updateMany.mockResolvedValue({ count: 1 });
 });
 
 describe("serialized authorization (per-session queue)", () => {
-  it("host:lock enqueued before player:answer rejects the answer as locked", async () => {
+  it("host lock enqueued before player answer rejects the stale revision", async () => {
     const io = fakeIo();
     const room = await makeRoom();
     addParticipant(room, "s1");
@@ -182,7 +204,7 @@ describe("serialized authorization (per-session queue)", () => {
     await Promise.all([lockP, ansP]);
 
     expect(await lockP).toBe(true);
-    expect(ackOf(cb)).toEqual({ ok: false, reason: "locked" });
+    expect(ackOf(cb)).toEqual({ ok: false, reason: "stale_revision" });
     expect(pm.answer.create).not.toHaveBeenCalled();
     expect(room.answers.get("slide1")?.size ?? 0).toBe(0);
   });
@@ -252,7 +274,7 @@ describe("serialized live actions and spinner draws", () => {
     room.slideState[SPINNER_EXCLUDED_KEY] = ["p1"];
     const cb = vi.fn();
 
-    await handleHostAction(io, hostSocket(room), { action: "spin" }, cb);
+    await handleHostAction(io, hostSocket(room), actionPayload("spin"), cb);
 
     const ack = ackOf(cb) as { ok: boolean; event?: { data: SpinResultPayload } };
     expect(ack.ok).toBe(true);
@@ -268,9 +290,21 @@ describe("serialized live actions and spinner draws", () => {
     room.slideState[SPINNER_EXCLUDED_KEY] = ["p1"];
     const cb = vi.fn();
 
-    await handleHostAction(fakeIo(), hostSocket(room), { action: "spin" }, cb);
+    await handleHostAction(fakeIo(), hostSocket(room), actionPayload("spin"), cb);
 
     expect(ackOf(cb)).toEqual({ ok: false, reason: "no_eligible" });
+  });
+
+  it("rejects slide actions during read-only review", async () => {
+    const room = await makeRoom();
+    useSpinner(room);
+    room.navigationMode = "review";
+    addParticipant(room, "s1");
+    const cb = vi.fn();
+
+    await handleHostAction(fakeIo(), hostSocket(room), actionPayload("spin"), cb);
+
+    expect(ackOf(cb)).toEqual({ ok: false, reason: "read_only" });
   });
 
   it("drops an action whose slide changed while it waited in the queue", async () => {
@@ -287,12 +321,12 @@ describe("serialized live actions and spinner draws", () => {
 
     const next = applyIntent(io, room, "next");
     const cb = vi.fn();
-    const action = handleHostAction(io, hostSocket(room), { action: "spin" }, cb);
+    const action = handleHostAction(io, hostSocket(room), actionPayload("spin"), cb);
     release();
     await Promise.all([next, action]);
 
     expect(room.slideIndex).toBe(1);
-    expect(ackOf(cb)).toEqual({ ok: false, reason: "wrong_slide" });
+    expect(ackOf(cb)).toEqual({ ok: false, reason: "stale_revision" });
     expect(io.emitMock).not.toHaveBeenCalledWith(
       SOCKET_EVENTS.SLIDE_EVENT,
       expect.anything(),
@@ -309,7 +343,7 @@ describe("serialized live actions and spinner draws", () => {
     void enqueue(room, () => gate);
 
     const cb = vi.fn();
-    const action = handleHostAction(fakeIo(), host, { action: "spin" }, cb);
+    const action = handleHostAction(fakeIo(), host, actionPayload("spin"), cb);
     room.hostSocketIds.delete(host.id);
     release();
     await action;
@@ -448,7 +482,7 @@ describe("rejoin validates the token BEFORE joining the room", () => {
     room.slideState[SPINNER_EXCLUDED_KEY] = [participant.id];
     const host = hostSocket(room);
     const firstDraw = vi.fn();
-    await handleHostAction(io, host, { action: "spin" }, firstDraw);
+    await handleHostAction(io, host, actionPayload("spin"), firstDraw);
     expect((ackOf(firstDraw) as { event?: { data: SpinResultPayload } }).event?.data.eligibleIds).toEqual(["p2"]);
 
     participant.socketIds.clear();
@@ -461,7 +495,7 @@ describe("rejoin validates the token BEFORE joining the room", () => {
     expect(participant.kickedAt).toBe(123);
 
     const secondDraw = vi.fn();
-    await handleHostAction(io, host, { action: "spin" }, secondDraw);
+    await handleHostAction(io, host, actionPayload("spin"), secondDraw);
     const result = (ackOf(secondDraw) as { event?: { data: SpinResultPayload } }).event?.data;
     expect(result?.eligibleIds).toEqual(["p1", "p2"]);
   });

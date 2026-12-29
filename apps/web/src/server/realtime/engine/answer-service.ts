@@ -19,6 +19,7 @@ import { enqueue, getRoom, roomName } from "../store";
 import { allow, data, type Ack } from "./context";
 import { emitResults } from "./broadcast-service";
 import { applyIntent, scheduleAnswerWrite } from "./session-engine";
+import { updateSlideProgress } from "./persistence-service";
 
 // Player input: answers (with the per-session serialized check-then-write and
 // the quiz auto-lock) and live reactions.
@@ -53,8 +54,15 @@ export async function handleAnswer(
   // cleanly gets a "duplicate" ack instead of crashing on the unique
   // (participantId, slideId) constraint without an ack.
   type AnswerResult =
-    | { status: "ok"; pending: Promise<boolean>; once: boolean; liveResults: boolean; slideId: string }
-    | { status: "rejected"; reason: "not_joined" | "locked" | "wrong_slide" | "invalid" }
+    | {
+        status: "ok";
+        pending: Promise<boolean>;
+        once: boolean;
+        liveResults: boolean;
+        slideId: string;
+        navigationRevision: number;
+      }
+    | { status: "rejected"; reason: "not_joined" | "locked" | "wrong_slide" | "invalid" | "stale_revision" }
     | { status: "duplicate" };
   // Reserve the write synchronously. Only published answers are visible to scoring.
   const decide = (): AnswerResult => {
@@ -68,11 +76,14 @@ export async function handleAnswer(
     if (!participant.socketIds.has(socket.id)) {
       return { status: "rejected", reason: "not_joined" };
     }
+    if (parsed.data.navigationRevision !== room.navigationRevision) {
+      return { status: "rejected", reason: "stale_revision" };
+    }
     // Enforce the deadline even before a delayed timer callback reaches the queue.
     if (room.phaseEndsAt !== null && Date.now() >= room.phaseEndsAt) {
       return { status: "rejected", reason: "locked" };
     }
-    if (!canAcceptAnswer(room, parsed.data.slideId)) {
+    if (!canAcceptAnswer(room, parsed.data.slideId, parsed.data.navigationRevision)) {
       return { status: "rejected", reason: room.phase !== "show" ? "locked" : "wrong_slide" };
     }
     const slide = room.slideIndex === null ? null : room.slides[room.slideIndex] ?? null;
@@ -113,7 +124,14 @@ export async function handleAnswer(
       answers.set(participantId, { payload: payloadParsed.data, receivedAt });
     });
     if (!pending) return { status: "duplicate" };
-    return { status: "ok", pending, once, liveResults: def.liveResults, slideId };
+    return {
+      status: "ok",
+      pending,
+      once,
+      liveResults: def.liveResults,
+      slideId,
+      navigationRevision: parsed.data.navigationRevision,
+    };
   };
   const write = await enqueue(room, () => Promise.resolve(decide()));
   if (write.status !== "ok") {
@@ -131,6 +149,8 @@ export async function handleAnswer(
   }).catch((error: unknown) => console.error("Participant heartbeat failed", error));
 
   const current = () => getRoom(room.sessionId) === room && data(socket).sessionId === room.sessionId &&
+    room.navigationMode === "live" &&
+    room.navigationRevision === write.navigationRevision &&
     room.phase === "show" && room.slideIndex !== null &&
     room.slides[room.slideIndex]?.id === write.slideId;
   // A disconnect does not withdraw a participant. Answers are keyed by participant ID.
@@ -140,8 +160,14 @@ export async function handleAnswer(
   if (current()) {
     const answeredCount = room.answers.get(write.slideId)?.size ?? 0;
     room.slideState = { ...room.slideState, answeredCount };
+    updateSlideProgress(room, write.slideId, (progress) => ({
+      ...progress,
+      slideState: { ...room.slideState },
+    }));
     io.to(roomName(room.sessionId)).emit(SOCKET_EVENTS.STATE_DIFF, {
       slideState: { ...room.slideState },
+      navigationRevision: room.navigationRevision,
+      navigationMode: room.navigationMode,
       serverNow: Date.now(),
     });
     // Check again inside the queue in case the host advanced in the meantime.
