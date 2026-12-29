@@ -29,6 +29,14 @@ import {
   type SlideDraftInput,
   type SlideDraftState,
 } from "./deck-draft-helpers";
+import {
+  channelKey,
+  channelValue,
+  channelConfirmed,
+  channelServerValue,
+  type Channel,
+} from "./draft-channel-state";
+import { decideReconciliation } from "./draft-reconciliation";
 
 // Re-export for backward compatibility
 export * from "./deck-draft-helpers";
@@ -40,6 +48,10 @@ export * from "./deck-draft-helpers";
 // Model: per entity (deck title, each slide) the store distinguishes the
 // last confirmed version, the local draft, the version being sent and the
 // errors. Mutations are serialized per entity through a promise queue.
+//
+// Pure decision logic is delegated to focused modules:
+// - draft-reconciliation.ts: the 4-case indeterminate-outcome decision matrix
+// - draft-channel-state.ts: canonical channel value/confirmed/server accessors
 //
 // Reliability rules:
 // - Acknowledgements update the confirmed reference with the value ACTUALLY
@@ -504,7 +516,7 @@ export class DeckDraftStore {
       const timerTextSnapshot = d.timerText;
       const imageIdSnapshot = d.imageId;
       const sentJson = dataJson(dataSnapshot, timerSnapshot, timerTextSnapshot, imageIdSnapshot);
-      const dataIntent = this.intent(this.channelKey(key, "data"));
+      const dataIntent = this.intent(channelKey(key, "data"));
       jobs.push({
         channel: "data",
         run: async () => {
@@ -552,7 +564,7 @@ export class DeckDraftStore {
     }
     if (d.noteDirty && d.noteValid && !d.conflict) {
       const noteSnapshot = normalizeSpeakerNote(d.speakerNotes);
-      const noteIntent = this.intent(this.channelKey(key, "note"));
+      const noteIntent = this.intent(channelKey(key, "note"));
       jobs.push({
         channel: "note",
         run: async () => {
@@ -598,7 +610,7 @@ export class DeckDraftStore {
       } catch (error) {
         if (this.disposed) return;
         const conflict = this.isConflict(error);
-        const intent = this.intent(this.channelKey(key, job.channel));
+        const intent = this.intent(channelKey(key, job.channel));
         if (conflict) {
           // A CONFLICT proves the send did not land: no verification needed.
           intent.sentGen = null;
@@ -685,58 +697,15 @@ export class DeckDraftStore {
   }
 
   // --- Indeterminate-outcome reconciliation ---
-
-  /** Canonical key of a write channel: slide data, slide note or title. */
-  private channelKey(key: string, channel: "data" | "note" | "title"): string {
-    return channel === "title" ? TITLE_KEY : `${key}:${channel}`;
-  }
-
-  /** The WANTED value of a channel: the current draft, canonically compared.
-   *  Raw invalid input (an emptied duration text) stays out of this
-   *  comparison — it keeps the entity invalid and blocks the launch. */
-  private channelValue(key: string, channel: "data" | "note" | "title"): string {
-    if (channel === "title") return this.snapshot.title;
-    const d = this.snapshot.slides[key];
-    if (!d) return "";
-    return channel === "data"
-      ? dataJson(d.data, d.timerSeconds, undefined, d.imageId)
-      : (normalizeSpeakerNote(d.speakerNotes) ?? "");
-  }
-
-  /** The last confirmed value and version of a channel (synchronization
-   *  layer; never part of the document). */
-  private channelConfirmed(key: string, channel: "data" | "note" | "title"): { value: string; version: number } {
-    if (channel === "title") {
-      return { value: this.confirmedTitle, version: this.snapshot.titleVersion };
-    }
-    const d = this.snapshot.slides[key];
-    const version = d?.version ?? 0;
-    return channel === "data"
-      ? { value: this.confirmedData.get(key) ?? "", version }
-      : { value: this.confirmedNote.get(key) ?? "", version };
-  }
-
-  /** The server value and version of a channel from a fresh read, or null
-   *  when the slide is gone server-side. */
-  private channelServerValue(
-    fresh: DeckDraftServerState,
-    key: string,
-    channel: "data" | "note" | "title",
-  ): { value: string; version: number } | null {
-    if (channel === "title") return { value: fresh.title, version: fresh.titleVersion };
-    const row = fresh.slides.find((s) => s.id === key);
-    if (!row) return null;
-    return channel === "data"
-      ? { value: dataJson(row.data, row.timerSeconds, undefined, row.imageId ?? null), version: row.version }
-      : { value: normalizeSpeakerNote(row.speakerNotes) ?? "", version: row.version };
-  }
+  // Decision matrix: draft-reconciliation.ts (pure). Channel accessors:
+  // draft-channel-state.ts (pure). State mutation: methods below.
 
   /** Adopts a server-confirmed value and version as the channel's confirmed
    *  reference and recomputes the dirty marker in both directions. The draft
    *  value itself is never overwritten here. */
   private confirmChannel(
     key: string,
-    channel: "data" | "note" | "title",
+    channel: Channel,
     value: string,
     version: number,
   ): void {
@@ -764,7 +733,7 @@ export class DeckDraftStore {
   }
 
   /** Clears the visible error of a channel (never the conflict flag). */
-  private clearChannelError(key: string, channel: "data" | "note" | "title"): void {
+  private clearChannelError(key: string, channel: Channel): void {
     if (channel === "title") {
       this.mutateTitle((copy) => {
         if (!copy.titleConflict) copy.titleError = null;
@@ -779,7 +748,7 @@ export class DeckDraftStore {
   /** Flags a conflict on a channel: concurrent modification or impossible
    *  attribution. The wanted value is kept; an explicit resolution is
    *  required (content equality alone never proves authorship). */
-  private flagChannelConflict(key: string, channel: "data" | "note" | "title"): void {
+  private flagChannelConflict(key: string, channel: Channel): void {
     if (channel === "title") {
       this.mutateTitle((copy) => {
         copy.titleConflict = true;
@@ -796,16 +765,9 @@ export class DeckDraftStore {
   /**
    * Reconciles an indeterminate write outcome — the response may have been
    * lost AFTER the server applied it — without ever overwriting the user's
-   * newer intent. One re-read serves every channel with a send context;
-   * each channel is decided from three memorized values:
-   *
-   * 1. server === WANTED              -> confirm the wanted value;
-   * 2. server === last CONFIRMED with an unchanged version -> our send did
-   *    not land: resend the wanted value with the fresh version;
-   * 3. server === SENT with version = sent version + 1 -> our send landed
-   *    (attributable): adopt it as confirmed and resend the wanted value;
-   * 4. anything else                  -> concurrent modification or
-   *    impossible attribution: flag a conflict, keep the wanted value.
+   * newer intent. One re-read serves every channel with a send context.
+   * The decision matrix lives in draft-reconciliation.ts (pure function);
+   * this method applies the decisions to the store state.
    *
    * While the outcome is unknown the entity keeps its error status (no false
    * "saved", launch blocked) and Retry re-runs this verification. The
@@ -813,59 +775,67 @@ export class DeckDraftStore {
    */
   private reconcileIndeterminate(key: string): void {
     if (!this.refetch || this.rebasing || this.disposed) return;
-    const channels: Array<"data" | "note" | "title"> =
+    const channels: Channel[] =
       key === TITLE_KEY
         ? ["title"]
         : (["data", "note"] as const).filter((c) => {
-            const i = this.intents.get(this.channelKey(key, c));
+            const i = this.intents.get(channelKey(key, c));
             return !!i && (i.verifying || i.sentGen !== null);
           });
     if (channels.length === 0) return;
-    const wanted = new Map(channels.map((c) => [c, this.channelValue(key, c)] as const));
+    const wanted = new Map(channels.map((c) => [c, channelValue(this.snapshot, key, c)] as const));
     const sent = new Map(
       channels.map((c) => {
-        const i = this.intent(this.channelKey(key, c));
+        const i = this.intent(channelKey(key, c));
         return [c, { value: i.sentValue, version: i.sentVersion }] as const;
       }),
     );
-    const confirmed = new Map(channels.map((c) => [c, this.channelConfirmed(key, c)] as const));
-    for (const c of channels) this.intent(this.channelKey(key, c)).verifying = true;
+    const confirmed = new Map(
+      channels.map((c) => [
+        c,
+        channelConfirmed(this.confirmedData, this.confirmedNote, this.confirmedTitle, this.snapshot, key, c),
+      ] as const),
+    );
+    for (const c of channels) this.intent(channelKey(key, c)).verifying = true;
     this.rebasing = true;
     void this.refetch()
       .then((fresh) => {
         if (this.disposed) return;
         for (const c of channels) {
-          const intent = this.intent(this.channelKey(key, c));
+          const intent = this.intent(channelKey(key, c));
           intent.verifying = false;
           intent.sentGen = null;
           intent.sentValue = null;
-          const server = this.channelServerValue(fresh, key, c);
-          if (!server) continue; // gone server-side: the sync conflict path applies
-          const w = wanted.get(c) ?? "";
-          const s = sent.get(c) ?? { value: null, version: 0 };
-          const cf = confirmed.get(c) ?? { value: "", version: 0 };
-          if (server.value === w) {
-            // 1. The server already holds what the user wants.
-            this.confirmChannel(key, c, server.value, server.version);
-            this.clearChannelError(key, c);
+          const server = channelServerValue(fresh, key, c);
+          const decision = decideReconciliation({
+            wanted: wanted.get(c) ?? "",
+            sent: sent.get(c) ?? { value: null, version: 0 },
+            confirmed: confirmed.get(c) ?? { value: "", version: 0 },
+            server,
+          });
+          if (decision.kind === "slide_gone" || server === null) {
+            // Gone server-side: the sync conflict path applies.
             continue;
           }
-          if (server.value === cf.value && server.version === cf.version) {
-            // 2. Nothing new landed: resend the wanted value, fresh version.
-            this.confirmChannel(key, c, server.value, server.version);
-            this.clearChannelError(key, c);
-            this.updateSchedule(key, true);
-            continue;
+          switch (decision.kind) {
+            case "confirm_wanted":
+              this.confirmChannel(key, c, server.value, server.version);
+              this.clearChannelError(key, c);
+              continue;
+            case "resend":
+              this.confirmChannel(key, c, server.value, server.version);
+              this.clearChannelError(key, c);
+              this.updateSchedule(key, true);
+              continue;
+            case "adopt_and_resend":
+              this.confirmChannel(key, c, server.value, server.version);
+              this.clearChannelError(key, c);
+              this.updateSchedule(key, true);
+              continue;
+            case "flag_conflict":
+              this.flagChannelConflict(key, c);
+              continue;
           }
-          if (s.value !== null && server.value === s.value && server.version === s.version + 1) {
-            // 3. Our send landed: adopt it as confirmed, resend the wanted value.
-            this.confirmChannel(key, c, server.value, server.version);
-            this.clearChannelError(key, c);
-            this.updateSchedule(key, true);
-            continue;
-          }
-          // 4. Concurrent modification or impossible attribution.
-          this.flagChannelConflict(key, c);
         }
         this.publish();
       })
@@ -952,7 +922,7 @@ export class DeckDraftStore {
     const d = this.snapshot.slides[slideId];
     if (!d || d.conflict) return;
     const hasSendContext = (["data", "note"] as const).some((c) => {
-      const i = this.intents.get(this.channelKey(slideId, c));
+      const i = this.intents.get(channelKey(slideId, c));
       return !!i && (i.verifying || i.sentGen !== null);
     });
     if (hasSendContext && this.refetch) {
@@ -999,8 +969,8 @@ export class DeckDraftStore {
     // contexts of the reloaded entities: the reconciliation must not act on
     // a send that the user has already discarded.
     for (const id of force) {
-      this.intents.delete(this.channelKey(id, "data"));
-      this.intents.delete(this.channelKey(id, "note"));
+      this.intents.delete(channelKey(id, "data"));
+      this.intents.delete(channelKey(id, "note"));
       if (id === TITLE_KEY) this.intents.delete(TITLE_KEY);
     }
     const prev = this.snapshot;
@@ -1129,8 +1099,8 @@ export class DeckDraftStore {
   /** Drops a slide draft and cancels its delayed writes (after a confirmed
    *  delete). */
   dropSlide(slideId: string): void {
-    this.intents.delete(this.channelKey(slideId, "data"));
-    this.intents.delete(this.channelKey(slideId, "note"));
+    this.intents.delete(channelKey(slideId, "data"));
+    this.intents.delete(channelKey(slideId, "note"));
     this.clearTimer(slideId);
     this.confirmedData.delete(slideId);
     this.confirmedNote.delete(slideId);
