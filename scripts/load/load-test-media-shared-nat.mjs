@@ -219,10 +219,6 @@ async function main() {
   const hello = await emitAck(host, "host:hello", { pin });
   if (!hello?.ok) throw new Error("host hello failed: " + JSON.stringify(hello));
 
-  // Start the session so the content slide becomes active.
-  await emitAck(host, "host:start");
-  await waitForState(host, (s) => s.status === "live" && s.slideIndex === 0);
-
   // ---- Phase 1: N players join from the SAME shared IP ----
   const sockets = [];
   const BATCH = 25;
@@ -245,6 +241,16 @@ async function main() {
     sockets.push(...batch);
   }
   console.log(`joined ${sockets.length} players from ${SHARED_IP}`);
+
+  // Start the session. Attach the state listener BEFORE the intent that
+  // triggers the broadcast, and wait for the "show" phase (not "live").
+  const firstShow = waitForState(
+    sockets[0],
+    (s) => s.phase === "show" && s.slideIndex === 0,
+    15_000,
+  );
+  await emitAck(host, "host:start");
+  await firstShow;
 
   // ---- Phase 2: media load passes (cold, then warm if WARM=1) ----
   const passes = WARM ? ["cold", "warm"] : ["cold"];
