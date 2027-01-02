@@ -13,7 +13,7 @@ import {
   type MatchPairsAggregate,
   type MatchPairsSlideData,
 } from "@slide-solution/shared";
-import { DndKit, DragOverlayCard } from "@slide-solution/ui";
+import { Button, DndKit, DragOverlayCard, IconButton, Input, Textarea } from "@slide-solution/ui";
 
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 
@@ -37,49 +37,58 @@ function MatchPairsEditor({ deckId, slide }: SlideEditorProps) {
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon editor={editor} showTitle={false}>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm font-medium text-ink">
           {t("editor.question")}
-          <textarea
+          <Textarea
+            size="sm"
             value={question}
             onChange={(e) => editor.update({ question: e.target.value })}
-            className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
         </label>
-        <div className="flex flex-col gap-1 text-sm">
+        <div className="flex flex-col gap-2 text-sm">
           {t("editor.pairs")}
           {pairs.map((pair, i) => (
             <div key={i} className="flex items-center gap-2">
-              <input
+              <Input
+                size="sm"
                 value={pair.prompt}
                 placeholder={t("editor.prompt")}
                 onChange={(e) => setPair(i, "prompt", e.target.value)}
-                className="flex-1 rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
+                className="flex-1"
               />
-              <input
+              <Input
+                size="sm"
                 value={pair.answer}
                 placeholder={t("editor.answer")}
                 onChange={(e) => setPair(i, "answer", e.target.value)}
-                className="flex-1 rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
+                className="flex-1"
               />
-              <button
+              <IconButton
                 type="button"
+                size="sm"
+                label={t("editor.delete")}
                 disabled={pairs.length <= MATCH_PAIRS_MIN_PAIRS}
                 onClick={() => setPairs(pairs.filter((_, j) => j !== i))}
-                className="rounded-control border border-line-strong px-1 text-danger disabled:opacity-30"
+                className="shrink-0 text-danger hover:bg-danger/10 hover:text-danger"
               >
-                x
-              </button>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
+                  <path d="M18 6L6 18" />
+                  <path d="M6 6l12 12" />
+                </svg>
+              </IconButton>
             </div>
           ))}
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
+            className="self-start"
             disabled={pairs.length >= MATCH_PAIRS_MAX_PAIRS}
             onClick={() => setPairs([...pairs, { prompt: "", answer: "" }])}
-            className="self-start rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-xs disabled:opacity-30"
           >
             {t("editor.add_pair")}
-          </button>
+          </Button>
         </div>
       </EditorCommon>
     </SlideEditorFrame>
@@ -120,7 +129,7 @@ function MatchPairsProjector({ slide, phase, results }: SlideViewProps) {
         </p>
         <ul className="mt-4 flex w-full max-w-2xl flex-col gap-2">
           {pairs.map((p, i) => (
-            <li key={i} className="rounded border px-4 py-2 text-left text-xl">
+            <li key={i} className="rounded-control border border-line bg-surface px-4 py-2 text-left text-xl">
               <span className="font-semibold">{p.prompt}</span>
               <span className="mx-2 text-ink-muted">→</span>
               <span>{p.answer}</span>
@@ -139,12 +148,12 @@ function MatchPairsProjector({ slide, phase, results }: SlideViewProps) {
       <div className="mt-8 grid w-full max-w-3xl grid-cols-2 gap-4">
         <ul className="flex flex-col gap-2">
           {answersOf(slide).map((a, i) => (
-            <li key={i} className="rounded-control border border-line-strong bg-surface px-3 py-2 text-ink text-left">{a}</li>
+            <li key={i} className="rounded-control border border-line bg-surface px-3 py-2 text-ink text-left">{a}</li>
           ))}
         </ul>
         <ul className="flex flex-col gap-2">
           {promptsOf(slide).map((p, i) => (
-            <li key={i} className="rounded-control border border-line-strong bg-surface px-3 py-2 text-ink text-left">{p}</li>
+            <li key={i} className="rounded-control border border-line bg-surface px-3 py-2 text-ink text-left">{p}</li>
           ))}
         </ul>
       </div>
@@ -239,7 +248,7 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
                 // dnd-kit's registry)
                 <li
                   key={maskedIndex}
-                  className="rounded-control border border-line-strong bg-surface px-3 py-3 text-ink text-left opacity-30"
+                  className="rounded-control border border-line bg-surface px-3 py-3 text-ink text-left opacity-30"
                 >
                   {answers[maskedIndex] ?? ""}
                 </li>
@@ -275,14 +284,14 @@ function MatchPairsPlayer({ slide, phase, results, onAnswer, answered }: SlideVi
           </ul>
         </div>
       </DndKit>
-      <button
+      <Button
         type="button"
+        className="mt-4"
         disabled={answered || !complete}
         onClick={() => onAnswer?.({ matches: matchesRef.current.map((m) => m ?? 0) })}
-        className="mt-4 rounded-pill bg-primary px-3 py-3 text-white disabled:opacity-50"
       >
         {t("play.submit")}
-      </button>
+      </Button>
       {answered && <p className="mt-3 text-success">{t("play.answer_submitted")}</p>}
     </div>
   );
@@ -310,8 +319,8 @@ function DraggableAnswer({
   return (
     <li
       ref={setNodeRef}
-      className={`rounded border px-3 py-3 text-left ${
-        selected ? "border-indigo-400 bg-gray-800" : ""
+      className={`rounded-control border px-3 py-3 text-left ${
+        selected ? "border-primary bg-primary-soft" : "border-line bg-surface"
       } ${isDragging ? "opacity-40" : ""}`}
     >
       <button
@@ -354,8 +363,8 @@ function DroppablePrompt({
   return (
     <li
       ref={setNodeRef}
-      className={`min-h-12 rounded border border-dashed px-3 py-2 text-left ${
-        highlight ? "border-indigo-400 bg-gray-800/60" : ""
+      className={`min-h-12 rounded-control border border-dashed px-3 py-2 text-left ${
+        highlight ? "border-primary bg-primary-soft" : "border-line-strong bg-surface"
       }`}
     >
       <button
@@ -402,7 +411,7 @@ function DraggablePlacedAnswer({
       {...listeners}
       disabled={disabled}
       onClick={onTap}
-      className={`mt-1 block cursor-move touch-none rounded bg-gray-800 px-2 py-1 text-sm ${
+      className={`mt-1 block cursor-move touch-none rounded-sm bg-surface-muted px-2 py-1 text-sm ${
         isDragging ? "opacity-40" : ""
       }`}
     >
@@ -420,7 +429,7 @@ function MatchPairsHost({ slide }: SlideViewProps) {
       {pairs.length > 0 && (
         <ul className="mt-2 flex flex-col gap-1">
           {pairs.map((p, i) => (
-            <li key={i} className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-sm">
+            <li key={i} className="rounded-control border border-line bg-surface px-2 py-1 text-ink text-sm">
               <span className="font-semibold">{p.prompt}</span>
               <span className="mx-1 text-ink-muted">→</span>
               <span>{p.answer}</span>

@@ -43,9 +43,9 @@ function dummyResults(slide: EditorSlide): ResultsPayload | null {
         aggregate: { type: "opentext", total: 3 },
         extras: {
           answers: [
-            { displayName: "", score: 0 },
-            { displayName: "", score: 0 },
-            { displayName: "", score: 0 },
+            { id: "demo-answer-1", displayName: "", text: "", receivedAt: 0, highlighted: false },
+            { id: "demo-answer-2", displayName: "", text: "", receivedAt: 0, highlighted: false },
+            { id: "demo-answer-3", displayName: "", text: "", receivedAt: 0, highlighted: true },
           ],
         },
       };

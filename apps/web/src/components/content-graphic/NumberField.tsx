@@ -34,28 +34,30 @@ export function NumberField({
     if (!ownChange) setRaw(String(value));
   }, [value]);
   return (
-    <Input
-      type="number"
-      aria-label={label}
-      data-graphic-number-field={dataField}
-      value={raw}
-      disabled={disabled}
-      min={min}
-      max={max}
-      step={step}
-      onBlur={() => {
-        expected.current = null;
-        if (normalize) setRaw(String(value));
-        onBlur();
-      }}
-      onChange={(event) => {
-        const next = event.target.value === "" ? Number.NaN : Number(event.target.value);
-        const normalized = normalize && Number.isFinite(next) ? normalize(next) : next;
-        expected.current = { value: normalized };
-        setRaw(event.target.value);
-        onValue(normalized);
-      }}
-      className="w-24"
-    />
+    <div className="w-24">
+      <Input
+        size="sm"
+        type="number"
+        aria-label={label}
+        data-graphic-number-field={dataField}
+        value={raw}
+        disabled={disabled}
+        min={min}
+        max={max}
+        step={step}
+        onBlur={() => {
+          expected.current = null;
+          if (normalize) setRaw(String(value));
+          onBlur();
+        }}
+        onChange={(event) => {
+          const next = event.target.value === "" ? Number.NaN : Number(event.target.value);
+          const normalized = normalize && Number.isFinite(next) ? normalize(next) : next;
+          expected.current = { value: normalized };
+          setRaw(event.target.value);
+          onValue(normalized);
+        }}
+      />
+    </div>
   );
 }

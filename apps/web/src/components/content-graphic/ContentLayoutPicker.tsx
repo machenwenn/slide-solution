@@ -37,7 +37,7 @@ export function ContentLayoutPicker({
       <div className="flex items-center justify-between gap-3">
         <div>
           <h3 className="font-semibold text-ink">{t("editor.content_layouts_title")}</h3>
-          <p className="mt-1 text-sm text-ink-muted">{t("editor.content_layouts_note")}</p>
+          <p className="mt-2 text-sm text-ink-muted">{t("editor.content_layouts_note")}</p>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={onBack} disabled={pending}>
           {t("editor.graphic_back")}
@@ -45,8 +45,8 @@ export function ContentLayoutPicker({
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.map(({ layout, data }) => (
-          <div key={layout} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
-            <div aria-hidden="true" className="pointer-events-none aspect-video w-full overflow-hidden rounded-control border border-line">
+          <div key={layout} className="flex flex-col gap-2 rounded-card border border-line bg-surface p-4">
+            <div aria-hidden="true" data-slide-preview className="pointer-events-none aspect-video w-full overflow-hidden rounded-stage border border-line">
               <GraphicContentView
                 data={data}
                 slideId={`preview-${layout}`}

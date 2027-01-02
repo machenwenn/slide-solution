@@ -9,6 +9,7 @@ import {
 } from "@slide-solution/shared";
 import { useDeckDraft } from "@/lib/deck-draft-context";
 import type { EditorSlide } from "@/components/slides/types";
+import { Button, Textarea } from "@slide-solution/ui";
 
 // Private speaker note of the selected slide. The DRAFT is the
 // source of truth: the textarea renders the draft value and every change goes
@@ -29,25 +30,27 @@ export function SpeakerNotesEditor({ slide }: { slide: EditorSlide }) {
   const nearLimit = length >= SPEAKER_NOTE_MAX_LENGTH * 0.9;
 
   return (
-    <div className="flex shrink-0 flex-col gap-1">
+    <div className="flex shrink-0 flex-col gap-2">
       <div className="flex items-center justify-between gap-2">
         <label htmlFor="speaker-note" className="text-sm font-semibold text-ink">
           {t("editor.speaker_notes_label")}
         </label>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           aria-expanded={!collapsed}
           aria-controls="speaker-note"
           onClick={() => setCollapsed((c) => !c)}
-          className="flex h-11 min-w-11 items-center justify-center rounded-control px-2 text-xs text-ink-muted transition-colors duration-fast hover:bg-surface-muted"
         >
           {collapsed ? t("editor.expand_notes") : t("editor.collapse_notes")}
-        </button>
+        </Button>
       </div>
       {!collapsed && (
         <>
-          <textarea
+          <Textarea
             id="speaker-note"
+            size="sm"
             value={note}
             placeholder={t("editor.speaker_notes_placeholder")}
             aria-invalid={!valid}
@@ -55,7 +58,7 @@ export function SpeakerNotesEditor({ slide }: { slide: EditorSlide }) {
               const value = e.target.value;
               store.setSpeakerNote(slide.id, value, speakerNoteSchema.safeParse(value).success);
             }}
-            className="h-24 w-full resize-none overflow-y-auto rounded-control border border-line-strong bg-surface px-2 py-1 text-sm text-ink min-[900px]:h-28 xl:h-32"
+            className="h-24 w-full resize-none overflow-y-auto min-[900px]:h-28 xl:h-32"
           />
           <div className="flex items-center justify-between text-xs text-ink-muted">
             <span>{t("editor.speaker_notes_private")}</span>

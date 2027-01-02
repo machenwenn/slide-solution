@@ -25,7 +25,7 @@ export function NewDeckButton({ existingCount = 0 }: { existingCount?: number })
   };
 
   return (
-    <form onSubmit={onSubmit} className="flex gap-2">
+    <form onSubmit={onSubmit} className="flex gap-3">
       <Input
         value={title}
         onChange={(e) => setTitle(e.target.value)}

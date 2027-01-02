@@ -20,7 +20,7 @@ export function GraphicSelectionList({
       role="group"
       aria-label={t("editor.graphic_multiple_selection")}
       data-graphic-selection-list
-      className="flex flex-col gap-1"
+      className="flex flex-col gap-2"
     >
       {graphic.elementOrder.map((id) => {
         const element = graphic.elements[id];

@@ -9,7 +9,7 @@ import {
   tPlural,
   type ReactionType,
 } from "@slide-solution/shared";
-import { Badge, Card, Panel } from "@slide-solution/ui";
+import { Badge, buttonClassName, Card, Panel } from "@slide-solution/ui";
 
 import { ProfileExportButton } from "@/components/profile-export-button";
 import { SiteFooter } from "@/components/site-footer";
@@ -62,13 +62,13 @@ export default async function ProfilePage() {
       <main className="min-h-screen bg-canvas text-ink">
         <div className="mx-auto max-w-4xl px-4 py-8 sm:px-8">
           <h1 className="text-3xl font-bold">{t("profile.title")}</h1>
-          <div className="mt-6 grid gap-6 lg:grid-cols-[280px_1fr]">
+          <div className="mt-8 grid gap-8 lg:grid-cols-[280px_1fr]">
             <section aria-labelledby="profile-account">
               <Card className="flex flex-col gap-4">
                 <h2 id="profile-account" className="text-lg font-semibold">
                   {t("profile.account_title")}
                 </h2>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                   <span
                     aria-hidden="true"
                     className="flex h-12 w-12 shrink-0 items-center justify-center rounded-pill bg-primary-soft text-lg font-bold text-primary"
@@ -79,16 +79,16 @@ export default async function ProfilePage() {
                     {t("profile.email", { email: user.email })}
                   </p>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-3">
                   <Link
                     href="/presentations"
-                    className="inline-flex h-9 items-center rounded-pill border border-primary px-3 text-sm font-semibold text-primary transition-colors duration-fast hover:bg-primary-soft"
+                    className={buttonClassName({ variant: "outline", size: "sm" })}
                   >
                     {t("profile.my_decks")}
                   </Link>
                   <Link
                     href="/settings"
-                    className="inline-flex h-9 items-center rounded-pill border border-line-strong px-3 text-sm font-semibold text-ink transition-colors duration-fast hover:bg-surface-muted"
+                    className={buttonClassName({ variant: "secondary", size: "sm" })}
                   >
                     {t("settings.title")}
                   </Link>
@@ -109,7 +109,7 @@ export default async function ProfilePage() {
                   <div className="mt-4 hidden overflow-x-auto md:block">
                     <table className="w-full border-collapse text-left text-sm">
                       <thead>
-                        <tr className="border-b border-line-strong text-ink-muted">
+                        <tr className="border-b border-line text-ink-muted">
                           <th scope="col" className="px-3 py-2 font-medium">{t("profile.col_deck")}</th>
                           <th scope="col" className="px-3 py-2 font-medium">{t("profile.col_pin")}</th>
                           <th scope="col" className="px-3 py-2 font-medium">{t("profile.col_date")}</th>
@@ -154,7 +154,7 @@ export default async function ProfilePage() {
                     </table>
                   </div>
                   {/* Mobile: cards */}
-                  <ul className="mt-4 flex flex-col gap-3 md:hidden">
+                  <ul className="mt-4 flex flex-col gap-4 md:hidden">
                     {sessions.map((s) => {
                       const counts = reactionsBySession.get(s.id);
                       return (
@@ -166,7 +166,7 @@ export default async function ProfilePage() {
                                 {t(`profile.status_${s.status}`)}
                               </Badge>
                             </div>
-                            <div className="flex flex-wrap gap-x-3 gap-y-1 text-ink-muted">
+                            <div className="flex flex-wrap gap-2 text-ink-muted">
                               <span className="font-mono">{s.pin}</span>
                               <span>{s.createdAt.toISOString().slice(0, 10)}</span>
                               <span>{tPlural("profile.session_players", s._count.participants)}</span>

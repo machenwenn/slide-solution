@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { currentGraphicDocument, t, type contentGraphic } from "@slide-solution/shared";
-import { Button, Input } from "@slide-solution/ui";
+import { Button, Input, Select } from "@slide-solution/ui";
 import { MediaPickerDialog, requestMediaLibraryPage } from "@/components/media-picker";
 import type { MediaPickerDescriptor } from "@/components/media-picker/types";
 import { useDeckDraft } from "@/lib/deck-draft-context";
@@ -94,7 +94,7 @@ export function ImagePropertiesPanel({
 
   return (
     <>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
         <Button
           type="button"
           variant="primary"
@@ -129,9 +129,10 @@ export function ImagePropertiesPanel({
             {t("editor.graphic_remove_image")}
           </Button>
         )}
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm">
           {t("editor.graphic_alt_text")}
           <Input
+            size="sm"
             value={element.alt}
             maxLength={500}
             disabled={disabled}
@@ -143,9 +144,10 @@ export function ImagePropertiesPanel({
             onBlur={() => history.closeGroup()}
           />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm">
           {t("editor.graphic_fit")}
-          <select
+          <Select
+            size="sm"
             value={element.fit}
             disabled={disabled}
             data-image-fit
@@ -153,11 +155,10 @@ export function ImagePropertiesPanel({
               const fit = event.target.value as GraphicImageElement["fit"];
               commitPatch("fit", true, (current, image) => patchGraphicImageElement(current, image.id, { fit }));
             }}
-            className="rounded-control border border-line-strong bg-surface px-2 py-2 text-ink"
           >
             <option value="contain">{t("editor.graphic_fit_contain")}</option>
             <option value="cover">{t("editor.graphic_fit_cover")}</option>
-          </select>
+          </Select>
         </label>
       </div>
       {pickerOpen && createPortal(

@@ -6,7 +6,7 @@ import {
   currentGraphicDocument,
   t,
 } from "@slide-solution/shared";
-import { Button } from "@slide-solution/ui";
+import { Button, Select } from "@slide-solution/ui";
 import { useDeckDraft } from "@/lib/deck-draft-context";
 import { graphicRoleName, useGraphicEditor } from "@/lib/graphic-editor-context";
 import { patchGraphicRects } from "@/lib/graphic-editing";
@@ -119,7 +119,7 @@ export function GraphicPropertiesPanel({
         </p>
       </div>
       {graphic.schemaVersion === 2 && (
-        <div className="flex flex-col gap-2 border-t border-line pt-3">
+        <div className="flex flex-col gap-2 border-t border-line pt-4">
           <Button
             type="button"
             variant="outline"
@@ -163,27 +163,27 @@ export function GraphicPropertiesPanel({
           onSelect={(id) => editor.selectElement(id)}
         />
       ) : (
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm">
           {t("editor.graphic_object_selector")}
-          <select
+          <Select
+            size="sm"
             aria-label={t("editor.graphic_object_selector")}
             data-graphic-object-selector
             value={selected?.id ?? ""}
             onChange={(event) => editor.selectElement(event.target.value || null)}
-            className="min-h-11 rounded-control border border-line-strong bg-surface px-2 py-2 text-ink"
           >
             <option value="">{t("editor.graphic_no_object_selected")}</option>
             {graphic.elementOrder.map((id) => {
               const element = graphic.elements[id];
               return element ? <option key={id} value={id}>{graphicRoleName(element.role)}</option> : null;
             })}
-          </select>
+          </Select>
         </label>
       )}
       {selectedIds.length > 1 ? (
         <section
           data-graphic-multiple-selection
-          className="flex flex-col gap-2 border-t border-line pt-3 text-sm text-ink-muted"
+          className="flex flex-col gap-2 border-t border-line pt-4 text-sm text-ink-muted"
           aria-label={t("editor.graphic_multiple_selection")}
         >
           <h3 className="font-semibold text-ink">{t("editor.graphic_multiple_selection")}</h3>
@@ -193,14 +193,15 @@ export function GraphicPropertiesPanel({
       ) : !selected ? (
         <div className="text-sm text-ink-muted">
           <p>{t("editor.graphic_select_object")}</p>
-          <p className="mt-1 text-xs">{t("editor.graphic_edit_hint")}</p>
+          <p className="mt-2 text-xs">{t("editor.graphic_edit_hint")}</p>
         </div>
       ) : (
-        <section key={selected.id} className="flex flex-col gap-3 border-t border-line pt-3" aria-label={t("editor.graphic_properties")}>
+        <section key={selected.id} className="flex flex-col gap-4 border-t border-line pt-4" aria-label={t("editor.graphic_properties")}>
           <h3 className="font-semibold text-ink">{graphicRoleName(selected.role)}</h3>
           <Button
             type="button"
             variant="outline"
+            size="sm"
             data-recenter-graphic-element
             disabled={disabled}
             onClick={() => commit(

@@ -27,8 +27,8 @@ export function RotationProperties({
     commit(next, [`graphic:${elementId}:rotation`], isolated);
   };
   return (
-    <div className="flex flex-wrap items-end gap-2">
-      <label className="flex flex-col gap-1 text-xs text-ink-muted">
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="flex flex-col gap-2 text-xs text-ink-muted">
         {t("editor.graphic_rotation")}
         <NumberField
           value={rotation}

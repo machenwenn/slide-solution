@@ -25,7 +25,7 @@ export function HomeJoinCard() {
   };
 
   return (
-    <Card raised className="w-full max-w-sm">
+    <Card className="w-full max-w-sm">
       <form onSubmit={onSubmit} className="flex flex-col gap-3">
         <Field label={t("play.join_title")} htmlFor="home-pin" hint={t("home.join_hint")}>
           <Input

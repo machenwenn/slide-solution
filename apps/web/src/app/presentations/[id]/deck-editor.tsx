@@ -27,7 +27,7 @@ import type { MediaPickerCapabilities } from "@/components/media-picker/types";
 import { DeckDraftProvider, toSlideDraftInputs, useDeckDraft } from "@/lib/deck-draft-context";
 import { EffectiveSlideMerge } from "@/lib/effective-slides";
 import { trpc } from "@/lib/trpc";
-import { Button, useLocale } from "@slide-solution/ui";
+import { Button, IconButton, useLocale } from "@slide-solution/ui";
 
 export default function DeckEditor({
   id,
@@ -480,21 +480,25 @@ function DeckEditorInner({
             {problem.conflict ? t("editor.save_status_conflict") : problem.error}
           </span>
           {problem.conflict ? (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => void reloadConflictedSlide(problemId)}
-              className="shrink-0 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
+              className="shrink-0"
             >
               {t("editor.conflict_reload")}
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => retrySlide(problemId)}
-              className="shrink-0 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
+              className="shrink-0"
             >
               {t("editor.retry")}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -504,21 +508,25 @@ function DeckEditorInner({
             {titleConflict ? t("editor.save_status_conflict") : titleError}
           </span>
           {snapshot.titleConflict ? (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => void reloadConflictedTitle()}
-              className="shrink-0 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
+              className="shrink-0"
             >
               {t("editor.conflict_reload_title")}
-            </button>
+            </Button>
           ) : (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => retryTitle()}
-              className="shrink-0 rounded-control border border-line-strong px-2 py-1 text-ink transition-colors duration-fast hover:bg-surface-muted"
+              className="shrink-0"
             >
               {t("editor.retry")}
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -544,7 +552,7 @@ function DeckEditorInner({
       {/* Mobile view switcher (<900px): one zone at a time, title, status
           and Present stay in the header. */}
       <nav
-        className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface px-2 py-1 min-[900px]:hidden"
+        className="flex shrink-0 gap-2 overflow-x-auto border-b border-line bg-surface px-4 py-2 min-[900px]:hidden"
         aria-label={t("editor.views")}
       >
         {mobileViews.map((view) => (
@@ -674,13 +682,13 @@ function DeckEditorInner({
           >
             {selected ? (
               <>
-                <div className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-3">
+                <div className="flex shrink-0 items-center gap-2 border-b border-line px-4 py-4">
                   <SlideTypeIcon type={selected.type} className="h-6 w-6 shrink-0 text-primary" />
                   <h2 className="truncate text-sm font-semibold text-ink">
                     {slideTypeName(selected.type)}
                   </h2>
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+                <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
                   {!(selected.data.type === "content" && selected.data.graphic !== undefined) && (
                     <SlideDetails slide={selected} />
                   )}
@@ -698,7 +706,7 @@ function DeckEditorInner({
           restores focus to the trigger. Inert while the grid covers it. */}
       {slidesDrawerOpen && isMedium && !isWide && (
         <div
-          className="fixed inset-0 z-30 flex bg-black/40 min-[1200px]:hidden"
+          className="fixed inset-0 z-30 flex bg-scrim/40 min-[1200px]:hidden"
           inert={gridOpen ? true : undefined}
           onClick={() => setSlidesDrawerOpen(false)}
         >
@@ -712,17 +720,12 @@ function DeckEditorInner({
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex justify-end">
-              <button
-                type="button"
-                aria-label={t("editor.close_panel")}
-                onClick={() => setSlidesDrawerOpen(false)}
-                className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-ink transition-colors duration-fast hover:bg-surface-muted"
-              >
+              <IconButton label={t("editor.close_panel")} onClick={() => setSlidesDrawerOpen(false)}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
                   <path d="M18 6L6 18" />
                   <path d="M6 6l12 12" />
                 </svg>
-              </button>
+              </IconButton>
             </div>
             <SlideNavList
               slides={slides}

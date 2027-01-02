@@ -1,6 +1,7 @@
 "use client";
 
 import { slideHeadingTitle, t, tPlural, type PollAggregate, type PollSlideData } from "@slide-solution/shared";
+import { Textarea } from "@slide-solution/ui";
 import { EditorCommon, OptionsEditor, SlideEditorFrame, useSlideEditor } from "./editor";
 import { RevealPending } from "./shared";
 
@@ -14,12 +15,12 @@ function PollEditor({ deckId, slide }: SlideEditorProps) {
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon editor={editor}>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm font-medium text-ink">
           {t("editor.poll_question")}
-          <textarea
+          <Textarea
+            size="sm"
             value={question}
             onChange={(e) => editor.update({ question: e.target.value })}
-            className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
         </label>
@@ -46,9 +47,9 @@ function PollBars({ poll, agg }: { poll: PollSlideData; agg: PollAggregate }) {
               <span>{opt}</span>
               <span>{count}</span>
             </div>
-            <div className="mt-1 h-4 rounded bg-gray-800">
+            <div className="mt-1 h-4 rounded-sm bg-surface-muted">
               <div
-                className="h-4 rounded bg-blue-500"
+                className="h-4 rounded-sm bg-primary"
                 style={{ width: `${agg.total > 0 ? (count / agg.total) * 100 : 0}%` }}
               />
             </div>
@@ -76,7 +77,7 @@ function PollProjector({ slide, phase, results }: SlideViewProps) {
       <p className="mt-6 text-xl sm:text-2xl">{poll.question}</p>
       <div className="mt-8 grid w-full max-w-2xl grid-cols-2 gap-4">
         {poll.options.map((opt, i) => (
-          <div key={i} className="rounded border px-4 py-6 text-lg sm:px-6 sm:py-8 sm:text-2xl">
+          <div key={i} className="rounded-control border border-line bg-surface px-4 py-6 text-lg sm:px-6 sm:py-8 sm:text-2xl">
             {opt}
           </div>
         ))}
@@ -102,9 +103,9 @@ function PollPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
                   <span>{opt}</span>
                   <span className="text-sm text-ink-muted">{tPlural("play.votes", count)}</span>
                 </div>
-                <div className="mt-1 h-2 rounded bg-surface-muted">
+                <div className="mt-1 h-2 rounded-sm bg-surface-muted">
                   <div
-                    className="h-2 rounded bg-blue-500"
+                    className="h-2 rounded-sm bg-primary"
                     style={{ width: `${agg.total > 0 ? (count / agg.total) * 100 : 0}%` }}
                   />
                 </div>
@@ -125,7 +126,7 @@ function PollPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
             key={i}
             type="button"
             onClick={() => onAnswer?.({ optionIndex: i })}
-            className="rounded border px-4 py-4 text-left text-lg text-ink"
+            className="rounded-control border border-line bg-surface px-4 py-4 text-left text-lg text-ink"
           >
             {opt}
           </button>

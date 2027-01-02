@@ -97,12 +97,12 @@ function MediaLibraryCard({
           />
         )}
         {image.mime === "image/gif" && !failed && (
-          <span className="absolute bottom-2 left-2 rounded bg-surface/90 px-1.5 py-0.5 text-xs font-semibold text-ink">
+          <span className="absolute bottom-2 left-2 rounded-sm bg-surface/90 px-2 py-1 text-xs font-semibold text-ink">
             {texts.gifBadge}
           </span>
         )}
         {selected && (
-          <span className="absolute right-2 top-2 rounded-full bg-primary p-1 text-white">
+          <span className="absolute right-2 top-2 rounded-sm bg-primary/80 p-1 text-on-primary">
             <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M5 12l4 4L19 6" />
             </svg>

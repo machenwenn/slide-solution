@@ -39,9 +39,9 @@ export function RectFields({
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="text-sm font-medium text-ink">{t("editor.graphic_position_size")}</legend>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-4">
         {fields.map((field) => (
-          <label key={field.id} className="flex flex-col gap-1 text-xs text-ink-muted">
+          <label key={field.id} className="flex flex-col gap-2 text-xs text-ink-muted">
             {field.label}
             <NumberField
               value={element.rect[field.id]}

@@ -125,7 +125,7 @@ export function GraphicObjectActions({
         role="toolbar"
         aria-label={t("editor.graphic_object_actions")}
         data-graphic-object-actions
-        className={`flex flex-wrap items-center gap-2 ${className ?? ""}`}
+        className={`flex flex-wrap items-center gap-3 ${className ?? ""}`}
       >
         <Button
           type="button"

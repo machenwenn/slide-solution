@@ -12,7 +12,7 @@ import {
   type SpinResultPayload,
 } from "@slide-solution/shared";
 
-import { SpinnerWheel } from "@slide-solution/ui";
+import { Button, SpinnerWheel } from "@slide-solution/ui";
 
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 
@@ -104,7 +104,7 @@ function SpinnerProjector({ slide, state, slideEvent }: SlideViewProps) {
           onSpinEnd={reveal}
         />
         {spinResult && revealed && (
-          <p className="mt-6 text-3xl font-bold text-green-400">
+          <p className="mt-6 text-3xl font-bold text-success">
             {t("s.winner", { name: spinResult.winnerName })}
           </p>
         )}
@@ -157,27 +157,28 @@ function SpinnerHost({ slide, state, slideEvent, onAction, busy }: SlideViewProp
           onSpinEnd={reveal}
         />
       </div>
-      <button
+      <Button
         type="button"
         onClick={() => onAction?.("spin")}
         disabled={busy}
-        className="rounded bg-purple-600 px-4 py-2 text-white disabled:opacity-50"
       >
         {t("host.spin")}
-      </button>
+      </Button>
       {spinResult && revealed && (
         <div className="mt-2">
           <p className="text-lg font-semibold text-success">
             {t("host.winner", { name: spinResult.winnerName })}
           </p>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
+            className="mt-1"
             disabled={winnerExcluded || busy}
             onClick={() => onAction?.("spin_remove", { participantId: spinResult.winnerId })}
-            className="mt-1 rounded border px-3 py-1 text-sm disabled:opacity-50"
           >
             {t("host.remove_from_wheel", { name: spinResult.winnerName })}
-          </button>
+          </Button>
         </div>
       )}
       {excludedNames.length > 0 && (

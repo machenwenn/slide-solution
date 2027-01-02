@@ -16,16 +16,16 @@ const OPTIONS: readonly {
   width: string;
   correct?: boolean;
 }[] = [
-  { label: "3", tile: "border-yellow-300 bg-yellow-100 text-yellow-900", bar: "bg-yellow-400", width: "w-[35%]" },
-  { label: "4", tile: "border-blue-300 bg-blue-100 text-blue-900", bar: "bg-blue-400", width: "w-[80%]", correct: true },
-  { label: "5", tile: "border-green-300 bg-green-100 text-green-900", bar: "bg-green-400", width: "w-[20%]" },
-  { label: "6", tile: "border-red-300 bg-red-100 text-red-900", bar: "bg-red-400", width: "w-[10%]" },
+  { label: "3", tile: "border-opt-1-border bg-opt-1-bg text-opt-1-fg", bar: "bg-opt-1-bar", width: "35%" },
+  { label: "4", tile: "border-opt-2-border bg-opt-2-bg text-opt-2-fg", bar: "bg-opt-2-bar", width: "80%", correct: true },
+  { label: "5", tile: "border-opt-3-border bg-opt-3-bg text-opt-3-fg", bar: "bg-opt-3-bar", width: "20%" },
+  { label: "6", tile: "border-opt-4-border bg-opt-4-bg text-opt-4-fg", bar: "bg-opt-4-bar", width: "10%" },
 ];
 
 export function HomeDemo() {
   useLocale(); // subscribe: re-render translated strings on locale change
   return (
-    <Card raised className="w-full max-w-md">
+    <Card className="w-full max-w-md">
       <div className="flex items-center justify-between gap-2">
         <Badge tone="primary">{t("editor.group_quiz")}</Badge>
         <span className="text-sm text-ink-muted">{tPlural("home.demo_players", 12)}</span>
@@ -42,10 +42,10 @@ export function HomeDemo() {
           </li>
         ))}
       </ul>
-      <div className="mt-4 flex flex-col gap-1.5" aria-hidden="true">
+      <div className="mt-4 flex flex-col gap-2" aria-hidden="true">
         {OPTIONS.map((o) => (
           <div key={o.label} className="h-2 w-full overflow-hidden rounded-pill bg-surface-muted">
-            <div className={`demo-bar h-full rounded-pill ${o.bar} ${o.width}`} />
+            <div className={`demo-bar h-full rounded-pill ${o.bar}`} style={{ width: o.width }} />
           </div>
         ))}
       </div>

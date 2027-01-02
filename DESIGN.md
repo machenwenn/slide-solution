@@ -33,6 +33,10 @@ Opening a ready V1 document shows its canonical V2 projection without writing; o
 
 Let the selection outline and handles extend beyond the slide into the available editing workspace. Keep navigation, toolbars and dialogs usable. Clip slide artwork to the presentation frame. Never render editing controls in thumbnails, player views or projection. Preserve keyboard access, reversible gestures and predictable selection across slide changes. See `apps/web/src/components/content-graphic/gestures/README.md` for the gesture contract.
 
+A primary click or short touch on the workspace background outside the slide clears single and collective selections without changing the active slide, document or history. Object gestures, portals, handles, panels, menus and dialogs never count as background clicks. A second background click is a no-op. Text entry and IME composition keep their existing commit and Escape behavior.
+
+The rotation circle, its 44 CSS pixel target and its SVG connector share the rotated north normal within 0.5 CSS pixels. The visible circle remains 14 CSS pixels, fractional coordinates are preserved, and the one-pixel connector is centered on its axis rather than rotated around a corner.
+
 ## 2. Palette (semantic tokens)
 
 Defined as RGB triplets in `globals.css :root`, switched per environment.
@@ -52,6 +56,9 @@ Defined as RGB triplets in `globals.css :root`, switched per environment.
 | `--color-success` | `#157347` | — | validation |
 | `--color-danger` | `#C52D46` | — | errors, delete |
 | `--color-warning` | `#915500` | — | warnings |
+| `--color-on-primary` | `#FFFFFF` | `#10132B` | text and icons on primary, danger and success fills |
+| `--color-accent` | `#7C3AED` | inherited | secondary brand-gradient accent |
+| `--color-scrim` | `#000000` | `#000000` | dialog and drawer overlays, used with alpha |
 
 Contrast: `#4255FF` on white ≈ 5.28:1 (OK for text). `#D9DDE8` on white is
 1.36:1 — never use it for a functional border, only decoration.
@@ -84,26 +91,65 @@ scores, PINs and timers (`font-variant-numeric: tabular-nums`).
 
 ## 4. Spacing, radii, shadows
 
-Spacing scale (4px base): `4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 / 48 / 64 / 80`.
-8px icon↔text, 12px between linked controls, 16px list items, 24px card
-padding, 32–48px between sections, ≥16px mobile side margins.
+Spacing uses a 4px base: `4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 / 48 / 64 / 80`.
+Use 8px between icon and label, 12px between linked controls, 16px between
+form groups, and 24–32px between sections. General pages use 16px side margins
+on mobile and 32px on desktop. The editor and grid use 16px then 24px. Inspectors
+use 16px padding and standard cards 24px. Avoid nested padding compensation and
+negative margins.
 
-Radii: controls 12px, cards 16px, hero cards 24px, **primary buttons = pill
-(9999px)**, inputs 12px. Shadows: `--shadow-card`, `--shadow-raised` only,
-never stacked.
+Radii are 12px for controls, 16px for standard cards, 24px for large dialogs,
+and pill for primary actions. `rounded-stage` is a dedicated **2px maximum**
+for the central slide frame and its visible thumbnails in every slide type.
+It does not change application cards. The inner slide remains 16:9 with no
+added content padding and at most one discrete 1px border. Fullscreen projection
+keeps square corners.
+
+Shadows are reserved for genuinely floating surfaces through `--shadow-raised`.
+Static cards, headers, docks and the slide frame use structural borders instead.
+Never stack shadows or retain a default card shadow.
+
+### Editor workspace and slide navigators
+
+The editor header remains 64px high with 16px between columns. From 1200px,
+the columns are `clamp(220px, 17vw, 280px) minmax(0, 1fr) clamp(320px, 26vw, 400px)`.
+From 900–1199px the slides stay in a drawer; below 900px the dedicated mobile
+view remains active. Local scrolling, selection and the single active browser
+view are preserved across thresholds. Canvas space is checked at 1366×768.
+
+In the slide list, the `li` itself is the thumbnail rectangle: `min(100%, 192px)`
+wide with a 16:9 ratio, centered, without padding or a second action row. The
+selection button and preview fill 100% of its width and height. Use 192×108px
+in the column, drawer and mobile view when space allows, shrink proportionally
+below 192px, and never stretch a thumbnail to the phone width. Items have 8px
+separation and inset selection/focus rings that do not change geometry or clip
+against the scrollbar. Number, warnings and timers are discrete overlays.
+Actions stay outside the selection button in the DOM; their compact menu is
+portaled so it can extend beyond the item. Dragging, keyboard alternatives and
+move/delete commands keep their existing behavior.
+
+Grid View keeps its own fluid columns, normally four to five on large screens,
+and never inherits the list's fixed 192px width. Its animation, reduced-motion
+behavior, two-dimensional ordering, explicit close and immediate return to the
+editor are preserved.
 
 ## 5. Components (in `packages/ui`)
 
 Build incrementally; components stay free of Socket.IO/Prisma/business logic.
 
 - Actions: `Button` (variants primary/secondary/outline/ghost/destructive/
-  success/icon; sizes sm 36 / md 44 / lg 52px; mobile primary ≥ 56px; states
-  normal/hover/active/focus-visible/disabled/loading — loading keeps its size),
-  `IconButton`.
-- Forms: `Input`, `Textarea`, `Field`, `Select`.
-- Structure: `Card`, `Panel`, `PageHeader`. Navigation: `Sidebar`, `Tabs`,
+  success; sizes sm 36 / md 44 / lg 52px; states normal/hover/active/
+  focus-visible/disabled/loading — loading keeps its size), `IconButton` and
+  the server-safe `buttonClassName()` helper for Link-rendered actions. Action
+  touch targets remain at least 44px, including compact controls.
+- Forms: `Input`, `Textarea`, `Select` and `Field`, with compact 36px and
+  standard 44px sizes, native attributes, accessible names and React 19 refs.
+- Structure: `Card` and `Panel` with explicit `none` / 16px / 24px / 32px
+  padding, plus `Dialog`, `DialogHeader`, `DialogBody` and `DialogFooter`.
+  Focus trapping, Escape and focus restoration remain with the dialog owner;
+  native media dialogs keep their existing modal behavior. Navigation: `Sidebar`, `Tabs`,
   `DropdownMenu`. Feedback: `Toast`, `Alert`, `Badge`, `Skeleton`. Windows:
-  `Dialog`, `ConfirmDialog`, `Drawer`. Presentation: `SlideCanvas`,
+  `ConfirmDialog`, `Drawer`. Presentation: `SlideCanvas`,
   `AnswerCard`, `Timer`. Participants: `Avatar`, `ParticipantChip`,
   `ParticipantCount`. Results: `ResultBar`, `ScoreDisplay`, `LeaderboardRow`.
 
@@ -152,8 +198,10 @@ Socket.IO message for a purely local animation.
 ## 11. Do / Don't
 
 - DO use the semantic tokens (`bg-surface`, `text-ink`, `rounded-card`…), not
-  raw hex.
+  raw hex. Use `rounded-stage` for slide frames and thumbnails, not `rounded-card`.
 - DO keep one saturated accent (primary) per screen.
+- DO keep QR quiet zones pure white (`bg-white`) as a documented scan-contrast
+  exception, without rounding the projected slide itself.
 - DON'T scramble the PIN, animate the countdown with CountUp, or put heavy
   animated backgrounds on the player.
 - DON'T change answer colors' order anywhere.

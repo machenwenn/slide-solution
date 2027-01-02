@@ -1,9 +1,5 @@
 import type { Config } from "tailwindcss";
 
-// Design tokens live in globals.css as CSS custom properties (see DESIGN.md)
-// and are exposed here as Tailwind theme values, e.g. bg-surface, text-ink,
-// rounded-card, shadow-card. [data-theme="stage"] switches the same tokens to
-// the dark projector variant without changing component code.
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}", "../../packages/ui/src/**/*.{ts,tsx}"],
   theme: {
@@ -74,7 +70,6 @@ const config: Config = {
         stage: "var(--radius-stage)",
       },
       boxShadow: {
-        card: "var(--shadow-card)",
         raised: "var(--shadow-raised)",
       },
       fontFamily: {

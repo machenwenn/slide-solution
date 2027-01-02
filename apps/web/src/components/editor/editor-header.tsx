@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { DECK_TITLE_MAX_LENGTH, t } from "@slide-solution/shared";
 import { useDeckDraft } from "@/lib/deck-draft-context";
-import { Button } from "@slide-solution/ui";
+import { Button, IconButton } from "@slide-solution/ui";
 import { SaveStatusIndicator } from "./save-status-indicator";
 
 // Dedicated header for the editor route only: back arrow, disabled
@@ -45,33 +45,29 @@ export function EditorHeader({
   const composingRef = useRef(false);
 
   return (
-    <header className="flex h-16 shrink-0 items-center gap-2 border-b border-line bg-surface px-4 sm:px-6">
-      <button
-        type="button"
-        onClick={onBack}
-        aria-label={t("decks.back")}
-        title={t("decks.back")}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-ink transition-colors duration-fast hover:bg-surface-muted"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
-          <path d="M19 12H5" />
-          <path d="M12 19l-7-7 7-7" />
-        </svg>
-      </button>
-      <button
-        type="button"
-        disabled
-        aria-label={t("editor.menu_unavailable")}
-        title={t("editor.menu_unavailable")}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-ink-muted disabled:cursor-not-allowed disabled:opacity-40"
-      >
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
-          <path d="M4 7h16" />
-          <path d="M4 12h16" />
-          <path d="M4 17h16" />
-        </svg>
-      </button>
-      <div className="flex min-w-0 items-center gap-1">
+    <header className="flex h-16 shrink-0 items-center gap-3 border-b border-line bg-surface px-4 sm:px-6">
+      <div className="flex shrink-0 items-center gap-2">
+        <IconButton type="button" size="sm" label={t("decks.back")} onClick={onBack}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+            <path d="M19 12H5" />
+            <path d="M12 19l-7-7 7-7" />
+          </svg>
+        </IconButton>
+        <IconButton
+          type="button"
+          size="sm"
+          label={t("editor.menu_unavailable")}
+          disabled
+          className="disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
+            <path d="M4 7h16" />
+            <path d="M4 12h16" />
+            <path d="M4 17h16" />
+          </svg>
+        </IconButton>
+      </div>
+      <div className="flex min-w-0 items-center gap-2">
         <input
           id="deck-title-input"
           value={snapshot.title}
@@ -92,39 +88,41 @@ export function EditorHeader({
           maxLength={DECK_TITLE_MAX_LENGTH}
           aria-label={t("editor.title")}
           aria-invalid={!snapshot.titleValid}
-          className="w-32 min-w-0 truncate rounded-control border border-transparent bg-transparent px-2 py-1 text-lg font-bold text-ink transition-colors duration-fast hover:border-line-strong focus:border-line-strong focus:bg-surface focus:outline-none sm:w-48 lg:w-64"
+          className="h-9 w-32 min-w-0 truncate rounded-control border border-transparent bg-transparent px-2 text-lg font-bold text-ink transition-colors duration-fast hover:border-line-strong focus:border-line-strong focus:bg-surface focus:outline-none sm:w-48 lg:w-64"
         />
         <span aria-hidden="true" className="mx-1 h-6 w-px shrink-0 bg-line" />
         <SaveStatusIndicator />
         {/* Undo/redo: curved arrows right after the save status. Disabled when
             the stack is empty or an incompatible operation is in flight;
             tooltips carry the shortcut and the action concerned. */}
-        <button
+        <IconButton
           type="button"
+          size="sm"
+          label={t("editor.undo")}
           onClick={onUndo}
           disabled={!canUndo}
-          aria-label={t("editor.undo")}
           title={undoTooltip}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-ink transition-colors duration-fast hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
+          className="disabled:cursor-not-allowed disabled:opacity-40"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
             <path d="M9 14 4 9l5-5" />
             <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
           </svg>
-        </button>
-        <button
+        </IconButton>
+        <IconButton
           type="button"
+          size="sm"
+          label={t("editor.redo")}
           onClick={onRedo}
           disabled={!canRedo}
-          aria-label={t("editor.redo")}
           title={redoTooltip}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control text-ink transition-colors duration-fast hover:bg-surface-muted disabled:cursor-not-allowed disabled:opacity-40"
+          className="disabled:cursor-not-allowed disabled:opacity-40"
         >
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
             <path d="m15 14 5-5-5-5" />
             <path d="M20 9H10a6 6 0 0 0 0 12h3" />
           </svg>
-        </button>
+        </IconButton>
       </div>
       <div className="flex-1" />
       <span className="hidden max-w-40 truncate text-sm text-ink-muted md:inline" title={userLabel}>
@@ -163,7 +161,6 @@ export function EditorHeader({
         onClick={onPresent}
         disabled={presentDisabled || presenting}
         loading={presenting}
-        className="rounded-[6px]"
       >
         {presenting ? t("editor.starting") : t("editor.start_live")}
       </Button>
