@@ -568,6 +568,66 @@ test("mobile explicit multiple selection uses panel checkboxes and preserves bac
     await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await expect(host.locator("[data-gesture-marquee]")).toHaveCount(0);
     expect(await selectedIds(host)).toEqual(["alpha", "beta", "gamma"]);
+    await host.locator("[data-graphic-workspace]:visible").tap({ position: { x: 4, y: 4 } });
+    expect(await selectedIds(host)).toEqual([]);
+    await expect(host.locator("[data-resize-handle]")).toHaveCount(0);
+    await expect(host.locator("[data-rotation-handle]")).toHaveCount(0);
+  } finally {
+    await prisma.$disconnect();
+    await host.context().close();
+  }
+});
+
+test("workspace margins clear selection without writes or gesture-induced deselection", async ({ browser }) => {
+  const host = await registerHost(browser, "graphic-workspace-deselection", {
+    viewport: { width: 1366, height: 768 },
+    reducedMotion: "reduce",
+  });
+  const prisma = new PrismaClient();
+  try {
+    const graphic = makeGraphic(separated);
+    const slideId = await createGraphicDeck(host, prisma, graphic);
+    const alpha = host.locator("[data-gesture-id='alpha']");
+    const beta = host.locator("[data-gesture-id='beta']");
+    await alpha.click();
+    await beta.click({ modifiers: ["Shift"] });
+    expect(await selectedIds(host)).toEqual(["alpha", "beta"]);
+    const activeBefore = await host.locator("[data-slide-row][aria-current='true']:visible").getAttribute("data-slide-row");
+    const undoDisabledBefore = await host.getByRole("button", { name: "Undo", exact: true }).isDisabled();
+    const writes: string[] = [];
+    host.on("request", (request) => {
+      if (request.url().includes("/api/trpc/decks.")) writes.push(request.url());
+    });
+    const workspace = host.locator("[data-graphic-workspace]:visible");
+    await workspace.click({ position: { x: 4, y: 4 } });
+    expect(await selectedIds(host)).toEqual([]);
+    await expect(host.locator("[data-resize-handle]")).toHaveCount(0);
+    await expect(host.locator("[data-rotation-handle]")).toHaveCount(0);
+    await expect(host.locator(`[data-slide-row='${slideId}']`).first()).toHaveAttribute("aria-current", "true");
+    expect(await host.locator("[data-slide-row][aria-current='true']:visible").getAttribute("data-slide-row")).toBe(activeBefore);
+    await workspace.click({ position: { x: 4, y: 4 } });
+    await host.waitForTimeout(300);
+    expect(writes).toEqual([]);
+    expect(await readGraphic(prisma, slideId)).toEqual(graphic);
+    expect(await host.getByRole("button", { name: "Undo", exact: true }).isDisabled()).toBe(undoDisabledBefore);
+
+    await alpha.click();
+    const rotation = await host.locator("[data-rotation-handle='alpha']:visible").boundingBox();
+    if (!rotation) throw new Error("Rotation target missing");
+    await host.mouse.click(rotation.x + rotation.width / 2, rotation.y + rotation.height / 2);
+    expect(await selectedIds(host)).toEqual(["alpha"]);
+    const box = await alpha.boundingBox();
+    if (!box) throw new Error("Movement target missing");
+    await host.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await host.mouse.down();
+    const workspaceBox = await workspace.boundingBox();
+    if (!workspaceBox) throw new Error("Workspace missing");
+    const saved = waitForSlideSaved(host);
+    await host.mouse.move(workspaceBox.x + 4, workspaceBox.y + 4, { steps: 8 });
+    await host.mouse.up();
+    await saved;
+    expect(await selectedIds(host)).toEqual(["alpha"]);
+    expect(await host.locator("[data-slide-row][aria-current='true']:visible").getAttribute("data-slide-row")).toBe(activeBefore);
   } finally {
     await prisma.$disconnect();
     await host.context().close();

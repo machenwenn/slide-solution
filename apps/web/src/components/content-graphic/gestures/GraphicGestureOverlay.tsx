@@ -144,7 +144,7 @@ function collectiveBounds(rectangles: readonly GestureRect[]): GestureRect | nul
   return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
-function rotationHandleGeometry(rect: GestureRect, rotation: number) {
+export function rotationHandleGeometry(rect: GestureRect, rotation: number) {
   const center = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
   const north = rotateGesturePoint(gestureHandleCenter(rect, "n"), center, rotation);
   const x = north.x - center.x;
@@ -986,29 +986,23 @@ export function GraphicGestureOverlay(props: GraphicGestureOverlayProps) {
           ? (() => {
               const { item, rect, rotation } = primaryGeometry;
               const geometry = rotationHandleGeometry(rect, rotation);
-              const connectorLength = Math.hypot(
-                geometry.handle.x - geometry.north.x,
-                geometry.handle.y - geometry.north.y,
-              );
-              const connectorAngle = Math.atan2(
-                geometry.handle.y - geometry.north.y,
-                geometry.handle.x - geometry.north.x,
-              ) * 180 / Math.PI;
               return (
                 <>
-                  <span
+                  <svg
                     aria-hidden="true"
-                    data-rotation-connector
-                    className="absolute h-px bg-primary"
-                    style={{
-                      left: geometry.north.x,
-                      top: geometry.north.y,
-                      width: connectorLength,
-                      transform: `rotate(${connectorAngle}deg)`,
-                      transformOrigin: "0 0",
-                      pointerEvents: "none",
-                    }}
-                  />
+                    className="absolute inset-0 h-full w-full overflow-visible text-primary"
+                    style={{ pointerEvents: "none" }}
+                  >
+                    <line
+                      data-rotation-connector
+                      x1={geometry.north.x}
+                      y1={geometry.north.y}
+                      x2={geometry.handle.x}
+                      y2={geometry.handle.y}
+                      stroke="currentColor"
+                      strokeWidth={1}
+                    />
+                  </svg>
                   <span
                     aria-hidden="true"
                     title={labels.rotationHandle(item.id)}

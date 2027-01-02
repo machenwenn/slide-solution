@@ -84,7 +84,7 @@ function SortableGridTile({
         aria-current={selected ? "true" : undefined}
         className="flex min-w-0 flex-col gap-1 rounded-control text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
       >
-        <span className="aspect-video w-full overflow-hidden rounded-control border border-line bg-white">
+        <span data-slide-preview className="aspect-video block w-full overflow-hidden rounded-stage border border-line bg-white">
           <SlideTileVisual slide={slide} className="h-full w-full" />
         </span>
         <span className="flex items-center gap-2 px-1 pb-1">

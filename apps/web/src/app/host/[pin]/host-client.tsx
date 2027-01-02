@@ -341,7 +341,7 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
             {t("host.next_slide")}
           </h2>
-          <div className="mt-2 aspect-video w-full overflow-hidden rounded-control border border-line bg-surface-muted">
+          <div className="mt-2 aspect-video w-full overflow-hidden rounded-stage border border-line bg-surface-muted">
             <SlideTileVisual slide={nextSlide} className="h-full w-full" />
           </div>
           <p className="mt-2 truncate text-sm font-medium text-ink">

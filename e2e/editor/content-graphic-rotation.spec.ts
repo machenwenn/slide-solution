@@ -142,6 +142,55 @@ async function rotationGeometry(host: Page, id: string, rect: contentGraphic.Gra
   return { start, center, vector: { x: start.x - center.x, y: start.y - center.y } };
 }
 
+async function measureRotationAlignment(
+  host: Page,
+  id: string,
+  rect: contentGraphic.GraphicRect,
+  angle: number,
+) {
+  return host.evaluate(({ id, rect, angle }) => {
+    const plan = document.querySelector("[data-slide-stage-surface] [data-graphic-viewport='true']")?.getBoundingClientRect();
+    const target = document.querySelector<HTMLElement>(`[data-rotation-handle='${id}']`);
+    const circle = target?.firstElementChild?.getBoundingClientRect();
+    const connector = document.querySelector("[data-rotation-connector]");
+    if (!plan || !target || !circle || !(connector instanceof SVGLineElement)) {
+      throw new Error("Rotation alignment elements missing");
+    }
+    const targetRect = target.getBoundingClientRect();
+    const targetCenter = { x: targetRect.x + targetRect.width / 2, y: targetRect.y + targetRect.height / 2 };
+    const circleCenter = { x: circle.x + circle.width / 2, y: circle.y + circle.height / 2 };
+    const center = {
+      x: plan.x + (rect.x + rect.width / 2) * plan.width / 1600,
+      y: plan.y + (rect.y + rect.height / 2) * plan.height / 900,
+    };
+    const unrotatedNorth = { x: center.x, y: plan.y + rect.y * plan.height / 900 };
+    const radians = angle * Math.PI / 180;
+    const cosine = Math.cos(radians);
+    const sine = Math.sin(radians);
+    const dx = unrotatedNorth.x - center.x;
+    const dy = unrotatedNorth.y - center.y;
+    const north = {
+      x: center.x + dx * cosine - dy * sine,
+      y: center.y + dx * sine + dy * cosine,
+    };
+    const normal = { x: north.x - center.x, y: north.y - center.y };
+    const normalLength = Math.hypot(normal.x, normal.y);
+    const start = { x: connector.x1.baseVal.value, y: connector.y1.baseVal.value };
+    const end = { x: connector.x2.baseVal.value, y: connector.y2.baseVal.value };
+    const perpendicular = (point: { x: number; y: number }) => Math.abs(
+      (point.x - center.x) * normal.y - (point.y - center.y) * normal.x,
+    ) / normalLength;
+    return {
+      targetCircle: Math.hypot(targetCenter.x - circleCenter.x, targetCenter.y - circleCenter.y),
+      connectorTarget: Math.hypot(end.x - targetCenter.x, end.y - targetCenter.y),
+      connectorNorth: Math.hypot(start.x - north.x, start.y - north.y),
+      perpendicular: Math.max(perpendicular(start), perpendicular(end), perpendicular(targetCenter)),
+      zeroAbscissa: angle === 0 ? Math.abs(targetCenter.x - north.x) : 0,
+      center: targetCenter,
+    };
+  }, { id, rect, angle });
+}
+
 function rotatedPoint(center: GesturePoint, vector: GesturePoint, angle: number): GesturePoint {
   const radians = angle * Math.PI / 180;
   const cosine = Math.cos(radians);
@@ -632,5 +681,62 @@ test("mobile exposes the rotation target and accessible numeric controls without
   } finally {
     await prisma.$disconnect();
     await host.context().close();
+  }
+});
+
+test("rotation circle target and connector stay on the measured normal", async ({ browser }) => {
+  test.setTimeout(240_000);
+  for (const density of [1, 2]) {
+    const host = await registerHost(browser, `graphic-rotation-alignment-${density}`, {
+      viewport: { width: 1366, height: 768 },
+      deviceScaleFactor: density,
+      reducedMotion: "reduce",
+    });
+    const prisma = new PrismaClient();
+    try {
+      for (const angle of [0, 45, 90, -30]) {
+        const initial = makeGraphic({
+          a: { rect: rect(200.5, 150.25, 401, 201), rotation: angle, text: "Aligned" },
+        });
+        if (angle === 0) await createGraphicDeck(host, prisma, initial);
+        else await seedGraphic(host, prisma, initial);
+        await selectObject(host, "a");
+        const expectedRect = rect(200.5, 150.25, 401, 201);
+        const measured = await measureRotationAlignment(host, "a", expectedRect, angle);
+        expect(measured.targetCircle).toBeLessThanOrEqual(0.5);
+        expect(measured.connectorTarget).toBeLessThanOrEqual(0.5);
+        expect(measured.connectorNorth).toBeLessThanOrEqual(0.5);
+        expect(measured.perpendicular).toBeLessThanOrEqual(0.5);
+        expect(measured.zeroAbscissa).toBeLessThanOrEqual(0.5);
+        if (angle === 45) {
+          const cdp = await host.context().newCDPSession(host);
+          await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1.25 });
+          await host.waitForTimeout(100);
+          const zoomed = await measureRotationAlignment(host, "a", expectedRect, angle);
+          expect(zoomed.targetCircle).toBeLessThanOrEqual(0.5);
+          expect(zoomed.connectorTarget).toBeLessThanOrEqual(0.5);
+          expect(zoomed.connectorNorth).toBeLessThanOrEqual(0.5);
+          expect(zoomed.perpendicular).toBeLessThanOrEqual(0.5);
+          await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
+          await cdp.detach();
+          if (density === 2) {
+            await mkdir("test-results/content-graphic-rotation", { recursive: true });
+            await host.screenshot({
+              path: "test-results/content-graphic-rotation/aligned-density-2-angle-45.png",
+              clip: {
+                x: measured.center.x - 60,
+                y: measured.center.y - 60,
+                width: 120,
+                height: 120,
+              },
+              animations: "disabled",
+            });
+          }
+        }
+      }
+    } finally {
+      await prisma.$disconnect();
+      await host.context().close();
+    }
   }
 });

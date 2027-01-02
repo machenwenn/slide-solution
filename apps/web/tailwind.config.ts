@@ -71,6 +71,7 @@ const config: Config = {
         pill: "var(--radius-pill)",
         card: "var(--radius-lg)",
         control: "var(--radius-md)",
+        stage: "var(--radius-stage)",
       },
       boxShadow: {
         card: "var(--shadow-card)",
