@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { createDeckWithSlide, registerHost } from "../support/test-utils";
+import { clickSlideAction, createDeckWithSlide, registerHost } from "../support/test-utils";
 
 // Editor conflict handling: explicit conflict reload, structural changes from
 // another tab, stale-revision launches, refused restores, and lost responses
@@ -88,14 +88,14 @@ test("a structural change from another tab is refused, announced and resynced", 
 
   // Page A moves the first slide down: the move succeeds (fresh token).
   const movedA = host.waitForResponse((r) => r.url().includes("decks.moveSlide") && r.ok());
-  await host.getByRole("button", { name: "Down", exact: true }).first().click();
+  await clickSlideAction(host, "Down");
   await movedA;
   await expect(slideRows(host).first()).toHaveAccessibleName("1. True or False");
 
   // Page B still holds the stale token: its move is refused with CONFLICT,
   // the conflict is announced and the list resyncs to the server order.
   const refusedB = other.waitForResponse((r) => r.url().includes("decks.moveSlide"));
-  await other.getByRole("button", { name: "Down", exact: true }).first().click();
+  await clickSlideAction(other, "Down");
   const refused = await refusedB;
   expect(refused.status()).toBe(409);
   await expect(
@@ -106,7 +106,7 @@ test("a structural change from another tab is refused, announced and resynced", 
   // With the resynced token, page B can move again (row 2's Up; row 1's is
   // disabled at the boundary).
   const movedB = other.waitForResponse((r) => r.url().includes("decks.moveSlide") && r.ok());
-  await other.getByRole("button", { name: "Up", exact: true }).nth(1).click();
+  await clickSlideAction(other, "Up", 1);
   await movedB;
   await expect(slideRows(other).first()).toHaveAccessibleName("1. Open Response");
 });
@@ -175,7 +175,7 @@ test("a refused restore is announced and never becomes a silent success", async 
   await host.route("**/api/trpc/decks.restoreSlide**", (route) => route.abort());
 
   const deleted = host.waitForResponse((r) => r.url().includes("decks.deleteSlide") && r.ok());
-  await host.getByRole("button", { name: "Delete", exact: true }).nth(1).click();
+  await clickSlideAction(host, "Delete", 1);
   await deleted;
   await expect(rows).toHaveCount(1);
 
@@ -209,7 +209,7 @@ test("a restore whose response is lost replays on retry without duplicating the 
 
   // Delete the second slide.
   const deleted = host.waitForResponse((r) => r.url().includes("decks.deleteSlide") && r.ok());
-  await host.getByRole("button", { name: "Delete", exact: true }).nth(1).click();
+  await clickSlideAction(host, "Delete", 1);
   await deleted;
   await expect(rows).toHaveCount(1);
 

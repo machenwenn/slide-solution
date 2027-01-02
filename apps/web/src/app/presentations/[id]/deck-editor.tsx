@@ -569,16 +569,8 @@ function DeckEditorInner({
         className="flex min-h-0 flex-1 flex-col"
         inert={showAddModal || showExitDialog || slidesDrawerOpen ? true : undefined}
       >
-        {/* Fixed workspace grid: no document scroll, local scrolls only.
-            >=1200px: three columns (17% / rest / 29%). 900-1199px: center +
-            form, slides in a drawer. <900px: one active view. The grid
-            carries the workspace padding so the slides column can bleed
-            to the left/top/bottom edges (negative margins below). */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 sm:p-6 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(320px,29%)] min-[1200px]:grid-cols-[minmax(220px,17%)_minmax(0,1fr)_minmax(320px,29%)]">
-          {/* Full-bleed left column: negative margins cancel the grid
-              padding, inner padding keeps the content in place. Its
-              scrollbar (right edge) replaces the old separator border. */}
-          <aside className="hidden min-h-0 flex-col -ml-4 -mt-4 -mb-4 p-4 sm:-ml-6 sm:-mt-6 sm:-mb-6 sm:p-6 min-[1200px]:flex min-[1200px]:pr-0">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-hidden p-4 sm:p-6 min-[900px]:grid-cols-[minmax(0,1fr)_minmax(320px,29%)] min-[1200px]:grid-cols-[clamp(220px,17vw,280px)_minmax(0,1fr)_clamp(320px,26vw,400px)]">
+          <aside className="hidden min-h-0 flex-col rounded-card border border-line bg-surface p-4 min-[1200px]:flex">
             {isWide && (
               <SlideNavList
                 slides={slides}

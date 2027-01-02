@@ -44,3 +44,14 @@ export async function planPoint(host: Page, x: number, y: number) {
     scaleY: plan.height / 900,
   };
 }
+
+export async function clickSlideAction(
+  host: Page,
+  action: "Up" | "Down" | "Delete",
+  index = 0,
+): Promise<void> {
+  await host.locator("[data-slide-actions]:visible").nth(index).click();
+  const menu = host.locator("[data-slide-actions-menu]:visible");
+  await menu.getByRole("menuitem", { name: action, exact: true }).click();
+  await expect(menu).toHaveCount(0);
+}

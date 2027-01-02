@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { createDeckWithSlide, registerHost } from "../support/test-utils";
+import { clickSlideAction, createDeckWithSlide, registerHost } from "../support/test-utils";
 
 // Editor history (undo/redo): button and keyboard shortcuts, keystroke
 // folding, slide selection on undo, structural restore (deleted slides, slide
@@ -207,7 +207,7 @@ test("keyboard undo restores a deleted slide with its full content", async ({
   await expect(host.getByText("All changes saved")).toBeVisible();
 
   const deleted = host.waitForResponse((r) => r.url().includes("decks.deleteSlide") && r.ok());
-  await host.getByRole("button", { name: "Delete", exact: true }).first().click();
+  await clickSlideAction(host, "Delete");
   await deleted;
   await expect(slideRows(host)).toHaveCount(0);
   // The delete command is recorded: undo becomes available.
@@ -231,7 +231,7 @@ test("keyboard undo restores the slide order after a move", async ({ browser }) 
   await expect(slideRows(host).first()).toHaveAccessibleName("1. Open Response");
 
   const moved = host.waitForResponse((r) => r.url().includes("decks.moveSlide") && r.ok());
-  await host.getByRole("button", { name: "Down", exact: true }).first().click();
+  await clickSlideAction(host, "Down");
   await moved;
   await expect(slideRows(host).first()).toHaveAccessibleName("1. True or False");
   await expect(host.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
@@ -266,7 +266,7 @@ test("reference scenario: edit, move, undo both, present immediately launches th
   // 1. Modify the question, 2. move the slide down.
   await body.fill("Modified question");
   const moved = host.waitForResponse((r) => r.url().includes("decks.moveSlide") && r.ok());
-  await host.getByRole("button", { name: "Down", exact: true }).first().click();
+  await clickSlideAction(host, "Down");
   await moved;
   await expect(rows.first()).toHaveAccessibleName("1. True or False");
 
@@ -313,7 +313,7 @@ test("a launch waits for an in-flight undo: delayed restore then Present", async
 
   // Delete the second slide, then undo: the restore is deliberately slowed.
   const deleted = host.waitForResponse((r) => r.url().includes("decks.deleteSlide") && r.ok());
-  await host.getByRole("button", { name: "Delete", exact: true }).nth(1).click();
+  await clickSlideAction(host, "Delete", 1);
   await deleted;
   await expect(rows).toHaveCount(1);
 
@@ -397,7 +397,7 @@ test("a manually deleted automatic leaderboard stays independent of the group", 
 
   // Delete the automatic leaderboard ALONE (a manual deletion keeps the quiz).
   const deleted = host.waitForResponse((r) => r.url().includes("decks.deleteSlide") && r.ok());
-  await host.getByRole("button", { name: "Delete", exact: true }).nth(2).click();
+  await clickSlideAction(host, "Delete", 2);
   await deleted;
   await expect(rows).toHaveCount(2);
   await host.waitForTimeout(400);
@@ -442,7 +442,7 @@ test("a deleted slide with an invalid draft is restored from its last valid repr
   // requires an explicit confirmation, accepted here).
   host.once("dialog", (dialog) => dialog.accept());
   const deleted = host.waitForResponse((r) => r.url().includes("decks.deleteSlide") && r.ok());
-  await host.getByRole("button", { name: "Delete", exact: true }).nth(0).click();
+  await clickSlideAction(host, "Delete");
   await deleted;
   await expect(rows).toHaveCount(0);
 
