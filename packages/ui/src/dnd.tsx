@@ -100,7 +100,7 @@ export function DndKit({ onDragEnd, overlay, children, collisionDetection = clos
 /** Floating card shown in the DragOverlay while dragging. */
 export function DragOverlayCard({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-control border border-primary bg-surface px-4 py-3 text-lg text-ink opacity-95 shadow-raised">
+    <div className="rounded-card border border-primary bg-surface px-4 py-3 text-lg text-ink opacity-95 shadow-raised">
       {children}
     </div>
   );

@@ -51,6 +51,9 @@
   --color-success: 21 115 71; /* #157347 */
   --color-danger: 197 45 70; /* #C52D46 */
   --color-warning: 145 85 0; /* #915500 */
+  --color-on-primary: 255 255 255;
+  --color-accent: 124 58 237;
+  --color-scrim: 0 0 0;
 
   /* Semantic quiz-option palette (yellow/blue/green/red association kept).
      Light workspace surfaces: tinted 50 backgrounds, 900 text (>= 4.5:1),
@@ -103,6 +106,7 @@
   --color-primary-hover: 168 178 255;
   --color-primary-active: 196 202 255;
   --color-primary-soft: 40 47 89;
+  --color-on-primary: 16 19 43;
 
   /* Stage (projector): keep the deep 950 backgrounds with light 300 text and
      vivid 500 borders/bars for high contrast on the dark blue night. */
@@ -133,13 +137,13 @@
     font-family: "DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI",
       Roboto, "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB",
       "Microsoft YaHei", sans-serif;
-    @apply bg-gray-950 text-gray-100 antialiased;
+    @apply bg-canvas text-ink antialiased;
   }
 
   input,
   textarea,
   select {
-    @apply border-gray-700 bg-gray-900 text-gray-100 placeholder-gray-500;
+    @apply border-line-strong bg-surface text-ink placeholder-ink-muted;
   }
 }
 
@@ -180,7 +184,11 @@
 /* Gradient accent text on the home hero (React Bits GradientText equivalent,
    static). Kept dark enough for 4.5:1 contrast on the light canvas. */
 .text-gradient {
-  background: linear-gradient(90deg, #4255ff 0%, #7c3aed 100%);
+  background: linear-gradient(
+    90deg,
+    rgb(var(--color-primary)) 0%,
+    rgb(var(--color-accent)) 100%
+  );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;

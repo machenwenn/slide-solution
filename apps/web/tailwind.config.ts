@@ -25,6 +25,9 @@ const config: Config = {
         success: "rgb(var(--color-success) / <alpha-value>)",
         danger: "rgb(var(--color-danger) / <alpha-value>)",
         warning: "rgb(var(--color-warning) / <alpha-value>)",
+        "on-primary": "rgb(var(--color-on-primary) / <alpha-value>)",
+        accent: "rgb(var(--color-accent) / <alpha-value>)",
+        scrim: "rgb(var(--color-scrim) / <alpha-value>)",
         // Semantic quiz-option palette: light tints on workspace surfaces,
         // deep 950 + light text on the stage theme (see globals.css).
         opt: {
@@ -91,6 +94,9 @@ const config: Config = {
         fast: "var(--duration-fast)",
         normal: "var(--duration-normal)",
         slow: "var(--duration-slow)",
+      },
+      spacing: {
+        13: "3.25rem",
       },
     },
   },

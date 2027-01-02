@@ -1,27 +1,66 @@
 "use client";
 
-import type { InputHTMLAttributes, TextareaHTMLAttributes } from "react";
+import type {
+  InputHTMLAttributes,
+  Ref,
+  SelectHTMLAttributes,
+  TextareaHTMLAttributes,
+} from "react";
 
 // Base form controls (see DESIGN.md §5). Presentational only; labels and
 // error copy always come from the i18n tables via the caller.
 
-const CONTROL =
-  "w-full rounded-control border border-line-strong bg-surface px-3 text-base text-ink placeholder:text-ink-muted/60 transition-colors duration-fast focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary disabled:opacity-50 h-11";
+export type ControlSize = "sm" | "md";
 
-export type InputProps = InputHTMLAttributes<HTMLInputElement>;
+const CONTROL_BASE =
+  "w-full rounded-control border border-line-strong bg-surface text-ink placeholder:text-ink-muted/60 transition-colors duration-fast focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary disabled:opacity-50";
 
-export function Input({ className = "", ...rest }: InputProps) {
-  return <input className={`${CONTROL} ${className}`} {...rest} />;
+const CONTROL_SIZES: Record<ControlSize, string> = {
+  sm: "h-9 px-3 text-sm",
+  md: "h-11 px-3 text-base",
+};
+
+export interface InputProps
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, "size"> {
+  size?: ControlSize;
+  ref?: Ref<HTMLInputElement>;
 }
 
-export type TextareaProps = TextareaHTMLAttributes<HTMLTextAreaElement>;
+export function Input({ size = "md", className = "", ref, ...rest }: InputProps) {
+  return <input ref={ref} className={`${CONTROL_BASE} ${CONTROL_SIZES[size]} ${className}`} {...rest} />;
+}
 
-export function Textarea({ className = "", ...rest }: TextareaProps) {
+const TEXTAREA_SIZES: Record<ControlSize, string> = {
+  sm: "min-h-16 py-2 text-sm",
+  md: "min-h-24 py-2 text-base",
+};
+
+export interface TextareaProps extends TextareaHTMLAttributes<HTMLTextAreaElement> {
+  size?: ControlSize;
+  ref?: Ref<HTMLTextAreaElement>;
+}
+
+export function Textarea({ size = "md", className = "", ref, ...rest }: TextareaProps) {
   return (
     <textarea
-      className={`${CONTROL} h-auto min-h-24 py-2.5 ${className}`}
+      ref={ref}
+      className={`${CONTROL_BASE} ${TEXTAREA_SIZES[size]} ${className}`}
       {...rest}
     />
+  );
+}
+
+export interface SelectProps
+  extends Omit<SelectHTMLAttributes<HTMLSelectElement>, "size"> {
+  size?: ControlSize;
+  ref?: Ref<HTMLSelectElement>;
+}
+
+export function Select({ size = "md", className = "", ref, children, ...rest }: SelectProps) {
+  return (
+    <select ref={ref} className={`${CONTROL_BASE} ${CONTROL_SIZES[size]} ${className}`} {...rest}>
+      {children}
+    </select>
   );
 }
 
@@ -36,7 +75,7 @@ export interface FieldProps {
 /** Label + control + hint/error slot, stacked. */
 export function Field({ label, htmlFor, error, hint, children }: FieldProps) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <label htmlFor={htmlFor} className="text-sm font-medium text-ink">
         {label}
       </label>

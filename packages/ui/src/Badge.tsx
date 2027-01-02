@@ -20,7 +20,7 @@ const TONES: Record<NonNullable<BadgeProps["tone"]>, string> = {
 export function Badge({ tone = "neutral", className = "", children, ...rest }: BadgeProps) {
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-pill px-2 py-0.5 text-xs font-medium ${TONES[tone]} ${className}`}
+      className={`inline-flex items-center gap-1 rounded-pill px-2 py-1 text-xs font-medium ${TONES[tone]} ${className}`}
       {...rest}
     >
       {children}

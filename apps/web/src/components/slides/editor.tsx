@@ -114,7 +114,7 @@ export function SlideEditorFrame({
   // The fixed panel header (icon + localized type name) lives in the editor
   // page; the frame only wraps the scrolling form body.
   return (
-    <Card className="flex flex-col gap-3 border-0 p-0 shadow-none">
+    <Card padding="none" className="flex flex-col gap-3 border-0 shadow-none">
       {children}
     </Card>
   );
