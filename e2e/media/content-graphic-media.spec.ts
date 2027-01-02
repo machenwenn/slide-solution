@@ -1,5 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { addGraphicSlide, createDeckWithSlide, registerHost, waitForSlideSaved } from "../support/test-utils";
+import { addGraphicSlide, clickSlideAction, createDeckWithSlide, registerHost, waitForSlideSaved } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-phone-chromium-linux.png";
 const PHOTO_B = "e2e/visual/visual.spec.ts-snapshots/register-phone-chromium-linux.png";
@@ -518,7 +518,7 @@ test("cancelling before target deletion prevents a late association", async ({ b
   await host.getByRole("button", { name: "Stop upload", exact: true }).click();
   await cancelAndCloseImagePicker(host);
   const deleted = host.waitForResponse((response) => response.url().includes("decks.deleteSlide") && response.ok());
-  await host.getByRole("button", { name: "Delete", exact: true }).nth(1).click();
+  await clickSlideAction(host, "Delete", 1);
   await deleted;
   release();
   await host.waitForTimeout(500);

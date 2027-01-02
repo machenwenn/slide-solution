@@ -569,7 +569,7 @@ test("mobile explicit multiple selection uses panel checkboxes and preserves bac
     await expect(host.locator("[data-gesture-marquee]")).toHaveCount(0);
     expect(await selectedIds(host)).toEqual(["alpha", "beta", "gamma"]);
     await host.locator("[data-graphic-workspace]:visible").tap({ position: { x: 4, y: 4 } });
-    expect(await selectedIds(host)).toEqual([]);
+    await expect.poll(() => selectedIds(host)).toEqual([]);
     await expect(host.locator("[data-resize-handle]")).toHaveCount(0);
     await expect(host.locator("[data-rotation-handle]")).toHaveCount(0);
   } finally {
@@ -600,7 +600,7 @@ test("workspace margins clear selection without writes or gesture-induced desele
     });
     const workspace = host.locator("[data-graphic-workspace]:visible");
     await workspace.click({ position: { x: 4, y: 4 } });
-    expect(await selectedIds(host)).toEqual([]);
+    await expect.poll(() => selectedIds(host)).toEqual([]);
     await expect(host.locator("[data-resize-handle]")).toHaveCount(0);
     await expect(host.locator("[data-rotation-handle]")).toHaveCount(0);
     await expect(host.locator(`[data-slide-row='${slideId}']`).first()).toHaveAttribute("aria-current", "true");

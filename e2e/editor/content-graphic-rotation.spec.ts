@@ -696,7 +696,7 @@ test("rotation circle target and connector stay on the measured normal", async (
     try {
       for (const angle of [0, 45, 90, -30]) {
         const initial = makeGraphic({
-          a: { rect: rect(200.5, 150.25, 401, 201), rotation: angle, text: "Aligned" },
+          a: { rect: rect(200.5, 150.25, 401, 201), rotation: contentGraphic.normalizeGraphicRotation(angle), text: "Aligned" },
         });
         if (angle === 0) await createGraphicDeck(host, prisma, initial);
         else await seedGraphic(host, prisma, initial);

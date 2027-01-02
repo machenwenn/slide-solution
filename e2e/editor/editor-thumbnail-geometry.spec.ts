@@ -101,7 +101,7 @@ test("thumbnail rectangles, radii, menus and narrow containers stay stable", asy
     }
     expect(await host.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     await expectStageRadius(host);
-    await host.getByRole("button", { name: /True or False/ }).click();
+    await host.getByRole("button", { name: "2. True or False", exact: true }).click();
     await expectStageRadius(host);
   }
 

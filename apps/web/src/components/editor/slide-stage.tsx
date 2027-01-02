@@ -29,6 +29,7 @@ export function SlideStage({
     x: number;
     y: number;
     moved: boolean;
+    ended: boolean;
   } | null>(null);
   const composingRef = useRef(false);
   const graphicEditor = useContext(GraphicEditorContext);
@@ -66,6 +67,7 @@ export function SlideStage({
           x: event.clientX,
           y: event.clientY,
           moved: false,
+          ended: false,
         };
       }}
       onPointerMove={(event) => {
@@ -80,10 +82,16 @@ export function SlideStage({
         if (!press || press.pointerId !== event.pointerId) return;
         if (press.moved || event.target !== event.currentTarget) {
           backgroundPressRef.current = null;
+          return;
         }
+        press.ended = true;
       }}
       onPointerCancel={() => { backgroundPressRef.current = null; }}
-      onLostPointerCapture={() => { backgroundPressRef.current = null; }}
+      onLostPointerCapture={() => {
+        if (backgroundPressRef.current && !backgroundPressRef.current.ended) {
+          backgroundPressRef.current = null;
+        }
+      }}
       onWheel={() => { backgroundPressRef.current = null; }}
       onScrollCapture={() => { backgroundPressRef.current = null; }}
       onDragStart={() => { backgroundPressRef.current = null; }}
@@ -95,7 +103,7 @@ export function SlideStage({
       onClick={(event) => {
         const press = backgroundPressRef.current;
         backgroundPressRef.current = null;
-        if (!graphic || !graphicEditor || !press || press.moved ||
+        if (!graphic || !graphicEditor || !press || !press.ended || press.moved ||
           event.target !== event.currentTarget || event.button !== 0 || composingRef.current) return;
         if (graphicEditor.selectedElementIds.length === 0 && !graphicEditor.editingElementId) return;
         graphicEditor.selectElement(null);

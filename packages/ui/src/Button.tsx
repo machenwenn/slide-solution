@@ -3,6 +3,7 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import {
   buttonClassName,
+  buttonPositionClassName,
   type ButtonSize,
   type ButtonVariant,
 } from "./button-styles";
@@ -87,7 +88,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       disabled={disabled || loading}
-      className={`relative inline-flex items-center justify-center rounded-control text-ink-muted transition-colors duration-fast hover:bg-surface-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:pointer-events-none ${ICON_BUTTON_SIZES[size]} ${className}`}
+      className={`${buttonPositionClassName(className)} inline-flex items-center justify-center rounded-control text-ink-muted transition-colors duration-fast hover:bg-surface-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:pointer-events-none ${ICON_BUTTON_SIZES[size]} ${className}`.trim()}
       {...rest}
     >
       {children}

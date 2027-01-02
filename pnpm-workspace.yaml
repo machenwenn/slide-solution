@@ -13,8 +13,8 @@ allowBuilds:
   prisma: true
 
 # Security overrides (pnpm audit --prod, see CI): transitive deps pinned to
-# patched versions. ws (socket.io) >=8.23.0 fixes unbounded-pong memory DoS;
-# postcss >=8.5.18 fixes sourceMappingURL file disclosure.
+# patched versions. ws (socket.io) >=8.23.4 fixes WebSocket memory and frame
+# parsing DoS; postcss >=8.5.18 fixes sourceMappingURL file disclosure.
 overrides:
-  ws: ^8.23.0
+  ws: ^8.23.4
   postcss: ^8.5.18

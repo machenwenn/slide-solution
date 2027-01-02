@@ -32,6 +32,17 @@ const SIZES: Record<ButtonSize, string> = {
   lg: "h-13 px-6 text-base",
 };
 
+const POSITION_UTILITIES = new Set(["absolute", "fixed", "relative", "sticky"]);
+
+export function buttonPositionClassName(className: string): string {
+  const positioned = className.split(/\s+/).some((token) => {
+    if (token.includes(":")) return false;
+    const utility = token.replace(/^!|!$/g, "");
+    return POSITION_UTILITIES.has(utility);
+  });
+  return positioned ? "" : "relative";
+}
+
 export function buttonClassName({
   variant = "primary",
   size = "md",
@@ -41,5 +52,5 @@ export function buttonClassName({
   size?: ButtonSize;
   className?: string;
 } = {}): string {
-  return `relative inline-flex items-center justify-center gap-2 font-semibold transition-colors duration-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:pointer-events-none ${VARIANTS[variant]} ${RADII[variant]} ${SIZES[size]} ${className}`;
+  return `${buttonPositionClassName(className)} inline-flex items-center justify-center gap-2 font-semibold transition-colors duration-fast focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50 disabled:pointer-events-none ${VARIANTS[variant]} ${RADII[variant]} ${SIZES[size]} ${className}`.trim();
 }

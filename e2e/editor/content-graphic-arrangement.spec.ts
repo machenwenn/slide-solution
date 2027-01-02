@@ -643,12 +643,13 @@ test("numeric fields, arrows, resize, and rotation never display movement guides
     saved = waitForSlideSaved(host);
     await host.mouse.move(rotationStart.x, rotationStart.y);
     await host.mouse.down();
-    await host.mouse.move(center.x + (rotationStart.x - center.x) * 0.8, center.y + (rotationStart.y - center.y) + 30, { steps: 5 });
+    await host.mouse.move(center.x + (rotationStart.x - center.x) * 0.8 + 30, center.y + (rotationStart.y - center.y) + 30, { steps: 5 });
     await expect(host.locator("[data-movement-guide]")).toHaveCount(0);
     expect(writes).toHaveLength(3);
     await host.mouse.up();
     await saved;
     expect(writes).toHaveLength(4);
+    expect((await readGraphic(prisma, slideId)).elements.a?.rotation).not.toBe(0);
     await expect(host.locator("[data-movement-guide]")).toHaveCount(0);
   });
 });
