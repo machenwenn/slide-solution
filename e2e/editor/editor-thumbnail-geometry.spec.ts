@@ -77,7 +77,7 @@ test("thumbnail rectangles, radii, menus and narrow containers stay stable", asy
 
   const viewports: Record<string, unknown>[] = [];
   await mkdir("test-results/editor-thumbnail-geometry", { recursive: true });
-  for (const width of [1440, 1024, 390]) {
+  for (const width of [2560, 1440, 1024, 390]) {
     await host.setViewportSize({ width, height: width === 390 ? 844 : width === 1024 ? 768 : 900 });
     await openStagePreview(host, width);
     const stageRadiiBefore = await expectStageRadius(host);
