@@ -96,6 +96,7 @@ test("evidence uploads separate successful review captures from failure diagnost
   assert.match(firefox.run, /E2E_BROWSER=firefox/);
   assert.match(firefox.run, /workspace margins clear selection/);
   assert.match(firefox.run, /--reporter=line/);
+  assert.match(firefox.run, /--output=\/tmp\/slide-firefox-results/);
 
   const merged = stepNamed(workflow.jobs.e2e_merge, "Upload merged report and failure artifacts");
   assert.equal(merged.with["if-no-files-found"], "error");

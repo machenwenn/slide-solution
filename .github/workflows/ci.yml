@@ -401,7 +401,7 @@ jobs:
         if: ${{ matrix.shard == 1 }}
         run: |
           pnpm exec playwright install --with-deps firefox
-          E2E_BROWSER=firefox pnpm exec playwright test e2e/editor/content-graphic-collective-selection.spec.ts --grep "workspace margins clear selection" --workers=1 --reporter=line
+          E2E_BROWSER=firefox pnpm exec playwright test e2e/editor/content-graphic-collective-selection.spec.ts --grep "workspace margins clear selection" --workers=1 --reporter=line --output=/tmp/slide-firefox-results
 
       - name: Upload explicit review captures
         if: success()
