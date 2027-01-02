@@ -14,7 +14,7 @@ import {
   type CorrectOrderSlideData,
   slideHeadingTitle,
 } from "@slide-solution/shared";
-import { DndKit, DragOverlayCard } from "@slide-solution/ui";
+import { Button, DndKit, DragOverlayCard, IconButton, Input, Textarea } from "@slide-solution/ui";
 
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 
@@ -38,63 +38,77 @@ function CorrectOrderEditor({ deckId, slide }: SlideEditorProps) {
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon editor={editor} showTitle={false}>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm font-medium text-ink">
           {t("editor.question")}
-          <textarea
+          <Textarea
+            size="sm"
             value={question}
             onChange={(e) => editor.update({ question: e.target.value })}
-            className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
         </label>
-        <div className="flex flex-col gap-1 text-sm">
+        <div className="flex flex-col gap-2 text-sm">
           {t("editor.statements")}
           {statements.map((statement, i) => (
             <div key={i} className="flex items-center gap-2">
               <span className="w-5 text-right text-ink-muted">{i + 1}.</span>
-              <input
+              <Input
+                size="sm"
                 value={statement}
                 onChange={(e) => {
                   const next = [...statements];
                   next[i] = e.target.value;
                   setStatements(next);
                 }}
-                className="flex-1 rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
+                className="flex-1"
               />
-              <button
+              <IconButton
                 type="button"
+                size="sm"
+                label={t("editor.up")}
                 disabled={i === 0}
                 onClick={() => move(i, -1)}
-                className="rounded-control border border-line-strong px-1 disabled:opacity-30"
               >
-                {t("editor.up")}
-              </button>
-              <button
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                  <path d="M18 15l-6-6-6 6" />
+                </svg>
+              </IconButton>
+              <IconButton
                 type="button"
+                size="sm"
+                label={t("editor.down")}
                 disabled={i === statements.length - 1}
                 onClick={() => move(i, 1)}
-                className="rounded-control border border-line-strong px-1 disabled:opacity-30"
               >
-                {t("editor.down")}
-              </button>
-              <button
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </IconButton>
+              <IconButton
                 type="button"
+                size="sm"
+                label={t("editor.delete")}
                 disabled={statements.length <= CORRECT_ORDER_MIN_STATEMENTS}
                 onClick={() => setStatements(statements.filter((_, j) => j !== i))}
-                className="rounded-control border border-line-strong px-1 text-danger disabled:opacity-30"
+                className="shrink-0 text-danger hover:bg-danger/10 hover:text-danger"
               >
-                x
-              </button>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
+                  <path d="M18 6L6 18" />
+                  <path d="M6 6l12 12" />
+                </svg>
+              </IconButton>
             </div>
           ))}
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
+            className="self-start"
             disabled={statements.length >= CORRECT_ORDER_MAX_STATEMENTS}
             onClick={() => setStatements([...statements, ""])}
-            className="self-start rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-xs disabled:opacity-30"
           >
             {t("editor.add_statement")}
-          </button>
+          </Button>
         </div>
       </EditorCommon>
     </SlideEditorFrame>
@@ -137,7 +151,7 @@ function CorrectOrderProjector({ slide, phase, results }: SlideViewProps) {
       <h1 className="text-3xl font-bold sm:text-5xl">{slideHeadingTitle(slide.data, co.question)}</h1>
       <ol className="mt-8 flex w-full max-w-2xl flex-col gap-3">
         {statements.map((s, i) => (
-          <li key={i} className="rounded border px-4 py-4 text-left text-lg sm:text-2xl">
+          <li key={i} className="rounded-control border border-line bg-surface px-4 py-4 text-left text-lg sm:text-2xl">
             {s}
           </li>
         ))}
@@ -254,14 +268,14 @@ function CorrectOrderForm({ slide, onAnswer, answered }: SlideViewProps) {
           </ol>
         </SortableContext>
       </DndKit>
-      <button
+      <Button
         type="button"
+        className="mt-4"
         disabled={answered}
         onClick={() => onAnswer?.({ order: orderRef.current })}
-        className="mt-4 rounded-pill bg-primary px-3 py-3 text-white disabled:opacity-50"
       >
         {t("play.submit")}
-      </button>
+      </Button>
       {answered && <p className="mt-3 text-success">{t("play.answer_submitted")}</p>}
     </div>
   );
@@ -296,9 +310,9 @@ function SortableRow({
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`rounded border px-4 py-3 text-left text-lg ${
+      className={`flex items-center gap-2 rounded-control border px-4 py-3 text-left text-lg ${
         answered ? "opacity-50" : ""
-      } ${selected ? "border-indigo-400 bg-gray-800" : ""} ${
+      } ${selected ? "border-primary bg-primary-soft" : "border-line bg-surface"} ${
         isDragging ? "opacity-40" : ""
       }`}
     >
@@ -308,30 +322,32 @@ function SortableRow({
         {...listeners}
         disabled={answered}
         onClick={onTap}
-        className="block w-full cursor-move touch-none text-left"
+        className="min-w-0 flex-1 cursor-move touch-none text-left"
       >
         <span className="mr-2 font-bold">{position + 1}.</span>
         {statement}
       </button>
-      <span className="float-right -mt-9 flex gap-1">
-        <button
+      <span className="flex shrink-0 gap-2">
+        <IconButton
           type="button"
-          aria-label={t("editor.up")}
+          label={t("editor.up")}
           disabled={answered || position === 0}
           onClick={() => onMove(-1)}
-          className="rounded-control border border-line-strong px-2 py-0.5 text-sm text-ink transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
         >
-          ↑
-        </button>
-        <button
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+            <path d="M18 15l-6-6-6 6" />
+          </svg>
+        </IconButton>
+        <IconButton
           type="button"
-          aria-label={t("editor.down")}
+          label={t("editor.down")}
           disabled={answered || isLast}
           onClick={() => onMove(1)}
-          className="rounded-control border border-line-strong px-2 py-0.5 text-sm text-ink transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
         >
-          ↓
-        </button>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </IconButton>
       </span>
     </li>
   );
@@ -345,7 +361,7 @@ function CorrectOrderHost({ slide }: SlideViewProps) {
       <p>{co.question}</p>
       <ol className="mt-2 flex flex-col gap-1">
         {statements.map((s, i) => (
-          <li key={i} className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-sm">
+          <li key={i} className="rounded-control border border-line bg-surface px-2 py-1 text-ink text-sm">
             {i + 1}. {s}
           </li>
         ))}

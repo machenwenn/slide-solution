@@ -12,7 +12,7 @@ import {
   type StringKey,
 } from "@slide-solution/shared";
 import { getSlideDefinition } from "@slide-solution/shared/authoring";
-import { useLocale } from "@slide-solution/ui";
+import { buttonClassName, useLocale } from "@slide-solution/ui";
 
 import { HeaderMenu } from "@/components/header-menu";
 import { LocaleSwitcher } from "@/components/locale-switcher";
@@ -30,7 +30,7 @@ export function DocumentationClient() {
   useLocale();
   return (
     <main className="min-h-screen bg-canvas text-ink">
-      <header className="sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2 shadow-card">
+      <header className="sticky top-0 z-40 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2">
         <Link href="/" className="text-lg font-bold text-primary">
           {APP_NAME}
         </Link>
@@ -46,12 +46,12 @@ export function DocumentationClient() {
         <h1 className="text-3xl font-bold">{t("docs.title")}</h1>
         <p className="mt-2 max-w-2xl text-ink-muted">{t("docs.intro")}</p>
         <nav aria-label={t("docs.nav_label")} className="mt-6">
-          <ul className="flex flex-wrap gap-2">
+          <ul className="flex flex-wrap gap-3">
             {SLIDE_TYPES.map((type) => (
               <li key={type}>
                 <a
                   href={`#doc-${type}`}
-                  className="inline-flex h-9 items-center rounded-pill border border-line-strong bg-surface px-3 text-sm font-medium text-ink transition-colors duration-fast hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className={buttonClassName({ variant: "secondary", size: "sm" })}
                 >
                   {slideTypeName(type)}
                 </a>
@@ -83,7 +83,11 @@ function DocSection({ type, position }: { type: string; position: number }) {
     position,
     type,
     timerSeconds: isQuizCategory(type) ? 30 : null,
-    data: definition?.defaultData() ?? ({ type } as EditorSlide["data"]),
+    data: definition?.defaultData(
+      type === "content"
+        ? { createId: (role) => `doc-example-${role}` }
+        : undefined,
+    ) ?? ({ type } as EditorSlide["data"]),
     speakerNotes: null,
     version: 0,
     imageId: null,
@@ -91,7 +95,7 @@ function DocSection({ type, position }: { type: string; position: number }) {
   const Projector = components?.projector;
   return (
     <article id={`doc-${type}`} className="scroll-mt-20">
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-2">
         <span className="text-primary">
           <SlideTypeIcon type={type} className="h-8 w-8" />
         </span>
@@ -100,7 +104,7 @@ function DocSection({ type, position }: { type: string; position: number }) {
           <p className="break-words text-sm text-ink-muted">{slideTypeDesc(type)}</p>
         </div>
       </div>
-      <div className="mt-4 grid min-w-0 gap-6 lg:grid-cols-2">
+      <div className="mt-4 grid min-w-0 gap-4 lg:grid-cols-2">
         <dl className="flex min-w-0 flex-col gap-4">
           <DocBlock term={t("docs.goal")} text={t(`docs.${type}.goal` as StringKey)} />
           <DocBlock term={t("docs.example")} text={t(`docs.${type}.example` as StringKey)} />
@@ -112,11 +116,8 @@ function DocSection({ type, position }: { type: string; position: number }) {
             {t("docs.preview")}
           </figcaption>
           {Projector && (
-            // Responsive example slide: the frame scrolls horizontally on
-            // narrow screens instead of overflowing the page; inner content
-            // wraps (min-w-0 + break-words on headings).
-            <div className="overflow-x-auto rounded-card border border-line bg-canvas p-4">
-              <div className="min-w-0 [&_h1]:break-words [&_h2]:break-words [&_p]:break-words">
+            <div className="overflow-x-auto rounded-card border border-line bg-canvas p-6">
+              <div className="min-w-0 break-words">
                 <Projector {...slidePreviewProps(exampleSlide, position)} />
               </div>
             </div>

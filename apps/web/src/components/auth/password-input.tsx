@@ -3,7 +3,7 @@
 import { useState, type ChangeEvent } from "react";
 
 import { t } from "@slide-solution/shared";
-import { Field, Input, useLocale } from "@slide-solution/ui";
+import { Field, IconButton, Input, useLocale } from "@slide-solution/ui";
 
 // Password field with a show/hide toggle. The placeholder stays the
 // localized "Password (min 8 chars)" so existing tests keep matching it; the
@@ -44,12 +44,12 @@ export function PasswordInput({
           autoComplete={autoComplete}
           className="pr-12"
         />
-        <button
-          type="button"
-          onClick={() => setShow((s) => !s)}
-          aria-label={show ? t("login.hide_password") : t("login.show_password")}
+        <IconButton
+          size="sm"
+          label={show ? t("login.hide_password") : t("login.show_password")}
           aria-pressed={show}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-control p-1.5 text-ink-muted transition-colors duration-fast hover:bg-surface-muted hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+          onClick={() => setShow((s) => !s)}
+          className="absolute right-1 top-1/2 -translate-y-1/2"
         >
           {show ? (
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className="h-5 w-5" aria-hidden="true">
@@ -63,7 +63,7 @@ export function PasswordInput({
               <circle cx="12" cy="12" r="3" />
             </svg>
           )}
-        </button>
+        </IconButton>
       </div>
     </Field>
   );

@@ -10,6 +10,7 @@ import {
   type ShortAnswerSlideData,
   slideHeadingTitle,
 } from "@slide-solution/shared";
+import { Button, IconButton, Input, Textarea } from "@slide-solution/ui";
 
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 
@@ -26,46 +27,54 @@ function ShortAnswerEditor({ deckId, slide }: SlideEditorProps) {
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon editor={editor} showTitle={false}>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm font-medium text-ink">
           {t("editor.question")}
-          <textarea
+          <Textarea
+            size="sm"
             value={question}
             onChange={(e) => editor.update({ question: e.target.value })}
-            className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
         </label>
-        <div className="flex flex-col gap-1 text-sm">
+        <div className="flex flex-col gap-2 text-sm">
           {t("editor.accepted_answers")}
           {acceptedAnswers.map((answer, i) => (
             <div key={i} className="flex items-center gap-2">
-              <input
+              <Input
+                size="sm"
                 value={answer}
                 onChange={(e) => {
                   const next = [...acceptedAnswers];
                   next[i] = e.target.value;
                   setAcceptedAnswers(next);
                 }}
-                className="flex-1 rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
+                className="flex-1"
               />
-              <button
+              <IconButton
                 type="button"
+                size="sm"
+                label={t("editor.delete")}
                 disabled={acceptedAnswers.length <= 1}
                 onClick={() => setAcceptedAnswers(acceptedAnswers.filter((_, j) => j !== i))}
-                className="rounded-control border border-line-strong px-1 text-danger disabled:opacity-30"
+                className="shrink-0 text-danger hover:bg-danger/10 hover:text-danger"
               >
-                x
-              </button>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
+                  <path d="M18 6L6 18" />
+                  <path d="M6 6l12 12" />
+                </svg>
+              </IconButton>
             </div>
           ))}
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="sm"
+            className="self-start"
             disabled={acceptedAnswers.length >= SHORT_ANSWER_MAX_ANSWERS}
             onClick={() => setAcceptedAnswers([...acceptedAnswers, ""])}
-            className="self-start rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-xs disabled:opacity-30"
           >
             {t("editor.add_answer")}
-          </button>
+          </Button>
         </div>
       </EditorCommon>
     </SlideEditorFrame>
@@ -94,7 +103,7 @@ function ShortAnswerProjector({ slide, phase, results }: SlideViewProps) {
         {acceptedAnswersOf(slide).length > 0 && (
           <ul className="mt-4 flex w-full max-w-2xl flex-col gap-2">
             {acceptedAnswersOf(slide).map((a, i) => (
-              <li key={i} className="rounded border px-4 py-2 text-left text-xl">
+              <li key={i} className="rounded-control border border-line bg-surface px-4 py-2 text-left text-xl">
                 {a}
               </li>
             ))}
@@ -169,21 +178,21 @@ function ShortAnswerForm({ slide, onAnswer, answered }: SlideViewProps) {
           }
         }}
       >
-        <input
+        <Input
+          size="md"
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={100}
           placeholder={t("play.answer_placeholder")}
           disabled={answered}
-          className="rounded-control border border-line-strong bg-surface px-3 py-3 text-ink disabled:opacity-50"
         />
-        <button
+        <Button
           type="submit"
+          className="self-start"
           disabled={answered || !text.trim()}
-          className="self-start rounded-pill bg-primary px-3 py-3 text-white disabled:opacity-50"
         >
           {t("play.submit")}
-        </button>
+        </Button>
       </form>
       {answered && <p className="mt-3 text-success">{t("play.answer_submitted")}</p>}
     </div>
@@ -198,7 +207,7 @@ function ShortAnswerHost({ slide }: SlideViewProps) {
       {acceptedAnswersOf(slide).length > 0 && (
         <ul className="mt-2 flex flex-col gap-1">
           {acceptedAnswersOf(slide).map((a, i) => (
-            <li key={i} className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink text-sm">
+            <li key={i} className="rounded-control border border-line bg-surface px-2 py-1 text-ink text-sm">
               {a}
             </li>
           ))}

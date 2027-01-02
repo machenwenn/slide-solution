@@ -44,6 +44,7 @@ editor.options_quiz: "Options (2–4, cochez chaque bonne réponse)"
 editor.poll_question: Question du sondage
 editor.preview: Aperçu
 editor.slide_row_label: "{position}. {type}"
+editor.slide_actions_label: "Actions pour la diapositive {position} : {type}"
 editor.move_error: Impossible d'enregistrer le nouvel ordre.
 editor.views: Vues de l’éditeur
 editor.view_slides: Diapos

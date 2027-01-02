@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { t } from "@slide-solution/shared";
-import { Button } from "@slide-solution/ui";
+import { Button, Input, Select, Textarea } from "@slide-solution/ui";
 import { useDeckDraft } from "@/lib/deck-draft-context";
 import {
   graphicElementText,
@@ -56,9 +56,10 @@ export function TextProperties({
   };
   return (
     <>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-2 text-sm">
         {t("editor.graphic_edit_text")}
-        <textarea
+        <Textarea
+          size="sm"
           ref={textareaRef}
           data-graphic-text-input={element.id}
           value={graphicElementText(element)}
@@ -66,7 +67,6 @@ export function TextProperties({
           rows={5}
           onChange={(event) => update({ text: event.target.value }, "text", false)}
           onBlur={() => history.closeGroup()}
-          className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
         />
       </label>
       <label className="flex items-center justify-between gap-2 text-sm">
@@ -84,32 +84,34 @@ export function TextProperties({
       </label>
       <label className="flex items-center justify-between gap-2 text-sm">
         {t("editor.graphic_color")}
-        <input
+        <Input
+          size="sm"
           type="color"
           aria-label={t("editor.graphic_color")}
           value={element.color}
           disabled={disabled}
           onChange={(event) => update({ color: event.target.value }, "color")}
-          className="h-11 w-16 rounded-control border border-line-strong bg-surface"
+          className="cursor-pointer"
         />
       </label>
-      <label className="flex flex-col gap-1 text-sm">
+      <label className="flex flex-col gap-2 text-sm">
         {t("editor.graphic_alignment")}
-        <select
+        <Select
+          size="sm"
           aria-label={t("editor.graphic_alignment")}
           value={element.align}
           disabled={disabled}
           onChange={(event) => update({ align: event.target.value as GraphicTextElement["align"] }, "align")}
-          className="rounded-control border border-line-strong bg-surface px-2 py-2 text-ink"
         >
           <option value="left">{t("editor.graphic_align_left")}</option>
           <option value="center">{t("editor.graphic_align_center")}</option>
           <option value="right">{t("editor.graphic_align_right")}</option>
-        </select>
+        </Select>
       </label>
-      <div className="flex gap-2">
+      <div className="flex gap-3">
         <Button
           type="button"
+          size="sm"
           variant={bold ? "primary" : "outline"}
           aria-pressed={bold}
           disabled={disabled}
@@ -120,6 +122,7 @@ export function TextProperties({
         </Button>
         <Button
           type="button"
+          size="sm"
           variant={italic ? "primary" : "outline"}
           aria-pressed={italic}
           disabled={disabled}

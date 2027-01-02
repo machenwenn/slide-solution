@@ -21,7 +21,7 @@ export function WordCloud({
       {entries.map((e) => (
         <span
           key={e.word.toLowerCase()}
-          className="rounded border px-3 py-1"
+          className="rounded-sm border border-line bg-surface px-3 py-1"
           style={{
             fontSize: `${(compact ? 0.9 : 1) + (e.count / max) * (compact ? 1.1 : 2)}rem`,
           }}
@@ -48,9 +48,9 @@ export function AnswerWall({
       {answers.map((a) => (
         <li
           key={a.id}
-          className={`rounded border p-3 text-left ${
+          className={`rounded-control border p-3 text-left ${
             compact ? "" : "text-xl"
-          } ${a.highlighted ? "border-yellow-500 bg-yellow-50" : ""}`}
+          } ${a.highlighted ? "border-opt-1-border bg-opt-1-bg" : "border-line bg-surface"}`}
         >
           {compact ? <p>{a.text}</p> : a.text}
           <span className={`mt-1 block text-ink-muted ${compact ? "text-xs" : "text-sm"}`}>

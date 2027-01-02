@@ -341,7 +341,7 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
             {t("host.next_slide")}
           </h2>
-          <div className="mt-2 aspect-video w-full overflow-hidden rounded-control border border-line bg-surface-muted">
+          <div data-slide-preview className="mt-2 aspect-video w-full overflow-hidden rounded-stage border border-line bg-surface-muted">
             <SlideTileVisual slide={nextSlide} className="h-full w-full" />
           </div>
           <p className="mt-2 truncate text-sm font-medium text-ink">
@@ -357,7 +357,7 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
       <header className="flex flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-2xl font-bold text-ink">{t("host.title", { pin: state.pin })}</h1>
-          <p className="mt-1 text-sm text-ink-muted">
+          <p className="mt-2 text-sm text-ink-muted">
             {tPlural("host.status_line", state.participants.length, {
               phase: state.phase,
               current: slideIndex === null ? "-" : slideIndex + 1,
@@ -391,7 +391,7 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
 
       <div className="mt-4 grid min-h-0 flex-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="min-w-0">
-          <div className="relative aspect-video w-full overflow-auto rounded-card border border-line-strong bg-surface shadow-card">
+          <div className="relative aspect-video w-full overflow-auto rounded-stage border border-line bg-surface">
             {slide && slideComponents ? (
               <slideComponents.host
                 slide={slide}
@@ -434,7 +434,7 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
               aria-label={t("host.search_participants")}
               className="w-full"
             />
-            <ul className="mt-2 flex max-h-40 flex-col gap-1 overflow-y-auto">
+            <ul className="mt-2 flex max-h-40 flex-col gap-2 overflow-y-auto">
               {state.participants
                 .filter((participant) => participant.displayName.toLowerCase().includes(participantSearch.trim().toLowerCase()))
                 .map((participant) => (
@@ -447,7 +447,7 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
         )}
       </details>
 
-      <div className="mt-4 flex flex-wrap gap-2" aria-label={t("host.playback_controls")}>
+      <div className="mt-4 flex flex-wrap gap-3" aria-label={t("host.playback_controls")}>
         <Button
           variant="secondary"
           onClick={() => navigate({ kind: "previous" })}
@@ -471,13 +471,13 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
           </Button>
         )}
         {state.phase !== "ended" && (
-          <Button variant="outline" className="!border-danger !text-danger" onClick={endSession} disabled={controlsDisabled}>
+          <Button variant="ghost" className="text-danger hover:bg-danger/10 hover:text-danger" onClick={endSession} disabled={controlsDisabled}>
             {state.phase === "leaderboard" ? t("host.end_session") : t("host.end_now")}
           </Button>
         )}
       </div>
 
-      <nav className="mt-4 rounded-card border border-line bg-surface p-3" aria-label={t("host.slide_rail")}>
+      <nav className="mt-4 rounded-card border border-line bg-surface p-4" aria-label={t("host.slide_rail")}>
         <div className="flex gap-3 overflow-x-auto pb-2">
           {railSlides.map((railSlide, index) => {
             const active = railSlide.id === slide?.id;
@@ -498,7 +498,7 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
                   active ? "border-primary bg-primary-soft" : "border-line-strong bg-surface hover:bg-surface-muted"
                 } disabled:cursor-not-allowed disabled:opacity-50`}
               >
-                <span className="aspect-video block overflow-hidden rounded-control bg-surface-muted">
+                <span data-slide-preview className="aspect-video block overflow-hidden rounded-stage border border-line bg-surface-muted">
                   <SlideTileVisual slide={railSlide} className="h-full w-full" />
                 </span>
                 <span className="mt-1 block truncate px-1 text-xs font-semibold tabular-nums text-ink">
@@ -513,8 +513,8 @@ export default function HostClient({ pin, sessionId }: { pin: string; sessionId:
       <p aria-live="polite" className="mt-2 min-h-6 text-sm text-ink-muted">
         {numberBuffer ? t("host.number_pending", { number: numberBuffer }) : ""}
       </p>
-      {state.phase === "ended" && <p className="mt-2 text-lg text-ink">{t("host.ended")}</p>}
-      {error && <p role="alert" className="mt-2 text-sm text-danger">{error}</p>}
+      {state.phase === "ended" && <p className="mt-8 text-lg text-ink">{t("host.ended")}</p>}
+      {error && <p role="alert" className="mt-4 text-sm text-danger">{error}</p>}
     </main>
   );
 }
@@ -548,7 +548,7 @@ function SpeakerNotesPanel({
           </button>
         </p>
       ) : note ? (
-        <p className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-control border border-line bg-surface px-3 py-2 text-sm text-ink">
+        <p className="mt-2 max-h-48 overflow-y-auto whitespace-pre-wrap rounded-sm border border-line bg-surface px-3 py-2 text-sm text-ink">
           {note}
         </p>
       ) : null}

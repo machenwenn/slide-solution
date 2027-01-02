@@ -30,7 +30,7 @@ function LeaderboardTable({ leaderboard, compact = false }: { leaderboard: Slide
       {leaderboard.entries.map((e) => (
         <li
           key={e.participantId}
-          className={`flex justify-between rounded border px-4 py-2 ${compact ? "text-sm" : "text-xl"}`}
+          className={`flex justify-between rounded-control border border-line bg-surface px-4 py-2 ${compact ? "text-sm" : "text-xl"}`}
         >
           <span>
             {e.rank}. {e.displayName}
@@ -57,7 +57,7 @@ function PodiumColumn({ entry }: { entry: LeaderboardEntry }) {
         <CountUp to={entry.score} duration={1.2} />
       </span>
       <div
-        className={`w-full ${height} rounded-t-card border border-line-strong bg-surface`}
+        className={`w-full ${height} rounded-t-card border border-line bg-surface`}
         aria-hidden="true"
       />
       <span className="text-3xl" role="img" aria-label={`rank ${entry.rank}`}>

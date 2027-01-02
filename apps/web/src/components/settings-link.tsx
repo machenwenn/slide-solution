@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { t } from "@slide-solution/shared";
-import { useLocale } from "@slide-solution/ui";
+import { buttonClassName, useLocale } from "@slide-solution/ui";
 
 // Header/profile link to the settings page; client component so the label
 // follows the active locale live.
@@ -12,7 +12,7 @@ export function SettingsLink() {
   return (
     <Link
       href="/settings"
-      className="inline-flex h-9 items-center rounded-control px-3 text-sm font-semibold text-ink-muted transition-colors duration-fast hover:bg-surface-muted hover:text-ink"
+      className={buttonClassName({ variant: "ghost", size: "sm" })}
     >
       {t("settings.title")}
     </Link>

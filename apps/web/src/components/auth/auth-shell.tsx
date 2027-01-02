@@ -18,19 +18,19 @@ export function AuthShell({ title, children }: { title: string; children: ReactN
     <>
     <main className="flex min-h-screen bg-canvas text-ink">
       <aside
-        className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-primary p-10 text-white lg:flex"
+        className="relative hidden w-1/2 flex-col justify-between overflow-hidden bg-primary p-10 text-on-primary lg:flex"
         aria-hidden="true"
       >
-        <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-white/10" />
-        <div className="pointer-events-none absolute -bottom-20 -left-10 h-56 w-56 rounded-full bg-white/10" />
+        <div className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-on-primary/10" />
+        <div className="pointer-events-none absolute -bottom-20 -left-10 h-56 w-56 rounded-full bg-on-primary/10" />
         <div className="relative">
           <p className="text-2xl font-bold">{APP_NAME}</p>
-          <p className="mt-2 max-w-sm text-white/80">{t("home.hero_subtitle")}</p>
+          <p className="mt-2 max-w-sm text-on-primary/80">{t("home.hero_subtitle")}</p>
         </div>
         <div className="relative flex items-end justify-between gap-4">
-          <div className="rounded-card bg-white/10 p-4 backdrop-blur">
+          <div className="rounded-card bg-on-primary/10 p-6 backdrop-blur">
             <p className="font-mono text-3xl font-bold tracking-widest">123456</p>
-            <p className="mt-1 text-sm text-white/70">{t("play.pin_placeholder")}</p>
+            <p className="mt-2 text-sm text-on-primary/70">{t("play.pin_placeholder")}</p>
           </div>
           <div className="flex gap-2 text-3xl">
             <span role="img" aria-hidden="true">👍</span>

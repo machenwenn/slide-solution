@@ -229,7 +229,7 @@ function PlayPage() {
     return (
       <main className="mx-auto min-h-screen max-w-sm bg-canvas p-4 text-ink sm:p-8">
         <h1 className="text-2xl font-bold text-ink">{t("play.join_title")}</h1>
-        <div className="mt-4 flex flex-col gap-2">
+        <div className="mt-4 flex flex-col gap-4">
           <Input
             value={pin}
             onChange={(e) => {
@@ -273,7 +273,7 @@ function PlayPage() {
   const answeredNow = answered || (state.self?.answeredSlideId != null && state.self.answeredSlideId === slide?.id);
 
   return (
-    <main className="mx-auto min-h-screen max-w-lg bg-canvas p-4 pb-32 text-ink sm:p-8">
+    <main className="mx-auto min-h-screen max-w-lg bg-canvas p-4 pb-24 text-ink sm:p-8">
       <p className="text-sm text-ink-muted">
         {tPlural("play.status_line", state.participants.length, { pin: state.pin, phase: state.phase })}
         {state.self?.displayName && ` ${t("play.you", { name: state.self.displayName })}`}
@@ -311,7 +311,7 @@ function PlayPage() {
       {state.phase === "leaderboard" && leaderboard && (
         <div className="mt-6">
           <h1 className="text-xl font-bold text-ink">{t("play.leaderboard")}</h1>
-          <ol className="mt-2 flex flex-col gap-1">
+          <ol className="mt-2 flex flex-col gap-2">
             {leaderboard.entries.map((e) => (
               <li key={e.participantId} className="flex justify-between rounded-control border border-line bg-surface px-3 py-2">
                 <span>
@@ -331,7 +331,7 @@ function PlayPage() {
           REACTION_TYPES so adding/removing a reaction never touches this UI.
           Hidden during the lobby: reactions are a live-session feature. */}
       {state.phase !== "lobby" && (
-      <div className="fixed bottom-0 left-0 right-0 border-t border-line bg-surface/95 px-4 py-2 shadow-raised backdrop-blur">
+      <div className="fixed bottom-0 left-0 right-0 border-t border-line bg-surface/95 px-4 py-2 backdrop-blur">
         <div className="mx-auto flex max-w-lg items-center justify-center gap-3">
           {REACTION_TYPES.map((type) => (
             <button

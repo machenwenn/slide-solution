@@ -6,6 +6,7 @@ import {
   type WordCloudSlideData,
   slideHeadingTitle,
 } from "@slide-solution/shared";
+import { Button, Input, Textarea } from "@slide-solution/ui";
 import { EditorCommon, SlideEditorFrame, useSlideEditor } from "./editor";
 import { WordCloud } from "./shared";
 import type { SlideComponents, SlideEditorProps, SlideViewProps } from "./types";
@@ -16,12 +17,12 @@ function WordCloudEditor({ deckId, slide }: SlideEditorProps) {
   return (
     <SlideEditorFrame slide={slide}>
       <EditorCommon editor={editor}>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-2 text-sm font-medium text-ink">
           {t("editor.prompt")}
-          <textarea
+          <Textarea
+            size="sm"
             value={data.prompt}
             onChange={(e) => editor.update({ prompt: e.target.value })}
-            className="rounded-control border border-line-strong bg-surface px-2 py-1 text-ink"
             rows={2}
           />
         </label>
@@ -71,16 +72,15 @@ function WordCloudPlayer({ slide, phase, results, onAnswer }: SlideViewProps) {
               }
             }}
           >
-            <input
+            <Input
+              size="md"
+              className="flex-1"
               value={word}
               onChange={(e) => setWord(e.target.value)}
               maxLength={30}
               placeholder={t("play.word_placeholder")}
-              className="flex-1 rounded-control border border-line-strong bg-surface px-3 py-3 text-ink"
             />
-            <button type="submit" className="rounded bg-gray-100 px-3 py-3 text-gray-900">
-              {t("play.add")}
-            </button>
+            <Button type="submit">{t("play.add")}</Button>
           </form>
         )}
         {agg && agg.entries.length > 0 && <WordCloud entries={agg.entries} compact />}

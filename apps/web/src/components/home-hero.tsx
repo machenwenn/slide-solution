@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { t } from "@slide-solution/shared";
-import { useLocale } from "@slide-solution/ui";
+import { buttonClassName, useLocale } from "@slide-solution/ui";
 import { AnimatedContent } from "@/components/reactbits";
 import { HomeJoinCard } from "@/components/home-join-card";
 
@@ -11,10 +11,8 @@ import { HomeJoinCard } from "@/components/home-join-card";
 // texts re-render immediately when the LocaleSwitcher changes language (the
 // page itself is a server component and must not call t() for these).
 
-const CTA_PRIMARY =
-  "inline-flex h-[52px] items-center justify-center gap-2 rounded-pill bg-primary px-6 text-base font-semibold text-white shadow-card transition-colors duration-fast hover:bg-primary-hover active:bg-primary-active focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
-const CTA_OUTLINE =
-  "inline-flex h-[52px] items-center justify-center gap-2 rounded-pill border border-primary bg-transparent px-6 text-base font-semibold text-primary transition-colors duration-fast hover:bg-primary-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+const CTA_PRIMARY = buttonClassName({ variant: "primary", size: "lg" });
+const CTA_OUTLINE = buttonClassName({ variant: "outline", size: "lg" });
 
 export function HomeHero({
   ctaHref,

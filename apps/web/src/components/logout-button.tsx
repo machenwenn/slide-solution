@@ -5,7 +5,7 @@ import { t } from "@slide-solution/shared";
 import { useRouter } from "next/navigation";
 import { trpc } from "@/lib/trpc";
 import { clearGraphicMediaDescriptorCache } from "@/components/content-graphic/media-resolver";
-import { useLocale } from "@slide-solution/ui";
+import { Button, useLocale } from "@slide-solution/ui";
 
 export function LogoutButton() {
   useLocale();
@@ -18,13 +18,14 @@ export function LogoutButton() {
     },
   });
   return (
-    <button
+    <Button
       type="button"
+      variant="outline"
+      size="sm"
       onClick={() => logout.mutate()}
       disabled={logout.isPending}
-      className="rounded-control border border-line-strong px-3 py-1 text-sm text-ink transition-colors duration-fast hover:bg-surface-muted disabled:opacity-50"
     >
       {t("home.sign_out")}
-    </button>
+    </Button>
   );
 }

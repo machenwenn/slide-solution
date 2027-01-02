@@ -7,7 +7,7 @@ import {
   currentGraphicDocument,
   parseSlideData,
 } from "../../packages/shared/src/index.ts";
-import { createDeckWithSlide, registerHost, startSession, waitForSlideSaved } from "../support/test-utils";
+import { clickSlideAction, createDeckWithSlide, registerHost, startSession, waitForSlideSaved } from "../support/test-utils";
 
 const PHOTO_A = "e2e/visual/visual.spec.ts-snapshots/login-projector-hd-chromium-linux.png";
 const PHOTO_B = "e2e/visual/visual.spec.ts-snapshots/register-projector-hd-chromium-linux.png";
@@ -376,7 +376,7 @@ test("deleting the target slide prevents a late image association", async ({ bro
     await host.locator("[data-media-picker]").getByRole("button", { name: "Cancel", exact: true }).click();
     const deleted = host.waitForResponse((response) =>
       response.url().includes("decks.deleteSlide") && response.ok());
-    await host.getByRole("button", { name: "Delete", exact: true }).nth(1).click();
+    await clickSlideAction(host, "Delete", 1);
     await deleted;
     release();
     await host.waitForTimeout(500);

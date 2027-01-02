@@ -51,6 +51,47 @@ test("double-clicking Present launches exactly one session", async ({ browser })
   await expect(host.getByText("This presentation changed in another tab. Reloaded — please present again.")).toHaveCount(0);
 });
 
+test("present immediately after adding a slide waits for the structural rebase", async ({ browser }) => {
+  const host = await registerHost(browser, "draft-structural-launch");
+  await createDeckWithSlide(host, "truefalse", "Structural launch deck");
+  const rows = host.getByRole("button", { name: /^\d+\. / });
+  await expect(rows).toHaveCount(2);
+
+  let releaseReads: () => void = () => {};
+  const readsGate = new Promise<void>((resolve) => {
+    releaseReads = resolve;
+  });
+  await host.route("**/api/trpc/decks.get**", async (route) => {
+    await readsGate;
+    await route.continue().catch(() => undefined);
+  });
+  let sessionCreates = 0;
+  host.on("request", (request) => {
+    if (request.url().includes("sessions.create")) sessionCreates += 1;
+  });
+
+  await host.getByRole("button", { name: "Add slide", exact: true }).click();
+  const dialog = host.getByRole("dialog");
+  await dialog.locator('button[data-slide-type="truefalse"]').click();
+  await expect(dialog).toHaveCount(0);
+  await host.getByRole("button", { name: "Present", exact: true }).click();
+  await host.waitForTimeout(400);
+  const createsBeforeRebase = sessionCreates;
+  releaseReads();
+
+  await expect(host).toHaveURL(/\/host\/\d{6}\?sessionId=/);
+  expect(createsBeforeRebase).toBe(0);
+  expect(sessionCreates).toBe(1);
+  const snapshot = await readSessionSnapshot(host);
+  expect(snapshot?.deck?.slides?.map((slide) => slide.data?.type)).toEqual([
+    "truefalse",
+    "leaderboard",
+    "truefalse",
+    "leaderboard",
+  ]);
+  await host.unroute("**/api/trpc/decks.get**");
+});
+
 // Editor history: undo/redo header buttons, global keyboard shortcuts, typing
 // groups, selection follow, structural undo and screen-reader announcements.
 

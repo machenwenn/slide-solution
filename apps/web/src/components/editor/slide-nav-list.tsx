@@ -5,10 +5,11 @@ import { hasSlideTimer, slideDisplayTitle, slideTypeName, t } from "@slide-solut
 import { SortableContext, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import type { DragEndEvent } from "@dnd-kit/core";
-import { Button, DndKit, DragOverlayCard, useLocale, useSlideListSensors } from "@slide-solution/ui";
+import { Button, DndKit, DragOverlayCard, IconButton, useLocale, useSlideListSensors } from "@slide-solution/ui";
 import { GRID_OVERLAY_ID, type DeckSlide } from "./editor-types";
 import { slideTileKind, tileShowsTypeName } from "./slide-tile-kind";
 import { SlideTileVisual } from "./slide-tile-visual";
+import { SlideActionsMenu } from "./slide-actions-menu";
 
 function SortableSlideItem({
   slide,
@@ -34,9 +35,19 @@ function SortableSlideItem({
     id: slide.id,
   });
   const itemRef = useRef<HTMLLIElement | null>(null);
+  const suppressClickRef = useRef(false);
   useEffect(() => {
     if (selected) itemRef.current?.scrollIntoView({ block: "nearest" });
   }, [selected]);
+  useEffect(() => {
+    if (isDragging) {
+      suppressClickRef.current = true;
+      return;
+    }
+    if (!suppressClickRef.current) return;
+    const frame = requestAnimationFrame(() => { suppressClickRef.current = false; });
+    return () => cancelAnimationFrame(frame);
+  }, [isDragging]);
   const pointerActivator: { onPointerDown?: PointerEventHandler<HTMLLIElement> } =
     listeners?.onPointerDown
       ? {
@@ -44,6 +55,9 @@ function SortableSlideItem({
         }
       : {};
   const showTypeName = tileShowsTypeName(slideTileKind(slide.type, slide.data));
+  const typeName = slideTypeName(slide.type);
+  const rowLabel = t("editor.slide_row_label", { position: index + 1, type: typeName });
+  const actionsLabel = t("editor.slide_actions_label", { position: index + 1, type: typeName });
   return (
     <li
       ref={(node) => {
@@ -52,105 +66,78 @@ function SortableSlideItem({
       }}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       {...pointerActivator}
-      className={`flex flex-col gap-1 rounded-control border p-2 text-sm transition-colors duration-fast min-[1200px]:min-h-28 ${
+      onClickCapture={(event) => {
+        if (!suppressClickRef.current) return;
+        event.preventDefault();
+        event.stopPropagation();
+        suppressClickRef.current = false;
+      }}
+      className={`relative aspect-video w-full max-w-48 min-h-0 flex-none self-center overflow-visible rounded-stage p-0 text-sm transition-shadow ${
         isDragging ? "opacity-40" : ""
       } ${
         selected
-          ? "border-primary bg-primary-soft"
-          : "border-line bg-surface hover:bg-surface-muted"
+          ? "ring-2 ring-primary ring-inset"
+          : "ring-1 ring-line ring-inset hover:ring-primary/60"
       }`}
     >
-      <div className="flex items-start gap-2">
-        <div className="flex w-6 shrink-0 flex-col items-center gap-1 pt-1">
-          <span
-            className={`font-mono text-xs ${
-              selected ? "font-bold text-primary" : "text-ink-muted"
-            }`}
-          >
-            {index + 1}
+      <button
+        type="button"
+        onClick={onSelect}
+        data-slide-row={slide.id}
+        title={slideDisplayTitle(slide.data)}
+        aria-label={rowLabel}
+        aria-current={selected ? "true" : undefined}
+        className="absolute inset-0 block h-full w-full rounded-stage p-0 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+      >
+        <span data-slide-preview className="block h-full w-full overflow-hidden rounded-stage border border-line bg-white p-0">
+          <SlideTileVisual slide={slide} className="h-full w-full" />
+        </span>
+        <span className={`pointer-events-none absolute left-1 top-1 flex items-center gap-1 rounded-sm bg-surface/90 px-1.5 py-0.5 font-mono text-xs ${
+          selected ? "font-bold text-primary" : "text-ink-muted"
+        }`}
+        >
+          {index + 1}
+          {hasProblem && <span className="text-danger" aria-hidden="true">⚠</span>}
+        </span>
+        {showTypeName && (
+          <span className="pointer-events-none absolute left-12 right-12 top-1 truncate rounded-sm bg-surface/90 px-1 text-center text-xs font-medium text-ink">
+            {typeName}
           </span>
-          <button
-            type="button"
-            aria-label={t("editor.drag_handle")}
-            {...attributes}
-            {...listeners}
-            className="flex h-7 w-6 cursor-grab touch-none items-center justify-center rounded-control text-ink-muted transition-colors duration-fast hover:bg-surface-muted active:cursor-grabbing"
-          >
-            <svg viewBox="0 0 24 24" fill="currentColor" className="h-3.5 w-3.5" aria-hidden="true">
-              <circle cx="9" cy="6" r="1.6" />
-              <circle cx="15" cy="6" r="1.6" />
-              <circle cx="9" cy="12" r="1.6" />
-              <circle cx="15" cy="12" r="1.6" />
-              <circle cx="9" cy="18" r="1.6" />
-              <circle cx="15" cy="18" r="1.6" />
-            </svg>
-          </button>
-        </div>
-        <button
-          type="button"
-          onClick={onSelect}
-          data-slide-row={slide.id}
-          title={slideDisplayTitle(slide.data)}
-          aria-label={t("editor.slide_row_label", {
-            position: index + 1,
-            type: slideTypeName(slide.type),
-          })}
-          aria-current={selected ? "true" : undefined}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-control py-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-        >
-          <span className="aspect-video w-20 shrink-0 overflow-hidden rounded-control border border-line bg-white">
-            <SlideTileVisual slide={slide} className="h-full w-full" />
+        )}
+        {hasSlideTimer(slide.data.type) && slide.timerSeconds != null && (
+          <span className="pointer-events-none absolute bottom-1 left-1 rounded-sm bg-surface/90 px-1.5 py-0.5 font-mono text-xs text-ink-muted">
+            {slide.timerSeconds}s
           </span>
-          {showTypeName ? (
-            <span className="min-w-0 flex-1 break-words text-sm font-medium leading-snug text-ink">
-              {slideTypeName(slide.type)}
-            </span>
-          ) : (
-            <span className="min-w-0 flex-1" />
-          )}
-          {hasProblem && (
-            <span className="shrink-0 text-danger" aria-hidden="true">
-              ⚠
-            </span>
-          )}
-          {hasSlideTimer(slide.data.type) && slide.timerSeconds != null && (
-            <span className="shrink-0 font-mono text-xs text-ink-muted">{slide.timerSeconds}s</span>
-          )}
-        </button>
-      </div>
-      <div className="flex gap-1 pl-8" onPointerDown={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          aria-label={t("editor.up")}
-          disabled={index === 0}
-          onClick={() => onMove(index - 1)}
-          className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
+        )}
+      </button>
+      <SlideActionsMenu
+        slideId={slide.id}
+        label={actionsLabel}
+        index={index}
+        total={total}
+        onMove={onMove}
+        onDelete={onDelete}
+      />
+      <div
+        className="absolute bottom-1 right-1 z-20"
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <IconButton
+          label={t("editor.drag_handle")}
+          {...attributes}
+          {...listeners}
+          className="cursor-grab touch-none border border-line bg-surface/95 active:cursor-grabbing"
         >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
-            <path d="M18 15l-6-6-6 6" />
+          <svg viewBox="0 0 24 24" fill="currentColor" className="h-3.5 w-3.5" aria-hidden="true">
+            <circle cx="9" cy="6" r="1.6" />
+            <circle cx="15" cy="6" r="1.6" />
+            <circle cx="9" cy="12" r="1.6" />
+            <circle cx="15" cy="12" r="1.6" />
+            <circle cx="9" cy="18" r="1.6" />
+            <circle cx="15" cy="18" r="1.6" />
           </svg>
-        </button>
-        <button
-          type="button"
-          aria-label={t("editor.down")}
-          disabled={index === total - 1}
-          onClick={() => onMove(index + 1)}
-          className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-ink-muted transition-colors duration-fast hover:bg-surface-muted disabled:opacity-30"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        </button>
-        <button
-          type="button"
-          aria-label={t("editor.delete")}
-          onClick={onDelete}
-          className="flex h-11 w-11 items-center justify-center rounded-control border border-line-strong text-danger transition-colors duration-fast hover:bg-danger/10"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true">
-            <path d="M3 6h18M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" />
-          </svg>
-        </button>
+        </IconButton>
       </div>
     </li>
   );
@@ -189,7 +176,7 @@ export function SlideNavList({
     // without scrolling to the last slide. The scrollbar sits at the right
     // edge of the panel and the content keeps an equal margin on both sides.
     <div className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className="flex shrink-0 gap-2 min-[1200px]:pr-6">
+      <div className="flex shrink-0 gap-2 pr-4">
         <Button
           type="button"
           ref={addTriggerRef}
@@ -217,7 +204,7 @@ export function SlideNavList({
           }
         />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto min-[1200px]:pr-6">
+      <div className="min-h-0 flex-1 overflow-y-auto pr-4">
         <DndKit
           sensors={sensors}
           onDragEnd={onDragEnd}
@@ -227,7 +214,7 @@ export function SlideNavList({
           }}
         >
           <SortableContext items={slides.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-            <ul className="flex flex-col gap-1">
+            <ul className="flex w-full flex-col items-center gap-2">
               {slides.map((slide, index) => (
                 <SortableSlideItem
                   key={slide.id}
@@ -242,13 +229,13 @@ export function SlideNavList({
                 />
               ))}
               {slides.length === 0 && (
-                <li className="text-sm text-ink-muted">{t("editor.no_slides")}</li>
+                <li className="w-full p-4 text-center text-sm text-ink-muted">{t("editor.no_slides")}</li>
               )}
             </ul>
           </SortableContext>
         </DndKit>
       </div>
-      <div className="shrink-0 min-[1200px]:pr-6">
+      <div className="shrink-0 pr-4">
         <button
           type="button"
           ref={gridToggleRef}

@@ -1,9 +1,5 @@
 import type { Config } from "tailwindcss";
 
-// Design tokens live in globals.css as CSS custom properties (see DESIGN.md)
-// and are exposed here as Tailwind theme values, e.g. bg-surface, text-ink,
-// rounded-card, shadow-card. [data-theme="stage"] switches the same tokens to
-// the dark projector variant without changing component code.
 const config: Config = {
   content: ["./src/**/*.{ts,tsx}", "../../packages/ui/src/**/*.{ts,tsx}"],
   theme: {
@@ -25,6 +21,9 @@ const config: Config = {
         success: "rgb(var(--color-success) / <alpha-value>)",
         danger: "rgb(var(--color-danger) / <alpha-value>)",
         warning: "rgb(var(--color-warning) / <alpha-value>)",
+        "on-primary": "rgb(var(--color-on-primary) / <alpha-value>)",
+        accent: "rgb(var(--color-accent) / <alpha-value>)",
+        scrim: "rgb(var(--color-scrim) / <alpha-value>)",
         // Semantic quiz-option palette: light tints on workspace surfaces,
         // deep 950 + light text on the stage theme (see globals.css).
         opt: {
@@ -68,9 +67,9 @@ const config: Config = {
         pill: "var(--radius-pill)",
         card: "var(--radius-lg)",
         control: "var(--radius-md)",
+        stage: "var(--radius-stage)",
       },
       boxShadow: {
-        card: "var(--shadow-card)",
         raised: "var(--shadow-raised)",
       },
       fontFamily: {
@@ -91,6 +90,9 @@ const config: Config = {
         fast: "var(--duration-fast)",
         normal: "var(--duration-normal)",
         slow: "var(--duration-slow)",
+      },
+      spacing: {
+        13: "3.25rem",
       },
     },
   },

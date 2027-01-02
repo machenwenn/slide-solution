@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { t } from "@slide-solution/shared";
-import { useLocale } from "@slide-solution/ui";
+import { IconButton, useLocale } from "@slide-solution/ui";
 
 // Mobile header dropdown (hamburger): shown only on small screens
 // (the `md:hidden` wrapper). All header actions (profile, settings, language,
@@ -34,12 +34,11 @@ export function HeaderMenu({ children }: { children: ReactNode }) {
 
   return (
     <div ref={rootRef} className="relative md:hidden">
-      <button
-        type="button"
-        aria-label={t("header.menu")}
+      <IconButton
+        size="sm"
+        label={t("header.menu")}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-9 w-9 items-center justify-center rounded-control border border-line-strong text-ink transition-colors duration-fast hover:bg-surface-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         <svg
           viewBox="0 0 24 24"
@@ -53,13 +52,13 @@ export function HeaderMenu({ children }: { children: ReactNode }) {
         >
           {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
         </svg>
-      </button>
+      </IconButton>
       {open && (
         <div
           role="menu"
           aria-label={t("header.menu")}
           onClick={() => setOpen(false)}
-          className="absolute right-0 top-full z-50 mt-2 flex w-56 flex-col gap-1 rounded-card border border-line-strong bg-surface p-2 shadow-raised [&_a]:w-full [&_button]:w-full [&_button]:justify-start"
+          className="absolute right-0 top-full z-50 mt-2 flex w-56 flex-col gap-2 rounded-card border border-line bg-surface p-2 shadow-raised"
         >
           {children}
         </div>

@@ -171,6 +171,10 @@ export function useGraphicSelection({
   }, [history, readGraphic]);
 
   const selectGraphicElement = useCallback((elementId: string | null, options?: { readonly additive?: boolean }) => {
+    if (!elementId) {
+      const current = selectionRef.current;
+      if (!current || current.slideId !== selectedSlideId) return;
+    }
     selectionVersion.current += 1;
     pendingImagePicker.current = null;
     history.closeGroup();

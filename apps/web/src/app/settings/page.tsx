@@ -20,7 +20,7 @@ export default async function SettingsPage() {
       <main className="min-h-screen bg-canvas text-ink">
         <div className="mx-auto max-w-xl px-4 py-8 sm:px-8">
           <h1 className="text-3xl font-bold">{t("settings.title")}</h1>
-          <p className="mt-1 text-ink-muted">{user.email}</p>
+          <p className="mt-2 text-ink-muted">{user.email}</p>
           <SettingsForm initialDisplayName={user.displayName ?? ""} />
         </div>
       </main>

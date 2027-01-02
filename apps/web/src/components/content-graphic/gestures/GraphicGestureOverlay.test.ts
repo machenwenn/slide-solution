@@ -135,7 +135,9 @@ describe("GraphicGestureOverlay", () => {
     }));
     const html = render({ items: rotatable });
     expect(html).toContain('data-rotation-handle="bottom"');
-    expect(html).toContain("data-rotation-connector");
+    expect(html).toMatch(/<line[^>]*data-rotation-connector/);
+    expect(html).toContain('stroke-width="1"');
+    expect(html).not.toMatch(/data-rotation-connector[^>]*transform=/);
     expect(html).toContain("h-3.5 w-3.5");
     expect(html).toContain("h-11 w-11");
     expect(html.match(/data-resize-handle=/g)).toHaveLength(8);

@@ -86,7 +86,6 @@ export function useSlideStructure({
       closeAddModal();
       setSelectedId(created.id);
       onSlideAdded?.();
-      void utils.decks.get.invalidate({ id });
     },
     onError: (error) => {
       if (error.data?.code === "CONFLICT") onStructuralConflict();
@@ -398,14 +397,18 @@ export function useSlideStructure({
     ) => {
       if (history.busy) return;
       void trackStructural(
-        addSlideMutation.mutateAsync(
-          {
-            ...value,
-            structureVersion: structureVersionRef.current,
-            operationKey: crypto.randomUUID(),
-          },
-          opts,
-        ),
+        (async () => {
+          const created = await addSlideMutation.mutateAsync(
+            {
+              ...value,
+              structureVersion: structureVersionRef.current,
+              operationKey: crypto.randomUUID(),
+            },
+            opts,
+          );
+          await rebaseFromServer();
+          return created;
+        })(),
       ).then((created) => {
         if (!created) return;
         history.record(buildAddEntry(created));

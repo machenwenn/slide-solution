@@ -35,10 +35,10 @@ export default async function DecksPage() {
               <p className="text-ink-muted">{t("decks.empty")}</p>
             </Panel>
           ) : (
-            <ul className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {decks.map((deck) => (
                 <li key={deck.id}>
-                  <Card className="flex h-full flex-col gap-3 transition-shadow duration-normal hover:shadow-raised">
+                  <Card className="flex h-full flex-col gap-3 transition-colors duration-fast hover:border-primary">
                     <Link
                       href={`/presentations/${deck.id}`}
                       aria-label={`${t("decks.open")} “${deck.title}”`}
