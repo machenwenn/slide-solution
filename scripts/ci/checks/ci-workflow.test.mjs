@@ -91,6 +91,11 @@ test("evidence uploads separate successful review captures from failure diagnost
   assert.equal(blob.if, "always()");
   assert.equal(blob.with["if-no-files-found"], "error");
   assert.equal(blob.with["retention-days"], 14);
+  const firefox = stepNamed(e2e, "Run Firefox workspace deselection");
+  assert.equal(firefox.if, "${{ matrix.shard == 1 }}");
+  assert.match(firefox.run, /E2E_BROWSER=firefox/);
+  assert.match(firefox.run, /workspace margins clear selection/);
+  assert.match(firefox.run, /--reporter=line/);
 
   const merged = stepNamed(workflow.jobs.e2e_merge, "Upload merged report and failure artifacts");
   assert.equal(merged.with["if-no-files-found"], "error");

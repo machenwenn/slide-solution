@@ -397,6 +397,12 @@ jobs:
       - name: Run E2E shard
         run: pnpm exec playwright test --shard=${{ matrix.shard }}/3 --workers=1
 
+      - name: Run Firefox workspace deselection
+        if: ${{ matrix.shard == 1 }}
+        run: |
+          pnpm exec playwright install --with-deps firefox
+          E2E_BROWSER=firefox pnpm exec playwright test e2e/editor/content-graphic-collective-selection.spec.ts --grep "workspace margins clear selection" --workers=1 --reporter=line
+
       - name: Upload explicit review captures
         if: success()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
