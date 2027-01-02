@@ -19,6 +19,12 @@ async function openSlideList(host: Page, width: number): Promise<void> {
   if (await tab.getAttribute("aria-pressed") !== "true") await tab.click();
 }
 
+async function openStagePreview(host: Page, width: number): Promise<void> {
+  if (width >= 900) return;
+  const tab = host.locator("[data-mobile-view='preview']");
+  if (await tab.getAttribute("aria-pressed") !== "true") await tab.click();
+}
+
 async function rowMetrics(row: ReturnType<Page["locator"]>) {
   return row.evaluate((element) => {
     const item = element.closest("li");
@@ -69,6 +75,8 @@ test("thumbnail rectangles, radii, menus and narrow containers stay stable", asy
 
   for (const width of [1440, 1024, 390]) {
     await host.setViewportSize({ width, height: width === 390 ? 844 : width === 1024 ? 768 : 900 });
+    await openStagePreview(host, width);
+    await expectStageRadius(host);
     await openSlideList(host, width);
     const rows = host.locator("[data-slide-row]:visible");
     await expect(rows).toHaveCount(24);
@@ -100,8 +108,8 @@ test("thumbnail rectangles, radii, menus and narrow containers stay stable", asy
       expect(metric.radii).toEqual(["2px", "2px", "2px", "2px"]);
     }
     expect(await host.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-    await expectStageRadius(host);
     await host.getByRole("button", { name: "2. True or False", exact: true }).click();
+    await openStagePreview(host, width);
     await expectStageRadius(host);
   }
 
