@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { mkdir, writeFile } from "node:fs/promises";
 import { clickSlideAction, createDeckWithSlide, registerHost } from "../support/test-utils";
 
 async function addSlideOfType(host: Page, type: string): Promise<void> {
@@ -53,12 +54,13 @@ async function rowMetrics(row: ReturnType<Page["locator"]>) {
   });
 }
 
-async function expectStageRadius(host: Page): Promise<void> {
+async function expectStageRadius(host: Page): Promise<string[]> {
   const radii = await host.locator("[data-slide-stage-surface]:visible").evaluate((element) => {
     const style = getComputedStyle(element);
     return [style.borderTopLeftRadius, style.borderTopRightRadius, style.borderBottomRightRadius, style.borderBottomLeftRadius];
   });
   expect(radii).toEqual(["2px", "2px", "2px", "2px"]);
+  return radii;
 }
 
 test("thumbnail rectangles, radii, menus and narrow containers stay stable", async ({ browser }) => {
@@ -73,10 +75,12 @@ test("thumbnail rectangles, radii, menus and narrow containers stay stable", asy
     await addSlideOfType(host, "opentext");
   }
 
+  const viewports: Record<string, unknown>[] = [];
+  await mkdir("test-results/editor-thumbnail-geometry", { recursive: true });
   for (const width of [1440, 1024, 390]) {
     await host.setViewportSize({ width, height: width === 390 ? 844 : width === 1024 ? 768 : 900 });
     await openStagePreview(host, width);
-    await expectStageRadius(host);
+    const stageRadiiBefore = await expectStageRadius(host);
     await openSlideList(host, width);
     const rows = host.locator("[data-slide-row]:visible");
     await expect(rows).toHaveCount(24);
@@ -108,9 +112,14 @@ test("thumbnail rectangles, radii, menus and narrow containers stay stable", asy
       expect(metric.radii).toEqual(["2px", "2px", "2px", "2px"]);
     }
     expect(await host.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+    await host.screenshot({
+      path: `test-results/editor-thumbnail-geometry/list-${width}.png`,
+      animations: "disabled",
+    });
     await host.getByRole("button", { name: "2. True or False", exact: true }).click();
     await openStagePreview(host, width);
-    await expectStageRadius(host);
+    const stageRadiiAfter = await expectStageRadius(host);
+    viewports.push({ width, stageRadiiBefore, stageRadiiAfter, rows: metrics });
   }
 
   await openSlideList(host, 390);
@@ -142,5 +151,10 @@ test("thumbnail rectangles, radii, menus and narrow containers stay stable", asy
   await host.getByRole("button", { name: "Grid view", exact: true }).click();
   const gridPreview = host.locator("[data-grid-tile] [data-slide-preview]").first();
   await expect(gridPreview).toHaveCSS("border-top-left-radius", "2px");
-  expect(await gridPreview.evaluate((element) => getComputedStyle(element.closest("li") ?? element).maxWidth)).toBe("none");
+  const gridMaxWidth = await gridPreview.evaluate((element) => getComputedStyle(element.closest("li") ?? element).maxWidth);
+  expect(gridMaxWidth).toBe("none");
+  await writeFile(
+    "test-results/editor-thumbnail-geometry/metrics.json",
+    `${JSON.stringify({ viewports, narrow, gridMaxWidth }, null, 2)}\n`,
+  );
 });

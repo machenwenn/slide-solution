@@ -81,7 +81,10 @@ test("evidence uploads separate successful review captures from failure diagnost
   const blob = stepNamed(e2e, "Upload Playwright blob report");
   assert.equal(review.if, "success()");
   assert.match(review.with.path, /test-results\/content-graphic-acceptance\//);
+  assert.match(review.with.path, /test-results\/content-graphic-arrangement\//);
   assert.match(review.with.path, /test-results\/content-graphic-collective-selection\//);
+  assert.match(review.with.path, /test-results\/content-graphic-rotation\//);
+  assert.match(review.with.path, /test-results\/editor-thumbnail-geometry\//);
   assert.equal(review.with["retention-days"], 14);
   assert.equal(failures.if, "failure()");
   assert.equal(failures.with["retention-days"], 14);

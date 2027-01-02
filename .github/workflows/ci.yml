@@ -404,9 +404,12 @@ jobs:
           name: content-graphic-acceptance-${{ matrix.shard }}
           path: |
             test-results/content-graphic-acceptance/
+            test-results/content-graphic-arrangement/
             test-results/content-graphic-collective-selection/
             test-results/content-graphic-handles/
+            test-results/content-graphic-rotation/
             test-results/content-rendering-boundaries/
+            test-results/editor-thumbnail-geometry/
           if-no-files-found: ignore
           retention-days: 14
 

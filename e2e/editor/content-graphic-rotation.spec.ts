@@ -686,6 +686,7 @@ test("mobile exposes the rotation target and accessible numeric controls without
 
 test("rotation circle target and connector stay on the measured normal", async ({ browser }) => {
   test.setTimeout(240_000);
+  const measurements: Record<string, unknown>[] = [];
   for (const density of [1, 2]) {
     const host = await registerHost(browser, `graphic-rotation-alignment-${density}`, {
       viewport: { width: 1366, height: 768 },
@@ -708,6 +709,7 @@ test("rotation circle target and connector stay on the measured normal", async (
         expect(measured.connectorNorth).toBeLessThanOrEqual(0.5);
         expect(measured.perpendicular).toBeLessThanOrEqual(0.5);
         expect(measured.zeroAbscissa).toBeLessThanOrEqual(0.5);
+        measurements.push({ density, angle, pageScaleFactor: 1, ...measured });
         if (angle === 45) {
           const cdp = await host.context().newCDPSession(host);
           await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1.25 });
@@ -717,6 +719,7 @@ test("rotation circle target and connector stay on the measured normal", async (
           expect(zoomed.connectorTarget).toBeLessThanOrEqual(0.5);
           expect(zoomed.connectorNorth).toBeLessThanOrEqual(0.5);
           expect(zoomed.perpendicular).toBeLessThanOrEqual(0.5);
+          measurements.push({ density, angle, pageScaleFactor: 1.25, ...zoomed });
           await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 1 });
           await cdp.detach();
           if (density === 2) {
@@ -739,4 +742,9 @@ test("rotation circle target and connector stay on the measured normal", async (
       await host.context().close();
     }
   }
+  await mkdir("test-results/content-graphic-rotation", { recursive: true });
+  await writeFile(
+    "test-results/content-graphic-rotation/alignment.json",
+    `${JSON.stringify(measurements, null, 2)}\n`,
+  );
 });
